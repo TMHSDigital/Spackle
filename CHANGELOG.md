@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A scan that commits no fix now removes its fix worktree and `spackle/<run>` branch, even when the scan is cancelled during the fixes, and says in the run note if it cannot.
+
 ## [0.2.2] - 2026-11-29
 
 ### Fixed

@@ -150,10 +150,9 @@ func TestBranchFixesWithNoFixCommitted(t *testing.T) {
 			if branch != "" || l.worktree != "" || len(l.branched) != 0 {
 				t.Fatalf("branch = %q, worktree = %q, branched = %v", branch, l.worktree, l.branched)
 			}
-			if !strings.Contains(note, "0 fix(es) committed") || !strings.Contains(note, "SPK-00000001 could not be written to the fix branch") {
+			if !strings.HasPrefix(note, "No fix branch was created.") || !strings.Contains(note, "SPK-00000001 could not be written to the fix branch") {
 				t.Fatalf("note = %q", note)
 			}
-
 			if got := gitIn(t, root, "branch", "--list", "spackle/*"); got != "" {
 				t.Errorf("empty fix branch remains: %s", got)
 			}
@@ -163,7 +162,6 @@ func TestBranchFixesWithNoFixCommitted(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(l.r.cfg.StateDir, "worktrees", l.r.runID)); !os.IsNotExist(err) {
 				t.Errorf("empty worktree directory remains: %v", err)
 			}
-
 		})
 	}
 }

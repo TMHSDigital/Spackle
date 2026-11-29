@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/TMHSDigital/spackle/internal/agent"
@@ -553,19 +554,25 @@ func (l *lab) branchFixes(ctx context.Context) (branch, note string) {
 		}
 		l.branched[fx.id] = true
 	}
+	if committed == 0 {
+		note = "No fix branch was created."
+		if len(skipped) > 0 {
+			note += " Not on a branch (apply the patch file by hand): " + strings.Join(skipped, "; ") + "."
+		}
+		// Cleanup must finish even when the scan was cancelled part way
+		// through the fixes, or the empty branch is left behind.
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		if err := gitx.RemoveWorktree(cctx, top, wt); err != nil {
+			note += fmt.Sprintf(" The empty fix worktree %s could not be removed: %s.", filepath.ToSlash(wt), textx.Clip(err.Error(), 200))
+		} else if err := gitx.DeleteBranch(cctx, top, branch); err != nil {
+			note += fmt.Sprintf(" The empty fix branch %s could not be deleted: %s.", branch, textx.Clip(err.Error(), 200))
+		}
+		return "", note
+	}
 	note = fmt.Sprintf("%d fix(es) committed to branch %s in worktree %s. Your working tree was not changed.", committed, branch, filepath.ToSlash(wt))
 	if len(skipped) > 0 {
 		note += " Not on the branch (apply the patch file by hand): " + strings.Join(skipped, "; ") + "."
-	}
-	if committed == 0 {
-		if err := gitx.RemoveWorktree(ctx, top, wt); err != nil {
-			note += " The empty fix worktree could not be removed: " + textx.Clip(err.Error(), 200) + "."
-		} else if err := gitx.DeleteBranch(ctx, top, branch); err != nil {
-			note += " The empty fix branch could not be deleted: " + textx.Clip(err.Error(), 200) + "."
-		} else {
-			note += " The empty fix worktree and branch were removed."
-		}
-		return "", note
 	}
 	return branch, note
 }
