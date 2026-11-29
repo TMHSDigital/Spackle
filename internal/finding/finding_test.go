@@ -105,6 +105,23 @@ func TestValidateRejections(t *testing.T) {
 	}
 }
 
+// A finding id names a folder, so it must be one plain path element.
+func TestIDsAreSinglePathElements(t *testing.T) {
+	for id, want := range map[string]bool{
+		"SPK-0A1B2C3D": true, "SPK-1": true, "c1": true, "a.b_c-d": true,
+		"": false, ".": false, "..": false, "../x": false, "a/b": false, `a\b`: false, "-x": false, ".hidden": false, "a b": false,
+	} {
+		if got := SafeID(id); got != want {
+			t.Errorf("SafeID(%q) = %v, want %v", id, got, want)
+		}
+	}
+	f := valid()
+	f.ID = "../../elsewhere"
+	if err := f.Validate(); err == nil {
+		t.Fatal("an id with a path was accepted")
+	}
+}
+
 func TestValidateReportsEveryProblemAtOnce(t *testing.T) {
 	f := Finding{}
 	err := f.Validate()
@@ -119,6 +136,52 @@ func TestMakeIDIsStableAndDistinct(t *testing.T) {
 	c := MakeID("sql-injection", Location{File: "a.py", StartLine: 4})
 	if a != b || a == c || !strings.HasPrefix(a, "SPK-") || len(a) != 12 {
 		t.Fatalf("a=%s b=%s c=%s", a, b, c)
+	}
+}
+
+// A fingerprint survives lines added above the finding and white space
+// changes, and changes when the flagged code, the file or the class does.
+// Identical flagged lines in one file get different fingerprints.
+func TestMakeFingerprintIgnoresTheLineNumber(t *testing.T) {
+	src := []string{"import os", "", "q = 'SELECT ' + name", "run(q)", "q = 'SELECT ' + name", "run(q)"}
+	at := func(lines []string, start, end int) string {
+		return MakeFingerprint("sql-injection", Location{File: "app/db.py", StartLine: start, EndLine: end}, lines)
+	}
+	base := at(src, 3, 4)
+	if len(base) != 16 {
+		t.Fatalf("fingerprint %q is not 16 hex digits", base)
+	}
+	moved := append([]string{"# a new comment", "import sys"}, src...)
+	if got := at(moved, 5, 6); got != base {
+		t.Errorf("two lines inserted above: %s, want %s", got, base)
+	}
+	respaced := append([]string{}, src...)
+	respaced[2] = "q  =  'SELECT ' +\tname   "
+	if got := at(respaced, 3, 4); got != base {
+		t.Errorf("white space changed: %s, want %s", got, base)
+	}
+	edited := append([]string{}, src...)
+	edited[2] = "q = 'SELECT ' + quote(name)"
+	if got := at(edited, 3, 4); got == base {
+		t.Error("editing the flagged line kept the fingerprint")
+	}
+	if got := at(src, 5, 6); got == base {
+		t.Error("the second identical block has the fingerprint of the first")
+	}
+	if got := MakeFingerprint("xss", Location{File: "app/db.py", StartLine: 3, EndLine: 4}, src); got == base {
+		t.Error("another class has the same fingerprint")
+	}
+	if got := MakeFingerprint("sql-injection", Location{File: "app/other.py", StartLine: 3, EndLine: 4}, src); got == base {
+		t.Error("another file has the same fingerprint")
+	}
+	// Without the source, or past its end, the fingerprint rests on the
+	// rest of the location and is still stable.
+	ep := Location{Method: "get", Endpoint: "/search", Parameter: "q"}
+	if a, b := MakeFingerprint("xss", ep, nil), MakeFingerprint("xss", Location{Method: "GET", Endpoint: "/search", Parameter: "q"}, nil); a != b || a == "" {
+		t.Errorf("endpoint fingerprints %q and %q", a, b)
+	}
+	if got := at(src, 40, 41); got == "" {
+		t.Error("a line past the end of the file gave no fingerprint")
 	}
 }
 

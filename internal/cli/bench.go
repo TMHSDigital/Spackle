@@ -52,7 +52,7 @@ func runBench(env Env, args []string) int {
 		return benchTable(env, outDir)
 	}
 
-	cfg, err := g.load()
+	cfg, err := g.load(env.Stderr)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle bench: %v\n", err)
 		return ExitUsage

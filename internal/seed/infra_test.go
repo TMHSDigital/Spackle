@@ -2,11 +2,15 @@ package seed
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/TMHSDigital/spackle/internal/finding"
+	"github.com/TMHSDigital/spackle/internal/redact"
+	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
 // infraRun writes one file, lists it with walk.List and runs the
@@ -30,6 +34,58 @@ func infraRun(t *testing.T, rel, content string) []Lead {
 		}
 	}
 	return leads
+}
+
+// A credential the infrastructure checks report by structure is redacted
+// wherever the file is read afterwards, whatever form it was written in:
+// continuation lines, several pairs per line, quotes inside the value,
+// flow maps, block scalars, escaped quotes.
+func TestReportedInfraSecretsAreRedactedEverywhere(t *testing.T) {
+	cases := []struct{ rel, content, value string }{
+		{"Dockerfile", "FROM a:1\nENV A=1 \\\n    DB_PASSWORD=cont1nuat10n\n", "cont1nuat10n"},
+		{"Dockerfile", "FROM a:1\nENV DB_PASSWORD=f1rstpair API_TOKEN=s3condpair\n", "s3condpair"},
+		{"Dockerfile", "FROM a:1\nENV DB_PASSWORD=ab'cdq0ute\n", "ab'cdq0ute"},
+		{"deploy.yaml", "apiVersion: v1\nkind: Pod\nmetadata:\n  name: p\nspec:\n  containers:\n  - name: c\n    image: a:1\n    env:\n    - {name: DB_PASSWORD, value: fl0wmapv4l}\n", "fl0wmapv4l"},
+		{"deploy.yaml", "apiVersion: v1\nkind: Pod\nmetadata:\n  name: p\nspec:\n  containers:\n  - name: c\n    image: a:1\n    env:\n    - value: v4lu3f1rst\n      name: DB_PASSWORD\n", "v4lu3f1rst"},
+		{"main.tf", "resource \"x\" \"y\" {\n  password = \"ab\\\"cd3sc\"\n}\n", "ab\\\"cd3sc"},
+		{"Dockerfile", "FROM a:1\nENV DB_PASSWORD=\"esc\\\"VAL0451\"\n", "VAL0451x"[:7]},
+		{"deploy.yaml", "apiVersion: v1\nkind: Pod\nmetadata:\n  name: p\nspec:\n  containers:\n  - name: c\n    image: a:1\n    env:\n    - name: DB_PASSWORD\n      value: |\n        l1nepart0ne\n        l1neparttw0\n", "l1neparttw0"},
+	}
+	for _, c := range cases {
+		leads := infraRun(t, c.rel, c.content)
+		found := false
+		for _, l := range leads {
+			found = found || l.Class == "hardcoded-secret"
+		}
+		if !found {
+			t.Errorf("%s: no hardcoded-secret lead for %q; the case does not test what it should", c.rel, c.value)
+			continue
+		}
+		if out, _ := redact.ApplyIn(c.rel, c.content); strings.Contains(out, c.value) {
+			t.Errorf("%s: the reported value is still readable after redaction:\n%s", c.rel, out)
+		}
+	}
+}
+
+// A repository cannot hide code from the model by writing it as the value
+// of a secret-looking name: a registered value is hidden only in the file
+// it was found in, never in another.
+func TestInfraValuesCannotHideCode(t *testing.T) {
+	infraRun(t, "Dockerfile", "FROM a:1\nENV API_TOKEN=exec.Command(cmd) DB_PASSWORD=userInput1\n")
+	code := `cmd := exec.Command(cmd) // userInput1`
+	if out, _ := redact.ApplyIn("main.go", code); out != code {
+		t.Fatalf("ordinary code was hidden: %q", out)
+	}
+}
+
+// Files that a diff scan or debug mode does not seed are still checked
+// for credentials to register.
+func TestRememberSecretsCoversFilesThatAreNotSeeded(t *testing.T) {
+	_, files := writeTree(t, map[string]string{"Dockerfile": "FROM a:1\nENV DB_PASSWORD=n0tseeded0451\n"})
+	RememberSecrets(context.Background(), files)
+	if out, _ := redact.ApplyIn("Dockerfile", "ENV DB_PASSWORD=n0tseeded0451 and later n0tseeded0451"); strings.Contains(out, "n0tseeded0451") {
+		t.Fatalf("value not registered: %q", out)
+	}
 }
 
 type infraWant struct {
@@ -511,5 +567,29 @@ func TestDockerfileContinuationJoining(t *testing.T) {
 	}
 	if d := time.Since(start); d > 5*time.Second {
 		t.Fatalf("parsing took %s", d)
+	}
+}
+
+// A value found in a file reached through a symbolic link is hidden when
+// the file is read by its target's path too.
+func TestRememberedValueFollowsALink(t *testing.T) {
+	root := t.TempDir()
+	content := "FROM a:1\nENV DB_PASSWORD=l1nkedv4lue\n"
+	target := filepath.Join(root, "vendor", "Dockerfile.real")
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(root, "Dockerfile")); err != nil {
+		t.Skipf("symbolic links are not available: %v", err)
+	}
+	f := walk.File{Rel: "Dockerfile", Abs: filepath.Join(root, "Dockerfile"), Lang: "dockerfile"}
+	if _, err := (infraSeeder{}).Run(context.Background(), root, []walk.File{f}); err != nil {
+		t.Fatal(err)
+	}
+	if out := redact.KeepLinesIn("vendor/Dockerfile.real", content); strings.Contains(out, "l1nkedv4lue") {
+		t.Fatalf("the value was shown under the link's target: %q", out)
 	}
 }

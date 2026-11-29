@@ -90,7 +90,7 @@ func (r *Redacting) clean(s string) string {
 // secret. Only the answer is kept.
 func (r *Redacting) holdsSecret(raw string) bool {
 	return r.lookup('r', raw, func() cleaned {
-		return cleaned{secret: len(redact.Scan(raw)) > 0}
+		return cleaned{secret: len(redact.Matches(raw)) > 0}
 	}).secret
 }
 

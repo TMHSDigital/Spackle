@@ -14,8 +14,9 @@ Each run directory, `<state_dir>/runs/<run-id>/`, holds:
 | `findings/<id>/finding.json` | One finding, in the schema below |
 | `findings/<id>/poc/` | The proof of concept and `poc.json`, when one was run |
 | `findings/<id>/evidence/` | Output of every sandbox run for the finding |
-| `findings/<id>/fix.patch` | The patch, when one was accepted |
+| `findings/<id>/fix.patch` | The patch, when one was accepted. A detected secret appears in it as its `[REDACTED:...]` marker; the files on the fix branch keep the real value |
 | `findings/<id>/review.md` | The reason, when the finding was dismissed |
+| `evidence/` | Output of sandbox runs that belong to no single finding |
 | `evidence/exchanges/` | Recorded requests and responses, for a running target |
 | `reports/report.<ext>` | The report in all five formats |
 | `summary.json` | The few fields a listing of runs shows (target, start, outcome, counts). It is derived from the ledger and ignored when the ledger has changed since it was written |
@@ -29,6 +30,7 @@ Field names are the JSON names. Fields marked optional are left out when empty.
 | Field | Type | Meaning |
 | :--- | :--- | :--- |
 | `id` | string | `SPK-` and eight hex digits. Derived from the class, file, start line, method, endpoint and parameter, and for a finding made straight from a rule hit also the rule id, so the same flaw gets the same id on every run of the same target |
+| `fingerprint` | string | Sixteen hex digits. Derived from the class, file, method, endpoint and parameter, the text of the flagged lines (redacted, with runs of white space collapsed) and how often that text occurs earlier in the file, but not the line number, so a finding moved by an edit elsewhere in the file keeps it. `spackle runs compare` matches on it after the id, and SARIF carries it as `spackle/content/v1`. Absent in runs stored before it existed |
 | `title` | string | Short and specific |
 | `surface` | string | `code`, `running-target`, `infrastructure` or `debug` |
 | `class` | string | One of the classes listed below |
@@ -43,8 +45,9 @@ Field names are the JSON names. Fields marked optional are left out when empty.
 | `remediation` | object | The fix |
 | `confidence` | object | The label and its reason |
 | `origin` | string list, optional | What contributed: `builtin-code:py-sql-fstring-var`, `investigator:<intent id>` and so on |
-| `status` | string | `open`, `patch-available`, `fixed` or `dismissed` |
+| `status` | string | `open`, `patch-available`, `fixed`, `accepted` or `dismissed` |
 | `dismiss_reason` | string, optional | Required when `status` is `dismissed` |
+| `accept_reason` | string, optional | The baseline entry's reason when `status` is `accepted` |
 
 ### `location`
 
@@ -171,6 +174,7 @@ SQL injection is reported as `reasoned` with confidence `high`, not `demonstrate
 | `dismissed` | The reviewer refuted the finding with a concrete reason, an investigator concluded a lead does not hold up, or a model assessed a running-target observation and did not confirm it. The reason is kept in `dismiss_reason`, in the ledger and in `review.md` |
 | `patch-available` | A patch was accepted and the proof of concept that demonstrated the finding no longer succeeds against the patched code. The patch is on the fix branch or in `fix.patch`; the code that was scanned is unchanged, so the flaw is still there until the patch is merged. It counts toward `--fail-on` like an open finding |
 | `fixed` | `spackle verify` re-ran the stored proof against the current code and it no longer succeeds. Verify sets the status back to `open` when the proof succeeds again |
+| `accepted` | An open finding, or one with a patch available, matched an entry of the scan's baseline file (`--baseline`, `[scan] baseline`). It is reported with the entry's reason in `accept_reason` and does not count toward `--fail-on`. See [ci.md](ci.md#accept-known-findings-with-a-baseline) |
 
 A dismissal needs a reason. A reviewer that says "refuted" without one does not dismiss anything: the finding is kept and the verdict is recorded as uncertain.
 
@@ -189,7 +193,7 @@ Spackle computes the score. A model proposes a CVSS 4.0 vector and nothing else:
 
 The label is the CVSS 4.0 qualitative rating of the score, in lower case.
 
-Reports rank open findings first, then those with a patch available, then fixed, then dismissed. Within a group the order is severity label, score, confidence, then id.
+Reports rank open findings first, then those with a patch available, then fixed, then accepted by a baseline, then dismissed. Within a group the order is severity label, score, confidence, then id.
 
 ## How a draft becomes a finding
 
@@ -220,7 +224,7 @@ Debug mode uses one more class, `bug`, for a functional failure.
 
 ## Verifying a fix
 
-`spackle verify <run-id>` re-runs the stored proof of concept of every finding the scan demonstrated against the code as it is now. A proof that ran during the scan and did not show the flaw is skipped, and its finding is left as it is. A proof succeeds when it prints its marker and exits with code 0. One that times out, is killed, or prints its marker and then fails is inconclusive: the finding keeps its status. The run id may be a unique prefix, or `latest`. Use it after you apply a patch or merge the fix branch, or after you fix a finding by hand.
+`spackle verify <run-id>` re-runs the stored proof of concept of every finding the scan demonstrated against the code as it is now. A proof that ran during the scan and did not show the flaw is skipped, and its finding is left as it is. A proof succeeds when it prints its marker and exits with code 0. One that times out, is killed, or prints its marker and then fails is inconclusive: the finding keeps its status. The run id may be a unique prefix, or `latest`. Use it after you apply a patch or merge the fix branch, or after you fix a finding by hand. Run it from the scanned directory (or a directory that contains it): a run whose target is elsewhere is refused. Before a stored proof runs, it is checked as a scan checks a new one (the program must be one the language allows, and its files must be inside `spackle_poc/`), and it runs in the image your configuration names for its language. A runs folder whose files are tracked by git is not read by `verify`, `report`, `runs` or the MCP tools: Spackle never commits runs, so such a folder came with the repository.
 
 - **What it needs.** A container runtime: proofs run only in the sandbox, and without one the command refuses instead of guessing. The run must have stored proofs, which a scan keeps for each finding it demonstrated.
 - **Which runs.** Runs of a local directory only. A run of a git URL scanned a clone, and a run of a running target has no code to re-run a proof against; both are refused.
@@ -242,6 +246,7 @@ It is `findings/SPK-790860CA/finding.json` from that run, verbatim. The block is
 ```json
 {
   "id": "SPK-790860CA",
+  "fingerprint": "6c1303b5c7dffc29",
   "title": "SQL statement built with an f-string",
   "surface": "code",
   "class": "sql-injection",

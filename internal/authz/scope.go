@@ -8,10 +8,12 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
 
@@ -331,10 +333,44 @@ func requestPath(u *url.URL) (string, error) {
 	if strings.Contains(p, `\`) {
 		return refuse("it holds a backslash")
 	}
-	// Still encoded after one decode means it was encoded twice.
-	low := strings.ToLower(p)
-	if strings.Contains(low, "%2e") || strings.Contains(low, "%2f") || strings.Contains(low, "%5c") {
-		return refuse("it holds a doubly encoded dot, slash or backslash")
+	// Still encoded after one decode means it was encoded twice, and a
+	// server that decodes twice sees whatever it stands for: a dot, a
+	// slash, a semicolon, a NUL. Any percent sequence left is refused.
+	if doublyEncoded.MatchString(p) {
+		return refuse("it holds a doubly encoded character")
+	}
+	if !utf8.ValidString(p) {
+		return refuse("it is not valid UTF-8 (an overlong encoding can stand for a dot)")
+	}
+	// Some servers drop a segment's parameters (";jsessionid=..."), control
+	// characters or white space before resolving dot segments, or fold
+	// look-alike dots to ".", so "/app/..;/admin" reaches "/admin".
+	// path.Clean keeps such a segment as a name. A dot segment with
+	// anything attached, or made of look-alike dots, is refused.
+	for _, seg := range strings.Split(p, "/") {
+		if strings.ContainsRune(seg, 0) {
+			return refuse("it holds a NUL byte")
+		}
+		if strings.ContainsAny(seg, lookAlikeSlashes) {
+			return refuse("it holds a character a server may fold to a slash or backslash")
+		}
+		// Semicolon look-alikes fold to ";" under normalization, and a
+		// server may then drop what follows as parameters.
+		base, _, _ := strings.Cut(lookAlikeSemicolons.Replace(seg), ";")
+		// Every white space, control, invisible format, combining or
+		// filler character is dropped, wherever it is in the segment, and
+		// look-alike dots become dots. What remains must not be a dot
+		// segment in disguise.
+		base = strings.Map(func(r rune) rune {
+			if unicode.IsSpace(r) || unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r) || strings.ContainsRune(fillers, r) {
+				return -1
+			}
+			return r
+		}, base)
+		base = lookAlikeDots.Replace(base)
+		if base != "" && strings.Trim(base, ".") == "" && (base != seg || len(base) > 2) {
+			return refuse("a dot segment carries parameters, control characters, white space or look-alike dots")
+		}
 	}
 	c := path.Clean(p)
 	if hasDotDot(c) {
@@ -342,6 +378,23 @@ func requestPath(u *url.URL) (string, error) {
 	}
 	return c, nil
 }
+
+var (
+	doublyEncoded = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
+	// lookAlikeDots are characters a normalizing server may fold to ".":
+	// the fullwidth full stop, the one dot leader and the small full stop.
+	lookAlikeDots = strings.NewReplacer("．", ".", "․", ".", "﹒", ".", "‥", "..", "…", "...")
+	// lookAlikeSlashes fold to "/" or "\" under compatibility
+	// normalization: fullwidth solidus and reverse solidus, division and
+	// fraction slash, small reverse solidus.
+	lookAlikeSlashes = "／＼∕⁄﹨⧸⧹"
+	// lookAlikeSemicolons fold to ";": the Greek question mark, the
+	// fullwidth and the small semicolon.
+	lookAlikeSemicolons = strings.NewReplacer(";", ";", "；", ";", "﹔", ";")
+	// fillers are letters that render as nothing: the Hangul fillers and
+	// the braille blank.
+	fillers = "ᅟᅠㅤﾠ⠀"
+)
 
 func underPrefix(p string, prefixes []string) bool {
 	for _, pre := range prefixes {

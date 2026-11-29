@@ -2,15 +2,26 @@ package seed
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/finding"
+	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
 // infraSeeder checks deployment files: Dockerfiles, Kubernetes manifests,
 // Terraform and GitHub workflows. Each kind lives in its own file.
 type infraSeeder struct{}
+
+// RememberSecrets runs the infrastructure checks over files only so the
+// credentials they find are registered for redaction (see redact.Remember),
+// and drops the leads. Modes that read files without seeding them all
+// (debug mode, a diff scan) call it first, so a credential in a file that
+// is not seeded is still hidden when the model reads that file.
+func RememberSecrets(ctx context.Context, files []walk.File) {
+	_, _ = infraSeeder{}.Run(ctx, "", files)
+}
 
 func (infraSeeder) Name() string { return "builtin-infra" }
 
@@ -50,8 +61,33 @@ func (infraSeeder) checks() func(walk.File) func(string) []Lead {
 		default:
 			return nil
 		}
+		aliasTarget(f)
 		return func(text string) []Lead { return check(f.Rel, text) }
 	}
+}
+
+// aliasTarget tells redaction that a file reached through a symbolic link
+// is the same file under its target's path, so a value found in it is
+// hidden when the agent reads it by either path.
+func aliasTarget(f walk.File) {
+	abs := filepath.ToSlash(f.Abs)
+	if !strings.HasSuffix(abs, "/"+f.Rel) {
+		return
+	}
+	root := filepath.FromSlash(strings.TrimSuffix(abs, "/"+f.Rel))
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return
+	}
+	target, err := filepath.EvalSymlinks(f.Abs)
+	if err != nil {
+		return
+	}
+	rel, err := filepath.Rel(realRoot, target)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return
+	}
+	redact.Alias(f.Rel, rel)
 }
 
 // infraCheck is the fixed part of an infrastructure lead.

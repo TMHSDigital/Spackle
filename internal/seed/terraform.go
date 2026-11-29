@@ -134,7 +134,7 @@ func terraformLeads(rel, text string) []Lead {
 			leads = append(leads, tfPublicDB.lead(rel, n, line))
 		}
 		if m := tfSecretRe.FindStringSubmatch(line); m != nil && !strings.Contains(m[2], "${") && looksLikeSecretPair(m[1], m[2]) {
-			leads = append(leads, tfSecret.lead(rel, n, m[1]+` = "`+redactedValue(tfSecret.id, m[2])+`"`))
+			leads = append(leads, tfSecret.lead(rel, n, m[1]+` = "`+redactedValue(rel, tfSecret.id, m[2])+`"`))
 		}
 
 		code := tfCode(line)

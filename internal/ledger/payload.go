@@ -28,6 +28,9 @@ type RunStart struct {
 	// takes its file set from them.
 	Since   string `json:"since,omitempty"`
 	Changed bool   `json:"changed,omitempty"`
+	// Staged marks a scan of staged changes (scan --staged), which is
+	// never resumed.
+	Staged bool `json:"staged,omitempty"`
 	// DiffScope is "lines" when the diff scan reported only leads on the
 	// changed lines (scan --diff-scope lines), and empty for whole files.
 	DiffScope string `json:"diff_scope,omitempty"`
@@ -61,6 +64,9 @@ type SeederStatus struct {
 	Note      string `json:"note,omitempty"`
 	Leads     int    `json:"leads"`
 	Error     string `json:"error,omitempty"`
+	// Version is the installed version of an external scanner, when it
+	// could be told.
+	Version string `json:"version,omitempty"`
 }
 
 // ModelCall is the data of a model.call event. It records accounting, not

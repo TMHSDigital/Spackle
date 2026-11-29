@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"testing"
 
@@ -172,11 +173,11 @@ func TestExitForHonoursTheConfidenceThreshold(t *testing.T) {
 	}
 	// The flag reaches the config, and a wrong value is refused.
 	g := globalFlags{failOnConf: "demonstrated", configPath: ""}
-	if cfg, err := g.load(); err != nil || cfg.Output.FailOnConfidence != "demonstrated" {
+	if cfg, err := g.load(io.Discard); err != nil || cfg.Output.FailOnConfidence != "demonstrated" {
 		t.Errorf("--fail-on-confidence: %q, %v", cfg.Output.FailOnConfidence, err)
 	}
 	g.failOnConf = "certain"
-	if _, err := g.load(); err == nil {
+	if _, err := g.load(io.Discard); err == nil {
 		t.Error("--fail-on-confidence certain was accepted")
 	}
 }

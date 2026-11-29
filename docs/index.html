@@ -144,19 +144,18 @@ img { max-width: 100%; height: auto; display: block; }
 .ev .k { color: var(--dim); }
 .src { font-size: 0.9rem; color: var(--muted); margin: 0.9rem 0 0; max-width: 78ch; }
 
-.pitch {
-  display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: 2rem 3rem; align-items: start;
-  padding: 3rem 0 3.25rem;
-}
+/* the page's introduction: one centered column between the walkthrough
+   and the sections, which keep their left-aligned reading layout */
+.pitch { padding: 3.5rem 0 3.25rem; text-align: center; }
 h1 {
-  font: 400 clamp(1.3rem, 2.3vw, 1.65rem)/1.4 var(--serif);
-  margin: 0 0 1rem; max-width: 34ch; text-wrap: balance;
+  font: 400 clamp(1.4rem, 2.6vw, 1.9rem)/1.35 var(--serif);
+  margin: 0 auto 1rem; max-width: 34ch; text-wrap: balance;
 }
-.pitch p { margin: 0; color: var(--muted); max-width: 56ch; }
-.install { min-width: 0; }
+.pitch p { margin: 0 auto; color: var(--muted); max-width: 60ch; text-wrap: pretty; }
+.install { min-width: 0; max-width: 44rem; margin: 2rem auto 0; text-align: left; }
+.install .label { margin: 0 0 0.45rem; max-width: none; }
 .install pre { margin-bottom: 0.9rem; }
-.install .more { margin: 0; font-size: 0.94rem; display: flex; flex-wrap: wrap; gap: 0.3rem 1.25rem; }
+.install .more { margin: 0; font-size: 0.94rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.25rem; }
 
 /* code */
 pre {
@@ -171,12 +170,14 @@ pre {
 }
 pre code { font-size: 1em; }
 pre .c { color: var(--muted); }
-/* copy buttons, added by assets/site.js */
+/* copy buttons, added by assets/site.js. The button sits in a strip of its
+   own above the first line, so it never covers code: long lines scroll
+   beneath an empty strip instead of under the button. */
 .codeblock { position: relative; }
-.codeblock pre { padding-right: 5.5rem; }
+.codeblock pre { padding-top: 2.35rem; }
 .copy {
   position: absolute;
-  top: 0.5rem;
+  top: 0.45rem;
   right: 0.5rem;
   padding: 0.15rem 0.55rem;
   font: 600 0.75rem/1.5 var(--mono);
@@ -273,17 +274,20 @@ td { color: var(--muted); }
 
 .top-link { margin: 1.75rem 0 0; font-size: 0.9rem; }
 
-footer { border-top: 1px solid var(--border); padding: 2rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
-footer ul { margin-bottom: 0.9rem; }
+footer { border-top: 1px solid var(--border); padding: 2rem 0 3rem; color: var(--muted); font-size: 0.95rem; text-align: center; }
+footer ul { margin-bottom: 0.9rem; justify-content: center; }
 footer p { margin: 0; }
 
 @media (max-width: 46rem) {
   body { font-size: 1rem; }
   .wrap { padding: 0 1.1rem; }
+  /* Seven links in aligned columns rather than two ragged lines. */
+  .top nav { width: 100%; }
+  .top nav ul { display: grid; grid-template-columns: repeat(4, max-content); gap: 0.1rem 1.1rem; }
   .hero { padding-top: 1.5rem; }
   .chain li { grid-template-columns: 1fr; gap: 0.25rem; padding: 1.1rem 0 1.2rem; }
   .ev { padding-top: 0.35rem; }
-  .pitch { grid-template-columns: 1fr; padding: 2.25rem 0 2.5rem; }
+  .pitch { padding: 2.25rem 0 2.5rem; }
   .notice { margin-bottom: 2.5rem; }
   section { grid-template-columns: 1fr; padding: 2.25rem 0; }
   .terms > div { grid-template-columns: 1fr; }
@@ -506,7 +510,7 @@ spackle debug . --issue bug-report.md --good v1.4.0   <span class="c"># bisect f
 </section>
 
 <section id="ci" aria-labelledby="h-ci-text">
-  <h2 id="h-ci"><span id="h-ci-text">CI</span><a class="anchor" href="#h-ci" aria-label="Link to this section">#</a></h2>
+  <h2 id="h-ci"><span id="h-ci-text">CI and pre-commit</span><a class="anchor" href="#h-ci" aria-label="Link to this section">#</a></h2>
   <div class="body">
 <pre tabindex="0"><code>name: spackle
 on: [pull_request]
@@ -518,17 +522,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: TMHSDigital/Spackle@v0.1.0
+      - uses: TMHSDigital/Spackle@v0.2.2
         with:
           fail-on: high</code></pre>
     <p>The action installs a release, verifies its checksum and build provenance, runs the scan, and uploads SARIF so findings appear in GitHub code scanning. By default it runs the deterministic stages, which need no key and cost nothing; a <code>spackle.toml</code> committed with a <code>[model]</code> table changes that. <a href="https://github.com/TMHSDigital/Spackle/blob/main/docs/ci.md">docs/ci.md</a> shows how to add a model and lists every input.</p>
+    <p>Three ways to put the gate on an existing codebase without failing on everything already in it:</p>
+    <dl class="terms">
+      <div><dt>Only the change</dt><dd><code>diff-base: ${{ github.event.pull_request.base.sha }}</code> in the Action (with <code class="nb">fetch-depth: 0</code> on the checkout), or <code class="nb">--since &lt;revision&gt;</code> on the command line, reports only on files the pull request added or changed. <code class="nb">--changed</code> does the same for work you have not committed yet.</dd></div>
+      <div><dt>Known findings</dt><dd><code>spackle baseline latest --out .spackle-baseline.json</code> writes a baseline from a full scan. A scan with <code class="nb">--baseline .spackle-baseline.json</code> still reports those findings, as <code>accepted</code>, but does not fail on them; a finding whose code only moved stays accepted.</dd></div>
+      <div><dt>Before each commit</dt><dd><code class="nb">spackle scan . --staged</code> reports only on files whose staged version differs from the last commit. The repository ships a hook for the <a href="https://pre-commit.com">pre-commit</a> framework.</dd></div>
+    </dl>
+<pre tabindex="0"><code><span class="c"># .pre-commit-config.yaml</span>
+repos:
+  - repo: https://github.com/TMHSDigital/Spackle
+    rev: v0.2.2
+    hooks:
+      - id: spackle</code></pre>
+    <p><a href="https://github.com/TMHSDigital/Spackle/blob/main/docs/ci.md#scan-only-what-a-pull-request-changed">docs/ci.md</a> has the details of each.</p>
   </div>
 </section>
 
 <section id="mcp" aria-labelledby="h-mcp-text">
   <h2 id="h-mcp"><span id="h-mcp-text">MCP <span class="cmd">spackle mcp</span></span><a class="anchor" href="#h-mcp" aria-label="Link to this section">#</a></h2>
   <div class="body">
-    <p><code>spackle mcp</code> serves Spackle's tools to an MCP client over stdin and stdout. You set the limits on the command line and the model chooses only within them: it can scan directories under <code class="nb">--root</code>, read reports and findings, and nothing else. It cannot pick a provider, raise a budget or reach a live target.</p>
+    <p><code>spackle mcp</code> serves Spackle's tools to an MCP client over stdin and stdout. You set the limits on the command line and the model chooses only within them: it can scan directories under <code class="nb">--root</code>, list and compare stored runs, read reports and findings, and run <code>doctor</code>, and nothing else. It cannot pick a provider, raise a budget or reach a live target.</p>
 <pre tabindex="0"><code>claude mcp add spackle -- spackle mcp --root /absolute/path/to/project</code></pre>
     <p><a href="https://github.com/TMHSDigital/Spackle/blob/main/docs/mcp.md">docs/mcp.md</a> has the tool list and client configuration.</p>
   </div>
@@ -537,10 +554,11 @@ jobs:
 <section id="configuration" aria-labelledby="h-config-text">
   <h2 id="h-config"><span id="h-config-text">Configuration</span><a class="anchor" href="#h-config" aria-label="Link to this section">#</a></h2>
   <div class="body">
-    <p>Spackle ships no model and no key. Configuration lives in <code>spackle.toml</code>; flags override it; API keys come only from environment variables.</p>
+    <p>Spackle ships no model and no key. Configuration lives in <code>spackle.toml</code>; flags override it; API keys come only from environment variables. A <code>spackle.toml</code> found in the working directory, usually the project being scanned, is not trusted with endpoints, key variables, prices, scope, sandbox images or budget raises: pass your own with <code class="nb">--config</code>.</p>
     <dl class="terms">
       <div><dt>Anthropic</dt><dd><code class="nb">--provider anthropic</code>, key in <code>ANTHROPIC_API_KEY</code> from the Anthropic console. A claude.ai subscription is not API access.</dd></div>
-      <div><dt>OpenAI-compatible</dt><dd><code>--provider openai-compatible --base-url &lt;url&gt;</code>: OpenRouter, OpenAI, Azure OpenAI, Together, Groq, Fireworks.</dd></div>
+      <div><dt>OpenAI</dt><dd><code class="nb">--provider openai</code>, key in <code>OPENAI_API_KEY</code>.</dd></div>
+      <div><dt>OpenAI-compatible</dt><dd><code>--provider openai-compatible --base-url &lt;url&gt;</code>, key in <code>SPACKLE_API_KEY</code>: OpenRouter, Azure OpenAI, Together, Groq, Fireworks.</dd></div>
       <div><dt>Local</dt><dd><code class="nb">--provider ollama</code>, or a localhost <code class="nb">--base-url</code> for llama.cpp, LM Studio and vLLM. Add <code class="nb">--offline</code> to guarantee nothing leaves the machine.</dd></div>
       <div><dt>Budgets</dt><dd>Hard caps on tokens, spend, wall time, sandbox runs and findings. They cannot be turned off. When one is reached, the report lists what was skipped.</dd></div>
     </dl>
@@ -557,7 +575,7 @@ jobs:
           <tr><th scope="col">Mode</th><th scope="col">What leaves the machine</th></tr>
         </thead>
         <tbody>
-          <tr><th scope="row">No model configured</th><td>Nothing from Spackle. Installed scanners may fetch their own vulnerability databases.</td></tr>
+          <tr><th scope="row">No model configured</th><td>Nothing from Spackle beyond the target you name: a git URL is cloned, and a running target receives the scope-bound requests of the scan. Installed scanners may fetch their own vulnerability databases.</td></tr>
           <tr><th scope="row">Hosted provider</th><td>Prompts, plus redacted excerpts of the files the model asks to read, go to the provider you chose. Secret values are replaced before sending.</td></tr>
           <tr><th scope="row">Local model</th><td>Requests go to localhost only.</td></tr>
           <tr><th scope="row"><code class="nb">--offline</code></th><td>Any non-loopback connection by Spackle is refused, and a remote provider is rejected before the run starts.</td></tr>

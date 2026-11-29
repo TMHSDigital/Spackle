@@ -13,7 +13,8 @@ import (
 
 // forbidden lists package-qualified identifiers that open a listening socket
 // or define a server. Spackle must never bind a port in v0.1 (see
-// docs/THREAT_MODEL.md, "Spackle does not become the backdoor").
+// docs/THREAT_MODEL.md, the row "Spackle is used as a backdoor into the
+// operator machine" under elevation of privilege).
 var forbidden = map[string]map[string]bool{
 	"net": {
 		"Listen": true, "ListenTCP": true, "ListenUDP": true, "ListenIP": true,

@@ -11,6 +11,7 @@ import (
 
 	"github.com/TMHSDigital/spackle/internal/config"
 	"github.com/TMHSDigital/spackle/internal/engine"
+	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/seed"
 )
 
@@ -24,6 +25,17 @@ func scanOnce(t *testing.T, runtime string) (cfg, runDir string) {
 		t.Fatalf("scan: exit = %d, want %d\nstderr: %s", code, ExitFindings, stderr)
 	}
 	return cfg, onlyRunDir(t, stateDir)
+}
+
+// chdirToTarget runs the rest of the test from the directory the run
+// scanned: verify re-runs proofs only from there.
+func chdirToTarget(t *testing.T, runDir string) {
+	t.Helper()
+	r, err := report.Load(runDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(r.TargetPath)
 }
 
 func TestReportReproducesTheStoredReport(t *testing.T) {
@@ -164,7 +176,8 @@ func TestReportUsageErrors(t *testing.T) {
 // a container engine it is "no stored proofs", without one it is the
 // missing runtime, which is checked first.
 func TestVerifyDeterministicRunIsRefused(t *testing.T) {
-	cfg, _ := scanOnce(t, "auto")
+	cfg, runDir := scanOnce(t, "auto")
+	chdirToTarget(t, runDir)
 
 	code, stdout, stderr := run("verify", "latest", "--config", cfg)
 	if code != ExitUsage {
@@ -182,7 +195,8 @@ func TestVerifyDeterministicRunIsRefused(t *testing.T) {
 }
 
 func TestVerifyWithTheSandboxDisabledIsRefused(t *testing.T) {
-	cfg, _ := scanOnce(t, "none")
+	cfg, runDir := scanOnce(t, "none")
+	chdirToTarget(t, runDir)
 
 	code, stdout, stderr := run("verify", "--config", cfg) // no id: latest
 	if code != ExitUsage || stdout != "" {

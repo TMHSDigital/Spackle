@@ -93,7 +93,8 @@ Reply with one JSON object and nothing else:
  "fix_summary":"the specific change you made","why":"why that change removes the cause",
  "files":{"relative/path.py":"the COMPLETE new content of that file"}}
 Give the whole file for each file you change, not a diff and not an excerpt. Change at most three
-files, and only files that already exist.`
+files, and only files that already exist. Secret values were replaced by [REDACTED:...] markers
+before you read the files: copy each marker exactly where it was, and the real value is put back.`
 }
 
 type reproduceReply struct {
@@ -306,11 +307,7 @@ func (d *Diagnosis) consider(ctx context.Context, root, text string, wantFix boo
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	var diff strings.Builder
-	for _, n := range names {
-		diff.WriteString(diffx.UnifiedEdit(n, originals[n], files[n]))
-	}
-	patch := diff.String()
+	patch := storedPatch(names, originals, files)
 	if added, removed := diffx.Stat(patch); added+removed > 400 {
 		return fmt.Sprintf("the patch changes %d lines; a fix for one bug should be far smaller. Change only what removes the cause", added+removed), false, nil
 	}

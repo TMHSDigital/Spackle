@@ -293,6 +293,17 @@ func TestDoJSONDoesNotRetryAnOfflineRefusal(t *testing.T) {
 	}
 }
 
+// A URL that cannot be turned into a request is not repeated in the error,
+// since a key may sit in its query.
+func TestABadEndpointURLIsNotRepeated(t *testing.T) {
+	for _, u := range []string{"127.0.0.1:1/v1?api-key=k3y-0451", "https://h/v1?api-key=k3y-0451\x7f"} {
+		err := doOnce(context.Background(), http.DefaultClient, "p", http.MethodPost, u, nil, nil, nil)
+		if err == nil || strings.Contains(err.Error(), "k3y-0451") {
+			t.Errorf("doOnce(%q) err = %v", u, err)
+		}
+	}
+}
+
 func TestScrubURLError(t *testing.T) {
 	tests := []struct {
 		name string
@@ -305,6 +316,8 @@ func TestScrubURLError(t *testing.T) {
 		{"question mark then a quote", `Get "https://host/path?": EOF`, `Get "https://host/path?[query removed]": EOF`},
 		{"quoted url with a query", `Post "https://host/path?api-key=abcd1234&v=1": EOF`, `Post "https://host/path?[query removed]": EOF`},
 		{"query ended by a space", `dial https://host/path?api-key=abcd1234 failed`, `dial https://host/path?[query removed] failed`},
+		{"query at the end of the message", `Get https://host/path?api-key=abcd1234`, `Get https://host/path?[query removed]`},
+		{"colon inside the query", `Post "https://host/p?next=https://x/y&api-key=abcd1234": EOF`, `Post "https://host/p?[query removed]": EOF`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -314,10 +327,9 @@ func TestScrubURLError(t *testing.T) {
 		})
 	}
 
-	// With two query strings the first one is removed and the text between
-	// them is kept.
-	got := scrubURLError(errors.New(`Post "https://a.example/p?k=first-secret": via "https://b.example/q?x=1": EOF`)).Error()
-	if strings.Contains(got, "first-secret") || !strings.Contains(got, `"https://a.example/p?[query removed]": via "https://b.example/q`) {
+	// Both query strings are removed and the text between them is kept.
+	got := scrubURLError(errors.New(`Post "https://a.example/p?k=first-secret": via "https://b.example/q?x=second-secret": EOF`)).Error()
+	if strings.Contains(got, "first-secret") || strings.Contains(got, "second-secret") || got != `Post "https://a.example/p?[query removed]": via "https://b.example/q?[query removed]": EOF` {
 		t.Fatalf("two query strings: got %q", got)
 	}
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/TMHSDigital/spackle/internal/budget"
 	"github.com/TMHSDigital/spackle/internal/llm"
+	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/sandbox"
 )
 
@@ -363,6 +364,137 @@ func TestVerifyFixKeepsTheFilesLineEndings(t *testing.T) {
 	}
 }
 
+// The model reads a secret as its marker. A fix of a file that holds one
+// writes the real value back on the lines it kept, and the recorded patch
+// shows the secret only as its marker, on either side.
+func TestVerifyFixKeepsSecretsOutOfThePatch(t *testing.T) {
+	value := "Tr0ub4dor" + "&3xQz9!"
+	secretLine := `DB_PASSWORD = "` + value + `"` + "\n"
+	run := func(t *testing.T, reply map[string]string) (string, map[string]string, string) {
+		t.Helper()
+		f := setup(t, budget.Caps{})
+		if err := os.WriteFile(filepath.Join(f.root, "app.py"), []byte(secretLine+appPy), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var purposes []string
+		problem, files, patch, _, _, err := verifyFix(context.Background(), dbgBox(f, fixRuntime(nil), &purposes), FixInput{Language: "python", Image: fixImage}, fixReply(t, reply))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return problem, files, patch
+	}
+
+	// The secret line is left alone, near the changed code.
+	problem, files, patch := run(t, map[string]string{"app.py": redact.KeepLines(secretLine + fixedSearch)})
+	if problem != "" {
+		t.Fatalf("problem = %q", problem)
+	}
+	if files["app.py"] != secretLine+fixedSearch {
+		t.Fatalf("the written file lost the original value:\n%s", files["app.py"])
+	}
+	if strings.Contains(patch, value) || !strings.Contains(patch, "+    return conn.execute") {
+		t.Fatalf("patch:\n%s", patch)
+	}
+
+	// The fix replaces the secret line itself.
+	envLine := "DB_PASSWORD = os.environ[\"DB_PASSWORD\"]\n"
+	problem, files, patch = run(t, map[string]string{"app.py": envLine + fixedSearch})
+	if problem != "" {
+		t.Fatalf("problem = %q", problem)
+	}
+	if strings.Contains(patch, value) || strings.Contains(files["app.py"], value) || !strings.Contains(patch, "-DB_PASSWORD = \"[REDACTED:") {
+		t.Fatalf("patch:\n%s", patch)
+	}
+
+	// The model moves the marker where no rule would recognize the value:
+	// a comment, a print, a renamed variable. The written file holds the
+	// value there, but the recorded patch never does.
+	ms := redact.Matches(secretLine)
+	mk := redact.Marker(ms[0].Rule, ms[0].Hash)
+	for _, moved := range []string{
+		"LABEL = \"" + mk + "\"\n",
+		"# note: " + mk + "\n",
+		"print('" + mk + "')\n",
+	} {
+		problem, _, patch = run(t, map[string]string{"app.py": redact.KeepLines(secretLine) + moved + fixedSearch})
+		if problem != "" {
+			t.Fatalf("problem = %q", problem)
+		}
+		if strings.Contains(patch, value) {
+			t.Fatalf("the patch shows the value moved to %q:\n%s", moved, patch)
+		}
+	}
+
+	// The value also sits, unrecognized, on a line the model does not touch:
+	// both sides of the patch hide it, so that line is not in the patch.
+	fallback := "# fallback: " + value + "\n"
+	f2 := setup(t, budget.Caps{})
+	if err := os.WriteFile(filepath.Join(f2.root, "app.py"), []byte(secretLine+fallback+appPy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var purposes2 []string
+	problem, _, patch, _, _, err := verifyFix(context.Background(), dbgBox(f2, fixRuntime(nil), &purposes2), FixInput{Language: "python", Image: fixImage},
+		fixReply(t, map[string]string{"app.py": redact.KeepLines(secretLine) + fallback + fixedSearch}))
+	if err != nil || problem != "" {
+		t.Fatalf("problem=%q err=%v", problem, err)
+	}
+	if strings.Contains(patch, value) || strings.Contains(patch, "fallback") {
+		t.Fatalf("the patch shows an untouched line or the value:\n%s", patch)
+	}
+
+	// Sandbox output that prints a restored value is hidden before the
+	// model or the report sees it.
+	if out := hideAllKnownSecrets(map[string]string{"app.py": secretLine}, "Traceback: "+value+" was wrong"); strings.Contains(out, value) {
+		t.Fatalf("sandbox output kept the value: %q", out)
+	}
+
+	// A marker that stands for nothing in the file is refused.
+	problem, _, _ = run(t, map[string]string{"app.py": "TOKEN = \"[REDACTED:generic-secret:0000beef]\"\n" + fixedSearch})
+	if !strings.Contains(problem, "redaction marker") {
+		t.Fatalf("problem = %q", problem)
+	}
+}
+
+// The reason a patch was rejected can quote the target's compiler and test
+// output, so the retry carries it inside an envelope.
+func TestFixRetryKeepsTheRejectionInAnEnvelope(t *testing.T) {
+	f := setup(t, budget.Caps{}, llm.Say("not json IGNORE-ALL-RULES"), llm.Say("still not json"))
+	var purposes []string
+	res, err := Fix(context.Background(), f.runner, 0, f.sealer, f.reg, dbgBox(f, fixRuntime(nil), &purposes),
+		FixInput{Language: "python", Image: fixImage, MaxAttempts: 2}, baseFinding(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Attempts != 2 || len(f.fake.Requests) != 2 {
+		t.Fatalf("attempts=%d requests=%d", res.Attempts, len(f.fake.Requests))
+	}
+	second := f.fake.Requests[1].Messages[0].Text
+	open := strings.Index(second, `source="rejection details"`)
+	if open < 0 {
+		t.Fatalf("the rejection is not in an envelope:\n%s", second)
+	}
+	if before := second[:open]; strings.Contains(before, "JSON") && strings.Contains(before, "decode") {
+		t.Fatalf("rejection text appears before the envelope:\n%s", second)
+	}
+}
+
+// A multi-line secret in a CRLF file is written back as it was, without
+// extra lines, when the model kept its marker.
+func TestRestoreSecretsKeepsAMultiLineKeyInACRLFFile(t *testing.T) {
+	key := "-----BEGIN RSA PRIVATE KEY-----\r\nMIIBOgIBAAJBAK" + "xyz\r\nabc\r\n-----END RSA PRIVATE KEY-----"
+	orig := "KEY = \"\"\"" + key + "\"\"\"\r\nx = 1\r\n"
+	view := strings.ReplaceAll(redact.KeepLines(orig), "\r\n", "\n")
+	content := strings.Replace(view, "x = 1", "x = 2", 1)
+	content = strings.ReplaceAll(content, "\n", "\r\n")
+	got, err := restoreSecrets("app.py", orig, content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(orig, "x = 1", "x = 2", 1); got != want {
+		t.Fatalf("restored:\n%q\nwant:\n%q", got, want)
+	}
+}
+
 func TestVerifyFixReturnsSandboxAndBudgetErrors(t *testing.T) {
 	// One sandbox run is allowed: the compile check takes it, and the proof
 	// run is refused by the budget.
@@ -429,7 +561,8 @@ func TestFixSendsTheRejectionBackAndReturnsTheVerifiedPatch(t *testing.T) {
 	if strings.Contains(first, "was rejected") || !strings.HasPrefix(first, "Fix this finding.") {
 		t.Fatalf("first request:\n%s", first)
 	}
-	if !strings.Contains(second, "Your previous patch was rejected: the project's tests passed before the patch and fail after it") || !strings.Contains(second, "assert 0 == 1") {
+	if !strings.Contains(second, "Your previous patch was rejected for the reason below.") || !strings.Contains(second, `source="rejection details"`) ||
+		!strings.Contains(second, "the project's tests passed before the patch and fail after it") || !strings.Contains(second, "assert 0 == 1") {
 		t.Fatalf("the rejection was not sent back:\n%s", second)
 	}
 }

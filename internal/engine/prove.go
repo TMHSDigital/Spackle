@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/TMHSDigital/spackle/internal/agent"
 	"github.com/TMHSDigital/spackle/internal/agent/tools"
@@ -184,8 +185,8 @@ func recordSandboxRun(runDir string, led *ledger.Writer, findingID string, paren
 		return 0, "", fmt.Errorf("write evidence: %w", err)
 	}
 	name := fmt.Sprintf("%02d-%s.txt", nextEvidence(runDir, findingID), purpose)
-	out, _ := redact.Apply(res.Stdout)
-	errOut, _ := redact.Apply(res.Stderr)
+	out := hideFileSecrets(spec.Files, res.Stdout)
+	errOut := hideFileSecrets(spec.Files, res.Stderr)
 	body := fmt.Sprintf("purpose: %s\nimage: %s\ncommand: %s\nisolation: %s\nexit code: %d\ntimed out: %v\n\n--- stdout ---\n%s\n--- stderr ---\n%s\n",
 		purpose, spec.Image, strings.Join(spec.Cmd, " "), res.Isolation, res.ExitCode, res.TimedOut, out, errOut)
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
@@ -212,15 +213,42 @@ func nextEvidence(runDir, findingID string) int {
 	return len(entries) + 1
 }
 
+// suiteCommand returns the command that runs the project's whole test
+// suite: [test] command when the operator set it, otherwise the one of a
+// fixed set the mapper chose. Neither is taken from target content, and
+// both run only in the sandbox.
+func suiteCommand(cfg config.Test, tests mapper.Harness) []string {
+	if len(cfg.Command) > 0 {
+		return append([]string(nil), cfg.Command...)
+	}
+	return strings.Fields(tests.TestCommand)
+}
+
+// singleTestCommand returns the command that runs the one test called name:
+// [test] single when the operator set it, otherwise the language table's.
+func singleTestCommand(cfg config.Test, p proglang.Proof, tests mapper.Harness, name string) []string {
+	if cmd := cfg.SingleFor(name); cmd != nil {
+		return cmd
+	}
+	return p.SingleTest(tests.TestCommand, name)
+}
+
+// testConfigNote says that a test command came from the configuration, for
+// the run notes, or "" when it did not.
+func testConfigNote(key string, cmd []string) string {
+	if len(cmd) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("The project's tests are run with [test] %s from the configuration: %q.", key, strings.Join(cmd, " "))
+}
+
 // baselineTests runs the project's own test suite once on the unmodified
 // code, so the fixer knows whether a later failure is a regression.
 func (l *lab) baselineTests(ctx context.Context, parent int64, lang, image string) (cmd []string, pass bool, err error) {
-	if l.tests.TestCommand == "" || l.tests.Language != lang {
+	cmd = suiteCommand(l.r.cfg.Test, l.tests)
+	if len(cmd) == 0 || l.tests.Language != lang {
 		return nil, false, nil
 	}
-	// The test command is one of a fixed set the mapper chooses; it is
-	// never taken from target content.
-	cmd = strings.Fields(l.tests.TestCommand)
 	if l.baseline != nil {
 		return cmd, *l.baseline, nil
 	}
@@ -351,6 +379,24 @@ func (l *lab) proveAndFix(ctx context.Context, f finding.Finding, parent int64, 
 	return f, ferr
 }
 
+// hideFileSecrets redacts sandbox output and also hides every secret value
+// of the files the run was given. A patched file holds the real values the
+// fixer restored, and a run that prints one, in a form no rule recognizes,
+// must not put it in the evidence, the report or a model prompt.
+func hideFileSecrets(files map[string]string, s string) string {
+	s, _ = redact.Apply(s)
+	for name, content := range files {
+		for _, m := range redact.MatchesIn(name, content) {
+			// A short word ("pass", "test") is a piece of a value, not a
+			// secret by itself, and hiding it would garble the output.
+			if v := content[m.Start:m.End]; len(v) >= 8 || len(v) >= 4 && strings.IndexFunc(v, func(r rune) bool { return !unicode.IsLetter(r) }) >= 0 {
+				s = strings.ReplaceAll(s, v, redact.Marker(m.Rule, m.Hash))
+			}
+		}
+	}
+	return s
+}
+
 // pocManifest is stored next to a proof so "spackle verify" can re-run it.
 type pocManifest struct {
 	FindingID string   `json:"finding_id"`
@@ -445,7 +491,7 @@ func (l *lab) branchFixes(ctx context.Context) (branch, note string) {
 	}
 	branch = "spackle/" + l.r.runID
 	absState, _ := filepath.Abs(l.r.cfg.StateDir)
-	wt := filepath.Join(absState, "worktrees", l.r.runID)
+	wt := WorktreeDir(absState, l.r.runID)
 	l.worktree = wt
 	if err := os.MkdirAll(filepath.Dir(wt), 0o700); err != nil {
 		return "", "The fix branch could not be created: " + err.Error()

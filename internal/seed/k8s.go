@@ -214,7 +214,7 @@ func podSpecLeads(rel string, lines []string, spec *yaml.Node) []Lead {
 				if v == nil || v.Kind != yaml.ScalarNode || !looksLikeSecretPair(name, v.Value) {
 					continue
 				}
-				leads = append(leads, k8sEnvSecret.lead(rel, k.Line, "name: "+name+" value: "+redactedValue(k8sEnvSecret.id, v.Value)))
+				leads = append(leads, k8sEnvSecret.lead(rel, k.Line, "name: "+name+" value: "+redactedValue(rel, k8sEnvSecret.id, v.Value)))
 			}
 		}
 	}

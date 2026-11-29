@@ -1,8 +1,8 @@
+<div align="center">
+
 <img src="docs/assets/wordmark.svg" alt="spackle: Find it. Prove it. Explain it. Fix it." width="420"/>
 
-Agentic security and debugging that finds real flaws, proves them, explains how they would be exploited, and fixes them.
-
-Point it at your own code, your own running application, or your own infrastructure files. It reports what is wrong, shows the evidence, says how sure it is, and hands you a checked patch. Built for developers, AppSec engineers and small security teams testing systems they own or are authorized to test.
+<p><strong>Agentic security and debugging that finds real flaws, proves them, explains how they would be exploited, and fixes them.</strong></p>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/TMHSDigital/Spackle/ci.yml?branch=main&label=ci)](https://github.com/TMHSDigital/Spackle/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/TMHSDigital/Spackle?label=release)](https://github.com/TMHSDigital/Spackle/releases)
@@ -10,7 +10,11 @@ Point it at your own code, your own running application, or your own infrastruct
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/TMHSDigital/Spackle?label=scorecard)](https://scorecard.dev/viewer/?uri=github.com/TMHSDigital/Spackle)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-**[Website](https://tmhsdigital.github.io/Spackle/)** · [Quick start](#quick-start) · [How it works](#how-it-works) · [Findings](#anatomy-of-a-finding) · [Running targets](#running-target-mode) · [CI](#ci) · [MCP](#mcp) · [Configuration](#configuration) · [Changelog](CHANGELOG.md)
+**[Website](https://tmhsdigital.github.io/Spackle/)** · [Quick start](#quick-start) · [How it works](#how-it-works) · [Findings](#anatomy-of-a-finding) · [Running targets](#running-target-mode) · [CI and pre-commit](#ci-and-pre-commit) · [MCP](#mcp) · [Configuration](#configuration) · [Changelog](CHANGELOG.md)
+
+</div>
+
+Point it at your own code, your own running application, or your own infrastructure files. It reports what is wrong, shows the evidence, says how sure it is, and hands you a checked patch. Built for developers, AppSec engineers and small security teams testing systems they own or are authorized to test.
 
 > [!IMPORTANT]
 > **Authorized use only.** Point Spackle at systems you own or have explicit written permission to test. Testing someone else's system without consent is not security work and may be a crime. You are responsible for complying with the laws that apply to you.
@@ -85,13 +89,12 @@ Before a paid run Spackle prints an estimate and the hard caps, and waits for a 
 
 | Property | In practice |
 | :--- | :--- |
-| **Proof, not a hunch** | A finding is demonstrated by a proof of concept run in a sandbox, or by the recorded request and response for a running target. When nothing was run, the finding says so. |
+| **Proof, not a hunch** | A finding is `demonstrated` only by a proof of concept run in a sandbox, or by the recorded request and response for a running target. Otherwise it is `high` or `plausible`, with the reason, and a separate reviewer tries to refute it first. |
 | **The attacker's view** | Each finding gives preconditions, the attack step by step, what it chains into and the blast radius, written for the person who has to decide what to fix first. |
 | **Fix and verify** | The fixer writes the smallest patch. It is accepted only if the changed files still compile, the proof stops working, and a passing test suite still passes. |
 | **Runs offline** | Ollama and any local OpenAI-compatible server are first-class. `--offline` refuses every connection that would leave the machine. |
 | **No listening ports** | Spackle is a command, not a server. Nothing binds a port, there are no default credentials, and a test fails the build if that ever changes. |
 | **Evidence ledger** | Every run writes an append-only ledger. Reports are rebuilt from it alone, so a report is the same bytes every time. |
-| **Honest confidence** | `demonstrated`, `high` or `plausible`, each with its reason. A separate reviewer tries to refute every finding, and what it refutes is listed with why. |
 | **Your secrets stay put** | Secret detection runs before anything reaches a model. Reports name the rule, the location and a short hash, never the value. |
 
 ## How it works
@@ -232,7 +235,7 @@ A scan that writes a fix leaves the patch in `findings/<id>/fix.patch` and, in a
 spackle verify latest
 ```
 
-Each proof runs in the sandbox again. A proof that no longer succeeds marks its finding `fixed`; one that still succeeds keeps it open. The command exits 1 when any proof still succeeds or could not be run to an answer, and 0 when none does. It needs a container runtime, it works for runs of a local directory only (not for a git URL or a running target), and it updates the stored run: the outcomes are added to that run's ledger and its reports are rewritten. See [docs/findings.md](docs/findings.md#verifying-a-fix).
+Each proof runs in the sandbox again. A proof that no longer succeeds marks its finding `fixed`; one that still succeeds keeps it open. The command exits 1 when any proof still succeeds or could not be run to an answer, and 0 when none does. Run it from the scanned directory; it needs a container runtime and works for runs of a local directory only. The outcomes are added to the stored run and its reports are rewritten. See [docs/findings.md](docs/findings.md#verifying-a-fix).
 
 ## Running-target mode
 
@@ -251,6 +254,7 @@ spackle scan http://localhost:8081 --authorize scope.toml
 - Without a scope file or a `[scope]` table, Spackle asks you to type the host to confirm, once per run. With `--yes` or in CI it refuses instead of asking.
 - Hosts match exactly. Redirects and links that leave scope are not followed. `localhost` and `127.0.0.1` are different hosts.
 - Only GET, HEAD and OPTIONS are sent unless the scope file sets `allow_unsafe_methods = true`.
+- An API that links to nothing can be crawled from its source: `--routes-from <directory>` adds the plain GET routes found in the application's code, within the same scope. See [docs/config.md](docs/config.md#scope).
 - With a model configured, an investigator assesses each observation and may send follow-up requests through the same scope and the same request cap.
 
 ## Debug mode
@@ -264,7 +268,7 @@ spackle debug . --issue bug-report.md --good v1.4.0   # bisect from a known good
 
 Debug mode needs a model and a container runtime. Without them it tells you what is missing and prints the reproduction command it would have run.
 
-## CI
+## CI and pre-commit
 
 ```yaml
 name: spackle
@@ -277,16 +281,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: TMHSDigital/Spackle@v0.1.0
+      - uses: TMHSDigital/Spackle@v0.2.2
         with:
           fail-on: high
 ```
 
 The action installs a release, verifies its checksum and build provenance, runs the scan, and uploads SARIF so findings appear in GitHub code scanning. By default it runs the deterministic stages, which need no key and cost nothing; a `spackle.toml` committed with a `[model]` table changes that. [docs/ci.md](docs/ci.md) shows how to add a model and lists every input.
 
+Three ways to put the gate on an existing codebase without failing on everything already in it:
+
+- **Only the change.** `diff-base: ${{ github.event.pull_request.base.sha }}` in the Action (with `fetch-depth: 0` on the checkout), or `--since <revision>` on the command line, reports only on files the pull request added or changed. `--changed` does the same for work you have not committed yet.
+- **Known findings.** `spackle baseline latest --out .spackle-baseline.json --reason "existing before adoption"` writes a baseline from a full scan. A scan with `--baseline .spackle-baseline.json` still reports those findings, as `accepted`, but does not fail on them; a finding whose code only moved stays accepted.
+- **Before each commit.** `spackle scan . --staged` reports only on files whose staged version differs from the last commit. The repository ships a hook for the [pre-commit](https://pre-commit.com) framework:
+
+```yaml
+repos:
+  - repo: https://github.com/TMHSDigital/Spackle
+    rev: v0.2.2
+    hooks:
+      - id: spackle
+```
+
+[docs/ci.md](docs/ci.md#scan-only-what-a-pull-request-changed) has the details of each.
+
 ## MCP
 
-`spackle mcp` serves Spackle's tools to an MCP client over stdin and stdout. You set the limits on the command line and the model chooses only within them: it can scan directories under `--root`, read reports and findings, and nothing else. It cannot pick a provider, raise a budget or reach a live target.
+`spackle mcp` serves Spackle's tools to an MCP client over stdin and stdout. You set the limits on the command line and the model chooses only within them: it can scan directories under `--root`, list and compare stored runs, read reports and findings, and run `doctor`, and nothing else. It cannot pick a provider, raise a budget or reach a live target.
 
 ```sh
 claude mcp add spackle -- spackle mcp --root /absolute/path/to/project
@@ -296,7 +316,7 @@ claude mcp add spackle -- spackle mcp --root /absolute/path/to/project
 
 ## Configuration
 
-Spackle ships no model and no key. Configuration lives in `spackle.toml`; flags override it; API keys come only from environment variables.
+Spackle ships no model and no key. Configuration lives in `spackle.toml`; flags override it; API keys come only from environment variables. A `spackle.toml` that Spackle finds in the working directory, usually the project being scanned, is not trusted with endpoints, key variables, prices, scope, sandbox images or budget raises; keep a file like the one below outside the project and pass it with `--config`.
 
 ```toml
 [model]
@@ -318,7 +338,8 @@ wall_time = "30m"
 | Setting | How |
 | :--- | :--- |
 | **Anthropic** | `--provider anthropic`, key in `ANTHROPIC_API_KEY` from the Anthropic console. A claude.ai subscription is not API access. |
-| **OpenAI-compatible** | `--provider openai-compatible --base-url <url>`: OpenRouter, OpenAI, Azure OpenAI, Together, Groq, Fireworks. |
+| **OpenAI** | `--provider openai`, key in `OPENAI_API_KEY`. |
+| **OpenAI-compatible** | `--provider openai-compatible --base-url <url>`, key in `SPACKLE_API_KEY`: OpenRouter, Azure OpenAI, Together, Groq, Fireworks. |
 | **Local** | `--provider ollama`, or a localhost `--base-url` for llama.cpp, LM Studio and vLLM. Add `--offline` to guarantee nothing leaves the machine. |
 | **Budgets** | Hard caps on tokens, spend, wall time, sandbox runs and findings. They cannot be turned off. When one is reached, the report lists what was skipped. |
 
@@ -328,7 +349,7 @@ wall_time = "30m"
 
 | Mode | What leaves the machine |
 | :--- | :--- |
-| No model configured | Nothing from Spackle. Installed scanners may fetch their own vulnerability databases. |
+| No model configured | Nothing from Spackle beyond the target you name: a git URL is cloned, and a running target receives the scope-bound requests of the scan. Installed scanners may fetch their own vulnerability databases. |
 | Hosted provider | Prompts, plus redacted excerpts of the files the model asks to read, go to the provider you chose. Secret values are replaced before sending. |
 | Local model | Requests go to localhost only. |
 | `--offline` | Any non-loopback connection by Spackle is refused, and a remote provider is rejected before the run starts. |

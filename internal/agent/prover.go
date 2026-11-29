@@ -163,14 +163,9 @@ func validatePoC(root, language string, reply proverReply) (map[string]string, [
 	}
 	files := map[string]string{}
 	for name, content := range reply.Files {
-		clean := path.Clean(strings.ReplaceAll(strings.TrimSpace(name), `\`, "/"))
-		base := path.Base(clean)
-		inDir := strings.HasPrefix(clean, pocPrefix+"/")
-		if strings.HasPrefix(clean, "/") || strings.HasPrefix(clean, "..") || strings.Contains(clean, "/../") || strings.Contains(clean, ":") {
-			return nil, nil, fmt.Errorf("proof file %q is not a relative path inside the project", name)
-		}
-		if !inDir && base != "spackle_poc_test.go" {
-			return nil, nil, fmt.Errorf("proof file %q must be inside %s/ or be named spackle_poc_test.go", name, pocPrefix)
+		clean, err := CheckProofFile(name)
+		if err != nil {
+			return nil, nil, err
 		}
 		if len(content) > 64<<10 {
 			return nil, nil, fmt.Errorf("proof file %q is larger than 64 KiB", name)
@@ -182,22 +177,46 @@ func validatePoC(root, language string, reply proverReply) (map[string]string, [
 		}
 		files[clean] = content
 	}
-	if len(reply.Command) == 0 || len(reply.Command) > 16 {
-		return nil, nil, errors.New("the command must have between 1 and 16 arguments")
-	}
-	// What a proof may start comes from the language table. There is no
-	// shell here: a proof is one program run with an argument vector.
-	proofLang, _ := lang.Lookup(language)
-	allowed := proofLang.Programs
-	if !containsStr(allowed, reply.Command[0]) {
-		return nil, nil, fmt.Errorf("the command must start with one of %v for a %s target, not %q", allowed, language, reply.Command[0])
-	}
-	for _, arg := range reply.Command {
-		if strings.ContainsAny(arg, "\x00\n\r") || len(arg) > 400 {
-			return nil, nil, errors.New("a command argument contains a control character or is too long")
-		}
+	if err := CheckProofCommand(language, reply.Command); err != nil {
+		return nil, nil, err
 	}
 	return files, reply.Command, nil
+}
+
+// CheckProofFile checks the name of one proof file and returns it cleaned:
+// a relative path inside spackle_poc/, or a file named spackle_poc_test.go.
+// A stored proof is held to it again before spackle verify runs it.
+func CheckProofFile(name string) (string, error) {
+	clean := path.Clean(strings.ReplaceAll(strings.TrimSpace(name), `\`, "/"))
+	base := path.Base(clean)
+	inDir := strings.HasPrefix(clean, pocPrefix+"/")
+	if strings.HasPrefix(clean, "/") || strings.HasPrefix(clean, "..") || strings.Contains(clean, "/../") || strings.Contains(clean, ":") {
+		return "", fmt.Errorf("proof file %q is not a relative path inside the project", name)
+	}
+	if !inDir && base != "spackle_poc_test.go" {
+		return "", fmt.Errorf("proof file %q must be inside %s/ or be named spackle_poc_test.go", name, pocPrefix)
+	}
+	return clean, nil
+}
+
+// CheckProofCommand checks the command of a proof: 1 to 16 arguments, the
+// first a program the language table allows, with no control characters.
+// There is no shell: a proof is one program run with an argument vector.
+func CheckProofCommand(language string, cmd []string) error {
+	if len(cmd) == 0 || len(cmd) > 16 {
+		return errors.New("the command must have between 1 and 16 arguments")
+	}
+	proofLang, _ := lang.Lookup(language)
+	allowed := proofLang.Programs
+	if !containsStr(allowed, cmd[0]) {
+		return fmt.Errorf("the command must start with one of %v for a %s target, not %q", allowed, language, cmd[0])
+	}
+	for _, arg := range cmd {
+		if strings.ContainsAny(arg, "\x00\n\r") || len(arg) > 400 {
+			return errors.New("a command argument contains a control character or is too long")
+		}
+	}
+	return nil
 }
 
 // Prove asks the model for a proof of concept and runs it in the sandbox. A

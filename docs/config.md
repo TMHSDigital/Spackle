@@ -13,6 +13,7 @@ Three layers, strongest first:
 Rules worth knowing:
 
 - A missing `./spackle.toml` is fine: the defaults apply. A missing file named with `--config` is an error.
+- A `spackle.toml` that is found in the working directory, not named with `--config`, is not trusted, because the working directory is usually the code being scanned. These settings in it are not applied: `base_url` and `api_key_env` (of `[model]` and of every stage), a model or stage with the `openai-compatible` provider, `[pricing]`, `[scope]`, `[sandbox] images`, a `[sandbox] network` other than `none`, sandbox limits above the defaults, `pr` under `[fix]`, `state_dir`, `[output] dir`, `allow_unpriced`, and any `[budget]` cap above its default (a lower cap is kept). Spackle names the settings it left out on standard error. Pass `--config spackle.toml` to apply the file in full.
 - An unknown key in the file is an error, so a typo cannot silently do nothing.
 - Every problem in the file is reported at once, with the table it is in.
 - A flag overrides one value. The exception is `--provider`: naming a provider that differs from the one in `[model]` replaces the whole `[model]` table, so a stale model name or base URL is never sent to the new provider. Pass `--model` (and `--base-url` where needed) along with it.
@@ -85,6 +86,12 @@ exclude = []            # globs of paths not to read, for example ["bench/corpus
 include = []            # default-skipped directories to read anyway, for example ["build"]
 disable_rules = []      # rule ids whose leads are dropped
 # scanners = ["gitleaks", "hadolint"]  # external scanners that may run; absent: every installed one
+baseline = ""           # baseline file of accepted findings (spackle baseline writes one); same as --baseline
+
+# [test] is absent by default: the test commands come from the project (see Project test commands).
+# [test]
+# command = ["npx", "vitest", "run"]                  # runs the whole suite
+# single = ["npx", "vitest", "run", "-t", "{name}"]   # runs one test for spackle debug --test
 
 [output]
 formats = ["terminal"]  # terminal, markdown, html, json, sarif
@@ -98,13 +105,13 @@ fail_on_confidence = "plausible"  # plausible, high or demonstrated: the confide
 # output_per_mtok = 0.0
 ```
 
-Flags that map onto these keys: `--provider`, `--model`, `--base-url`, `--budget-tokens`, `--budget-usd`, `--allow-unpriced`, `--max-findings`, `--offline`, `--fix`, `--no-fix`, `--pr`, `--format`, `--out`, `--fail-on`, `--fail-on-confidence`, `--exclude` (repeatable, adds to `[scan] exclude`). `--authorize` names a scope file and `--yes` turns off every prompt. `spackle scan <git URL> --ref <branch or tag>` scans that branch or tag instead of the remote's default branch; the ref is recorded in the run next to the commit it resolved to. A commit hash is not accepted as a ref. `spackle scan <directory> --since <revision>` reports only on files changed since that revision (a branch, a tag or a commit of the directory's git repository): leads in other files are left out, the report says how many, and with a model only the changed files are planned for investigation. It is refused for a git URL and for a running target. `--changed` does the same for the files that differ from the last commit (staged or not) and new files git does not ignore, for a scan before you commit; it cannot be combined with `--since`. [ci.md](ci.md#scan-only-what-a-pull-request-changed) has the details. `spackle scan <directory> --resume <run id>` continues a run that stopped on its budget (see [Budgets](#budgets)). `spackle scan <target> --dry-run` maps the target and runs the seeders, then prints what would be read, each seeder's status and lead count, the leads by class, how many investigations would be planned and the cost estimate. With `--yes` it also says when the real run would be refused because its dollar cap cannot be enforced for a model without a known price (see [Pricing](#pricing)). It calls no model, stores no run and exits 0; with `--format json` it prints the same as one JSON object. It works for a directory or a git URL, not for a running target.
+Flags that map onto these keys: `--provider`, `--model`, `--base-url`, `--budget-tokens`, `--budget-usd`, `--allow-unpriced`, `--max-findings`, `--offline`, `--fix`, `--no-fix`, `--pr`, `--format`, `--out`, `--fail-on`, `--fail-on-confidence`, `--exclude` (repeatable, adds to `[scan] exclude`), `--baseline` (same as `[scan] baseline`; see [ci.md](ci.md#accept-known-findings-with-a-baseline)). `--authorize` names a scope file and `--yes` turns off every prompt. `spackle scan <git URL> --ref <branch or tag>` scans that branch or tag instead of the remote's default branch; the ref is recorded in the run next to the commit it resolved to. A commit hash is not accepted as a ref. `spackle scan <directory> --since <revision>` reports only on files changed since that revision (a branch, a tag or a commit of the directory's git repository): leads in other files are left out, the report says how many, and with a model only the changed files are planned for investigation. It is refused for a git URL and for a running target. `--changed` does the same for the files that differ from the last commit (staged or not) and new files git does not ignore, for a scan before you commit, and `--staged` for the files whose staged version differs from the last commit, for a pre-commit hook; the three cannot be combined. With any of them, `--diff-scope lines` keeps only the leads on changed lines instead of every lead in a changed file (`file`, the default). [ci.md](ci.md#scan-only-what-a-pull-request-changed) has the details. `spackle scan <directory> --resume <run id>` continues a run that stopped on its budget (see [Budgets](#budgets)). `spackle scan <target> --dry-run` maps the target and runs the seeders, then prints what would be read, each seeder's status and lead count, the leads by class, how many investigations would be planned and the cost estimate. With `--yes` it also says when the real run would be refused because its dollar cap cannot be enforced for a model without a known price (see [Pricing](#pricing)). It calls no model, stores no run and exits 0; with `--format json` it prints the same as one JSON object. It works for a directory or a git URL, not for a running target.
 
-Stored runs accumulate under `state_dir`. `spackle runs` lists them, newest first, with target, outcome and finding count (`--format json` for a program). `spackle runs prune --keep <n>` deletes all but the newest `n`, and `--older-than <age>` (for example `30d` or `72h`) deletes runs started longer ago; with both, a run is deleted when either rule selects it. The runs are listed first, and nothing is deleted without `--yes` or a typed confirmation on a terminal. Pruning a run also removes its clone and its fix worktree from the state directory; a fix branch stays in your repository.
+Stored runs accumulate under `state_dir`. `spackle runs` lists them, newest first, with target, outcome, finding count and model spend (`--format json` for a program, where `cost_usd` is null when the spend is not known: a model without a price, or a run stored before spend was recorded). `spackle runs prune --keep <n>` deletes all but the newest `n`, and `--older-than <age>` (for example `30d` or `72h`) deletes runs started longer ago; with both, a run is deleted when either rule selects it. The runs are listed first, and nothing is deleted without `--yes` or a typed confirmation on a terminal. Pruning a run also removes its clone and its fix worktree from the state directory; a fix branch stays in your repository.
 
-`spackle runs compare <older-run-id> <newer-run-id>` joins two stored runs on finding id and lists the findings that are new in the newer run, gone from it, and present in both (with any change of status or severity), as text or with `--format json`. Dismissed findings are left out. With `--fail-on <severity>` (and optionally `--fail-on-confidence`) it exits 1 when a new finding is at or above that severity and still unresolved; without it, it exits 0 whatever it found. A finding id includes the line, so code that moved to another line shows as one finding gone and one new. There is no flag for `state_dir`, the sandbox settings, `wall_time`, `sandbox_runs` or `max_turns`: set those in the file.
+`spackle runs compare <older-run-id> <newer-run-id>` joins two stored runs on finding id and content fingerprint and lists the findings that are new in the newer run, gone from it, and present in both (with any change of status or severity), as text or with `--format json`. Dismissed findings are left out. With `--fail-on <severity>` (and optionally `--fail-on-confidence`) it exits 1 when a new finding is at or above that severity and still unresolved; without it, it exits 0 whatever it found. A finding id includes the line, so findings left over after matching ids are matched by their fingerprint, which is made from the text of the flagged lines: a finding whose code only moved to another line is still present, marked "moved from" its old location. Runs stored before fingerprints existed are matched by id alone. There is no flag for `state_dir`, the sandbox settings, `wall_time`, `sandbox_runs` or `max_turns`: set those in the file.
 
-Each command accepts only the flags it reads, and any other flag is a usage error (exit code 2). `scan` takes all of them. `bench` takes all but `--authorize`, `--pr`, `--fail-on`, `--fail-on-confidence` and `--format`, and its `--out` is the directory for the results file. `debug` takes all but `--authorize`, `--pr`, `--fail-on` and `--fail-on-confidence`. `report` takes `--config`, `--format`, `--out` and `--finding`. `verify` takes `--config`, `--offline`, `--format` (`text` or `json`) and `--finding` (repeatable: re-run only that finding's proofs; an id not in the run exits 2). `doctor` takes `--config`, `--offline`, `--format` and the three model flags. `runs` and `rules` take `--format` (`runs` also `--config`); `runs prune` takes `--config`, `--keep`, `--older-than` and `--yes`; `runs compare` takes `--config`, `--format`, `--fail-on` and `--fail-on-confidence`. `spackle <command> --help` lists them.
+Each command accepts only the flags it reads, and any other flag is a usage error (exit code 2). `scan` takes all of them. The scan-only flags are `--authorize`, `--pr`, `--fail-on`, `--fail-on-confidence`, `--baseline`, `--ref`, `--since`, `--changed`, `--staged`, `--diff-scope`, `--resume` (with `--force` to continue although the commit changed), `--routes-from` and `--dry-run`. `bench` and `debug` take the shared ones: `--config`, the three model flags, `--budget-tokens`, `--budget-usd`, `--allow-unpriced`, `--max-findings`, `--offline`, `--fix`, `--no-fix`, `--exclude`, `--out` and `--yes`. `bench` adds its own `--corpus`, `--table` and `--force`, and its `--out` is the directory for the results file; `debug` adds `--format`, `--test`, `--issue` and `--good`. `baseline` takes `--config`, `--out` (a file, or `-` for standard output) and `--reason`. `report` takes `--config`, `--format`, `--out` and `--finding`. `verify` takes `--config`, `--offline`, `--format` (`text` or `json`) and `--finding` (repeatable: re-run only that finding's proofs; an id not in the run exits 2). `doctor` takes `--config`, `--offline`, `--format` and the three model flags. `runs` and `rules` take `--format` (`runs` also `--config`); `runs prune` takes `--config`, `--keep`, `--older-than` and `--yes`; `runs compare` takes `--config`, `--format`, `--fail-on` and `--fail-on-confidence`. `spackle <command> --help` lists them.
 
 ## Providers
 
@@ -247,7 +254,7 @@ A model served from a loopback address is treated as local: it costs nothing aga
 
 Loopback means `localhost`, a name ending in `.localhost`, `127.0.0.0/8` or `::1`. A private LAN address such as `192.168.1.20` is refused: it is another machine. A running target must also be on loopback when `--offline` is set.
 
-`--offline` refuses any connection Spackle itself would make to another machine: a remote model provider is rejected before the run starts, and a running target must be on localhost. It also keeps Spackle from starting things that would use the network on its behalf: a git URL target is refused instead of cloned, Semgrep, osv-scanner and Trivy are skipped (they download rules or vulnerability data) and shown as skipped in the report, and a sandbox image that is not already local is not pulled. See [PRIVACY.md](PRIVACY.md).
+`--offline` refuses any connection Spackle itself would make to another machine: a remote model provider is rejected before the run starts, and a running target must be on localhost. It also keeps Spackle from starting things that would use the network on its behalf: a git URL target is refused instead of cloned, Semgrep, osv-scanner and Trivy are skipped (they download rules or vulnerability data) and shown as skipped in the report, a sandbox image that is not already local is not pulled, and `--pr` (or `pr = true` in `[fix]`) is refused with exit code 2, because it pushes a branch and calls `gh`. See [PRIVACY.md](PRIVACY.md).
 
 **What to expect from a local model**
 
@@ -355,6 +362,8 @@ Caps are hard limits enforced in Go. No tool call and nothing in target content 
 
 `tokens`, `usd`, `wall_time` and `sandbox_runs` apply only when a model is configured. `max_findings` applies to every run.
 
+To see where a budget went, every report splits the model calls, tokens and cost by stage (planner, investigator, prover, reviewer, fixer, mechanical), with the models each stage used: one `Stage` line per stage under the usage summary, and `usage.by_stage` in the JSON report. Use it to tune [per-stage models](#per-stage-models).
+
 `max_turns` applies to the agent conversations of a code scan and of debug mode. The model assessment of a running-target finding is capped at 8 turns whatever `max_turns` says.
 
 What happens when a cap is reached:
@@ -416,6 +425,12 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 
 The same rules bind the baseline probe and the `http_request` tool a model uses. The tool has no argument that reaches the scope, the request cap or the rate limit.
 
+**Routes from the source.** The baseline finds endpoints by following links and forms from the start URL, so an application that answers JSON and links to nothing shows it only that one URL. `--routes-from <directory>` points the scan at the application's source on this machine: Spackle maps it as a code scan would, takes the HTTP routes it finds (Go `HandleFunc` and router calls, Flask and FastAPI decorators, Django `path()`, Express and Fastify calls), and adds each one that is a plain GET path to the crawl, on the target's host. A route with a path parameter (`/users/:id`, `{id}`, `<int:id>`), a regular expression or wildcard, a host, or a method other than GET or HEAD is left out, as is anything past the first 500. Every added route goes through the same scope check as a link, counts toward the request cap, and is fetched like a crawled page, so the passive checks run on its response; it carries no parameters to probe. A route mounted under a prefix the source does not show (a sub-router, a reverse proxy path) is requested without that prefix. The run notes say how many routes were read and how many were added. The source is only read; nothing from it is sent anywhere. `--routes-from` is refused for a directory or git URL target.
+
+```sh
+spackle scan http://localhost:8081 --authorize scope.toml --routes-from .
+```
+
 **A running-target scan is not authenticated.** There is no setting for a login, a session cookie or an authorization header, and a cookie the target sets is not sent back. The scan covers what an anonymous visitor can reach, and every report of such a scan says so in its run notes.
 
 ## Sandbox
@@ -465,6 +480,8 @@ A rule id is the part after the colon in a finding's origin (`builtin-code:py-sq
 
 `scanners` chooses which external scanners run, before any of them starts, so a scanner you leave out costs no time and downloads nothing. Without the key every installed scanner runs; `scanners = []` runs none, and the built-in rules always run. A scanner left out is listed in the report and in `spackle doctor` as not run, with the reason. A name that is not one of the five is refused when the configuration is loaded.
 
+The adapters are tested against one release of each scanner, the one pinned in `.github/workflows/scanners.yml`. A run records the version of each installed scanner in its seeder status, and the report shows it on the seeder line. `spackle doctor` shows it too, and marks a scanner `warn` when its version differs from the tested one, or cannot be read, because a release that renames a flag or a field can make the adapter read nothing from it.
+
 Every excluded path is listed in the report as "Not read", and the report notes the configured exclusions, inclusions and disabled rules with the number of leads each removed, so a reader can see what the scan did not cover. The map cache is not used while `exclude` or `include` is set.
 
 Two fixed limits keep one noisy file from burying a report: a rule reports at most 50 leads per file, and a seeder at most 5000 leads per run. When a limit drops leads, the seeder's line in the report says how many and names the rule and file with the most matches. Exclude the file, or disable the rule, to see the rest of the picture.
@@ -482,6 +499,33 @@ Fixing needs a model and a container runtime. The fixer returns whole files, at 
 A finding is marked `patch-available` only when a proof of concept that demonstrated it stops working against the patched code. The patch is not applied to your code, so the finding still counts toward `fail_on` until you merge it; `spackle verify` marks it `fixed` once the proof no longer succeeds against the code itself. When there was no proof to re-run, a patch that passes the other checks is still offered, labelled `unverified`, and the finding stays `open`.
 
 Your working tree, index and current branch are never changed. Each patch is written to `findings/<id>/fix.patch` in the run directory. When the fixed files are tracked by git, the patches are also committed to a new branch `spackle/<run-id>` in a separate worktree under `<state_dir>/worktrees/`. `--pr` pushes that branch and opens a draft pull request through the GitHub CLI (`gh`), which must be installed and signed in.
+
+## Project test commands
+
+Spackle runs the project's own tests in the sandbox in three places: once on the unmodified code before a scan's fixer checks a patch, after a patch to see that the suite still passes, and in `spackle debug`, where `--test <name>` reproduces one failing test. By default it picks the commands itself from the project's main language:
+
+| Language | Whole suite | One test (`--test`) |
+| :--- | :--- | :--- |
+| Go | `go test ./...` | `go test -count=1 -run ^<name>$ ./...` |
+| Python | `python -m pytest -q` when pytest is named in the project's requirements, otherwise `python -m unittest discover` | `python -m pytest -q -k <name>`, or `python -m unittest -k <name>` |
+| JavaScript, TypeScript | `npm test` when `package.json` has a test script | `node --test --test-name-pattern <name>` |
+
+When those do not fit, for example a project on Jest, Vitest or Mocha, tests run through `make` or `tox`, or one package of a large Go module, set them under `[test]`:
+
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `command` | absent | The program and arguments that run the whole suite |
+| `single` | absent | The program and arguments that run one test. Every `{name}` in an argument is replaced by the `--test` value |
+
+```toml
+[test]
+command = ["npx", "vitest", "run"]
+single = ["npx", "vitest", "run", "-t", "{name}"]
+```
+
+Each is an argument vector, not a shell line: the program comes first, every argument is its own string, and the test name stays inside the one argument it is placed in. Both run only in the sandbox, in the image of the project's language (`[sandbox.images]`), so the program must exist in that image. They apply to the project's main language. A run that uses them says so in its notes. `single` must contain `{name}`, and an empty argument or a first element that starts with `-` is an error when the configuration is loaded.
+
+`spackle.toml` is read from the working directory. When you run Spackle from inside the project you scan, a `[test]` table committed in that project chooses commands Spackle runs in the sandbox; read it as you would a test script before running a scan with a model and a container runtime.
 
 ## Output
 

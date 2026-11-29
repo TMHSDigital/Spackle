@@ -41,7 +41,7 @@ func runDebug(env Env, args []string) int {
 		fmt.Fprint(env.Stderr, "spackle debug: --test and --issue were both given.\nPass one of them: a run follows a single failure.\n")
 		return ExitUsage
 	}
-	cfg, err := g.load()
+	cfg, err := g.load(env.Stderr)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle debug: %v\n", err)
 		return ExitUsage

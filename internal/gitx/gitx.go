@@ -20,6 +20,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/TMHSDigital/spackle/internal/textx"
 )
 
 // ErrNotRepo is returned when a directory is not inside a git work tree.
@@ -31,24 +33,274 @@ func Available() bool {
 	return err == nil
 }
 
-// run executes git in dir and returns trimmed stdout.
-func run(ctx context.Context, dir string, args ...string) (string, error) {
-	// core.hooksPath to an empty location and protocol restrictions keep a
-	// target repository from executing code through git itself.
-	base := []string{
-		"-c", "core.hooksPath=" + os.DevNull,
-		"-c", "core.fsmonitor=false",
-		"-c", "protocol.ext.allow=never",
-		"-c", "protocol.file.allow=user",
-	}
-	cmd := exec.CommandContext(ctx, "git", append(base, args...)...) //nolint:gosec // fixed program, argument vector, no shell
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(),
+// ErrUnsafeConfig is returned, instead of running git, for a repository
+// whose own configuration names a program for git to run. It also matches
+// ErrNotRepo, so callers treat such a directory as one that is not in git.
+var ErrUnsafeConfig = errors.New("the repository's own git configuration names a program for git to run")
+
+type unsafeConfigError struct{ key string }
+
+func (e unsafeConfigError) Error() string {
+	return fmt.Sprintf("%s (%s), so Spackle does not run git on it. Remove that setting from .git/config to scan it as a repository", ErrUnsafeConfig, e.key)
+}
+
+func (e unsafeConfigError) Is(target error) bool {
+	return target == ErrUnsafeConfig || target == ErrNotRepo
+}
+
+// baseArgs keep a target repository from executing code through git
+// itself: hooks go to an empty location, fsmonitor and signature display
+// are off, and the protocols that can run a program are refused.
+var baseArgs = []string{
+	"-c", "core.hooksPath=" + os.DevNull,
+	"-c", "core.fsmonitor=false",
+	"-c", "log.showSignature=false",
+	"-c", "protocol.ext.allow=never",
+	"-c", "protocol.file.allow=user",
+}
+
+func baseEnv() []string {
+	return append(os.Environ(),
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_ASKPASS=",
 		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_ATTR_NOSYSTEM=1",
 		"GIT_OPTIONAL_LOCKS=0",
+		// A partial clone fetches missing objects on demand from any
+		// command that reads them (show, archive, checkout), which runs the
+		// remote's transport programs. Spackle never wants that.
+		"GIT_NO_LAZY_FETCH=1",
 	)
+}
+
+// localCommandKey reports whether a repository-level configuration key
+// names a program that git runs. Overrides on the command line cannot
+// cover them all (a filter or diff driver has a name the repository
+// chooses), so a repository that sets one is not given to git at all.
+// The network keys matter only to commands that reach a remote.
+func localCommandKey(key string, network bool) bool {
+	k := strings.ToLower(key)
+	sub, last := "", k
+	if i := strings.LastIndexByte(k, '.'); i >= 0 {
+		last = k[i+1:]
+	}
+	if i := strings.IndexByte(k, '.'); i >= 0 {
+		sub = k[:i]
+	}
+	switch {
+	case sub == "filter" && (last == "clean" || last == "smudge" || last == "process"):
+		return true
+	case sub == "diff" && (k == "diff.external" || last == "textconv" || last == "command"):
+		return true
+	case sub == "merge" && last == "driver":
+		return true
+	case k == "core.alternaterefscommand", k == "uploadpack.packobjectshook":
+		return true
+	}
+	if !network {
+		return false
+	}
+	switch {
+	case k == "core.sshcommand", k == "core.gitproxy", k == "core.askpass":
+		return true
+	case k == "core.fsmonitor":
+		// The GitHub CLI runs git itself, without Spackle's overrides,
+		// after the push of --pr.
+		return true
+	case sub == "credential" && last == "helper":
+		return true
+	case sub == "remote" && (last == "receivepack" || last == "uploadpack" || last == "proxy"):
+		return true
+	}
+	return false
+}
+
+// checkLocalConfig refuses a repository whose own configuration (local or
+// worktree scope, includes resolved) sets a key localCommandKey names.
+// Listing the configuration runs nothing. Outside a repository it returns
+// nil and leaves the error to the command itself.
+func checkLocalConfig(ctx context.Context, dir string, network bool) error {
+	cmd := exec.CommandContext(ctx, "git", "config", "--list", "--show-scope", "--name-only") //nolint:gosec // fixed program and arguments
+	cmd.Dir = dir
+	cmd.Env = baseEnv()
+	out, err := cmd.Output()
+	if err != nil {
+		// Not a repository, or no git: the command that follows reports it.
+		return nil //nolint:nilerr // the listing failing is not the caller's error
+	}
+	var keys []string
+	for _, line := range strings.Split(string(out), "\n") {
+		scope, key, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		if !ok || (scope != "local" && scope != "worktree") {
+			continue
+		}
+		keys = append(keys, key)
+		// In a partial clone a local command can fetch from the promisor
+		// remote, so the remote's programs matter to every command.
+		k := strings.ToLower(key)
+		if k == "extensions.partialclone" || strings.HasPrefix(k, "remote.") && strings.HasSuffix(k, ".promisor") {
+			network = true
+		}
+	}
+	for _, key := range keys {
+		if !localCommandKey(key, network) {
+			continue
+		}
+		// core.fsmonitor names a program unless it is a boolean, which
+		// turns git's own built-in monitor on or off (Scalar sets it).
+		if strings.EqualFold(key, "core.fsmonitor") && boolConfig(ctx, dir, key) {
+			continue
+		}
+		return unsafeConfigError{key: key}
+	}
+	// The listing only expands a conditional include whose condition holds
+	// here and now. One that holds elsewhere (on a branch Spackle creates,
+	// in a fix worktree) is read directly: every file the repository's own
+	// config includes, under any condition, is checked like the config.
+	for _, scope := range []string{"--local", "--worktree"} {
+		for _, inc := range includes(ctx, dir, scope, "") {
+			if err := checkIncluded(ctx, dir, inc, network, 0); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// maxIncludeDepth is how deep includes are followed; git itself stops at 10.
+const maxIncludeDepth = 10
+
+// includes returns the files that the config read with scope (a scope
+// flag, or "--file" with file) includes, plainly or under a condition,
+// with relative paths resolved as git resolves them.
+func includes(ctx context.Context, dir, scope, file string) []string {
+	args := []string{"config", scope}
+	if file != "" {
+		args = append(args, file)
+	}
+	args = append(args, "-z", "--show-origin", "--get-regexp", `^include(if\..*)?\.path$`)
+	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // fixed program, the path is an argument
+	cmd.Dir = dir
+	cmd.Env = baseEnv()
+	out, err := cmd.Output()
+	if err != nil {
+		return nil // no includes (exit 1), or no config
+	}
+	parts := strings.Split(string(out), "\x00")
+	var files []string
+	for i := 0; i+1 < len(parts); i += 2 {
+		origin := strings.TrimPrefix(parts[i], "file:")
+		_, value, _ := strings.Cut(parts[i+1], "\n")
+		if value == "" {
+			continue
+		}
+		if !filepath.IsAbs(origin) {
+			origin = filepath.Join(dir, origin)
+		}
+		switch {
+		case strings.HasPrefix(value, "~/"):
+			home, herr := os.UserHomeDir()
+			if herr != nil {
+				continue
+			}
+			value = filepath.Join(home, value[2:])
+		case !filepath.IsAbs(value):
+			value = filepath.Join(filepath.Dir(origin), value)
+		}
+		files = append(files, value)
+	}
+	return files
+}
+
+// checkIncluded refuses an included config file that sets a key naming a
+// program, and follows its own includes. A missing file is skipped, as git
+// skips it.
+func checkIncluded(ctx context.Context, dir, file string, network bool, depth int) error {
+	if depth >= maxIncludeDepth {
+		return unsafeConfigError{key: "include.path"}
+	}
+	if st, err := os.Stat(file); err != nil || st.IsDir() {
+		return nil //nolint:nilerr // git skips an include it cannot read
+	}
+	cmd := exec.CommandContext(ctx, "git", "config", "--file", file, "--list", "--name-only") //nolint:gosec // fixed program, the path is an argument
+	cmd.Dir = dir
+	cmd.Env = baseEnv()
+	out, err := cmd.Output()
+	if err != nil {
+		// git cannot parse it, so neither can the check: refuse.
+		return unsafeConfigError{key: "include.path"}
+	}
+	for _, key := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if key == "" || !localCommandKey(key, network) {
+			continue
+		}
+		if strings.EqualFold(key, "core.fsmonitor") && fileBoolConfig(ctx, dir, file, key) {
+			continue
+		}
+		return unsafeConfigError{key: key}
+	}
+	for _, inc := range includes(ctx, dir, "--file", file) {
+		if err := checkIncluded(ctx, dir, inc, network, depth+1); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// fileBoolConfig reports whether every value of key in file is a boolean.
+func fileBoolConfig(ctx context.Context, dir, file, key string) bool {
+	cmd := exec.CommandContext(ctx, "git", "config", "--file", file, "--get-all", key) //nolint:gosec // fixed program, the path is an argument
+	cmd.Dir = dir
+	cmd.Env = baseEnv()
+	out, err := cmd.Output()
+	return err == nil && allBooleans(string(out))
+}
+
+// allBooleans reports whether every line of out is a git boolean.
+func allBooleans(out string) bool {
+	for _, v := range strings.Split(strings.TrimSpace(out), "\n") {
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "true", "false", "yes", "no", "on", "off", "1", "0", "":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// boolConfig reports whether every value of key that git would read in dir
+// is a git boolean: every scope, the worktree config, and included files.
+// A scope flag would skip includes and the worktree config. Reading a
+// value runs nothing.
+func boolConfig(ctx context.Context, dir, key string) bool {
+	cmd := exec.CommandContext(ctx, "git", "config", "--includes", "--get-all", key) //nolint:gosec // fixed program and arguments
+	cmd.Dir = dir
+	cmd.Env = baseEnv()
+	out, err := cmd.Output()
+	return err == nil && allBooleans(string(out))
+}
+
+func networkCommand(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	switch args[0] {
+	case "push", "fetch", "pull", "ls-remote":
+		return true
+	}
+	return false
+}
+
+// run executes git in dir and returns trimmed stdout.
+func run(ctx context.Context, dir string, args ...string) (string, error) {
+	if dir != "" {
+		if err := checkLocalConfig(ctx, dir, networkCommand(args)); err != nil {
+			return "", err
+		}
+	}
+	cmd := exec.CommandContext(ctx, "git", append(append([]string{}, baseArgs...), args...)...) //nolint:gosec // fixed program, argument vector, no shell
+	cmd.Dir = dir
+	cmd.Env = baseEnv()
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -59,7 +311,10 @@ func run(ctx context.Context, dir string, args ...string) (string, error) {
 		if msg == "" {
 			msg = err.Error()
 		}
-		return "", fmt.Errorf("git %s: %s", strings.Join(args, " "), firstLine(msg))
+		if strings.Contains(msg, "lazy fetching disabled") {
+			return "", fmt.Errorf("git %s: this is a partial clone and the objects it needs are not on this machine; Spackle does not fetch them, because fetching runs the remote's programs. Fetch them yourself (git fetch --refetch, or clone without --filter) and run again", scrubURLCreds(strings.Join(args, " ")))
+		}
+		return "", fmt.Errorf("git %s: %s", scrubURLCreds(strings.Join(args, " ")), scrubURLCreds(firstLine(msg)))
 	}
 	return strings.TrimRight(stdout.String(), "\r\n"), nil
 }
@@ -171,19 +426,45 @@ func CloneRef(ctx context.Context, remote, dest, ref string) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	args := []string{"clone", "--depth", "1", "--no-tags", "--single-branch"}
-	if ref != "" {
-		args = append(args, "--branch", ref)
-	}
-	_, err := run(ctx, "", append(args, "--", remote, dest)...)
+	_, err := run(ctx, "", cloneArgs(remote, ref, dest)...)
+	shown := scrubURLCreds(remote)
 	if err != nil {
 		if ref != "" {
-			return fmt.Errorf("clone %s at %s: %w. Check the URL, that the branch or tag exists, and your access; a commit hash is not accepted here", remote, ref, err)
+			return fmt.Errorf("clone %s at %s: %w. Check the URL, that the branch or tag exists, and your access; a commit hash is not accepted here", shown, ref, err)
 		}
-		return fmt.Errorf("clone %s: %w. Check the URL and your access, or clone it yourself and pass the directory", remote, err)
+		return fmt.Errorf("clone %s: %w. Check the URL and your access, or clone it yourself and pass the directory", shown, err)
+	}
+	// git records the URL as given in the clone's configuration. A
+	// credential in it would stay on disk with the run, so the remote is
+	// set to the URL without it.
+	if shown != remote {
+		if _, serr := run(ctx, dest, "remote", "set-url", "origin", "--", shown); serr != nil {
+			return fmt.Errorf("clone %s: the credential in the URL could not be removed from the clone's configuration: %w", shown, serr)
+		}
 	}
 	return nil
 }
+
+// cloneArgs is the argument vector of a shallow clone of remote at ref.
+func cloneArgs(remote, ref, dest string) []string {
+	var args []string
+	if textx.URLHasPassword(remote) {
+		// The URL carries its own password. No credential helper is
+		// asked, so none stores it (credential.helper=store writes it in
+		// plain text, a keychain keeps it). A user name alone, as clone
+		// buttons give, keeps the operator's helpers.
+		args = append(args, "-c", "credential.helper=")
+	}
+	args = append(args, "clone", "--depth", "1", "--no-tags", "--single-branch")
+	if ref != "" {
+		args = append(args, "--branch", ref)
+	}
+	return append(args, "--", remote, dest)
+}
+
+// scrubURLCreds removes the user information from every URL in s, so an
+// error or a stored URL never holds a credential typed into a target URL.
+func scrubURLCreds(s string) string { return textx.StripURLCreds(s) }
 
 // Log returns up to n one-line history entries for path (or the whole
 // repository when path is empty).
@@ -335,6 +616,36 @@ func ChangedUncommitted(ctx context.Context, dir string, exclude ...string) ([]s
 	return append(files, splitNUL(out)...), nil
 }
 
+// ChangedStaged returns the files under dir, relative to it, whose staged
+// version differs from HEAD: what the next commit would add or change.
+// Before the first commit every staged file counts. Unstaged edits and
+// untracked files are left out, and so are deleted files. exclude names
+// directories under dir, relative to it, that are left out.
+func ChangedStaged(ctx context.Context, dir string, exclude ...string) ([]string, error) {
+	return changedFiles(ctx, dir, "--cached", excludeSpec(exclude)...)
+}
+
+// UnstagedFiles returns the files under dir, relative to it, whose working
+// tree differs from the index: edits that are not staged.
+func UnstagedFiles(ctx context.Context, dir string, exclude ...string) ([]string, error) {
+	args := append([]string{"diff", "--name-only", "-z", "--relative", "--no-textconv", "--no-ext-diff", "--diff-filter=ACMR"}, excludeSpec(exclude)...)
+	out, err := run(ctx, dir, args...)
+	if err != nil {
+		return nil, err
+	}
+	return splitNUL(out), nil
+}
+
+// excludeSpec is the pathspec of dir that leaves out the exclude
+// directories.
+func excludeSpec(exclude []string) []string {
+	spec := []string{"--", "."}
+	for _, e := range exclude {
+		spec = append(spec, ":(exclude)"+filepath.ToSlash(e))
+	}
+	return spec
+}
+
 // splitNUL splits git -z output into its non-empty entries.
 func splitNUL(out string) []string {
 	var entries []string
@@ -373,9 +684,13 @@ func Archive(ctx context.Context, dir, rev, dest string) error {
 	// operator's index or working tree, unlike a checkout with --work-tree.
 	// autocrlf is forced off so the export holds the bytes that were
 	// committed, whatever the machine-wide git configuration says.
-	cmd := exec.CommandContext(ctx, "git", "-c", "core.autocrlf=false", "archive", "--format=tar", rev) //nolint:gosec // fixed program, argument vector, no shell
+	if err := checkLocalConfig(ctx, dir, false); err != nil {
+		return err
+	}
+	args := append(append([]string{}, baseArgs...), "-c", "core.autocrlf=false", "archive", "--format=tar", rev)
+	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // fixed program, argument vector, no shell
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
+	cmd.Env = baseEnv()
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, err := cmd.StdoutPipe()

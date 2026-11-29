@@ -4,12 +4,18 @@
 package redact
 
 import (
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"math"
+	"path"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
+	"unicode"
 )
 
 // Match is one secret found in a text. It deliberately has no field for the
@@ -20,7 +26,7 @@ type Match struct {
 	Start int    // byte offset of the secret in the scanned text
 	End   int    // byte offset just past the secret
 	Line  int    // 1-based line of Start
-	Hash  string // first 8 hex digits of sha256(value)
+	Hash  string // 8 hex digits of a keyed hash of the value, see Hash
 }
 
 // rule is one detector. Group selects the capture group that holds the
@@ -42,7 +48,42 @@ type rule struct {
 	// literals are lower case and are looked up in the lower-cased text.
 	any  []string
 	fold bool
+	// keep is tuned for reporting: a finding on a placeholder would train
+	// operators to ignore the rule. Redaction errs the other way, since
+	// hiding a placeholder costs little and sending a secret cannot be
+	// undone, so Apply and KeepLines use redactKeep instead (nil keeps
+	// every candidate).
+	redactKeep func(value string) bool
+	// redactOnly rules widen what is redacted to the values the
+	// infrastructure seeders report by name (an ENV or ARG value, a
+	// Kubernetes env value, a short quoted value). They take no part in
+	// Scan, so the secrets seeder does not report those a second time.
+	redactOnly bool
 }
+
+// notReference keeps a value for redaction unless it is plainly a reference
+// to a variable or a template, which the model needs to see to follow a flow.
+func notReference(v string) bool {
+	t := strings.TrimSpace(v)
+	if envReference.MatchString(t) || strings.HasPrefix(t, "${") || strings.HasPrefix(t, "{{") || strings.HasPrefix(t, "$(") {
+		return false
+	}
+	switch strings.ToLower(t) {
+	case "true", "false", "null", "none", "nil", "":
+		return false
+	}
+	return true
+}
+
+// lettersAndDigits keeps a value that holds both letters and digits: tokens
+// English words do not.
+func lettersAndDigits(v string) bool {
+	return strings.ContainsAny(v, "0123456789") && strings.IndexFunc(v, unicode.IsLetter) >= 0
+}
+
+// configNames are the names the infrastructure seeders treat as holding a
+// credential (seed.secretName).
+const configNames = `password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credential`
 
 // possible reports whether the rule's literal gate lets text through.
 // lower returns the lower-cased text, computed at most once per scan.
@@ -72,7 +113,8 @@ var rules = []rule{
 	{
 		name: "private-key-block",
 		any:  []string{"-----BEGIN"},
-		re:   regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----`),
+		// The optional " BLOCK" covers an armored OpenPGP secret key.
+		re: regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----.*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----`),
 	},
 	{
 		name: "aws-access-key-id",
@@ -131,18 +173,77 @@ var rules = []rule{
 		re:   regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}`),
 	},
 	{
-		name:   "basic-auth-url",
-		any:    []string{"://"},
-		re:     regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@"'<>]+:([^\s@/"'<>]+)@[A-Za-z0-9\[]`),
+		// An HTTP Authorization value: a header line, a git extraheader,
+		// or the same written as an assignment. The scheme stays readable.
+		// With a scheme, the value after it is the credential, whatever it
+		// looks like. The separator may be followed by the opening of a
+		// map, list, template or prefixed string, or an escaped quote.
+		name: "authorization-header",
+		any:  []string{"authorization"}, fold: true,
+		// Any character but a letter or digit may precede the name, so
+		// HTTP_AUTHORIZATION in an environment dump counts and
+		// isPreauthorization does not. ">" separates in XML.
+		re:     regexp.MustCompile(`(?i)(?:^|[^a-z0-9])authorization\\?["'\]]*\s*(?:=>|[:=,>])\s*(?:\[\][A-Za-z.]+)?[{\[]?\s*(?:[fb]?\\?["'` + "`" + `])?\s*(?:basic|bearer|token|digest|bot|apikey|api-key|ssws|negotiate|aws4-hmac-sha256|hmac-sha256|splunk|geniekey|sharedkey|oauth|mac)\s+([A-Za-z0-9._~+/=:-]{8,})`),
 		groups: []int{1},
-		keep:   func(v string) bool { return !isPlaceholder(v) },
+		// Reported only when it looks like a credential, so prose ("Basic
+		// credentials over TLS") and placeholders are not findings. It is
+		// redacted whatever it looks like.
+		keep: func(v string) bool { return !isPlaceholder(v) && lettersAndDigits(v) },
+	},
+	{
+		// Without a scheme, a value counts only if it holds letters and
+		// digits, so "Authorization: required" in prose and
+		// "authorization = self.get_header()" in code are left alone. A
+		// comma separates only when a string follows it.
+		name: "authorization-value",
+		any:  []string{"authorization"}, fold: true,
+		re:         regexp.MustCompile(`(?i)(?:^|[^a-z0-9])authorization\\?["'\]]*\s*(?:=>|[:=]|,\s*[fb]?\\?["'` + "`" + `])\s*(?:\[\][A-Za-z.]+)?[{\[]?\s*(?:[fb]?\\?["'` + "`" + `])?([A-Za-z0-9._~+/=-]{8,})`),
+		groups:     []int{1},
+		keep:       lettersAndDigits,
+		redactKeep: lettersAndDigits,
+	},
+	{
+		name:       "basic-auth-url",
+		any:        []string{"://"},
+		re:         regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@"'<>]+:([^\s@/"'<>]+)@[A-Za-z0-9\[]`),
+		groups:     []int{1},
+		keep:       func(v string) bool { return !isPlaceholder(v) },
+		redactKeep: notReference,
 	},
 	{
 		name: "generic-secret",
 		any:  []string{"passw", "pwd", "secret", "token", "api", "access"}, fold: true,
-		re:     regexp.MustCompile(`(?i)(?:` + genericNames + `)[a-z0-9_-]*["']?\s*(?::=|=>|=|:)\s*(?:"([^"\n]{8,})"|'([^'\n]{8,})')`),
-		groups: []int{1, 2},
-		keep:   func(v string) bool { return !isPlaceholder(v) && entropy(v) >= 3.0 },
+		re:         regexp.MustCompile(`(?i)(?:` + genericNames + `)[a-z0-9_-]*["']?\s*(?::=|=>|=|:)\s*(?:"([^"\n]{8,})"|'([^'\n]{8,})')`),
+		groups:     []int{1, 2},
+		keep:       func(v string) bool { return !isPlaceholder(v) && entropy(v) >= 3.0 },
+		redactKeep: notReference,
+	},
+	// The rules below only redact. Each covers a form an infrastructure
+	// seeder reports as a hardcoded secret by its name.
+	{
+		// A Dockerfile ENV or ARG value, quoted or not: ENV DB_PASSWORD=x.
+		name: "config-env-secret", redactOnly: true,
+		any: []string{"env", "arg"}, fold: true,
+		re:         regexp.MustCompile(`(?im)^[ \t]*(?:ENV|ARG)[ \t]+[^\n]*?\b[a-z0-9_]*(?:` + configNames + `)[a-z0-9_]*[ \t]*[= ][ \t]*["']?([^\s"']{4,})`),
+		groups:     []int{1},
+		redactKeep: notReference,
+	},
+	{
+		// A Kubernetes env entry, whose name and value are on two lines.
+		name: "config-k8s-secret", redactOnly: true,
+		any: []string{"value:"}, fold: true,
+		re:         regexp.MustCompile(`(?i)-[ \t]*name:[ \t]*["']?[a-z0-9_.-]*(?:` + configNames + `)[a-z0-9_.-]*["']?[ \t]*\r?\n[ \t]*value:[ \t]*["']?([^\s"']{4,})`),
+		groups:     []int{1},
+		redactKeep: notReference,
+	},
+	{
+		// A quoted value too short or too plain for generic-secret to
+		// report, as in Terraform: password = "hunter2".
+		name: "config-short-secret", redactOnly: true,
+		any: []string{"passw", "pwd", "secret", "token", "key", "credential"}, fold: true,
+		re:         regexp.MustCompile(`(?i)\b[a-z0-9_.-]*(?:` + configNames + `)[a-z0-9_-]*["']?[ \t]*(?::=|=>|=|:)[ \t]*(?:"([^"\n]{4,})"|'([^'\n]{4,})')`),
+		groups:     []int{1, 2},
+		redactKeep: notReference,
 	},
 }
 
@@ -154,7 +255,9 @@ var marker = regexp.MustCompile(`\[REDACTED:[a-z0-9-]+:[0-9a-f]{8}\]`)
 func Rules() []string {
 	out := make([]string, 0, len(rules))
 	for _, r := range rules {
-		out = append(out, r.name)
+		if !r.redactOnly {
+			out = append(out, r.name)
+		}
 	}
 	sort.Strings(out)
 	return out
@@ -168,7 +271,18 @@ type candidate struct {
 // Scan returns the secrets in text, sorted by Start and non-overlapping.
 // When candidates overlap, the one that starts earliest wins, then the
 // longest, then the more specific rule.
-func Scan(text string) []Match {
+func Scan(text string) []Match { return scan(text, false, "") }
+
+// Matches is Scan for redaction: the matches Apply and KeepLines replace.
+// It also holds the redaction-only rules and values that Scan leaves out
+// as placeholders or low-entropy strings.
+func Matches(text string) []Match { return scan(text, true, "") }
+
+// MatchesIn is Matches for the content of file, and also finds the values
+// remembered for that file (see Remember).
+func MatchesIn(file, text string) []Match { return scan(text, true, file) }
+
+func scan(text string, redaction bool, file string) []Match {
 	if text == "" {
 		return nil
 	}
@@ -185,8 +299,15 @@ func Scan(text string) []Match {
 	}
 	var cands []candidate
 	for prio, r := range rules {
+		if r.redactOnly && !redaction {
+			continue
+		}
 		if !r.possible(text, lower) {
 			continue
+		}
+		keep := r.keep
+		if redaction {
+			keep = r.redactKeep
 		}
 		for _, loc := range r.re.FindAllStringSubmatchIndex(text, -1) {
 			start, end := -1, -1
@@ -203,15 +324,17 @@ func Scan(text string) []Match {
 				continue
 			}
 			value := text[start:end]
-			if r.keep != nil && !r.keep(value) {
+			if keep != nil && !keep(value) {
 				continue
 			}
-			sum := sha256.Sum256([]byte(value))
 			cands = append(cands, candidate{
-				Match: Match{Rule: r.name, Start: start, End: end, Hash: hex.EncodeToString(sum[:])[:8]},
+				Match: Match{Rule: r.name, Start: start, End: end, Hash: Hash(value)},
 				prio:  prio,
 			})
 		}
+	}
+	if redaction {
+		cands = append(cands, rememberedMatches(file, text, markers, len(rules))...)
 	}
 	sort.SliceStable(cands, func(i, j int) bool {
 		a, b := cands[i], cands[j]
@@ -239,6 +362,193 @@ func Scan(text string) []Match {
 	return out
 }
 
+// The infrastructure seeders find credentials by structure (a Dockerfile
+// ENV value, a Kubernetes env entry, a Terraform attribute) in more forms
+// than patterns can follow: continuation lines, flow maps, block scalars,
+// escaped quotes. Each value they report is remembered for the file it was
+// found in, and the *In functions redact it wherever it appears in that
+// file. A value shaped like a token (see tokenLike) is also redacted in
+// all other text, so it stays hidden in a commit patch, a sandbox run or a
+// prompt. Any other value is never matched outside its file: a value from
+// one file hiding text elsewhere would let a scanned repository choose
+// what the model cannot see (ENV API_TOKEN=exec.Command(cmd) hiding that
+// call in every source file). Reporting (Scan) does not use the lists.
+
+// maxRemembered bounds the values kept for the whole process. Past it the
+// files registered first are forgotten, oldest first; a scan registers its
+// files again each time it runs.
+const maxRemembered = 1 << 20
+
+var remembered struct {
+	sync.RWMutex
+	n      int
+	order  []string                   // file keys, oldest first
+	files  map[string]map[string]bool // file key -> values
+	global map[string]int             // token-like value -> files holding it
+	alias  map[string][]string        // file key -> other keys for the same file
+}
+
+// fileKey is the form a path is remembered under: forward slashes, cleaned,
+// no leading "./", case folded (Windows and macOS file names are not case
+// sensitive, and a key that matches too many spellings only hides more).
+func fileKey(file string) string {
+	k := path.Clean(strings.ReplaceAll(filepath.ToSlash(file), "\\", "/"))
+	k = strings.TrimPrefix(k, "./")
+	if k == "." || k == "" {
+		return ""
+	}
+	return strings.ToLower(k)
+}
+
+// tokenLike reports whether v looks like a generated credential rather than
+// anything code can be written with: at least 12 bytes of letters, digits
+// and the punctuation of tokens and encodings (+ / _ - . ~ : @, "=" only as
+// trailing padding), holding both a letter and a digit, and not a dotted
+// identifier. No call, operator, comparison or assignment fits.
+func tokenLike(v string) bool {
+	body := strings.TrimRight(v, "=")
+	if len(v) < 12 || len(body) == 0 || dottedIdentifier.MatchString(body) {
+		return false
+	}
+	var letter, digit bool
+	for _, r := range body {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
+			letter = true
+		case r >= '0' && r <= '9':
+			digit = true
+		case strings.ContainsRune("+/_-.~:@", r):
+		default:
+			return false
+		}
+	}
+	return letter && digit
+}
+
+// dottedIdentifier is code such as exec.Command or os.Getenv.
+var dottedIdentifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$`)
+
+// Remember registers a credential value found by structure in file (the
+// path relative to the target root), so MatchesIn, ApplyIn and KeepLinesIn
+// redact it in that file, and every function redacts it everywhere when it
+// is token-like. The value as the check decoded it may not appear byte for
+// byte (a multi-line YAML scalar, a Dockerfile continuation, an escaped
+// quote), so its pieces are kept too. Pieces under 4 bytes are ignored.
+func Remember(file, value string) {
+	key := fileKey(file)
+	if key == "" {
+		return
+	}
+	pieces := strings.FieldsFunc(value, func(r rune) bool {
+		return unicode.IsSpace(r) || r == '"' || r == '\'' || r == '\\' || r == '`'
+	})
+	remembered.Lock()
+	defer remembered.Unlock()
+	if remembered.files == nil {
+		remembered.files = map[string]map[string]bool{}
+		remembered.global = map[string]int{}
+		remembered.alias = map[string][]string{}
+	}
+	set := remembered.files[key]
+	if set == nil {
+		set = map[string]bool{}
+		remembered.files[key] = set
+		remembered.order = append(remembered.order, key)
+	}
+	for _, v := range append([]string{value}, pieces...) {
+		if len(v) < 4 || set[v] {
+			continue
+		}
+		for remembered.n >= maxRemembered && len(remembered.order) > 1 {
+			forgetOldest(key)
+		}
+		set[v] = true
+		remembered.n++
+		if tokenLike(v) {
+			remembered.global[v]++
+		}
+	}
+}
+
+// forgetOldest drops the values of the oldest file other than keep. The
+// caller holds the lock.
+func forgetOldest(keep string) {
+	for i, k := range remembered.order {
+		if k == keep {
+			continue
+		}
+		for v := range remembered.files[k] {
+			remembered.n--
+			if c := remembered.global[v]; c > 1 {
+				remembered.global[v] = c - 1
+			} else {
+				delete(remembered.global, v)
+			}
+		}
+		delete(remembered.files, k)
+		delete(remembered.alias, k)
+		remembered.order = append(remembered.order[:i:i], remembered.order[i+1:]...)
+		return
+	}
+}
+
+// Alias makes the values remembered for file also apply under other, a
+// second path to the same file (a symbolic link and its target).
+func Alias(file, other string) {
+	from, to := fileKey(file), fileKey(other)
+	if from == "" || to == "" || from == to {
+		return
+	}
+	remembered.Lock()
+	defer remembered.Unlock()
+	if remembered.alias == nil {
+		remembered.files = map[string]map[string]bool{}
+		remembered.global = map[string]int{}
+		remembered.alias = map[string][]string{}
+	}
+	for _, k := range remembered.alias[to] {
+		if k == from {
+			return
+		}
+	}
+	remembered.alias[to] = append(remembered.alias[to], from)
+}
+
+// rememberedMatches finds every occurrence in text of a token-like
+// remembered value, and of every value remembered for file, that no marker
+// covers. They rank after every rule, so a rule that names the same bytes
+// names the match.
+func rememberedMatches(file, text string, markers [][]int, prio int) []candidate {
+	remembered.RLock()
+	defer remembered.RUnlock()
+	values := map[string]bool{}
+	for v := range remembered.global {
+		values[v] = true
+	}
+	if key := fileKey(file); key != "" {
+		for _, k := range append([]string{key}, remembered.alias[key]...) {
+			for v := range remembered.files[k] {
+				values[v] = true
+			}
+		}
+	}
+	var out []candidate
+	for value := range values {
+		for from := 0; ; {
+			i := strings.Index(text[from:], value)
+			if i < 0 {
+				break
+			}
+			start, end := from+i, from+i+len(value)
+			if !overlapsAny(markers, start, end) {
+				out = append(out, candidate{Match: Match{Rule: "config-secret", Start: start, End: end, Hash: Hash(value)}, prio: prio})
+			}
+			from = end
+		}
+	}
+	return out
+}
+
 // Marker returns the replacement text for a secret found by rule whose
 // value hashes to hash. Seeders that redact a value they located by
 // structure (a YAML node, an ENV instruction) use it so every redaction in
@@ -247,16 +557,54 @@ func Marker(rule, hash string) string {
 	return "[REDACTED:" + rule + ":" + hash + "]"
 }
 
-// Hash returns the 8 hex digit fingerprint used in markers and matches.
+// Hash returns the 8 hex digit fingerprint used in markers and matches. It
+// is keyed with a random value made when the process starts and kept only
+// in memory, so the same secret gets the same marker within a run, which
+// is all a reader needs to tell two secrets apart, but a marker cannot be
+// checked against guesses offline, nor linked to the same secret in
+// another run or repository.
 func Hash(value string) string {
-	sum := sha256.Sum256([]byte(value))
-	return hex.EncodeToString(sum[:])[:8]
+	mac := hmac.New(sha256.New, hashKey)
+	mac.Write([]byte(value))
+	return hex.EncodeToString(mac.Sum(nil))[:8]
+}
+
+var hashKey = func() []byte {
+	k := make([]byte, 32)
+	if _, err := rand.Read(k); err != nil {
+		panic("redact: no randomness for the marker key: " + err.Error())
+	}
+	return k
+}()
+
+// Mask is Apply with markers that carry no hash, "[REDACTED:<rule>]". It
+// is for text compared across runs, such as the lines a finding's
+// fingerprint is made from, where the keyed hash would differ every run.
+func Mask(text string) string {
+	ms := Matches(text)
+	if len(ms) == 0 {
+		return text
+	}
+	var b strings.Builder
+	b.Grow(len(text))
+	pos := 0
+	for _, m := range ms {
+		b.WriteString(text[pos:m.Start])
+		b.WriteString("[REDACTED:" + m.Rule + "]")
+		pos = m.End
+	}
+	b.WriteString(text[pos:])
+	return b.String()
 }
 
 // Apply replaces each secret in text with "[REDACTED:<rule>:<hash>]" and
 // returns the new text with the matches, whose offsets refer to the input.
-func Apply(text string) (string, []Match) {
-	ms := Scan(text)
+func Apply(text string) (string, []Match) { return ApplyIn("", text) }
+
+// ApplyIn is Apply for the content of file: values remembered for that file
+// are replaced too.
+func ApplyIn(file, text string) (string, []Match) {
+	ms := MatchesIn(file, text)
 	if len(ms) == 0 {
 		return text, nil
 	}
@@ -305,11 +653,16 @@ func isPlaceholder(v string) bool {
 	if strings.HasPrefix(low, "<") && strings.HasSuffix(low, ">") {
 		return true
 	}
-	if strings.HasPrefix(low, "$") || strings.HasPrefix(low, "%") && strings.HasSuffix(low, "%") {
+	// Only a whole value that is a variable reference: $NAME, ${...} (also
+	// caught by placeholderWords) or %NAME%. A real secret may start with
+	// "$", as generated passwords and crypt hashes often do.
+	if envReference.MatchString(strings.TrimSpace(v)) {
 		return true
 	}
 	return strings.Count(low, low[:1]) == len(low)
 }
+
+var envReference = regexp.MustCompile(`^(?:\$[A-Za-z_][A-Za-z0-9_]*|\$\{[^}]+\}|%[A-Za-z_][A-Za-z0-9_]*%)$`)
 
 // IsPlaceholder is isPlaceholder for seeders that find secret-looking
 // values by structure and need the same notion of "obviously not real".
@@ -339,8 +692,12 @@ func entropy(s string) float64 {
 // KeepLines is Apply that keeps every line where it was: a
 // secret that spans lines is replaced by its marker followed by the same
 // number of newlines.
-func KeepLines(text string) string {
-	ms := Scan(text)
+func KeepLines(text string) string { return KeepLinesIn("", text) }
+
+// KeepLinesIn is KeepLines for the content of file: values remembered for
+// that file are replaced too.
+func KeepLinesIn(file, text string) string {
+	ms := MatchesIn(file, text)
 	if len(ms) == 0 {
 		return text
 	}

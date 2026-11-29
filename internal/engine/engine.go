@@ -54,6 +54,10 @@ type Options struct {
 	// Ref is the branch or tag to scan for a git URL target. Empty means
 	// the remote's default branch.
 	Ref string
+	// RoutesFrom is a local directory holding the source of a running
+	// target. Its HTTP routes, as the mapper finds them, are added to the
+	// crawl next to the start URL. Only for a running target.
+	RoutesFrom string
 	// Since limits a scan of a directory to the files changed since this
 	// revision (see gitx.ChangedSince). Empty scans everything.
 	Since string
@@ -61,7 +65,12 @@ type Options struct {
 	// HEAD, staged or not, and the untracked files git does not ignore: a
 	// pre-commit scan (see gitx.ChangedUncommitted). It excludes Since.
 	Changed bool
-	// DiffScope narrows a diff scan (Since or Changed): DiffScopeFile, the
+	// Staged limits a scan of a directory to the files whose staged
+	// version differs from HEAD: what the next commit would contain (see
+	// gitx.ChangedStaged). The files are read from the working tree. It
+	// excludes Since and Changed, and a staged scan cannot be resumed.
+	Staged bool
+	// DiffScope narrows a diff scan (Since, Changed or Staged): DiffScopeFile, the
 	// default, reports every lead in a changed file; DiffScopeLines reports
 	// only leads on the changed lines. Empty means DiffScopeFile, or, for
 	// a resumed run, the scope of the run it continues.
@@ -84,6 +93,9 @@ type Options struct {
 	OpenPR func(ctx context.Context, req gitx.PRRequest) (string, error)
 	// DetectRuntime overrides container runtime detection, for tests.
 	DetectRuntime func(ctx context.Context, preferred string) (sandbox.Runtime, error)
+
+	// baseline is the loaded [scan] baseline, set by Run; nil without one.
+	baseline *finding.BaselineMatcher
 }
 
 // Result identifies a finished run.
@@ -121,6 +133,51 @@ type Plan struct {
 // RunsDir returns the directory that holds runs for a state directory.
 func RunsDir(stateDir string) string { return filepath.Join(stateDir, "runs") }
 
+// CloneDir returns where the clone of a git URL target of run runID is
+// kept.
+func CloneDir(stateDir, runID string) string { return filepath.Join(stateDir, "clones", runID) }
+
+// WorktreeDir returns where the fix worktree of run runID is kept.
+func WorktreeDir(stateDir, runID string) string { return filepath.Join(stateDir, "worktrees", runID) }
+
+// CacheDir returns the directory of the map cache, which runs share.
+func CacheDir(stateDir string) string { return filepath.Join(stateDir, "cache") }
+
+// CheckStateDir refuses a state directory whose runs folder holds files
+// tracked by git. Spackle never commits runs, so tracked runs came with the
+// repository, not from a scan on this machine, and reading them would let
+// the repository choose what report, verify and the MCP tools act on.
+func CheckStateDir(stateDir string) error {
+	dir := RunsDir(stateDir)
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return nil
+	}
+	// A repository git refuses to read because of its own configuration
+	// cannot say what it tracks; its runs are not read either.
+	// Any other git failure (a broken or unknown configuration, dubious
+	// ownership) is refused the same way: only "not in a repository"
+	// means there is nothing to check.
+	if _, err := gitx.TopLevel(context.Background(), dir); err != nil && gitx.Available() {
+		switch {
+		case errors.Is(err, gitx.ErrUnsafeConfig):
+			return fmt.Errorf("%w: %s is inside a repository whose own git configuration names a program for git to run, so whether its runs came with the repository cannot be checked. Spackle does not read them; set state_dir to a directory outside it", ErrRefused, filepath.ToSlash(dir))
+		case !errors.Is(err, gitx.ErrNotRepo):
+			return fmt.Errorf("%w: git cannot read the repository around %s (%w), so whether its runs came with the repository cannot be checked. Spackle does not read them; fix the repository or set state_dir to a directory outside it", ErrRefused, filepath.ToSlash(dir), err)
+		}
+	}
+	if gitx.HasTracked(context.Background(), dir) {
+		return fmt.Errorf("%w: %s holds files tracked by git, so its runs came with the repository and were not made by a scan on this machine. Spackle does not read them: remove them from git (git rm -r --cached %s), or set state_dir to another directory", ErrRefused, filepath.ToSlash(dir), filepath.ToSlash(dir))
+	}
+	return nil
+}
+
+// RunDirs returns every directory a run owns in the state directory: its
+// run directory, the clone of its target and its fix worktree. Deleting a
+// run deletes them all; the map cache is shared and is not among them.
+func RunDirs(stateDir, runID string) []string {
+	return []string{filepath.Join(RunsDir(stateDir), runID), CloneDir(stateDir, runID), WorktreeDir(stateDir, runID)}
+}
+
 // NewRunID returns an id of the form 20261122-153045-00a1b2: the UTC start
 // time to the second, a sequence number in two hex digits, and two random
 // bytes. The sequence number is one more than the highest among the runs in
@@ -152,6 +209,9 @@ func NewRunID(stateDir string, now time.Time) (string, error) {
 // ResolveRun finds a run directory by id, accepting a unique prefix or the
 // word "latest".
 func ResolveRun(stateDir, id string) (string, error) {
+	if err := CheckStateDir(stateDir); err != nil {
+		return "", err
+	}
 	dir := RunsDir(stateDir)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -241,6 +301,9 @@ func finish(runDir, runID string) (Result, error) {
 // run summary that listings read.
 func WriteArtifacts(runDir string, run report.Run) error {
 	for _, f := range run.Findings {
+		if !finding.SafeID(f.ID) {
+			return fmt.Errorf("finding id %q cannot name a folder: the run's ledger is not one Spackle wrote", f.ID)
+		}
 		dir := filepath.Join(runDir, "findings", f.ID)
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return fmt.Errorf("write finding folder: %w", err)

@@ -65,6 +65,10 @@ func newRun(opts Options, cfg config.Config, runID string, clock func() time.Tim
 	if err != nil {
 		return nil, err
 	}
+	if err := markOrigin(runDir, runID); err != nil {
+		_ = led.Close()
+		return nil, err
+	}
 	return &runner{opts: opts, cfg: cfg, led: led, runDir: runDir, runID: runID, progress: opts.Progress, clock: clock, provs: provs}, nil
 }
 

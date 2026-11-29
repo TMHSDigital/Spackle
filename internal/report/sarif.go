@@ -93,14 +93,22 @@ type sarifInvocation struct {
 }
 
 type sarifResult struct {
-	RuleID              string            `json:"ruleId"`
-	RuleIndex           int               `json:"ruleIndex"`
-	Level               string            `json:"level"`
-	Message             sarifText         `json:"message"`
-	Locations           []sarifLocation   `json:"locations"`
-	CodeFlows           []sarifCodeFlow   `json:"codeFlows,omitempty"`
-	PartialFingerprints map[string]string `json:"partialFingerprints"`
-	Properties          sarifResultProps  `json:"properties"`
+	RuleID              string             `json:"ruleId"`
+	RuleIndex           int                `json:"ruleIndex"`
+	Level               string             `json:"level"`
+	Message             sarifText          `json:"message"`
+	Locations           []sarifLocation    `json:"locations"`
+	CodeFlows           []sarifCodeFlow    `json:"codeFlows,omitempty"`
+	PartialFingerprints map[string]string  `json:"partialFingerprints"`
+	Suppressions        []sarifSuppression `json:"suppressions,omitempty"`
+	Properties          sarifResultProps   `json:"properties"`
+}
+
+// sarifSuppression marks a result the operator accepted outside the code:
+// in the baseline file.
+type sarifSuppression struct {
+	Kind          string `json:"kind"`
+	Justification string `json:"justification,omitempty"`
 }
 
 type sarifLocation struct {
@@ -143,13 +151,12 @@ func renderSARIF(run Run, w io.Writer) error {
 	results := make([]sarifResult, 0, len(active))
 	for _, f := range active {
 		res := sarifResult{
-			RuleID:    f.Class,
-			RuleIndex: index[f.Class],
-			Level:     sarifLevel(f.Severity.Label),
-			Message:   sarifText{Text: sarifMessage(f)},
-			Locations: []sarifLocation{sarifLocate(f.Location, run.RepoPrefix)},
-			// One key only, so map order cannot affect the output.
-			PartialFingerprints: map[string]string{"spackle/v1": f.ID},
+			RuleID:              f.Class,
+			RuleIndex:           index[f.Class],
+			Level:               sarifLevel(f.Severity.Label),
+			Message:             sarifText{Text: sarifMessage(f)},
+			Locations:           []sarifLocation{sarifLocate(f.Location, run.RepoPrefix)},
+			PartialFingerprints: sarifFingerprints(f),
 			Properties: sarifResultProps{
 				Confidence:  f.Confidence.Level,
 				ProofStatus: f.Proof.Status,
@@ -165,6 +172,10 @@ func renderSARIF(run Run, w io.Writer) error {
 			// code does not count this finding. Keep it visible, but not
 			// as an error or warning, so the two signals agree.
 			res.Level = "note"
+		}
+		if f.Status == finding.StatusAccepted {
+			// Code scanning shows a suppressed result as dismissed.
+			res.Suppressions = []sarifSuppression{{Kind: "external", Justification: f.AcceptReason}}
 		}
 		if !f.Severity.Unscored {
 			res.Properties.SecuritySeverity = fmt.Sprintf("%.1f", f.Severity.Score)
@@ -267,6 +278,18 @@ func cweNumber(s string) (int, bool) {
 		return 0, false
 	}
 	return n, true
+}
+
+// sarifFingerprints is a result's partialFingerprints: the finding id,
+// which includes the line, and the line-independent content fingerprint
+// when the run has one. encoding/json writes map keys sorted, so the
+// output does not depend on map order.
+func sarifFingerprints(f finding.Finding) map[string]string {
+	fp := map[string]string{"spackle/v1": f.ID}
+	if f.Fingerprint != "" {
+		fp["spackle/content/v1"] = f.Fingerprint
+	}
+	return fp
 }
 
 func sarifLevel(label string) string {

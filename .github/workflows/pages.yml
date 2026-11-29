@@ -8,6 +8,7 @@ on:
       - 'docs/404.html'
       - 'docs/assets/**'
       - 'docs/favicon.svg'
+      - 'docs/sitemap.xml'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -29,6 +30,7 @@ jobs:
           cp docs/index.html docs/404.html _site/
           cp -r docs/assets _site/assets
           if [ -f docs/favicon.svg ]; then cp docs/favicon.svg _site/; fi
+          cp docs/sitemap.xml _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

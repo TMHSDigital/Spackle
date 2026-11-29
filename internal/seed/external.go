@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -59,13 +61,22 @@ type external struct {
 	bin  string
 	site string // the project's canonical domain, for the install hint
 	// args builds the argument vector; ok is false when the target has
-	// nothing this scanner looks at.
-	args func(root string, files []walk.File) (argv []string, ok bool)
+	// nothing this scanner looks at. work is the empty directory the
+	// scanner runs in, which holds the configuration files Spackle passes
+	// (see neutralConfigs), so none is read from the target.
+	args func(root string, files []walk.File, work string) (argv []string, ok bool)
+	// targetIgnore names an ignore file the scanner reads from the target
+	// whatever its arguments. When the target has one, the seeder status
+	// says so, because the paths it lists were not scanned.
+	targetIgnore string
 	// leads converts the scanner's JSON to leads.
 	leads func(data []byte, root string, st *parseStats) ([]Lead, error)
 	// quietExit lists exit codes that mean "nothing to scan" for this tool
 	// when it printed no JSON.
 	quietExit []int
+	// versionArgs prints the tool's version, for the run's seeder status
+	// and spackle doctor.
+	versionArgs []string
 	// network says whether the tool reaches out when it runs. Every adapter
 	// states it; one that does not counts as using the network, so a new
 	// adapter is kept out of offline mode until someone decides otherwise.
@@ -109,40 +120,58 @@ func External() []Seeder {
 	return []Seeder{
 		&external{
 			name: "semgrep", bin: "semgrep", network: netDownloads, site: "semgrep.dev", leads: semgrepLeads,
+			versionArgs: []string{"--version"},
 			// A named rule set, not "auto": semgrep refuses --config auto
 			// with metrics off, and metrics stay off so that nothing about
 			// the scanned project is sent. The rules are still downloaded.
-			args: func(root string, _ []walk.File) ([]string, bool) {
+			targetIgnore: ".semgrepignore",
+			args: func(root string, _ []walk.File, _ string) ([]string, bool) {
 				return []string{"scan", "--json", "--quiet", "--config", "p/default", "--metrics", "off", root}, true
 			},
 		},
 		&external{
 			name: "gitleaks", bin: "gitleaks", network: netLocal, site: "gitleaks.io", leads: gitleaksLeads,
-			args: func(root string, _ []walk.File) ([]string, bool) {
-				return []string{"dir", "--report-format", "json", "--report-path", "-", "--redact", "--no-banner", "--exit-code", "0", root}, true
+			versionArgs: []string{"version"},
+			// gitleaks also reads .gitleaksignore from the scanned
+			// directory, which no flag turns off; the status names it.
+			targetIgnore: ".gitleaksignore",
+			// gitleaks reads .gitleaks.toml from the scanned directory unless
+			// --config names a file, and .gitleaksignore from its working
+			// directory. The file Spackle passes only extends the defaults.
+			args: func(root string, _ []walk.File, work string) ([]string, bool) {
+				return []string{"dir", "--config", filepath.Join(work, "gitleaks.toml"), "--report-format", "json", "--report-path", "-", "--redact", "--no-banner", "--exit-code", "0", root}, true
 			},
 		},
 		&external{
 			name: "osv-scanner", bin: "osv-scanner", network: netDownloads, site: "google.github.io/osv-scanner", leads: osvLeads,
+			versionArgs: []string{"--version"},
 			// 128 is osv-scanner's "no package sources found".
 			quietExit: []int{128},
-			args: func(root string, _ []walk.File) ([]string, bool) {
-				return []string{"scan", "source", "--format", "json", "-r", root}, true
+			// --config overrides the osv-scanner.toml it would read next to
+			// each manifest.
+			args: func(root string, _ []walk.File, work string) ([]string, bool) {
+				return []string{"scan", "source", "--config", filepath.Join(work, "osv-scanner.toml"), "--format", "json", "-r", root}, true
 			},
 		},
 		&external{
 			name: "trivy", bin: "trivy", network: netDownloads, site: "trivy.dev", leads: trivyLeads,
-			args: func(root string, _ []walk.File) ([]string, bool) {
+			versionArgs: []string{"--version"},
+			// trivy reads trivy.yaml and .trivyignore from its working
+			// directory, which is the empty work directory.
+			args: func(root string, _ []walk.File, _ string) ([]string, bool) {
 				return []string{"fs", "--format", "json", "--quiet", "--scanners", "vuln,misconfig", root}, true
 			},
 		},
 		&external{
 			name: "hadolint", bin: "hadolint", network: netLocal, site: "hadolint.github.io/hadolint", leads: hadolintLeads,
-			args: func(_ string, files []walk.File) ([]string, bool) {
+			versionArgs: []string{"--version"},
+			// hadolint reads .hadolint.yaml from its working directory, which
+			// is the empty work directory, so the files are named in full.
+			args: func(root string, files []walk.File, _ string) ([]string, bool) {
 				argv := []string{"--format", "json"}
 				for _, f := range files {
 					if f.Lang == "dockerfile" {
-						argv = append(argv, filepath.FromSlash(f.Rel))
+						argv = append(argv, filepath.Join(root, filepath.FromSlash(f.Rel)))
 					}
 				}
 				return argv, len(argv) > 2
@@ -152,6 +181,62 @@ func External() []Seeder {
 }
 
 func (e *external) Name() string { return e.name }
+
+// TestedVersions are the scanner versions the adapters are tested
+// against: the pins of .github/workflows/scanners.yml, which a test keeps
+// equal to this table. Another version may rename a flag or a field, and
+// the adapter would then read nothing from it.
+var TestedVersions = map[string]string{
+	"gitleaks":    "8.30.1",
+	"hadolint":    "2.15.1",
+	"osv-scanner": "2.7.1",
+	"semgrep":     "1.187.0",
+	"trivy":       "0.76.2",
+}
+
+// Versioner is implemented by a seeder that can say which version of its
+// tool is installed.
+type Versioner interface {
+	// Version returns the installed version, such as "8.30.1", or "" when
+	// it cannot be told.
+	Version(ctx context.Context) string
+}
+
+// versionTimeout bounds a version command.
+const versionTimeout = 10 * time.Second
+
+// versionPattern finds a version number in a tool's version output.
+var versionPattern = regexp.MustCompile(`\bv?(\d+\.\d+\.\d+)\b`)
+
+// Version implements Versioner by running the tool's version command.
+func (e *external) Version(ctx context.Context) string {
+	if len(e.versionArgs) == 0 {
+		return ""
+	}
+	binPath, err := exec.LookPath(e.bin)
+	if err != nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, versionTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, binPath, e.versionArgs...) //nolint:gosec // fixed scanner binary from PATH with a fixed argument vector
+	out := &limitedBuffer{limit: 64 << 10}
+	cmd.Stdout, cmd.Stderr = out, out
+	if err := cmd.Run(); err != nil {
+		return ""
+	}
+	return parseVersion(out.String())
+}
+
+// parseVersion returns the first version number in a tool's version
+// output, or "". Only digits and dots come out, so the untrusted output
+// cannot put anything else into a report.
+func parseVersion(out string) string {
+	if m := versionPattern.FindStringSubmatch(out); m != nil {
+		return m[1]
+	}
+	return ""
+}
 
 // Note returns what the last Run dropped, or "".
 func (e *external) Note() string {
@@ -173,7 +258,19 @@ func (e *external) Run(ctx context.Context, root string, files []walk.File) ([]L
 	if err != nil {
 		return nil, fmt.Errorf("%s was not run: the target path %s cannot be made absolute: %w; pass an existing directory", e.name, root, err)
 	}
-	argv, ok := e.args(absRoot, files)
+	// The scanner runs in an empty directory of its own with configuration
+	// files Spackle writes, never in the target: a scanner reads its
+	// configuration from its working directory, and the target's could
+	// redirect the report, change the rules or silence the scanner.
+	work, err := os.MkdirTemp("", "spackle-"+e.name+"-")
+	if err != nil {
+		return nil, fmt.Errorf("%s was not run: %w", e.name, err)
+	}
+	defer func() { _ = os.RemoveAll(work) }()
+	if err := writeNeutralConfigs(work); err != nil {
+		return nil, fmt.Errorf("%s was not run: %w", e.name, err)
+	}
+	argv, ok := e.args(absRoot, files, work)
 	if !ok {
 		return nil, nil
 	}
@@ -187,7 +284,7 @@ func (e *external) Run(ctx context.Context, root string, files []walk.File) ([]L
 	// An argument vector, never a shell: the target path and file names are
 	// passed as single arguments and cannot be reinterpreted.
 	cmd := exec.CommandContext(ctx, binPath, argv...) //nolint:gosec // fixed scanner binary from PATH with a fixed argument vector; only the target path and listed file names vary
-	cmd.Dir = absRoot
+	cmd.Dir = work
 	// A scanner's report is held in memory and decoded in one piece, so it
 	// is bounded: past the limit the rest is dropped and the run is
 	// reported as failed instead of exhausting memory.
@@ -219,8 +316,69 @@ func (e *external) Run(ctx context.Context, root string, files []walk.File) ([]L
 		}
 		return nil, err
 	}
-	e.setNote(st.note())
+	note := st.note()
+	if found := ignoreFiles(absRoot, e.targetIgnore, files); len(found) > 0 {
+		ign := fmt.Sprintf("the target's %s was honored (%s), so what it lists was not reported by %s", e.targetIgnore, strings.Join(found, ", "), e.name)
+		if note != "" {
+			note += "; " + ign
+		} else {
+			note = ign
+		}
+	}
+	e.setNote(note)
 	return leads, nil
+}
+
+// ignoreFiles lists, relative to root, every file named name in the target:
+// at the root and in any directory of the listing. Scanners such as Semgrep
+// read nested ones too.
+func ignoreFiles(root, name string, files []walk.File) []string {
+	if name == "" {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []string
+	add := func(rel string) {
+		if !seen[rel] {
+			seen[rel] = true
+			out = append(out, rel)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, name)); err == nil {
+		add(name)
+	}
+	for _, f := range files {
+		if path.Base(f.Rel) == name {
+			add(f.Rel)
+		}
+		if dir := path.Dir(f.Rel); dir != "." {
+			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(dir), name)); err == nil {
+				add(dir + "/" + name)
+			}
+		}
+	}
+	sort.Strings(out)
+	if len(out) > 5 {
+		out = append(out[:5], fmt.Sprintf("and %d more", len(out)-5))
+	}
+	return out
+}
+
+// neutralConfigs are the configuration files a scanner is given in place of
+// any the target holds: gitleaks keeps its default rules, osv-scanner gets
+// no ignores.
+var neutralConfigs = map[string]string{
+	"gitleaks.toml":    "[extend]\nuseDefault = true\n",
+	"osv-scanner.toml": "",
+}
+
+func writeNeutralConfigs(dir string) error {
+	for name, content := range neutralConfigs {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (e *external) setNote(n string) {

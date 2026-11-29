@@ -37,6 +37,9 @@ const (
 	// StatusFixed means the stored proof no longer succeeds against the
 	// code itself, which is what "spackle verify" establishes.
 	StatusFixed = "fixed"
+	// StatusAccepted means an entry of the baseline file accepted the
+	// finding: it is still reported, but it does not fail the run.
+	StatusAccepted = "accepted"
 )
 
 // Surfaces.
@@ -50,12 +53,16 @@ const (
 // Finding is one reported flaw. Field order here is the order JSON output
 // uses, and the order a report presents the sections in.
 type Finding struct {
-	ID      string   `json:"id"`
-	Title   string   `json:"title"`
-	Surface string   `json:"surface"`
-	Class   string   `json:"class"`
-	CWE     []string `json:"cwe,omitempty"`
-	OWASP   []string `json:"owasp,omitempty"`
+	ID string `json:"id"`
+	// Fingerprint identifies the flaw by the text of the flagged code, not
+	// its line number, so a finding that only moved keeps it. See
+	// MakeFingerprint. Empty in runs stored before it existed.
+	Fingerprint string   `json:"fingerprint,omitempty"`
+	Title       string   `json:"title"`
+	Surface     string   `json:"surface"`
+	Class       string   `json:"class"`
+	CWE         []string `json:"cwe,omitempty"`
+	OWASP       []string `json:"owasp,omitempty"`
 
 	Location Location `json:"location"`
 	Severity Severity `json:"severity"`
@@ -71,6 +78,8 @@ type Finding struct {
 	Status string   `json:"status"`
 	// DismissReason is set when Status is dismissed.
 	DismissReason string `json:"dismiss_reason,omitempty"`
+	// AcceptReason is the baseline entry's reason when Status is accepted.
+	AcceptReason string `json:"accept_reason,omitempty"`
 }
 
 // Location says exactly where the flaw is: a file and line range, or an
@@ -204,6 +213,53 @@ func MakeRuleID(class string, loc Location, rule string) string {
 	return "SPK-" + strings.ToUpper(hex.EncodeToString(sum[:4]))
 }
 
+// maxFingerprintLines bounds how many flagged lines a fingerprint reads.
+const maxFingerprintLines = 50
+
+// MakeFingerprint derives a line-independent fingerprint for a finding:
+// a hash of its class, file, endpoint and parameter, the text of the
+// flagged lines with runs of white space collapsed, and how many times the
+// same text occurs earlier in the file. Lines added or removed elsewhere
+// in the file leave it unchanged; editing the flagged lines changes it.
+// lines is the file's content split into lines (as the caller wants it
+// hashed, after redaction), or nil when the finding has no file or the
+// file could not be read; the fingerprint then rests on the rest alone.
+func MakeFingerprint(class string, loc Location, lines []string) string {
+	text, occurrence := "", 0
+	if loc.StartLine > 0 && loc.StartLine <= len(lines) {
+		end := loc.EndLine
+		if end < loc.StartLine {
+			end = loc.StartLine
+		}
+		end = min(end, len(lines), loc.StartLine+maxFingerprintLines-1)
+		norm := make([]string, end)
+		for i := range norm {
+			norm[i] = strings.Join(strings.Fields(lines[i]), " ")
+		}
+		first, flagged := loc.StartLine-1, norm[loc.StartLine-1:end]
+		text = strings.Join(flagged, "\n")
+		for start := 0; start < first; start++ {
+			same := true
+			for i, l := range flagged {
+				if norm[start+i] != l {
+					same = false
+					break
+				}
+			}
+			if same {
+				occurrence++
+			}
+		}
+	}
+	parts := []string{
+		"v1", strings.ToLower(class), loc.File,
+		strings.ToUpper(loc.Method), loc.Endpoint, loc.Parameter,
+		text, fmt.Sprint(occurrence),
+	}
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:8])
+}
+
 // hasParentSegment reports whether a forward-slash path has a ".." segment.
 // A name that merely contains two dots ("[...slug]", "v1..v2.md") does not.
 func hasParentSegment(p string) bool {
@@ -223,6 +279,8 @@ func (f *Finding) Validate() error {
 
 	if strings.TrimSpace(f.ID) == "" {
 		add("id is empty")
+	} else if !SafeID(f.ID) {
+		add("id %q may hold only letters, digits, '.', '_' and '-', starting with a letter or digit", textClip(f.ID))
 	}
 	if strings.TrimSpace(f.Title) == "" {
 		add("title is empty")
@@ -298,13 +356,13 @@ func (f *Finding) Validate() error {
 		add("remediation summary is empty")
 	}
 	switch f.Status {
-	case StatusOpen, StatusPatchAvailable, StatusFixed:
+	case StatusOpen, StatusPatchAvailable, StatusFixed, StatusAccepted:
 	case StatusDismissed:
 		if strings.TrimSpace(f.DismissReason) == "" {
 			add("status is dismissed but no reason is recorded")
 		}
 	default:
-		add("status %q is not one of open, dismissed, fixed", f.Status)
+		add("status %q is not one of open, patch-available, fixed, accepted, dismissed", f.Status)
 	}
 	return errors.Join(errs...)
 }
@@ -320,6 +378,32 @@ func validCWE(s string) bool {
 		}
 	}
 	return true
+}
+
+// SafeID reports whether id can be used as one path element: 1 to 64
+// letters, digits, '.', '_' or '-', starting with a letter or digit. A
+// finding id names its folder in the run directory, and a run folder can
+// come from somewhere else, so every id is checked before it becomes part
+// of a path.
+func SafeID(id string) bool {
+	if id == "" || len(id) > 64 {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		alnum := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+		if !alnum && (i == 0 || c != '.' && c != '_' && c != '-') {
+			return false
+		}
+	}
+	return true
+}
+
+func textClip(s string) string {
+	if len(s) > 40 {
+		return s[:40] + "..."
+	}
+	return s
 }
 
 var labelOrder = map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1, "none": 0}
@@ -346,7 +430,7 @@ func LabelRank(label string) int {
 func Rank(fs []Finding) []Finding {
 	out := make([]Finding, len(fs))
 	copy(out, fs)
-	statusOrder := map[string]int{StatusOpen: 0, StatusPatchAvailable: 1, StatusFixed: 2, StatusDismissed: 3}
+	statusOrder := map[string]int{StatusOpen: 0, StatusPatchAvailable: 1, StatusFixed: 2, StatusAccepted: 3, StatusDismissed: 4}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		if statusOrder[a.Status] != statusOrder[b.Status] {

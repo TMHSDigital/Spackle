@@ -71,6 +71,149 @@ func TestHeadSHAAndClean(t *testing.T) {
 	}
 }
 
+// A repository whose own configuration names a program for git to run is
+// not handed to git: the program never starts, and the directory is
+// treated as one that is not in git.
+func TestRepositoryConfigThatRunsProgramsIsRefused(t *testing.T) {
+	dir := newRepo(t)
+	writeFile(t, dir, ".gitattributes", "* filter=x\n")
+	commit(t, dir, "attributes")
+	git(t, dir, "config", "filter.x.clean", "touch ran-filter")
+	writeFile(t, dir, "a.txt", "changed\n")
+
+	_, err := IsClean(context.Background(), dir)
+	if !errors.Is(err, ErrUnsafeConfig) || !errors.Is(err, ErrNotRepo) || !strings.Contains(err.Error(), "filter.x.clean") {
+		t.Fatalf("err = %v", err)
+	}
+	if err := Archive(context.Background(), dir, "HEAD", t.TempDir()); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("archive err = %v", err)
+	}
+	if _, serr := os.Stat(filepath.Join(dir, "ran-filter")); serr == nil {
+		t.Fatal("the repository's filter program ran")
+	}
+
+	// A remote helper matters only to commands that reach a remote.
+	clean := newRepo(t)
+	git(t, clean, "config", "credential.helper", "touch ran-helper")
+	if _, err := HeadSHA(context.Background(), clean); err != nil {
+		t.Fatalf("a credential helper refused a local command: %v", err)
+	}
+	if _, err := run(context.Background(), clean, "push", "origin", "main"); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("push err = %v", err)
+	}
+	for key, want := range map[string]bool{
+		"include.path": false, "includeIf.onbranch:spackle/**.path": false, "includeif.gitdir:**/worktrees/**.path": false,
+		"filter.lfs.process": true, "diff.pdf.textconv": true, "diff.external": true, "merge.ours.driver": true,
+		"core.sshCommand": false, "user.email": false, "diff.renames": false, "filter.x.required": false,
+	} {
+		if got := localCommandKey(key, false); got != want {
+			t.Errorf("localCommandKey(%q) = %v, want %v", key, got, want)
+		}
+	}
+	if !localCommandKey("core.sshCommand", true) || !localCommandKey("remote.origin.uploadpack", true) {
+		t.Error("network keys are not checked for a network command")
+	}
+}
+
+// A partial clone fetches missing objects from its remote on demand, from
+// commands that only read (show, archive), which runs the remote's
+// configured transport program. Neither the program nor a fetch may run.
+func TestPartialCloneRunsNoRemoteProgram(t *testing.T) {
+	src := newRepo(t)
+	writeFile(t, src, "b.txt", "two\n")
+	commit(t, src, "second")
+	git(t, src, "config", "uploadpack.allowFilter", "true")
+	parent := t.TempDir()
+	clone := filepath.Join(parent, "c")
+	git(t, parent, "clone", "-q", "--filter=blob:none", "file:///"+strings.TrimPrefix(filepath.ToSlash(src), "/"), clone)
+	marker := filepath.ToSlash(filepath.Join(parent, "ran-uploadpack"))
+	git(t, clone, "config", "remote.origin.uploadpack", "touch '"+marker+"'; git-upload-pack")
+
+	if _, err := Show(context.Background(), clone, "HEAD~1", ""); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("show err = %v", err)
+	}
+	if err := Archive(context.Background(), clone, "HEAD~1", t.TempDir()); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("archive err = %v", err)
+	}
+	if _, err := os.Stat(filepath.FromSlash(marker)); err == nil {
+		t.Fatal("the remote's upload-pack program ran")
+	}
+}
+
+// A plain include is resolved in the listing: a shared config file is fine,
+// one that names a program is refused like a key written directly. A
+// boolean core.fsmonitor turns on git's built-in monitor and is fine.
+func TestIncludesAndBooleanFsmonitor(t *testing.T) {
+	dir := newRepo(t)
+	shared := filepath.Join(t.TempDir(), "shared.gitconfig")
+	writeFile(t, filepath.Dir(shared), "shared.gitconfig", "[core]\n\tautocrlf = false\n")
+	git(t, dir, "config", "include.path", filepath.ToSlash(shared))
+	git(t, dir, "config", "core.fsmonitor", "true")
+	if _, err := HeadSHA(context.Background(), dir); err != nil {
+		t.Fatalf("a shared include and a boolean fsmonitor were refused: %v", err)
+	}
+	if _, err := run(context.Background(), dir, "push", "origin", "main"); errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("a boolean fsmonitor refused a push: %v", err)
+	}
+	writeFile(t, filepath.Dir(shared), "shared.gitconfig", "[filter \"x\"]\n\tclean = touch ran\n")
+	if _, err := HeadSHA(context.Background(), dir); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("a program named through an include was not refused: %v", err)
+	}
+	git(t, dir, "config", "--unset", "include.path")
+	git(t, dir, "config", "core.fsmonitor", "touch ran")
+	if _, err := run(context.Background(), dir, "push", "origin", "main"); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("an fsmonitor program was not refused before a push: %v", err)
+	}
+}
+
+// A conditional include is judged by what the included file sets, under
+// any condition: actions/checkout's credentials include (an extra header)
+// is fine; one that adds a program on a branch Spackle creates is refused
+// before that branch exists, and so is one nested in a plain include.
+func TestConditionalIncludesAreReadWhateverTheCondition(t *testing.T) {
+	ctx := context.Background()
+	dir := newRepo(t)
+	other := t.TempDir()
+	writeFile(t, other, "creds.config", "[http \"https://github.com/\"]\n\textraheader = AUTHORIZATION: basic eA==\n")
+	gitDir := filepath.ToSlash(filepath.Join(dir, ".git"))
+	git(t, dir, "config", "includeIf.gitdir:"+gitDir+".path", filepath.ToSlash(filepath.Join(other, "creds.config")))
+	git(t, dir, "config", "includeIf.gitdir:"+gitDir+"/worktrees/*.path", filepath.ToSlash(filepath.Join(other, "creds.config")))
+	if err := checkLocalConfig(ctx, dir, true); err != nil {
+		t.Fatalf("the checkout credentials include was refused: %v", err)
+	}
+	writeFile(t, other, "branch.config", "[filter \"x\"]\n\tclean = touch ran\n")
+	git(t, dir, "config", "includeIf.onbranch:spackle/**.path", filepath.ToSlash(filepath.Join(other, "branch.config")))
+	if err := checkLocalConfig(ctx, dir, false); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("a program behind a branch condition was not refused: %v", err)
+	}
+	git(t, dir, "config", "--unset", "includeIf.onbranch:spackle/**.path")
+	writeFile(t, other, "outer.config", "[includeIf \"onbranch:spackle/**\"]\n\tpath = branch.config\n")
+	git(t, dir, "config", "include.path", filepath.ToSlash(filepath.Join(other, "outer.config")))
+	if err := checkLocalConfig(ctx, dir, false); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("a program in a nested conditional include was not refused: %v", err)
+	}
+}
+
+// A boolean core.fsmonitor in .git/config does not hide a program set for
+// the same key in an included file or in the worktree config.
+func TestFsmonitorProgramBehindABooleanIsRefused(t *testing.T) {
+	ctx := context.Background()
+	dir := newRepo(t)
+	git(t, dir, "config", "core.fsmonitor", "true")
+	extra := filepath.Join(t.TempDir(), "extra.gitconfig")
+	writeFile(t, filepath.Dir(extra), "extra.gitconfig", "[core]\n\tfsmonitor = touch ran\n")
+	git(t, dir, "config", "include.path", filepath.ToSlash(extra))
+	if err := checkLocalConfig(ctx, dir, true); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("a program in an included file was not refused: %v", err)
+	}
+	git(t, dir, "config", "--unset", "include.path")
+	git(t, dir, "config", "extensions.worktreeConfig", "true")
+	git(t, dir, "config", "--worktree", "core.fsmonitor", "touch ran")
+	if err := checkLocalConfig(ctx, dir, true); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("a program in the worktree config was not refused: %v", err)
+	}
+}
+
 func TestHeadSHAOutsideRepo(t *testing.T) {
 	if !Available() {
 		t.Skip("git is not installed")
@@ -348,5 +491,105 @@ func TestChangedUncommitted(t *testing.T) {
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(outside))
 	if _, err := ChangedUncommitted(ctx, outside); !errors.Is(err, ErrNotRepo) {
 		t.Fatalf("outside a repository: err = %v, want ErrNotRepo", err)
+	}
+}
+
+// ChangedStaged lists what the next commit would add or change: staged
+// edits and staged new files, not unstaged edits, untracked files or
+// deletions. UnstagedFiles lists the edits that are not staged.
+func TestChangedStaged(t *testing.T) {
+	ctx := context.Background()
+	dir := newRepo(t)
+	writeFile(t, dir, "both.txt", "one\n")
+	writeFile(t, dir, "gone.txt", "one\n")
+	commit(t, dir, "base")
+	if got, err := ChangedStaged(ctx, dir); err != nil || len(got) != 0 {
+		t.Fatalf("clean tree: %q, err = %v", got, err)
+	}
+
+	writeFile(t, dir, "a.txt", "two\n") // unstaged edit only
+	writeFile(t, dir, "both.txt", "two\n")
+	git(t, dir, "add", "both.txt")
+	writeFile(t, dir, "both.txt", "three\n") // staged, then edited again
+	writeFile(t, dir, "new.txt", "new\n")
+	git(t, dir, "add", "new.txt")           // staged new file
+	writeFile(t, dir, "scratch.txt", "x\n") // untracked
+	git(t, dir, "rm", "-q", "gone.txt")     // staged deletion
+	writeFile(t, dir, ".spackle/runs/r1/ledger.jsonl", "{}\n")
+	git(t, dir, "add", "-f", ".spackle")
+
+	sorted := func(files []string) string {
+		s := append([]string(nil), files...)
+		sort.Strings(s)
+		return strings.Join(s, "|")
+	}
+	got, err := ChangedStaged(ctx, dir, ".spackle")
+	if err != nil || sorted(got) != "both.txt|new.txt" {
+		t.Fatalf("staged = %q, err = %v", sorted(got), err)
+	}
+	if got, err = UnstagedFiles(ctx, dir, ".spackle"); err != nil || sorted(got) != "a.txt|both.txt" {
+		t.Fatalf("unstaged = %q, err = %v", sorted(got), err)
+	}
+	lines, err := ChangedLinesStaged(ctx, dir, ".spackle")
+	if err != nil || len(lines) != 2 || len(lines["new.txt"]) != 1 || lines["new.txt"][0] != (LineRange{1, 1}) {
+		t.Fatalf("staged lines = %v, err = %v", lines, err)
+	}
+
+	// Before the first commit every staged file counts, and an untracked
+	// one does not.
+	fresh := t.TempDir()
+	git(t, fresh, "init", "-q", "-b", "main")
+	writeFile(t, fresh, "main.go", "package main\n")
+	writeFile(t, fresh, "notes.txt", "x\n")
+	git(t, fresh, "add", "main.go")
+	if got, err = ChangedStaged(ctx, fresh); err != nil || sorted(got) != "main.go" {
+		t.Fatalf("no commit yet: %q, err = %v", got, err)
+	}
+}
+
+// A credential typed into a target URL is not repeated in an error and is
+// not left in the clone's configuration.
+func TestCloneKeepsURLCredentialsOutOfErrorsAndConfig(t *testing.T) {
+	src := newRepo(t)
+	secret := "pw-0451-" + "x"
+	remote := "https://user:" + secret + "@spackle.invalid/owner/repo.git"
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "url.file:///"+strings.TrimPrefix(filepath.ToSlash(src), "/")+".insteadOf")
+	t.Setenv("GIT_CONFIG_VALUE_0", "https://user:"+secret+"@spackle.invalid/owner/repo.git")
+
+	dest := filepath.Join(t.TempDir(), "clone")
+	if err := Clone(context.Background(), remote, dest); err != nil {
+		t.Fatalf("clone: %v", err)
+	}
+	cfg, err := os.ReadFile(filepath.Join(dest, ".git", "config"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(cfg), secret) || !strings.Contains(string(cfg), "spackle.invalid/owner/repo.git") {
+		t.Fatalf("clone config:\n%s", cfg)
+	}
+
+	err = Clone(context.Background(), "https://user:"+secret+"@127.0.0.1:1/missing.git", filepath.Join(t.TempDir(), "c2"))
+	if err == nil || strings.Contains(err.Error(), secret) {
+		t.Fatalf("err = %v", err)
+	}
+	if got := scrubURLCreds("x https://a:b@h/p and ssh://u@h2/r"); got != "x https://h/p and ssh://h2/r" {
+		t.Fatalf("scrubURLCreds = %q", got)
+	}
+	// A password typed with a raw "@" or "/" is removed whole.
+	for _, in := range []string{"http://user:p@ss" + secret + "@host/x.git", "http://user:a/b" + secret + "@host/x.git", "https://" + secret + "@host/x.git"} {
+		if got := scrubURLCreds("clone " + in + ": failed"); strings.Contains(got, secret) || strings.Contains(got, "ss@") || !strings.Contains(got, "host/x.git") {
+			t.Errorf("scrubURLCreds(%q) = %q", in, got)
+		}
+	}
+	// A URL with a credential is cloned without asking a credential helper,
+	// so none stores it; one without keeps the operator's helpers.
+	if args := strings.Join(cloneArgs(remote, "", "d"), " "); !strings.HasPrefix(args, "-c credential.helper= clone ") {
+		t.Errorf("clone args = %q", args)
+	}
+	for _, plain := range []string{"https://host/x.git", "https://user@bitbucket.org/o/r.git", "https://host/@scope/repo.git"} {
+		if args := strings.Join(cloneArgs(plain, "", "d"), " "); strings.Contains(args, "credential.helper") {
+			t.Errorf("clone args for %s = %q: a URL without a password keeps the operator's helpers", plain, args)
+		}
 	}
 }

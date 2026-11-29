@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -80,7 +81,9 @@ func doOnce(ctx context.Context, client *http.Client, provider, method, url stri
 	}
 	req, err := http.NewRequestWithContext(ctx, method, url, rd)
 	if err != nil {
-		return fmt.Errorf("build %s request: %w", provider, err)
+		// The parse error quotes the whole URL, query included, and a key
+		// may be in the query. It is not repeated.
+		return fmt.Errorf("build %s request: the endpoint URL is not valid; check base_url (it must be an absolute http or https URL)", provider)
 	}
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -123,14 +126,13 @@ func doOnce(ctx context.Context, client *http.Client, provider, method, url stri
 // scrubURLError keeps a transport error from echoing a URL that might hold
 // credentials in its query string (some Azure-style endpoints do).
 func scrubURLError(err error) error {
-	msg := err.Error()
-	if i := strings.Index(msg, "?"); i >= 0 {
-		if j := strings.IndexAny(msg[i:], "\": "); j > 0 {
-			msg = msg[:i] + "?[query removed]" + msg[i+j:]
-		}
-	}
-	return errors.New(msg)
+	return errors.New(urlQuery.ReplaceAllString(err.Error(), "$1?[query removed]"))
 }
+
+// urlQuery matches the query string of every URL in a message, up to a
+// quote, white space or the end. A colon does not end it: a query value
+// can itself be a URL or a time.
+var urlQuery = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\s"?#]*)\?[^\s"]*`)
 
 // errorMessage extracts a human-readable message from a provider error body.
 func errorMessage(data []byte) string {

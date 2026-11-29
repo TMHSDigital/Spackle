@@ -315,7 +315,28 @@ func (r *Registry) resolve(p string) (abs, rel string, err error) {
 		// disagreement between two views of the root.
 		return "", "", fmt.Errorf("path %s could not be placed inside the target; pass a path relative to the target root", quote(p))
 	}
-	return abs, filepath.ToSlash(rr), nil
+	rel = filepath.ToSlash(rr)
+	if metadataPath(rel) {
+		return "", "", fmt.Errorf("path %s is inside version control or Spackle state, which the tools do not read: it can hold credentials (a git remote header, a stored run). Use git_log and git_show for history", quote(p))
+	}
+	return abs, rel, nil
+}
+
+// metadataDirs are directories no tool reads from: version control
+// metadata, which can hold a remote's credentials, and Spackle's own state.
+var metadataDirs = []string{".git", ".hg", ".svn", ".spackle"}
+
+// metadataPath reports whether rel (relative, with forward slashes) is one
+// of metadataDirs or inside one, at any depth.
+func metadataPath(rel string) bool {
+	for _, seg := range strings.Split(rel, "/") {
+		for _, d := range metadataDirs {
+			if strings.EqualFold(seg, d) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // text returns a file's content with secrets replaced and line numbers
@@ -348,7 +369,13 @@ func (r *Registry) text(abs string) (string, error) {
 	if fresh {
 		return raw, nil // scanned before and clean
 	}
-	red := redact.KeepLines(raw)
+	// Values the infrastructure checks found in this file are hidden in it
+	// too, and only in it.
+	rel := ""
+	if rr, rerr := filepath.Rel(r.realRoot, abs); rerr == nil {
+		rel = filepath.ToSlash(rr)
+	}
+	red := redact.KeepLinesIn(rel, raw)
 	entry := scanned{size: st.Size(), mod: st.ModTime()}
 	if red != raw {
 		entry.red = red

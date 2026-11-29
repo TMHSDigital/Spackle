@@ -22,7 +22,7 @@ When a model is configured, a provider receives these and nothing else:
 
 - **System prompts.** Spackle's own instructions for each stage. They contain no target content.
 - **The map summary and the leads**, to the planner: languages, frameworks, entry points and trust boundaries with their file names and line numbers, and each lead's title, location and redacted snippet.
-- **Excerpts of files the model asked to read.** Investigators, the reviewer, the prover and the fixer have read-only tools: `read_file`, `list_dir`, `grep`, `find_symbol`, `find_references`, `git_log` and `git_show`. What a tool returns is sent back to the model. That is source code, file names, and commit messages and patches from the target's history. A model sees only the files it asks for, and only inside the target.
+- **Excerpts of files the model asked to read.** Investigators, the reviewer, the prover and the fixer have read-only tools: `read_file`, `list_dir`, `grep`, `find_symbol`, `find_references`, `git_log` and `git_show`. They do not read inside `.git`, `.hg`, `.svn` or `.spackle`, which can hold a remote's credentials or stored runs. What a tool returns is sent back to the model. That is source code, file names, and commit messages and patches from the target's history. A model sees only the files it asks for, and only inside the target.
 - **Finding text.** The reviewer, the prover, the fixer and the chain analysis are given the finding under work: its title, location, description, quoted flow and attack steps.
 - **Sandbox output.** When a proof or a candidate fix fails, its output is sent back so the model can correct it.
 - **For a running target: request and response excerpts.** The model is given the recorded exchanges for a finding, and the result of any follow-up request it makes through the scope-bound `http_request` tool: status, response headers and the first part of the body. Credential headers and cookie values are masked in what is stored and shown.
@@ -34,13 +34,13 @@ With per-stage models, each stage's prompts go to that stage's provider.
 
 ## What is always redacted
 
-Every outbound message passes through redaction before a provider call: the system prompt, user text, tool results, and tool arguments being replayed. Tools also redact their own output before returning it. A detected secret is replaced by `[REDACTED:<rule>:<hash>]`, the name of the rule that matched and a short hash of the value.
+Every outbound message passes through redaction before a provider call: the system prompt, user text, tool results, and tool arguments being replayed. Tools also redact their own output before returning it. A detected secret is replaced by `[REDACTED:<rule>:<hash>]`, the name of the rule that matched and a short hash of the value. The hash is keyed with a random value that each Spackle process makes when it starts and never writes down: the same secret has the same hash within a run, so two secrets can be told apart, but a hash cannot be checked against guessed passwords, and it differs between runs.
 
-The rules cover private key blocks, AWS access key ids and secret keys, GitHub and GitLab tokens, Slack tokens and webhooks, Stripe keys, Google API keys, Anthropic and OpenAI keys, JSON Web Tokens, passwords in URLs, and a generic rule for high-entropy values assigned to secret-looking names.
+The rules cover private key blocks, AWS access key ids and secret keys, GitHub and GitLab tokens, Slack tokens and webhooks, Stripe keys, Google API keys, Anthropic and OpenAI keys, JSON Web Tokens, passwords in URLs, `Authorization` header values, and a generic rule for high-entropy values assigned to secret-looking names. Redaction goes further than reporting: it also hides values the reporting rules skip as placeholders or plain strings, and the values the infrastructure checks report by their name (a Dockerfile `ENV` or `ARG` value, a Kubernetes `env` value, a short quoted value such as a Terraform `password`). Such a value is hidden wherever it appears in the file it was found in, and in a commit patch that touches that file; a value shaped like a generated token is hidden everywhere. Only a whole variable or template reference (`$NAME`, `${...}`, `{{ ... }}`) is left readable.
 
 The same applies to what is stored. A secret finding records the file, the line, the rule and the short hash, never the value. Sandbox output and recorded exchanges are redacted before they are written.
 
-Redaction works by pattern. A secret in a format no rule matches is not detected and is not redacted.
+Redaction works by pattern and is best-effort. A secret in a format no rule matches, or one a program prints in a changed form (encoded, split, reversed), is not detected and is not redacted.
 
 ## What is not redacted
 
@@ -58,7 +58,7 @@ Spackle has no telemetry. It does not report usage, errors or findings to the pr
 
 ## What is stored locally
 
-Each run writes to the state directory, `.spackle/` in the working directory unless `state_dir` says otherwise. Files are created with owner-only permissions.
+Each run writes to the state directory, `.spackle/` in the working directory unless `state_dir` says otherwise. Its directories and files, the clone of a git URL target included, are created with owner-only permissions.
 
 | Item | Location | Content |
 | :--- | :--- | :--- |
@@ -95,7 +95,7 @@ Spackle does not upload this folder anywhere. With `--pr`, it pushes the fix bra
 
 ## External tools
 
-Spackle can use programs that are separate from it. They run locally with your privileges and have their own network behavior. Spackle cannot control what another program does once it runs, so in `--offline` mode it does not start the ones that need the network: Semgrep, osv-scanner and Trivy are skipped and listed as skipped in the report, a git URL target is refused instead of cloned, and a sandbox image that is not already on the machine is not pulled (the proof is reported as not run). gitleaks and hadolint work on local files and still run.
+Spackle can use programs that are separate from it. They run locally with your privileges and have their own network behavior. Spackle cannot control what another program does once it runs, so in `--offline` mode it does not start the ones that need the network: Semgrep, osv-scanner and Trivy are skipped and listed as skipped in the report, a git URL target is refused instead of cloned, a sandbox image that is not already on the machine is not pulled (the proof is reported as not run), and a scan that would open a pull request (`--pr`) is refused, since that pushes a branch and calls the GitHub CLI. gitleaks and hadolint work on local files and still run.
 
 - **External scanners.** Semgrep, gitleaks, osv-scanner, Trivy and hadolint run when they are on your `PATH`. Some of them fetch rules or vulnerability databases themselves: Spackle runs Semgrep with `--config p/default` and `--metrics off`, so Semgrep downloads the `p/default` rule set from the Semgrep registry and sends no metrics about the scanned project (Semgrep's `--config auto` is not used: it needs metrics turned on). osv-scanner and Trivy look up vulnerability data. Check each scanner's own documentation for what it downloads and what it reports.
 - **Container images.** The sandbox uses the `golang`, `python` and `node` images named in config. An image that is not present locally is pulled on first use, which contacts the container registry. `spackle doctor` reports which images are present.

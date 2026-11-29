@@ -10,12 +10,16 @@ on:
     paths:
       - action.yml
       - internal/cli/**
+      - internal/engine/**
+      - internal/gitx/**
       - .goreleaser.yaml
       - .github/workflows/action.yml
   pull_request:
     paths:
       - action.yml
       - internal/cli/**
+      - internal/engine/**
+      - internal/gitx/**
       - .goreleaser.yaml
       - .github/workflows/action.yml
 

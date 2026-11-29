@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/TMHSDigital/spackle/internal/textx"
 )
 
 const ollamaDefaultBase = "http://127.0.0.1:11434"
@@ -171,7 +173,7 @@ func (o *Ollama) Probe(ctx context.Context) (string, []string, error) {
 		if errors.As(err, &apiErr) && apiErr.Status == 404 {
 			return "", nil, fmt.Errorf("ollama has no model %q: pull it with \"ollama pull %s\" or fix the model name", o.model, o.model)
 		}
-		return "", nil, fmt.Errorf("%w. Is Ollama running at %s?", err, o.baseURL)
+		return "", nil, fmt.Errorf("%w. Is Ollama running at %s?", err, scrubURLError(errors.New(textx.StripURLCreds(o.baseURL))).Error())
 	}
 	var warnings []string
 	note := strings.TrimSpace(out.Details.ParameterSize + " " + out.Details.QuantizationLevel)

@@ -3,6 +3,8 @@ package seed
 import (
 	"regexp"
 	"strings"
+
+	"github.com/TMHSDigital/spackle/internal/redact"
 )
 
 var (
@@ -59,7 +61,7 @@ var (
 	dockerPrivilegedRe = regexp.MustCompile(`(?:^|\s)--privileged\b`)
 	dockerChmodRe      = regexp.MustCompile(`\bchmod\s+(?:-[A-Za-z]+\s+)*0?777\b`)
 	dockerRemoteRe     = regexp.MustCompile(`(?i)\bhttps?://`)
-	dockerEnvPairRe    = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_]*)=("[^"]*"|'[^']*'|\S*)`)
+	dockerEnvPairRe    = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_]*)=("(?:[^"\\]|\\.)*"|'[^']*'|\S*)`)
 )
 
 // dockerInstr is one logical instruction with its continuation lines joined.
@@ -144,7 +146,14 @@ func dockerLeads(rel, text string) []Lead {
 				// The snippet is rebuilt from the name and a marker instead
 				// of editing the source line, so no part of the value can
 				// survive a missed replacement.
-				leads = append(leads, dockerEnvSecret.lead(rel, in.line, in.name+" "+name+"="+redactedValue(dockerEnvSecret.id, value)))
+				leads = append(leads, dockerEnvSecret.lead(rel, in.line, in.name+" "+name+"="+redactedValue(rel, dockerEnvSecret.id, value)))
+				// One lead per instruction, but every credential in it is
+				// hidden from what is read later.
+				for _, m := range dockerEnvPairRe.FindAllStringSubmatch(in.args, -1) {
+					if v := unquote(m[2]); looksLikeSecretPair(m[1], v) {
+						redact.Remember(rel, v)
+					}
+				}
 			}
 		}
 	}

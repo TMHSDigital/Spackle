@@ -377,26 +377,51 @@ func TestExternalUnavailableNote(t *testing.T) {
 	}
 }
 
+// An ignore file a scanner reads from the target, at the root or nested,
+// is named in the seeder status, so a suppressed result is never silent.
+func TestIgnoreFilesAreFoundAtAnyDepth(t *testing.T) {
+	root, files := writeTree(t, map[string]string{
+		"a.py": "x=1\n", ".semgrepignore": "a.py\n", "svc/app.py": "x=1\n", "svc/.semgrepignore": "*\n", "svc/.gitleaksignore": "fp\n",
+	})
+	if got := strings.Join(ignoreFiles(root, ".semgrepignore", files), ","); got != ".semgrepignore,svc/.semgrepignore" {
+		t.Fatalf("semgrep ignores = %q", got)
+	}
+	if got := strings.Join(ignoreFiles(root, ".gitleaksignore", files), ","); got != "svc/.gitleaksignore" {
+		t.Fatalf("gitleaks ignores = %q", got)
+	}
+	for _, s := range External() {
+		if x := s.(*external); (x.name == "semgrep" || x.name == "gitleaks") && x.targetIgnore == "" {
+			t.Errorf("%s does not name the ignore file it reads from the target", x.name)
+		}
+	}
+}
+
 func TestExternalArgs(t *testing.T) {
 	root, files := writeTree(t, map[string]string{"a.py": "x=1\n", "svc/Dockerfile": "FROM a:1\n", "Dockerfile": "FROM a:1\n"})
+	work := filepath.Join(t.TempDir(), "work")
+	// Every configuration a scanner reads comes from the work directory
+	// Spackle owns, never from the target.
 	want := map[string]string{
 		"semgrep":     "scan --json --quiet --config p/default --metrics off " + root,
-		"gitleaks":    "dir --report-format json --report-path - --redact --no-banner --exit-code 0 " + root,
-		"osv-scanner": "scan source --format json -r " + root,
+		"gitleaks":    "dir --config " + filepath.Join(work, "gitleaks.toml") + " --report-format json --report-path - --redact --no-banner --exit-code 0 " + root,
+		"osv-scanner": "scan source --config " + filepath.Join(work, "osv-scanner.toml") + " --format json -r " + root,
 		"trivy":       "fs --format json --quiet --scanners vuln,misconfig " + root,
-		"hadolint":    "--format json Dockerfile " + filepath.Join("svc", "Dockerfile"),
+		"hadolint":    "--format json " + filepath.Join(root, "Dockerfile") + " " + filepath.Join(root, "svc", "Dockerfile"),
 	}
 	for _, s := range External() {
 		x := s.(*external)
-		argv, ok := x.args(root, files)
+		argv, ok := x.args(root, files, work)
 		if !ok || strings.Join(argv, " ") != want[x.name] {
 			t.Errorf("%s args = %v (ok=%v), want %s", x.name, argv, ok, want[x.name])
 		}
 	}
+	if !strings.Contains(neutralConfigs["gitleaks.toml"], "useDefault = true") {
+		t.Error("the gitleaks config must keep the default rules")
+	}
 	// hadolint has nothing to do without Dockerfiles, and Run must not
 	// try to execute it then.
 	h := External()[4].(*external)
-	if _, ok := h.args(root, nil); ok {
+	if _, ok := h.args(root, nil, work); ok {
 		t.Error("hadolint must be skipped when the listing has no Dockerfile")
 	}
 	if leads, err := h.Run(context.Background(), root, nil); err != nil || leads != nil {

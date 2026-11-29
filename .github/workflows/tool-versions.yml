@@ -1,17 +1,16 @@
 name: tool-versions
 
 # golangci-lint and GoReleaser are pinned in .github/tool-versions.env.
-# Dependabot does not read that file, so this job compares each pin with the
-# tool's latest release once a week and fails when one is behind.
+# Nothing updates that file automatically, so this job compares each pin
+# with the tool's latest release once a week and fails when one is behind.
 #
 # It does the same for the scanner versions pinned in
 # .github/workflows/scanners.yml (GitHub releases, and PyPI for Semgrep),
 # so the scanners job does not keep testing old releases.
 #
 # It also checks the default sandbox images, which are the DefaultImage
-# string literals in internal/lang/lang.go and so are invisible to
-# Dependabot too: the job
-# fails when one of them is within 60 days of its end of life.
+# string literals in internal/lang/lang.go: the job fails when one of them
+# is within 60 days of its end of life.
 
 on:
   schedule:

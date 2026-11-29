@@ -6,6 +6,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"slices"
 	"sort"
@@ -53,11 +54,15 @@ type Config struct {
 	Sandbox Sandbox          `toml:"sandbox"`
 	Fix     Fix              `toml:"fix"`
 	Scan    Scan             `toml:"scan"`
+	Test    Test             `toml:"test"`
 	Output  Output           `toml:"output"`
 	Pricing map[string]Price `toml:"pricing"`
 	Offline bool             `toml:"offline"`
 	// StateDir is where runs and caches are stored.
 	StateDir string `toml:"state_dir"`
+	// Ignored lists the keys of an automatically found spackle.toml that
+	// were not applied because that file is not trusted (see untrust).
+	Ignored []string `toml:"-"`
 }
 
 // Model selects a provider and model.
@@ -136,6 +141,37 @@ type Scan struct {
 	// is absent) lets every installed one run; an empty list runs none.
 	// The built-in rules always run.
 	Scanners []string `toml:"scanners"`
+	// Baseline is the path of a baseline file (written by spackle
+	// baseline). A finding that matches one of its entries is accepted:
+	// still reported, but it does not fail the run.
+	Baseline string `toml:"baseline"`
+}
+
+// NamePlaceholder is replaced by the test name in [test] single.
+const NamePlaceholder = "{name}"
+
+// Test overrides the project test commands the mapper detects. Both run
+// only in the sandbox, as an argument vector with no shell.
+type Test struct {
+	// Command runs the whole test suite: the scan's baseline run and the
+	// suite check after a fix in debug mode.
+	Command []string `toml:"command"`
+	// Single runs one named test for spackle debug --test. Every
+	// occurrence of {name} in an argument is replaced by the test name.
+	Single []string `toml:"single"`
+}
+
+// SingleFor returns the single-test command for name, or nil when none is
+// configured.
+func (t Test) SingleFor(name string) []string {
+	if len(t.Single) == 0 {
+		return nil
+	}
+	out := make([]string, len(t.Single))
+	for i, a := range t.Single {
+		out[i] = strings.ReplaceAll(a, NamePlaceholder, name)
+	}
+	return out
 }
 
 // Fix configures the fixer.
@@ -237,11 +273,127 @@ func Load(path string) (Config, string, error) {
 	if md.IsDefined("scan", "scanners") && file.Scan.Scanners == nil {
 		file.Scan.Scanners = []string{}
 	}
+	var ignored []string
+	if !explicit {
+		ignored = untrust(&file, md)
+	}
 	cfg.merge(file)
+	cfg.Ignored = ignored
 	if err := cfg.Validate(); err != nil {
 		return Config{}, "", fmt.Errorf("config %s: %w", path, err)
 	}
 	return cfg, path, nil
+}
+
+// untrust removes from a spackle.toml that was found in the working
+// directory, not named with --config, every setting that would let the
+// directory's content act for the operator: where an API key is sent and
+// from which variable, a model behind an endpoint the file chooses, the
+// authorized scope of a live target, the sandbox images and network, a
+// pull request, where runs and reports are written, the prices the dollar
+// cap is computed from, and any budget above the built-in default. The
+// working directory is usually the repository being scanned, whose content
+// Spackle treats as untrusted. It returns the keys it removed.
+func untrust(file *Config, md toml.MetaData) []string {
+	var out []string
+	drop := func(key string) { out = append(out, key) }
+	def := Default()
+
+	cleanModel := func(where string, m Model) (Model, bool) {
+		if m.Provider == ProviderOpenAICompatible {
+			drop(where)
+			return Model{}, false
+		}
+		if m.BaseURL != "" {
+			drop(where + ".base_url")
+			m.BaseURL = ""
+		}
+		if m.APIKeyEnv != "" {
+			drop(where + ".api_key_env")
+			m.APIKeyEnv = ""
+		}
+		return m, true
+	}
+	file.Model, _ = cleanModel("model", file.Model)
+	if len(file.Stages) > 0 {
+		names := make([]string, 0, len(file.Stages))
+		for name := range file.Stages {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		kept := map[string]Model{}
+		for _, name := range names {
+			if m, ok := cleanModel("stages."+name, file.Stages[name]); ok {
+				kept[name] = m
+			}
+		}
+		file.Stages = kept
+	}
+
+	b := &file.Budget
+	above := func(key string, set, raised bool) bool {
+		if set && raised {
+			drop("budget." + key)
+			return true
+		}
+		return false
+	}
+	if above("tokens", b.Tokens != 0, b.Tokens > def.Budget.Tokens) {
+		b.Tokens = 0
+	}
+	if above("usd", b.USD != 0, b.USD > def.Budget.USD) {
+		b.USD = 0
+	}
+	if above("wall_time", b.WallTime.Duration != 0, b.WallTime.Duration > def.Budget.WallTime.Duration) {
+		b.WallTime = Duration{}
+	}
+	if above("sandbox_runs", b.SandboxRuns != 0, b.SandboxRuns > def.Budget.SandboxRuns) {
+		b.SandboxRuns = 0
+	}
+	if above("max_findings", b.MaxFindings != 0, b.MaxFindings > def.Budget.MaxFindings) {
+		b.MaxFindings = 0
+	}
+	if above("max_turns", b.MaxTurns != 0, b.MaxTurns > def.Budget.MaxTurns) {
+		b.MaxTurns = 0
+	}
+	if b.AllowUnpriced {
+		drop("budget.allow_unpriced")
+		b.AllowUnpriced = false
+	}
+	if len(file.Pricing) > 0 {
+		drop("pricing")
+		file.Pricing = nil
+	}
+	if md.IsDefined("scope") {
+		drop("scope")
+		file.Scope = Scope{}
+	}
+	sb := &file.Sandbox
+	if len(sb.Images) > 0 {
+		drop("sandbox.images")
+		sb.Images = nil
+	}
+	if sb.Network != "" && sb.Network != def.Sandbox.Network {
+		drop("sandbox.network")
+		sb.Network = ""
+	}
+	if sb.MemoryMB > def.Sandbox.MemoryMB || sb.CPUs > def.Sandbox.CPUs || sb.PIDs > def.Sandbox.PIDs || sb.Timeout.Duration > def.Sandbox.Timeout.Duration {
+		drop("sandbox limits above the default")
+		sb.MemoryMB, sb.CPUs, sb.PIDs, sb.Timeout = 0, 0, 0, Duration{}
+	}
+	if file.Fix.PR {
+		drop("fix.pr")
+		file.Fix.PR = false
+	}
+	if file.StateDir != "" {
+		drop("state_dir")
+		file.StateDir = ""
+	}
+	if file.Output.Dir != "" {
+		drop("output.dir")
+		file.Output.Dir = ""
+	}
+	return out
 }
 
 // merge overlays the values set in file onto c.
@@ -331,6 +483,15 @@ func (c *Config) merge(file Config) {
 	if file.Scan.Scanners != nil {
 		c.Scan.Scanners = file.Scan.Scanners
 	}
+	if file.Scan.Baseline != "" {
+		c.Scan.Baseline = file.Scan.Baseline
+	}
+	if len(file.Test.Command) > 0 {
+		c.Test.Command = file.Test.Command
+	}
+	if len(file.Test.Single) > 0 {
+		c.Test.Single = file.Test.Single
+	}
 	if len(file.Output.Formats) > 0 {
 		c.Output.Formats = file.Output.Formats
 	}
@@ -377,6 +538,19 @@ func (c Config) ForStage(stage string) Model {
 	return m
 }
 
+// validEndpoint reports whether s is an absolute http or https URL with a
+// host, and holds no white space or control character.
+func validEndpoint(s string) bool {
+	// Quotes, angle brackets and backslashes end the URL in an error
+	// message before its query does, so a scrubbed message could still
+	// show a key; a fragment is never sent and only hides one.
+	if strings.IndexFunc(s, func(r rune) bool { return r <= 0x20 || r == 0x7f || strings.ContainsRune("\"'<>\\`#", r) }) >= 0 {
+		return false
+	}
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
 // Validate checks the configuration and reports every problem at once.
 func (c Config) Validate() error {
 	var errs []error
@@ -400,6 +574,10 @@ func (c Config) Validate() error {
 		}
 		if m.Model == "" {
 			add("%s has a provider but no model name", where)
+		}
+		if m.BaseURL != "" && !validEndpoint(m.BaseURL) {
+			// The value is not repeated: a key may have been put in it.
+			add("%s base_url is not an absolute http or https URL with a host and no spaces or control characters", where)
 		}
 		if strings.ContainsAny(m.APIKeyEnv, " =\t") || looksLikeKey(m.APIKeyEnv) {
 			add("%s api_key_env must be the NAME of an environment variable, not a key. Put the key in the environment and name the variable here", where)
@@ -484,6 +662,22 @@ func (c Config) Validate() error {
 		if !slices.Contains(ExternalScanners, s) {
 			add("[scan] scanners names %q, which is not one of the external scanners (%s)", s, strings.Join(ExternalScanners, ", "))
 		}
+	}
+	checkVector := func(key string, v []string) {
+		for _, a := range v {
+			if strings.TrimSpace(a) == "" || strings.ContainsRune(a, 0) {
+				add("[test] %s has an empty argument: give the program and each argument as a separate, non-empty string", key)
+				return
+			}
+		}
+		if len(v) > 0 && strings.HasPrefix(v[0], "-") {
+			add("[test] %s starts with %q, which is an option, not a program: put the program first", key, v[0])
+		}
+	}
+	checkVector("command", c.Test.Command)
+	checkVector("single", c.Test.Single)
+	if len(c.Test.Single) > 0 && !slices.ContainsFunc(c.Test.Single, func(a string) bool { return strings.Contains(a, NamePlaceholder) }) {
+		add("[test] single does not contain %s, so it cannot select the test named by --test: put %s where the test name goes", NamePlaceholder, NamePlaceholder)
 	}
 	for _, p := range c.Scope.PathPrefixes {
 		if !strings.HasPrefix(p, "/") {

@@ -122,7 +122,9 @@ func Investigate(ctx context.Context, r *Runner, parent int64, root string, seal
 		// tools and the same turn limit as the first attempt: the model may
 		// read the files again, so a retry can cost as much as the
 		// investigation did.
-		retry := "Your previous answer could not be used:\n" + textx.Clip(problem, 1200) +
+		// The problems can quote the answer, which may repeat target
+		// content, so they go inside an envelope too.
+		retry := "Your previous answer could not be used, for the reason below.\n" + sealer.Wrap("problems with the previous answer", textx.Clip(problem, 1200)) +
 			"\n\nYour previous answer was:\n" + sealer.Wrap("previous answer", textx.Clip(out.Text, 6000)) +
 			"\n\nRe-read the files if you need to, fix those problems, and reply again in the required JSON format. " +
 			"If you can no longer support the finding, reply with verdict no_finding.\n\nThe original brief:\n" +

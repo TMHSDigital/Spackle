@@ -33,6 +33,17 @@ type globalFlags struct {
 	failOn        string
 	failOnConf    string
 	exclude       listFlag
+	baseline      string
+}
+
+// warnIgnored tells the operator which settings of a spackle.toml found in
+// the working directory were not applied, and how to apply them.
+func warnIgnored(w io.Writer, path string, ignored []string) {
+	if len(ignored) == 0 {
+		return
+	}
+	fmt.Fprintf(w, "spackle: %s was found in the working directory, which is often the code being scanned, so these settings in it were not applied: %s. Pass --config %s to use them.\n",
+		path, strings.Join(ignored, ", "), path)
 }
 
 // listFlag collects the values of a flag that may be given more than once.
@@ -47,24 +58,25 @@ func (l *listFlag) Set(v string) error { *l = append(*l, v); return nil }
 type flagGroup uint
 
 const (
-	flagsConfig  flagGroup = 1 << iota // --config
-	flagsModel                         // --provider, --model, --base-url
-	flagsBudget                        // --budget-tokens, --budget-usd, --max-findings
-	flagsOffline                       // --offline
-	flagsFix                           // --fix, --no-fix
-	flagsPR                            // --pr
-	flagsScope                         // --authorize
-	flagsOutput                        // --format, --out
-	flagsYes                           // --yes
-	flagsFailOn                        // --fail-on
-	flagsExclude                       // --exclude
+	flagsConfig   flagGroup = 1 << iota // --config
+	flagsModel                          // --provider, --model, --base-url
+	flagsBudget                         // --budget-tokens, --budget-usd, --max-findings
+	flagsOffline                        // --offline
+	flagsFix                            // --fix, --no-fix
+	flagsPR                             // --pr
+	flagsScope                          // --authorize
+	flagsOutput                         // --format, --out
+	flagsYes                            // --yes
+	flagsFailOn                         // --fail-on
+	flagsExclude                        // --exclude
+	flagsBaseline                       // --baseline, for scan only
 
 	flagsAll = flagsConfig | flagsModel | flagsBudget | flagsOffline | flagsFix | flagsPR |
 		flagsScope | flagsOutput | flagsYes | flagsFailOn | flagsExclude
 )
 
 // register adds every shared flag. It is for commands that run a scan.
-func (g *globalFlags) register(fs *flag.FlagSet) { g.registerGroups(fs, flagsAll) }
+func (g *globalFlags) register(fs *flag.FlagSet) { g.registerGroups(fs, flagsAll|flagsBaseline) }
 
 // registerGroups adds the flags of the given groups.
 func (g *globalFlags) registerGroups(fs *flag.FlagSet, groups flagGroup) {
@@ -75,7 +87,7 @@ func (g *globalFlags) registerGroups(fs *flag.FlagSet, groups flagGroup) {
 	if has(flagsModel) {
 		fs.StringVar(&g.provider, "provider", "", "model `provider`: anthropic, openai, openai-compatible or ollama")
 		fs.StringVar(&g.model, "model", "", "model `name` for the provider")
-		fs.StringVar(&g.baseURL, "base-url", "", "endpoint `url` for the openai-compatible and ollama providers")
+		fs.StringVar(&g.baseURL, "base-url", "", "endpoint `url` of the provider: required for openai-compatible, optional for the others")
 	}
 	if has(flagsBudget) {
 		fs.IntVar(&g.budgetTokens, "budget-tokens", 0, "hard cap on total model `tokens` for the run")
@@ -106,18 +118,24 @@ func (g *globalFlags) registerGroups(fs *flag.FlagSet, groups flagGroup) {
 	if has(flagsExclude) {
 		fs.Var(&g.exclude, "exclude", "`glob` of paths not to scan, relative to the target; may be repeated")
 	}
+	if has(flagsBaseline) {
+		fs.StringVar(&g.baseline, "baseline", "", "baseline `file` of accepted findings (written by spackle baseline); they are reported but do not fail the run")
+	}
 	if has(flagsFailOn) {
 		fs.StringVar(&g.failOn, "fail-on", "", "lowest `severity` that makes the command exit 1: critical, high, medium, low or never")
 		fs.StringVar(&g.failOnConf, "fail-on-confidence", "", "lowest `confidence` a finding needs to count toward --fail-on: plausible (default, every finding), high or demonstrated")
 	}
 }
 
-// load reads the config file and applies the flags on top of it.
-func (g *globalFlags) load() (config.Config, error) {
-	cfg, _, err := config.Load(g.configPath)
+// load reads the config file and applies the flags on top of it. When a
+// spackle.toml found in the working directory had settings that are not
+// taken from an untrusted file, it says so on w.
+func (g *globalFlags) load(w io.Writer) (config.Config, error) {
+	cfg, path, err := config.Load(g.configPath)
 	if err != nil {
 		return config.Config{}, err
 	}
+	warnIgnored(w, path, cfg.Ignored)
 	if g.fix && g.noFix {
 		return config.Config{}, fmt.Errorf("--fix and --no-fix were both given: choose one")
 	}
@@ -163,6 +181,9 @@ func (g *globalFlags) load() (config.Config, error) {
 		cfg.Fix.PR = true
 	}
 	cfg.Scan.Exclude = append(cfg.Scan.Exclude, g.exclude...)
+	if g.baseline != "" {
+		cfg.Scan.Baseline = g.baseline
+	}
 	if g.format != "" {
 		cfg.Output.Formats = splitList(g.format)
 	}

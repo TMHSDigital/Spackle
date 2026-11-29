@@ -13,11 +13,11 @@ inputs:
     required: false
     default: '.'
   version:
-    description: Spackle release to install, for example v0.1.0. "latest" resolves the newest release.
+    description: Spackle release to install, for example v0.2.2. "latest" resolves the newest release.
     required: false
     default: latest
   fail-on:
-    description: Lowest severity that fails the job (critical, high, medium, low or never).
+    description: Lowest severity that fails the job (critical, high, medium, low or never). Always passed to the scan, so fail_on in a committed spackle.toml does not apply in the Action.
     required: false
     default: high
   fail-on-confidence:
@@ -45,11 +45,11 @@ inputs:
     required: false
     default: ''
   base-url:
-    description: Endpoint for the openai-compatible provider.
+    description: Endpoint of the provider. Required for openai-compatible, optional for the others.
     required: false
     default: ''
   budget-usd:
-    description: Hard cap on model spend for the run, in USD.
+    description: Hard cap on model spend for the run, in USD. Used only when provider is set; otherwise the [budget] of a committed spackle.toml applies.
     required: false
     default: '2'
   fix:
@@ -239,7 +239,7 @@ runs:
 
     - name: Upload SARIF
       if: ${{ inputs.upload-sarif == 'true' && steps.scan.outputs.has-sarif == 'true' }}
-      uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       with:
         sarif_file: ${{ steps.scan.outputs.sarif }}
         category: spackle

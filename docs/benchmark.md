@@ -72,12 +72,17 @@ spackle bench --corpus bench/corpus --out bench/results
 | :--- | :--- | :--- |
 | `--corpus` | `bench/corpus` | Directory that holds the fixtures |
 | `--out` | `bench/results` | Directory to write the results file into, or to read for `--table` |
-| `--force` | off | Overwrite an existing results file for the same date and model |
+| `--force` | off | Overwrite an existing results file for the same date and model, and write a file even when some fixture scans failed |
 | `--table` | off | Print the README table for all results in `--out` and exit without running |
 | `--provider`, `--model`, `--base-url` | none | The model to benchmark. See [config.md](config.md#providers) |
 | `--budget-usd` | 5 | Spend cap for the whole benchmark, across all fixtures |
 | `--budget-tokens` | 2,000,000 | Token cap, applied to each fixture separately |
 | `--config` | `./spackle.toml` | Config file, for per-stage models and pricing |
+| `--allow-unpriced` | off | With `--yes`, run a model with no known price although a dollar cap is set (the cap is then not enforced) |
+| `--fix`, `--no-fix` | fixes on | `--no-fix` finds and explains only, so the verified-fix rate is not measured |
+| `--max-findings` | from config | Report at most this many findings per fixture |
+| `--exclude` | none | Glob of paths not to scan, relative to each fixture; repeatable |
+| `--offline` | off | Refuse any connection that would leave this machine (a local model only) |
 | `--yes` | off | Skip the confirmation before a paid run |
 
 To benchmark a model:

@@ -25,15 +25,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: TMHSDigital/Spackle@v0.1.0
+      - uses: TMHSDigital/Spackle@v0.2.2
         with:
-          version: v0.1.0
+          version: v0.2.2
           fail-on: high
 ```
 
 `contents: read` lets the job check out the code. `security-events: write` lets it upload the SARIF report to code scanning. Nothing else is needed.
 
-`uses: TMHSDigital/Spackle@v0.1.0` pins the action's own steps. The `version` input chooses which Spackle release those steps install, and its default is `latest`. Set both to the same tag when you want the run to be repeatable.
+`uses: TMHSDigital/Spackle@v0.2.2` pins the action's own steps. The `version` input chooses which Spackle release those steps install, and its default is `latest`. Set both to the same tag when you want the run to be repeatable.
 
 What the action does, in order:
 
@@ -51,14 +51,14 @@ Release archives exist for Linux, macOS and Windows runners on x64 and arm64.
 | Input | Default | Meaning |
 | :--- | :--- | :--- |
 | `path` | `.` | Directory to scan, relative to the workspace |
-| `version` | `latest` | Spackle release to install, for example `v0.1.0`. `latest` resolves the newest release |
-| `fail-on` | `high` | Lowest severity that fails the job: `critical`, `high`, `medium`, `low` or `never` |
+| `version` | `latest` | Spackle release to install, for example `v0.2.2`. `latest` resolves the newest release |
+| `fail-on` | `high` | Lowest severity that fails the job: `critical`, `high`, `medium`, `low` or `never`. It is always passed to the scan, so `fail_on` in a committed `spackle.toml` does not apply in the Action |
 | `fail-on-confidence` | empty | Lowest confidence a finding needs to count toward `fail-on`: `plausible` (every finding), `high` or `demonstrated`. Empty uses `fail_on_confidence` from a committed `spackle.toml`, whose default is `plausible` |
 | `upload-sarif` | `true` | Upload the SARIF report to code scanning. Needs `security-events: write` |
 | `upload-run` | `false` | Upload the run directory (ledger, reports, proofs, patches) as the artifact `spackle-run-<run id>`, so you can download it and run `spackle report` or `spackle verify` on it later. It holds code excerpts and proof output, so treat it as sensitive |
 | `provider` | empty | Model provider: `anthropic`, `openai`, `openai-compatible` or `ollama`. Empty runs the deterministic stages only, unless a committed `spackle.toml` has a `[model]` table (see below) |
 | `model` | empty | Model name for the provider |
-| `base-url` | empty | Endpoint for the `openai-compatible` provider |
+| `base-url` | empty | Endpoint of the provider. Required for `openai-compatible`, optional for the others |
 | `budget-usd` | `2` | Hard cap on model spend for the run, in USD. Used only when `provider` is set |
 | `fix` | `false` | Write and verify fixes. Off by default in CI; findings are still reported |
 | `diff-base` | empty | Report only on files changed since this revision. See [Scan only what a pull request changed](#scan-only-what-a-pull-request-changed) |
@@ -76,13 +76,13 @@ Release archives exist for Linux, macOS and Windows runners on x64 and arm64.
 | `has-sarif` | `true` when the scan wrote a SARIF report |
 | `run-id` | Id of the stored run. Empty when the scan was refused before a run was stored |
 | `run-dir` | Directory of the stored run, in the workspace. It is gone when the job ends unless `upload-run` is set |
-| `critical`, `high`, `medium`, `low` | Number of findings of that severity in the report, not counting dismissed ones |
+| `critical`, `high`, `medium`, `low` | Number of findings of that severity in the report, not counting dismissed ones. Findings that are fixed or accepted by a baseline are counted, so these can be above zero on a job that passes |
 
 Give the step an `id` to read them:
 
 ```yaml
       - id: spackle
-        uses: TMHSDigital/Spackle@v0.1.0
+        uses: TMHSDigital/Spackle@v0.2.2
         with:
           fail-on: never
       - run: echo "Spackle exited ${{ steps.spackle.outputs.exit-code }}"
@@ -93,9 +93,9 @@ Give the step an `id` to read them:
 Set `provider` and `model`, and pass the key through `env` from a repository secret. The action never takes a key as an input: Spackle reads keys only from environment variables.
 
 ```yaml
-      - uses: TMHSDigital/Spackle@v0.1.0
+      - uses: TMHSDigital/Spackle@v0.2.2
         with:
-          version: v0.1.0
+          version: v0.2.2
           provider: anthropic
           model: claude-opus-5-5
           budget-usd: '2'
@@ -109,13 +109,13 @@ The variable depends on the provider:
 | :--- | :--- |
 | `anthropic` | `ANTHROPIC_API_KEY` |
 | `openai` | `OPENAI_API_KEY` |
-| `openai-compatible` | `SPACKLE_API_KEY`, or the variable named by `api_key_env` in a committed `spackle.toml` |
+| `openai-compatible` | `SPACKLE_API_KEY`, or the variable named by `api_key_env` in a file passed with `args: --config` |
 
-With a model, the run spends money, up to `budget-usd`. The action passes `--yes`, so nobody is asked to confirm the estimate: setting `provider` is the consent. If Spackle has no price for the model (every `openai` model, and most `openai-compatible` endpoints other than OpenRouter), the dollar cap cannot be enforced, so the scan is refused with exit code 2 and the message shows the `[pricing]` table to commit in `spackle.toml`. To run under the token cap alone, set `args: --allow-unpriced`. See [config.md](config.md#pricing).
+With a model, the run spends money, up to `budget-usd`. The action passes `--yes`, so nobody is asked to confirm the estimate: setting `provider` is the consent. If Spackle has no price for the model (every `openai` model, and most `openai-compatible` endpoints other than OpenRouter), the dollar cap cannot be enforced, so the scan is refused with exit code 2 and the message shows the `[pricing]` table to add to the config you pass with `args: --config`. To run under the token cap alone, set `args: --allow-unpriced`. See [config.md](config.md#pricing).
 
-A committed `spackle.toml` in the scanned repository's working directory is read as usual. Use it for per-stage models, budgets other than the dollar cap, or pricing. Point at a file elsewhere with `args: --config path/to/spackle.toml`.
+A committed `spackle.toml` in the scanned repository's working directory is read, but as an untrusted file: anyone who can change the repository, a pull request included, can change it. Its endpoints and key variables, `openai-compatible` models, `[pricing]`, `[scope]`, sandbox images and network, `pr`, `state_dir`, `[output] dir` and budget raises are not applied (see [config.md](config.md)), and the job log names what was left out. To use them, keep a config the workflow trusts and point at it with `args: --config path/to/spackle.toml`; a file named with `--config` is applied in full, so it should not be one a pull request can change.
 
-That file is read even when `provider` is empty. If it has a `[model]` table, the action runs that model, with `--yes`, under the file's `[budget]` (`usd` defaults to 5) instead of `budget-usd`, which is passed only when `provider` is set. The key variable for that provider must then be in the job's `env`, or every run exits 2 because the variable is not set. To keep a job free of model calls in a repository that commits a model, point `args: --config` at a file without a `[model]` table.
+That file is read even when `provider` is empty. If it has a `[model]` table, the action runs that model, with `--yes`, under the file's `[budget]` (`usd` defaults to 5, and the file cannot raise it) instead of `budget-usd`, which is passed only when `provider` is set. The key variable for that provider must then be in the job's `env`, or every run exits 2 because the variable is not set. To keep a job free of model calls in a repository that commits a model, point `args: --config` at a file without a `[model]` table.
 
 ### Scan only what a pull request changed
 
@@ -125,16 +125,16 @@ By default a scan reports on the whole path, so the first pull request on an exi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: TMHSDigital/Spackle@<release>
+      - uses: TMHSDigital/Spackle@v0.2.2
         with:
-          version: <release>
+          version: v0.2.2
           fail-on: high
           diff-base: ${{ github.event.pull_request.base.sha }}
 ```
 
 `fetch-depth: 0` matters: the default checkout holds one commit, and git cannot compare against a base it does not have. The scan is then refused with exit code 2 and a message that says so. On a `push` event the expression is empty and the whole path is scanned.
 
-The `diff-base` input and the `--since` flag behind it are not in v0.1.0. They are on `main` and come with the next release: `<release>` in the example stands for that tag. The v0.1.0 binary does not know the flag and exits with a usage error.
+The `diff-base` input and the `--since` flag behind it are new in v0.2.0. The v0.1.0 binary does not know the flag and exits with a usage error.
 
 What a diff scan does and does not do:
 
@@ -142,20 +142,44 @@ What a diff scan does and does not do:
 - The built-in rules read only the changed files. The whole tree is still mapped, and the installed external scanners still run over the whole tree; their leads in other files are dropped before a scanner's lead cap applies. With a model the scan is also cheaper, because investigations are planned for the changed files only.
 - A lead in an unchanged file is left out, and the report says how many were. A dependency lead is tied to its lockfile, so it is reported when the lockfile changed.
 - With a model, an investigation that starts in a changed file may end in a finding located in an unchanged file that the changed code reaches. That finding is reported, at the place where the flaw is.
-- Findings that predate the change are not accepted or recorded anywhere. Run a full scan on the default branch to see them.
+- Findings that predate the change are not recorded by a diff scan. Run a full scan on the default branch to see them, and accept the ones you will not fix now with a [baseline file](#accept-known-findings-with-a-baseline).
 
-By default a lead anywhere in a changed file is reported, so touching one line of an old file reports every lead already in it. `--diff-scope lines` (the Action's `diff-scope: lines`) reports only the leads on lines the change added or modified, and the report says how many leads elsewhere in the changed files were left out. A deletion counts as touching the lines on either side of it. A lead with no line, such as a vulnerable dependency in a lockfile, is still reported when its file changed. With a model, the scope narrows the leads the investigations start from; a finding an investigation reaches is still reported where the flaw is. `--diff-scope lines` works with `--changed` too, where a new file counts as changed on every line. Like `diff-base`, it is not in v0.1.0.
+By default a lead anywhere in a changed file is reported, so touching one line of an old file reports every lead already in it. `--diff-scope lines` (the Action's `diff-scope: lines`) reports only the leads on lines the change added or modified, and the report says how many leads elsewhere in the changed files were left out. A deletion counts as touching the lines on either side of it. A lead with no line, such as a vulnerable dependency in a lockfile, is still reported when its file changed. With a model, the scope narrows the leads the investigations start from; a finding an investigation reaches is still reported where the flaw is. `--diff-scope lines` works with `--changed` too, where a new file counts as changed on every line. Like `diff-base`, it is new in v0.2.0.
 
-To scan work you have not committed yet, use `spackle scan . --changed` instead of `--since`. It reports only on files that differ from the last commit, staged or not, and on new files git does not ignore; the two flags cannot be combined. As a git pre-commit hook (`.git/hooks/pre-commit`, made executable):
+To scan work you have not committed yet, use `spackle scan . --changed` instead of `--since`. It reports only on files that differ from the last commit, staged or not, and on new files git does not ignore.
+
+A pre-commit hook should judge what is being committed, so use `--staged` there. It reports only on files whose staged version differs from the last commit: an untracked scratch file or an unstaged edit to a file you are not committing does not block the commit. The staged files are read from the working tree, not from the index, and the report says how many of them also have unstaged edits; with none, what was scanned is exactly what the commit will contain. `--diff-scope lines` takes the staged lines. A `--staged` run cannot be resumed. `--since`, `--changed` and `--staged` cannot be combined. As a git pre-commit hook (`.git/hooks/pre-commit`, made executable):
 
 ```sh
 #!/bin/sh
-exec spackle scan . --changed --offline --fail-on high --format terminal
+exec spackle scan . --staged --offline --fail-on high --format terminal
 ```
+
+With the [pre-commit](https://pre-commit.com) framework, add the hook from this repository to `.pre-commit-config.yaml`. The `spackle` hook builds Spackle from source with Go; `spackle-system` uses the `spackle` already on your PATH instead.
+
+```yaml
+repos:
+  - repo: https://github.com/TMHSDigital/Spackle
+    rev: v0.2.2
+    hooks:
+      - id: spackle
+```
+
+`--staged` and the hooks file are new in v0.2.0.
 
 Pull requests from forks do not receive repository secrets, so a model step has no key there. Keep the deterministic default for those runs.
 
 Proofs and fix checks need a container runtime on the runner. Without one, a model run still investigates and reports, and labels its findings as traced by reading the code.
+
+### Accept known findings with a baseline
+
+A baseline file lets a team adopt the gate on an existing codebase without `fail-on: never`. A finding that matches one of its entries is reported with the status `accepted` and the entry's reason, in every format, but it does not fail the run. In SARIF it carries a suppression of kind `external`, which code scanning shows as dismissed.
+
+1. Scan the default branch and write the file from that run: `spackle baseline latest --out .spackle-baseline.json --reason "existing before adoption"`. It holds one entry per open finding (and per finding with a patch available), with its id, fingerprint, class, title and location.
+2. Commit the file and point scans at it, with `baseline = ".spackle-baseline.json"` under `[scan]` in a committed `spackle.toml`, or `--baseline .spackle-baseline.json` (in the Action, `args: --baseline .spackle-baseline.json`). The path is relative to the working directory, like `state_dir`.
+3. Edit the reasons as you like. An entry may have `"expires": "YYYY-MM-DD"`: from that day on it accepts nothing, so the finding fails the gate again.
+
+Entries match by the finding's fingerprint, which is made from the flagged code and not its line number, so a finding that only moved stays accepted. Editing the flagged code changes the fingerprint, and the finding fails the gate again. Entries without a fingerprint match by finding id. A run lists the entries that matched no finding (the finding is gone or its code changed) and those that have expired, so the file can be kept current. Running `spackle baseline` again with the same `--out` rewrites the file from the newer run and keeps the reason and expiry of each entry that still matches. A baseline that cannot be read refuses the scan with exit code 2.
 
 ### SARIF and code scanning
 
@@ -165,7 +189,7 @@ The report is SARIF 2.1.0. What it carries:
 - One rule per finding class, with CWE tags.
 - `level`: `error` for critical and high, `warning` for medium, `note` for low and none.
 - `security-severity`: the CVSS 4.0 score, which code scanning uses for its own severity labels. Unscored findings carry none.
-- A fingerprint equal to the finding id. Ids are derived from the class and the location (and the rule, for a finding made straight from a rule hit), so the same flaw keeps its alert across runs.
+- Two fingerprints. `spackle/v1` is the finding id, derived from the class and the location (and the rule, for a finding made straight from a rule hit), so the same flaw keeps its alert across runs. `spackle/content/v1` is derived from the class, the file and the text of the flagged lines instead of the line number, so a finding moved by an edit elsewhere in the file keeps it too.
 - `confidence` and `proof_status` as result properties.
 
 Set `upload-sarif: false` to skip the upload and handle the file yourself through the `sarif` output.

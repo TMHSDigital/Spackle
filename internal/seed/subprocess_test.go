@@ -21,6 +21,10 @@ import (
 // and exits with STUB_EXIT, instead of running the tests.
 func TestMain(m *testing.M) {
 	if os.Getenv("SPACKLE_STUB_SCANNER") != "" {
+		if p := os.Getenv("STUB_CWD_FILE"); p != "" {
+			wd, _ := os.Getwd()
+			_ = os.WriteFile(p, []byte(wd), 0o600)
+		}
 		_, _ = io.WriteString(os.Stdout, os.Getenv("STUB_STDOUT"))
 		_, _ = io.WriteString(os.Stderr, os.Getenv("STUB_STDERR"))
 		code, _ := strconv.Atoi(os.Getenv("STUB_EXIT"))
@@ -58,7 +62,7 @@ func stubScanner(t *testing.T, stdout, stderr string, exit int) *external {
 	t.Setenv("STUB_EXIT", strconv.Itoa(exit))
 	return &external{
 		name: "stub", bin: name, site: "example.test", quietExit: []int{3},
-		args: func(string, []walk.File) ([]string, bool) { return nil, true },
+		args: func(string, []walk.File, string) ([]string, bool) { return nil, true },
 		leads: func(data []byte, _ string, _ *parseStats) ([]Lead, error) {
 			var files []string
 			if err := json.Unmarshal(data, &files); err != nil {
@@ -104,6 +108,24 @@ func TestExternalScannerSubprocess(t *testing.T) {
 			}
 		})
 	}
+
+	// The scanner runs in an empty directory of its own, not in the
+	// target, so it reads no configuration file the target holds.
+	t.Run("runs outside the target", func(t *testing.T) {
+		e := stubScanner(t, "", "", 0)
+		cwdFile := filepath.Join(t.TempDir(), "cwd")
+		t.Setenv("STUB_CWD_FILE", cwdFile)
+		if _, err := e.Run(context.Background(), root, nil); err != nil {
+			t.Fatal(err)
+		}
+		wd, err := os.ReadFile(cwdFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(wd); got == "" || walk.Inside(root, got) || strings.EqualFold(filepath.Clean(got), filepath.Clean(root)) {
+			t.Fatalf("the scanner ran in %q, inside the target %q", got, root)
+		}
+	})
 
 	t.Run("report larger than the limit", func(t *testing.T) {
 		old := maxScannerOutput

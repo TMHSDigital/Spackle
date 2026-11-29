@@ -7,6 +7,7 @@ package report
 import (
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -37,6 +38,8 @@ type Run struct {
 	// revision, or true for --changed. Both are empty for a full scan.
 	Since   string
 	Changed bool
+	// Staged is true for a scan of staged changes (--staged).
+	Staged bool
 	// DiffScope is "lines" when a diff scan reported only the leads on the
 	// changed lines, and empty when it reported whole changed files.
 	DiffScope   string
@@ -74,6 +77,31 @@ type Usage struct {
 	CostKnown   bool
 	SandboxRuns int
 	Leads       int
+	// ByStage splits the model calls by pipeline stage (planner,
+	// investigator, prover, reviewer, fixer, mechanical, ...).
+	ByStage map[string]StageUsage
+}
+
+// StageUsage totals the model calls of one stage.
+type StageUsage struct {
+	Calls        int
+	InputTokens  int
+	OutputTokens int
+	CostUSD      float64
+	// CostKnown is false when any call of the stage had no known price.
+	CostKnown bool
+	// Models lists the models the stage called, sorted.
+	Models []string
+}
+
+// Stages returns the names in ByStage, sorted.
+func (u Usage) Stages() []string {
+	names := make([]string, 0, len(u.ByStage))
+	for name := range u.ByStage {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 // Counts summarizes a run's findings. The severity buckets and Demonstrated
@@ -84,7 +112,9 @@ type Counts struct {
 	Open, Fixed, Dismissed            int
 	// PatchAvailable counts findings with a checked patch that is not applied.
 	PatchAvailable int
-	Demonstrated   int
+	// Accepted counts findings a baseline entry accepted.
+	Accepted     int
+	Demonstrated int
 }
 
 // Count tallies the run's findings.
@@ -99,6 +129,8 @@ func (r Run) Count() Counts {
 			c.Fixed++
 		case finding.StatusPatchAvailable:
 			c.PatchAvailable++
+		case finding.StatusAccepted:
+			c.Accepted++
 		default:
 			c.Open++
 		}
@@ -168,7 +200,7 @@ func Load(runDir string) (Run, error) {
 				run.ID, run.Version, run.Command = d.RunID, d.Version, d.Command
 				run.Target, run.TargetKind, run.Commit, run.TargetPath = d.Target, d.TargetKind, d.Commit, d.TargetPath
 				run.RepoPrefix, run.Ref = d.RepoPrefix, d.Ref
-				run.Since, run.Changed, run.DiffScope = d.Since, d.Changed, d.DiffScope
+				run.Since, run.Changed, run.Staged, run.DiffScope = d.Since, d.Changed, d.Staged, d.DiffScope
 				run.Mode, run.Provider, run.Model, run.Offline = d.Mode, d.Provider, d.Model, d.Offline
 				run.Scope, run.ScopeSource, run.Isolation = d.Scope, d.ScopeSource, d.Isolation
 				run.StartedAt = ev.TS
@@ -197,6 +229,7 @@ func Load(runDir string) (Run, error) {
 			run.Usage.CostUSD += d.CostUSD
 			run.Usage.Estimated = run.Usage.Estimated || d.Estimated
 			run.Usage.CostKnown = run.Usage.CostKnown && d.CostKnown
+			run.Usage.addStage(d)
 		case ledger.TypeSandboxRun:
 			run.Usage.SandboxRuns++
 		case ledger.TypeFinding:
@@ -294,4 +327,29 @@ func Render(format string, run Run, w io.Writer) error {
 		return fmt.Errorf("unknown report format %q: choose one of %s", format, strings.Join(Formats(), ", "))
 	}
 	return r.fn(run, w)
+}
+
+// addStage adds one model call to its stage's totals.
+func (u *Usage) addStage(d ledger.ModelCall) {
+	name := d.Stage
+	if name == "" {
+		name = "unknown"
+	}
+	if u.ByStage == nil {
+		u.ByStage = map[string]StageUsage{}
+	}
+	s, seen := u.ByStage[name]
+	if !seen {
+		s.CostKnown = true
+	}
+	s.Calls++
+	s.InputTokens += d.InputTokens
+	s.OutputTokens += d.OutputTokens
+	s.CostUSD += d.CostUSD
+	s.CostKnown = s.CostKnown && d.CostKnown
+	if d.Model != "" && !slices.Contains(s.Models, d.Model) {
+		s.Models = append(s.Models, d.Model)
+		sort.Strings(s.Models)
+	}
+	u.ByStage[name] = s
 }

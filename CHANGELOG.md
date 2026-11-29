@@ -6,9 +6,60 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-29
+
+### Fixed
+
+- A repository whose git configuration uses `includeIf`, as `actions/checkout` writes for its credentials, is read as a repository again. In 0.2.1 it was scanned as a plain directory, so the Action's `diff-base` failed with exit code 2. Every file the repository's own configuration includes, under any condition and at any depth, is now checked for keys that name a program, and a repository with one is still refused.
+- `docs/PRIVACY.md` lists `Authorization` values, says where the values the infrastructure checks report are hidden, and says redaction is best-effort.
+
+## [0.2.1] - 2026-11-29
+
+Upgrading from 0.2.0: these changes can turn a passing job into a failing one, or change what a run reads.
+
+- `spackle verify` refuses a run made before this release, or one copied from another machine or user: scan again and verify the new run.
+- A runs folder is not read when git cannot read the repository around it, including one owned by another account.
+- A repository whose own git configuration uses `includeIf`, or names a program for `core.fsmonitor`, is scanned as a plain directory.
+
+### Changed
+
+- `spackle verify` runs the stored proofs of a run only if this user made it on this machine. Each run now gets an `origin` file, an HMAC of its id under a key Spackle keeps in your configuration directory (`spackle/run-key` under `%AppData%`, `~/.config` or `~/Library/Application Support`). A run folder that arrived any other way, or one made before this release, is refused: scan again and verify the new run. The scanned directory must be the current directory or inside it once symbolic links and junctions are resolved.
+- A runs folder is not read when git cannot say whether it is tracked (a broken or unsafe repository configuration, or one git refuses for dubious ownership).
+- A recorded fix patch hides every secret value of the original file on both sides of the diff, wherever it appears, and sandbox output (fix checks, debug checks, the evidence files) hides the secret values of the files the run was given.
+- A credential that the Dockerfile, Kubernetes and Terraform checks report is hidden wherever it appears in the file it was found in, in any form (continuation lines, several pairs on a line, flow maps, block scalars, escaped quotes), however the path to the file is spelled and through a symbolic link, and in a commit patch that touches the file. A value shaped like a token is also hidden everywhere else (patches, sandbox output, prompts); any other value is not, so a scanned repository cannot hide code from the model by writing it as a secret.
+- An `Authorization` value is redacted in code forms (`Header.Set("Authorization", ...)`, `[]string{...}`, `setRequestHeader`, `=>`, templates, f-strings, escaped JSON, XML, `HTTP_AUTHORIZATION`), for more schemes, and without a scheme when it holds letters and digits. Only values that look like credentials are reported.
+- The scope check for a running target refuses any percent sequence left after one decode, paths that are not valid UTF-8, and dot segments disguised with control, white space, invisible, combining or filler characters, look-alike dots, look-alike semicolons, or three or more dots; a segment holding a slash look-alike is refused.
+- Response headers whose name marks a credential are masked for more names (`X-Csrf`, `X-Sid`, `X-Access-Key`, `X-Passphrase`, `X-Request-Signature` and others), CORS headers stay readable, and the parameter values of `Location`, `Content-Location`, `Refresh` and `Link` URLs (query, fragment, path parameters) are masked.
+- git runs with lazy fetching off; a partial clone's remote programs are checked for every command, and one that needs objects Spackle will not fetch says so. A repository whose own config uses `includeIf` is refused; a plain `include` is checked like the rest, and `core.fsmonitor` is allowed only when every value git would read for it (included files and the worktree config too) is a boolean.
+- A git URL with a password is cloned without asking a credential helper, so none stores it. Errors and displays drop the user information of a URL even when the password holds a raw `@`, `/` or quote, and keep an `@` in a path (`repo@v2`, `/@scope`).
+- The seeder status names every `.semgrepignore` and `.gitleaksignore` the scanners read from the target, at any depth.
+- `base_url` must be an absolute http or https URL with no white space, control character, quote, backtick, angle bracket, backslash or fragment. An endpoint that cannot be made into a request is not repeated in an error, and the Ollama hint drops the query and user information of `base_url`.
+
+Redaction is pattern-based and best-effort: a secret in a form no rule or check recognizes can still reach the model provider. [docs/PRIVACY.md](docs/PRIVACY.md) says what is covered.
+
+## [0.2.0] - 2026-11-28
+
+Upgrading from 0.1.0: these changes can turn a passing job into a failing one, or change what a run reads.
+
+- A `spackle.toml` found in the working directory is no longer trusted in full. Its endpoints, key variables, `openai-compatible` models, `[pricing]`, `[scope]`, sandbox images and network, `pr`, `state_dir`, `[output] dir` and budget raises are left out, and Spackle names them. Pass `--config spackle.toml` (in the Action, `args: --config ...`) to apply such a file in full.
+- A finding with a checked patch that is not applied is now `patch-available` and counts toward `--fail-on`. It used to be `fixed` and passed. Apply or merge the patch, or accept the finding with a baseline.
+- A run nobody confirms (`--yes`, the Action, the MCP server) with a dollar cap and a model of unknown price is refused with exit code 2. Add a `[pricing]` entry for the model, or pass `--allow-unpriced`.
+- `report`, `verify`, `doctor` and `debug` reject flags they used to accept and ignore (exit code 2). Drop the flag.
+- `spackle verify` runs only from the scanned directory or one that contains it, and a runs folder tracked by git is not read.
+- A repository whose own `.git/config` sets a filter, diff or merge driver is scanned as a plain directory.
+- `--offline` together with `--pr` is refused with exit code 2.
+
 ### Added
 
+- Runs record the version of each installed external scanner in its seeder status, and the report shows it on the seeder line. `spackle doctor` shows the version and warns when it differs from the version the adapter is tested with, or cannot be read. The tested versions are one Go table that a test keeps equal to the pins of the scanners workflow.
+- `spackle scan <directory> --staged` reports only on files whose staged version differs from the last commit, so a pre-commit hook judges what is being committed: untracked files and unstaged edits to other files no longer block a commit. The files are read from the working tree, and the report says how many of them also have unstaged edits. A `.pre-commit-hooks.yaml` lets pre-commit users add Spackle with `repo:` and `rev:`, and `docs/ci.md` now shows the hook with `--staged`.
+- Reports split the model calls, tokens and cost by pipeline stage, with the models each stage used (a `Stage` line per stage, and `usage.by_stage` in the JSON report), so the effect of per-stage models on a budget can be seen. `spackle runs` shows each run's model spend, and `runs --format json` and the MCP `list_runs` tool return it as `cost_usd`.
+- Baseline files accept known findings, so a team can adopt the gate on an existing codebase. `spackle baseline [run-id] --out <file> [--reason <text>]` writes one entry per unresolved finding of a run. A scan with `--baseline <file>` (or `[scan] baseline`) still reports a finding that matches an entry, with the status `accepted` and the entry's reason, but does not fail on it; SARIF marks it with an `external` suppression. Entries match by fingerprint, so code that only moved stays accepted, and may carry an `expires` date. A run lists the entries that matched nothing and those that expired.
+- Findings carry a line-independent `fingerprint`, made from the text of the flagged lines instead of the line number. `spackle runs compare` and the MCP `compare_runs` tool match on it after the id, so a finding whose code only moved (because lines were added or removed above it) is reported as still present, "moved from" its old location, instead of as one gone and one new. SARIF reports carry it as the extra partial fingerprint `spackle/content/v1`.
 - The MCP `scan` tool takes `since` (a git revision) and `changed` (uncommitted work), so a coding agent can ask what its change introduced, and a read-only `compare_runs` tool returns the new, gone and still-present findings of two stored runs.
+- `spackle scan <URL> --routes-from <directory>` adds the HTTP routes found in the running application's source to the crawl, so a JSON API that links to nothing is examined beyond its start URL. Only plain GET paths are added (a route with a path parameter, a pattern or another method is left out), each goes through the scope check like a link, and the run notes say how many routes were read and added. It is refused for a directory or git URL target.
+- A `[test]` configuration table sets the project's test commands when the ones Spackle picks do not fit: `command` runs the whole suite (the scan's baseline and patched test runs, and the suite check after a fix in `spackle debug`), and `single` runs one test for `spackle debug --test`, with `{name}` replaced by the test name. Projects on Jest, Vitest or Mocha, or whose tests run through `make` or `tox`, can then be debugged by test name. Both are argument vectors that run only in the sandbox, and a run that uses them says so in its notes.
+- The MCP `scan` tool takes `dry_run: true`, which returns the plan and the cost estimate of the scan, as `spackle scan --dry-run` shows them, without calling a model or storing a run.
 - `spackle scan <directory> --changed` reports only on files that differ from the last commit, staged or not, and on new files git does not ignore, for a scan before you commit. `docs/ci.md` shows it as a pre-commit hook.
 - `spackle rules [--format text|json]` lists every built-in rule with its source, id, class, severity, CWE and the files it reads. A scan warns, on the terminal and in the report, when `[scan] disable_rules` names something that looks like a built-in id but matches none, such as a typo.
 - `[output] fail_on_confidence` (also `--fail-on-confidence` and the Action input `fail-on-confidence`) sets the lowest confidence a finding needs to count toward `fail_on`: `plausible` (the default, every finding, as before), `high` or `demonstrated`. Unconfirmed leads can then be reported without failing CI.
@@ -30,6 +81,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The short hash in a `[REDACTED:<rule>:<hash>]` marker and in a secret finding is now keyed with a random value made when Spackle starts and kept only in memory. It still tells two secrets apart within a run, but can no longer be compared against guessed values, and it differs from run to run. Finding fingerprints leave the hash out, so they stay the same across runs.
+- A user name and password in a git URL target are no longer repeated in clone errors, and the clone's `origin` is set to the URL without them, so they are not kept on disk with the run.
+- Redaction and the secrets check cover armored OpenPGP secret keys and the credential of an `Authorization` value (a request header, a git `extraheader`, an assignment), keeping the scheme readable. The model's file tools no longer read inside `.git`, `.hg`, `.svn` or `.spackle`.
+- Redaction now covers the values the Dockerfile, Kubernetes and Terraform checks report as hardcoded secrets (unquoted `ENV` and `ARG` values, Kubernetes `env` values, short or plain quoted values), and values the reporting rules skip as placeholders or low-entropy strings. Only whole variable and template references stay readable. Reporting is unchanged. Quotes stored in a finding's flow are redacted again before they are kept.
+- The external scanners run in an empty directory of their own instead of the target, so they no longer read `trivy.yaml`, `.trivyignore`, `.hadolint.yaml` or `.gitleaksignore` from it. gitleaks is given a config that extends its default rules in place of the target's `.gitleaks.toml`, and osv-scanner an empty config in place of `osv-scanner.toml` files. Semgrep still honors a `.semgrepignore`, and the seeder status then says so.
+- Response headers of a running target whose name marks a credential (`X-Auth-Token`, `X-Session-Id`, `Authentication-Info` and the like) are recorded and shown to the model as `[redacted]`, as request headers already were. `WWW-Authenticate` and `Proxy-Authenticate` stay readable.
+- A running-target request whose path has a dot segment with parameters, white space or a NUL byte attached (`..;`, `..;jsessionid=1`, `..%20`) is refused by the scope check, since some servers resolve it as `..`.
+- A password or token whose value starts with `$` is now reported and redacted. Only a whole variable reference (`$NAME`, `${...}`, `%NAME%`) is still treated as a placeholder.
+- `spackle verify` runs a stored proof only from the scanned directory or one that contains it, checks it as a scan checks a new proof (allowed program, files inside `spackle_poc/`), and runs it in the image configured for its language instead of the one stored with it. A runs folder whose files are tracked by git is not read by `verify`, `report`, `runs`, `baseline` or the MCP tools, and a finding id must be a single path element (letters, digits, `.`, `_`, `-`).
+- A `spackle.toml` found in the working directory, not named with `--config`, is no longer trusted in full, because the working directory is usually the code being scanned. Its `base_url` and `api_key_env` settings, `openai-compatible` models, `[pricing]`, `[scope]`, sandbox images, network and raised limits, `pr`, `state_dir`, `[output] dir`, `allow_unpriced` and budget caps above the defaults are not applied, and Spackle names what it left out. Pass `--config spackle.toml` to apply such a file in full. In the GitHub Action, put settings like these in a file the workflow trusts and pass it with `args: --config`.
+- Spackle no longer runs git on a repository whose own `.git/config` names a program for git to run: a filter, diff or merge driver, or, for the push of `--pr`, a credential helper, ssh command or remote pack program. Such a directory is scanned as a plain directory, and the message names the setting. Signature display is turned off on every git call, and `git archive` gets the same overrides as the other calls.
+- A recorded fix patch (`fix.patch`, the ledger, every report and MCP reply) shows a detected secret as its `[REDACTED:...]` marker on both sides. Where the model kept a marker, the file written to the fix branch gets the original value back instead of the marker text, and a reply with a marker that stands for no secret in the file is rejected.
 - `spackle verify` now runs proofs under the `[budget]` sandbox run and wall time caps, as a scan does. A proof that the caps stop is not run, and its finding keeps its status with a note. Its evidence files are numbered after the scan's, in the same way scan and debug number theirs.
 - The Kubernetes and workflow rules parse YAML with `go.yaml.in/yaml/v4` instead of v3, which is frozen upstream.
 - The mapper reads and scans files on several cores, no longer reads test files (their path is enough) or files of languages it has no patterns for, and tries only a file's own language's framework imports on its lines. Mapping a large repository is faster.
@@ -57,8 +120,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- Remove the disposable fix worktree and branch when no fix could be committed, and report cleanup failures.
-
+- The clone of a git URL target (`clones/<run-id>` in the state directory) is now owner-only, like the run's own files. `git clone` used to create it with the user's umask, so on most Linux systems other local users could read the cloned source.
+- `--offline` together with `--pr` (or `pr = true` in `[fix]`) is now refused with exit code 2. The pull request step pushed a branch and called `gh` even in offline mode, which is described as refusing every connection that would leave the machine.
+- A dry run of a paid model without `--yes` and without a terminal now says that the real run would be refused because nobody can confirm the estimate, instead of exiting 0 with only the estimate.
 - The 256 MiB limit on an external scanner's report now holds. The report was copied into memory in a way that bypassed the limit, so a scanner that wrote more was read in full.
 - `spackle bench` no longer accepts `--authorize`, `--pr`, `--fail-on`, `--fail-on-confidence` and `--format`, which it ignored, and never asks a fixture scan to open a pull request, even with `[fix] pr = true` in the config.
 - A running target whose host has non-ASCII letters is now refused before the interactive confirmation, with the hint to write the host in punycode in a scope file. The operator used to be asked to type the host and then be refused anyway.
@@ -156,5 +220,8 @@ The first release.
 - A target directory that sits inside an unrelated git repository is no longer treated as part of it: fix branches are created only when the fixed files are tracked, and the recorded commit only when the target has tracked files.
 - `git show` is called with text conversion and external diff disabled, so a repository's own git configuration cannot run a program when history is read.
 
-[Unreleased]: https://github.com/TMHSDigital/Spackle/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/TMHSDigital/Spackle/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/TMHSDigital/Spackle/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/TMHSDigital/Spackle/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/TMHSDigital/Spackle/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/TMHSDigital/Spackle/releases/tag/v0.1.0

@@ -19,6 +19,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/ledger"
 	"github.com/TMHSDigital/spackle/internal/llm"
 	"github.com/TMHSDigital/spackle/internal/mapper"
+	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/seed"
 	"github.com/TMHSDigital/spackle/internal/target"
 	"github.com/TMHSDigital/spackle/internal/textx"
@@ -48,6 +49,55 @@ type runner struct {
 	// before recordFindings runs. An event cannot be taken back, so the
 	// max-findings cap keeps them. Only persist writes it.
 	recorded map[string]bool
+	// root is the scanned directory that finding fingerprints read the
+	// flagged lines from; empty for a running target. sources caches the
+	// redacted lines of each file read (nil when it could not be read).
+	root    string
+	sources map[string][]string
+}
+
+// maxFingerprintFile is the largest file whose lines a fingerprint reads.
+const maxFingerprintFile = 8 << 20
+
+// fingerprint sets f.Fingerprint from the flagged lines of the scanned
+// code, redacted as the rest of Spackle sees them. A file that cannot be
+// read, or a finding without one, gets a fingerprint without the text.
+func (r *runner) fingerprint(f *finding.Finding) {
+	if f.Fingerprint != "" {
+		return
+	}
+	var lines []string
+	if file := f.Location.File; file != "" && r.root != "" {
+		var ok bool
+		if lines, ok = r.sources[file]; !ok {
+			lines = readSourceLines(r.root, file)
+			if r.sources == nil {
+				r.sources = map[string][]string{}
+			}
+			r.sources[file] = lines
+		}
+	}
+	f.Fingerprint = finding.MakeFingerprint(f.Class, f.Location, lines)
+}
+
+// readSourceLines returns the redacted lines of file under root, or nil
+// when it leaves root, is too large or cannot be read.
+func readSourceLines(root, file string) []string {
+	p, err := walk.Resolve(root, filepath.FromSlash(file))
+	if err != nil {
+		return nil
+	}
+	if st, err := os.Stat(p); err != nil || !st.Mode().IsRegular() || st.Size() > maxFingerprintFile {
+		return nil
+	}
+	b, err := os.ReadFile(p) //nolint:gosec // walk.Resolve keeps p inside the scanned root
+	if err != nil {
+		return nil
+	}
+	// Masked, not Apply: a marker's hash is keyed per process, and a
+	// fingerprint must come out the same in every run.
+	text := redact.Mask(strings.ReplaceAll(string(b), "\r\n", "\n"))
+	return strings.Split(text, "\n")
 }
 
 func (r *runner) say(format string, a ...any) {
@@ -64,6 +114,13 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
 	}
+	if opts.Config.Scan.Baseline != "" {
+		b, berr := finding.LoadBaseline(opts.Config.Scan.Baseline)
+		if berr != nil {
+			return Result{}, fmt.Errorf("%w: %w. Write one with: spackle baseline <run-id> --out %s", ErrRefused, berr, opts.Config.Scan.Baseline)
+		}
+		opts.baseline = finding.NewBaselineMatcher(b, clock())
+	}
 	if tgt.Live() {
 		if opts.DryRun {
 			return Result{}, fmt.Errorf("%w: --dry-run is for a directory or a git URL. For a running target, the scope file states what a scan may send", ErrRefused)
@@ -75,6 +132,9 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 			return Result{}, fmt.Errorf("%w: --resume continues a scan of a directory, and %s is a running target", ErrRefused, tgt.Display)
 		}
 		return runLive(ctx, opts, tgt, clock)
+	}
+	if opts.RoutesFrom != "" {
+		return Result{}, fmt.Errorf("%w: --routes-from adds the routes found in source code to the crawl of a running application, and %s is not one. Give the URL of the running application as the target", ErrRefused, tgt.Display)
 	}
 
 	// Everything that can refuse the run is checked before a run directory
@@ -100,6 +160,9 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	if tgt.Kind == target.KindGit && opts.Config.Offline {
 		return Result{}, fmt.Errorf("%w: %w: cloning %s would leave this machine. Clone it yourself and scan the directory, or drop --offline", ErrRefused, llm.ErrOffline, tgt.Display)
 	}
+	if opts.Config.Offline && opts.Config.Fix.PR && opts.Config.Fix.On() {
+		return Result{}, fmt.Errorf("%w: %w: --pr pushes a branch and calls gh to open a pull request, which would leave this machine. Drop --pr (or pr in [fix]) and push the fix branch yourself, or drop --offline", ErrRefused, llm.ErrOffline)
+	}
 	if opts.Ref != "" && tgt.Kind != target.KindGit {
 		return Result{}, fmt.Errorf("%w: --ref names a branch or tag of a git URL target, and %s is not one. For a directory, check out the branch yourself", ErrRefused, tgt.Display)
 	}
@@ -113,20 +176,30 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 			return Result{}, fmt.Errorf("%w: --resume continues the investigations of an earlier run, which needs a model. Set [model] in spackle.toml, or pass --provider and --model", ErrRefused)
 		}
 	}
-	if opts.Since != "" && opts.Changed {
-		return Result{}, fmt.Errorf("%w: --since and --changed choose different file sets; give one", ErrRefused)
+	if countTrue(opts.Since != "", opts.Changed, opts.Staged) > 1 {
+		return Result{}, fmt.Errorf("%w: --since, --changed and --staged choose different file sets; give one", ErrRefused)
+	}
+	if opts.Staged && opts.Resume != "" {
+		return Result{}, fmt.Errorf("%w: --staged scans what the next commit would contain, which changes with every git add, so it cannot resume a run. Scan again with --staged", ErrRefused)
 	}
 	if d := diffBase(opts); d != nil && tgt.Kind != target.KindPath {
 		return Result{}, fmt.Errorf("%w: %s", ErrRefused, d.notLocal(tgt.Display))
 	}
 	if tgt.Kind == target.KindGit {
-		root = filepath.Join(stateDir, "clones", runID)
+		root = CloneDir(stateDir, runID)
 		if opts.Ref != "" {
 			say("Cloning %s at %s", tgt.Display, opts.Ref)
 		} else {
 			say("Cloning %s", tgt.Display)
 		}
+		// git clone would create the directory with the user's umask. Made
+		// here first, owner-only like the rest of the state directory, it
+		// keeps the cloned source as private as the run's own files.
+		if err := os.MkdirAll(root, 0o700); err != nil {
+			return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
+		}
 		if err := gitx.CloneRef(ctx, tgt.Raw, root, opts.Ref); err != nil {
+			_ = os.RemoveAll(root)
 			return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
 		}
 		// The clone belongs to the run. When no run comes of it (it is
@@ -197,7 +270,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	// The mapper hands the text of each file it reads to the seeders, so a
 	// file is read once per scan.
 	texts := walk.NewTexts()
-	mapOpts := mapper.Options{CacheDir: filepath.Join(stateDir, "cache"), Walk: walkOptions(opts.Config), Texts: texts}
+	mapOpts := mapper.Options{CacheDir: CacheDir(stateDir), Walk: walkOptions(opts.Config), Texts: texts}
 	if d := diffBase(opts); d != nil && d.changed {
 		// The files of a --changed scan are exactly where the work tree
 		// differs from HEAD, so the cached map of HEAD covers the rest.
@@ -218,10 +291,25 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	say("Running %d seeders", len(seeders))
 	// A diff scan seeds only the changed files, so leads elsewhere neither
 	// cost a read nor count against a seeder's lead cap.
+	if changed != nil {
+		// A diff scan seeds only the changed files, but the model may read
+		// any file: credentials in the others are registered for
+		// redaction too.
+		seed.RememberSecrets(ctx, m.Files)
+	}
 	leads, statuses, leftOut, outside := seed.RunAllScoped(ctx, seeders, root, m.Files, texts, changed, keep)
+	// Seeders run side by side, and a credential one of them found by
+	// structure is redacted everywhere only from then on. Redacting the
+	// snippets again once all are done makes them the same every run.
+	for i := range leads {
+		leads[i].Snippet, _ = redact.ApplyIn(leads[i].File, leads[i].Snippet)
+	}
 	leads, scanNotes := applyScanConfig(leads, opts.Config.Scan)
 	if changed != nil {
 		scanNotes = append(scanNotes, diffNote(diffBase(opts).label, len(changed), leftOut))
+		if opts.Staged {
+			scanNotes = append(scanNotes, stagedNote(ctx, root, stateDir, changed))
+		}
 		if keep != nil {
 			scanNotes = append(scanNotes, diffLinesNote(outside))
 		}
@@ -229,6 +317,9 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	statuses = countLeads(statuses, leads)
 	if resume != nil {
 		scanNotes = append(scanNotes, fmt.Sprintf("Resumed from run %s: the %d investigations it planned and did not reach are continued with a new budget, and its findings are carried into this report.", resume.runID, len(resume.intents)))
+	}
+	if note := testConfigNote("command", opts.Config.Test.Command); agentic && note != "" {
+		scanNotes = append(scanNotes, note)
 	}
 
 	if opts.DryRun {
@@ -255,11 +346,16 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 			plan.Investigations, plan.Estimate = est.Investigations, est.String()
 			// With nobody to confirm the estimate, the real run is
 			// refused when its dollar cap cannot hold. A dry run is how
-			// a CI setup is checked, so it says so here.
-			if opts.Confirm == nil {
+			// a CI setup is checked, so it says so here. With somebody to
+			// confirm it but no terminal to answer on, the real run of a
+			// paid model is refused too.
+			switch {
+			case opts.Confirm == nil:
 				if why := unpricedRefusal(opts.Config, opts.Config.ForStage(config.StageInvestigator), est); why != "" {
 					plan.Notes = append(plan.Notes, "A real run with these settings would be refused: "+why)
 				}
+			case !est.Local && !opts.Interactive:
+				plan.Notes = append(plan.Notes, "A real run with these settings would be refused: there is no terminal to confirm the estimate on. Pass --yes to accept it in advance.")
 			}
 		}
 		if tgt.Kind == target.KindGit {
@@ -280,6 +376,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	if err != nil {
 		return Result{}, err
 	}
+	r.root = root
 	runCreated = true
 	defer r.done(&err)
 	r.changed, r.resume = changed, resume
@@ -310,7 +407,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	if resume != nil {
 		start.ResumedFrom = resume.runID
 	}
-	start.Since, start.Changed = opts.Since, opts.Changed
+	start.Since, start.Changed, start.Staged = opts.Since, opts.Changed, opts.Staged
 	if linesScope(opts.DiffScope) {
 		start.DiffScope = DiffScopeLines
 	}
@@ -392,6 +489,7 @@ func (r *runner) persist(seq int64, f finding.Finding) error {
 	if f.Validate() != nil {
 		return nil
 	}
+	r.prepare(&f)
 	if _, err := r.led.Append(seq, ledger.TypeFinding, f); err != nil {
 		return err
 	}
@@ -458,7 +556,42 @@ func (r *runner) recordFindings(mapSeq int64, findings []finding.Finding, parent
 			}
 			continue
 		}
+		r.prepare(&f)
 		if _, err := r.led.Append(parent[f.ID], ledger.TypeFinding, f); err != nil {
+			return err
+		}
+	}
+	return r.noteBaseline(mapSeq)
+}
+
+// prepare completes a finding before it is written to the ledger: it sets
+// the fingerprint, then applies the baseline, which matches on it.
+func (r *runner) prepare(f *finding.Finding) {
+	r.fingerprint(f)
+	r.opts.baseline.Apply(f)
+}
+
+// noteBaseline records which baseline entries matched no finding of the
+// run (the finding is gone, or its code changed) and which have expired,
+// so the baseline can be kept current.
+func (r *runner) noteBaseline(seq int64) error {
+	stale, expired := r.opts.baseline.Unused()
+	for _, group := range []struct {
+		entries []finding.BaselineEntry
+		text    string
+	}{
+		{stale, "%d baseline entries matched no finding in this run, so they can be removed from %s: %s."},
+		{expired, "%d baseline entries in %s have expired and no longer accept a finding: %s."},
+	} {
+		if len(group.entries) == 0 {
+			continue
+		}
+		names := make([]string, len(group.entries))
+		for i, e := range group.entries {
+			names[i] = e.String()
+		}
+		note := fmt.Sprintf(group.text, len(group.entries), filepath.ToSlash(r.cfg.Scan.Baseline), strings.Join(names, "; "))
+		if _, err := r.led.Append(seq, ledger.TypeNote, note); err != nil {
 			return err
 		}
 	}
@@ -557,4 +690,15 @@ func (r *runner) deterministic(leads []seed.Lead, leadSeq map[string]int64) ([]f
 		findings = append(findings, f)
 	}
 	return findings, parent, nil
+}
+
+// countTrue counts the conditions that hold.
+func countTrue(conds ...bool) int {
+	n := 0
+	for _, c := range conds {
+		if c {
+			n++
+		}
+	}
+	return n
 }

@@ -69,7 +69,8 @@ Reply with one JSON object and nothing else:
 {"files":{"relative/path.py":"the COMPLETE new content of that file"},
  "why":"why this change closes the flaw, in one or two sentences"}
 Give the whole file for each file you change, not a diff and not an excerpt. Change at most three
-files, and only files that already exist.`
+files, and only files that already exist. Secret values were replaced by [REDACTED:...] markers
+before you read the files: copy each marker exactly where it was, and the real value is put back.`
 }
 
 type fixerReply struct {
@@ -123,12 +124,80 @@ func loadOriginals(root string, files map[string]string) (clean, originals map[s
 				content = strings.TrimSuffix(content, "\n") + "\r\n"
 			}
 		}
+		content, rerr = restoreSecrets(rel, orig, content)
+		if rerr != nil {
+			return nil, nil, fmt.Errorf("file %q: %w", name, rerr)
+		}
 		if content == orig {
 			return nil, nil, fmt.Errorf("file %q is unchanged", name)
 		}
 		clean[rel], originals[rel] = content, orig
 	}
 	return clean, originals, nil
+}
+
+// restoreSecrets puts the original values back where the model's content
+// kept a redaction marker. The model only ever sees a secret as its marker,
+// so a line it left alone must be written back as it was, not as the
+// marker text. A marker that matches no secret of the original file is
+// refused: writing it would replace working configuration with a stand-in.
+func restoreSecrets(file, orig, content string) (string, error) {
+	eol := "\n"
+	if strings.Contains(orig, "\r\n") {
+		eol = "\r\n"
+	}
+	for _, m := range redact.MatchesIn(file, orig) {
+		value := orig[m.Start:m.End]
+		marker := redact.Marker(m.Rule, m.Hash)
+		// A secret that spans lines is shown as its marker followed by
+		// the same number of line breaks, so the lines around it keep
+		// their numbers. Those breaks belong to the value.
+		if n := strings.Count(value, "\n"); n > 0 {
+			content = strings.ReplaceAll(content, marker+strings.Repeat(eol, n), value)
+		}
+		content = strings.ReplaceAll(content, marker, value)
+	}
+	if strings.Contains(content, "[REDACTED:") {
+		return "", errors.New("it holds a redaction marker that stands for no secret in the file. Keep each [REDACTED:...] marker exactly as it was read, or replace the whole value with a reference to the environment")
+	}
+	return content, nil
+}
+
+// storedPatch is the patch of a fix as it is recorded and shown: the diff of
+// the redacted original and the redacted new content, so the ledger, the
+// reports and MCP replies hold a secret only as its marker. The files
+// themselves, written to the fix branch, keep the real values.
+func storedPatch(names []string, originals, files map[string]string) string {
+	var diff strings.Builder
+	for _, n := range names {
+		diff.WriteString(diffx.UnifiedEdit(n, redact.KeepLinesIn(n, hideKnownSecrets(n, originals[n], originals[n])), redact.KeepLinesIn(n, hideKnownSecrets(n, originals[n], files[n]))))
+	}
+	return diff.String()
+}
+
+// hideKnownSecrets replaces every secret value of the original file with its
+// marker wherever it appears in the new content. The model may move a
+// marker into a context no rule recognizes (a comment, a print, a renamed
+// variable), and restoreSecrets has then put the value there; the patch
+// must still not show it.
+// hideAllKnownSecrets redacts sandbox output and also hides every secret
+// value of the patched files' originals. A patch can print a value that was
+// restored into a file, in a form no rule recognizes, and that output goes
+// back to the model and into the report.
+func hideAllKnownSecrets(originals map[string]string, out string) string {
+	out, _ = redact.Apply(out)
+	for name, orig := range originals {
+		out = hideKnownSecrets(name, orig, out)
+	}
+	return out
+}
+
+func hideKnownSecrets(file, orig, content string) string {
+	for _, m := range redact.MatchesIn(file, orig) {
+		value := orig[m.Start:m.End]
+		content = strings.ReplaceAll(content, value, redact.Marker(m.Rule, m.Hash)+strings.Repeat("\n", strings.Count(value, "\n")))
+	}
+	return content
 }
 
 // Fix asks the model for a patch and verifies it in the sandbox, up to
@@ -174,7 +243,9 @@ func Fix(ctx context.Context, r *Runner, parent int64, sealer *envelope.Sealer, 
 			return res, nil
 		}
 		res.Reason = fmt.Sprintf("No patch passed verification in %d attempt(s). Last problem: %s", attempt, textx.Clip(problem, 400))
-		user = "Your previous patch was rejected: " + textx.Clip(problem, 1500) +
+		// The reason can hold output of the target's own compiler and tests,
+		// which is target content, so it goes inside an envelope.
+		user = "Your previous patch was rejected for the reason below.\n" + sealer.Wrap("rejection details", textx.Clip(problem, 1500)) +
 			"\n\nWrite a different patch and reply again in the same JSON format.\n\n" + base
 	}
 	return res, nil
@@ -196,11 +267,7 @@ func verifyFix(ctx context.Context, box *Box, in FixInput, replyText string) (pr
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	var diff strings.Builder
-	for _, n := range names {
-		diff.WriteString(diffx.UnifiedEdit(n, originals[n], files[n]))
-	}
-	patch = diff.String()
+	patch = storedPatch(names, originals, files)
 	added, removed := diffx.Stat(patch)
 	if added+removed > 400 {
 		return fmt.Sprintf("the patch changes %d lines; a fix for one finding should be far smaller. Change only what removes the flaw", added+removed), nil, "", "", false, nil
@@ -216,7 +283,7 @@ func verifyFix(ctx context.Context, box *Box, in FixInput, replyText string) (pr
 			return "", nil, "", "", false, rerr
 		}
 		if run.ExitCode != 0 || run.TimedOut {
-			out, _ := redact.Apply(strings.TrimSpace(run.Stdout + "\n" + run.Stderr))
+			out := hideAllKnownSecrets(originals, strings.TrimSpace(run.Stdout+"\n"+run.Stderr))
 			return "the patched code does not compile or parse:\n" + textx.Clip(out, 1200), nil, "", "", false, nil
 		}
 		checked = append(checked, "the changed files compile")
@@ -261,7 +328,7 @@ func verifyFix(ctx context.Context, box *Box, in FixInput, replyText string) (pr
 			return "", nil, "", "", false, rerr
 		}
 		if run.ExitCode != 0 || run.TimedOut {
-			out, _ := redact.Apply(strings.TrimSpace(run.Stdout + "\n" + run.Stderr))
+			out := hideAllKnownSecrets(originals, strings.TrimSpace(run.Stdout+"\n"+run.Stderr))
 			return "the project's tests passed before the patch and fail after it:\n" + textx.Clip(out, 1500), nil, "", "", false, nil
 		}
 		checked = append(checked, "the test suite still passes")

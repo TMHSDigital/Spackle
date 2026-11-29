@@ -15,6 +15,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -474,8 +475,27 @@ func transportHeader(name string) bool {
 // credentialHeader reports request headers whose value is a credential.
 func credentialHeader(name string) bool {
 	low := strings.ToLower(name)
-	for _, part := range []string{"authorization", "cookie", "api-key", "apikey", "token", "secret", "password", "session", "auth"} {
+	// CORS headers describe what a browser may send; they hold no
+	// credential and the model needs to read them.
+	if strings.HasPrefix(low, "access-control-") {
+		return false
+	}
+	// Long fragments are matched anywhere in the name.
+	for _, part := range []string{
+		"authorization", "cookie", "api-key", "apikey", "token", "secret", "password", "passwd", "session", "auth",
+		"credential", "bearer", "csrf", "xsrf", "ticket", "signature", "passcode", "passphrase",
+		"accesskey", "masterkey", "secretkey", "privatekey", "sessid", "totp",
+	} {
 		if strings.Contains(low, part) {
+			return true
+		}
+	}
+	// Short ones only as a whole word of the name, so X-Sid and X-Api-Key
+	// match but X-Inside does not. Public-Key-Pins is masked (a "key"
+	// word); it holds hashes of public keys, so nothing is lost.
+	for _, word := range strings.FieldsFunc(low, func(r rune) bool { return r == '-' || r == '_' || r == '.' }) {
+		switch word {
+		case "key", "sid", "jwt", "otp", "pin", "pwd", "pass", "mfa", "hmac", "nonce", "code", "sig", "access":
 			return true
 		}
 	}
@@ -507,9 +527,66 @@ func maskResponseHeaders(h http.Header) map[string]string {
 			out[name] = strings.Join(lines, "\n")
 			continue
 		}
+		// A response can hand out a credential in a header of its own
+		// (X-Auth-Token, X-Session-Id, X-Api-Key). An opaque value matches
+		// no redaction rule, so the name decides, as for requests. The
+		// challenge headers name a scheme and hold no credential.
+		if credentialHeader(name) && !challengeHeader(name) {
+			out[name] = masked
+			continue
+		}
+		if urlHeader(name) {
+			// A redirect can carry a token in its query (an OAuth code,
+			// an access_token). The names stay, the values do not.
+			out[name] = redacted(maskURLValues(name, strings.ToValidUTF8(strings.Join(values, ", "), "�")))
+			continue
+		}
 		out[name] = redacted(strings.ToValidUTF8(strings.Join(values, ", "), "\uFFFD"))
 	}
 	return out
+}
+
+// urlHeader reports whether a response header holds a URL the client may
+// be sent to.
+func urlHeader(name string) bool {
+	switch http.CanonicalHeaderKey(name) {
+	case "Location", "Content-Location", "Refresh", "Link":
+		return true
+	}
+	return false
+}
+
+// queryValues matches the value of each query parameter in a URL: what
+// follows "?name=" or "&name=" up to the next separator.
+var queryValues = regexp.MustCompile(`([?&;#][^=&;#\s"'<>]*=)[^&;#\s"'<>]*`)
+
+// maskURLValues masks the parameter values of the URLs in a header value,
+// in the query, the fragment (an implicit OAuth grant puts the token
+// there) and path parameters. Refresh starts with a delay and "; url=",
+// which is not a parameter of the URL, so only the part after it is masked.
+func maskURLValues(name, v string) string {
+	if http.CanonicalHeaderKey(name) == "Refresh" {
+		if i := strings.Index(strings.ToLower(v), "url="); i >= 0 {
+			return v[:i+4] + queryValues.ReplaceAllString(v[i+4:], "${1}"+masked)
+		}
+		// "url=" may be left out: "0; /cb?token=...". The URL follows the
+		// first ";".
+		if i := strings.IndexByte(v, ';'); i >= 0 {
+			return v[:i+1] + queryValues.ReplaceAllString(v[i+1:], "${1}"+masked)
+		}
+		return v
+	}
+	return queryValues.ReplaceAllString(v, "${1}"+masked)
+}
+
+// challengeHeader reports whether a response header only describes how to
+// authenticate, so its value is kept readable for the model.
+func challengeHeader(name string) bool {
+	switch http.CanonicalHeaderKey(name) {
+	case "Www-Authenticate", "Proxy-Authenticate":
+		return true
+	}
+	return false
 }
 
 // maskSetCookie keeps the cookie name and attributes and drops the value.

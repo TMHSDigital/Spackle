@@ -3,6 +3,7 @@ package redact
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -28,9 +29,28 @@ var (
 	genericValue = "Tr0ub4dor" + "&3xQz9!"
 )
 
-func hashOf(v string) string {
+func hashOf(v string) string { return Hash(v) }
+
+// A marker's hash is keyed, so it is stable within a process but is not
+// the plain digest anyone could recompute from a guess; Mask drops it so
+// text compared across runs comes out the same.
+func TestMarkerHashIsKeyedAndMaskHasNone(t *testing.T) {
+	v := "hunter22"
 	sum := sha256.Sum256([]byte(v))
-	return hex.EncodeToString(sum[:])[:8]
+	if Hash(v) == hex.EncodeToString(sum[:])[:8] {
+		t.Fatal("the marker hash is the plain sha256 of the value")
+	}
+	first, again := Hash(v), Hash(string([]byte(v)))
+	if first != again || len(first) != 8 {
+		t.Fatal("the marker hash is not stable within a process")
+	}
+	masked := Mask(`password = "` + v + `"`)
+	if masked != `password = "[REDACTED:generic-secret]"` {
+		t.Fatalf("Mask = %q", masked)
+	}
+	if regexp.MustCompile(`[0-9a-f]{8}\]`).MatchString(masked) {
+		t.Fatalf("Mask kept a hash: %q", masked)
+	}
 }
 
 func TestRulesSortedAndComplete(t *testing.T) {
@@ -39,7 +59,7 @@ func TestRulesSortedAndComplete(t *testing.T) {
 		t.Fatalf("Rules() is not sorted: %v", got)
 	}
 	want := []string{
-		"anthropic-key", "aws-access-key-id", "aws-secret-access-key", "basic-auth-url",
+		"anthropic-key", "authorization-header", "authorization-value", "aws-access-key-id", "aws-secret-access-key", "basic-auth-url",
 		"generic-secret", "github-token", "gitlab-token", "google-api-key", "jwt",
 		"openai-key", "private-key-block", "slack-token", "slack-webhook", "stripe-key",
 	}
@@ -113,6 +133,8 @@ func TestGenericSecretFilters(t *testing.T) {
 		`password = "short"`,
 		`password = "abababababab"`, // low entropy
 		`password = os.getenv("DB_PASSWORD")`,
+		`password = "$DB_PASSWORD"`,
+		`password = "%DB_PASSWORD%"`,
 		`description = "` + genericValue + `"`,
 	}
 	for _, n := range negatives {
@@ -130,6 +152,13 @@ func TestGenericSecretFilters(t *testing.T) {
 		ms := Scan(p)
 		if len(ms) != 1 || ms[0].Rule != "generic-secret" || p[ms[0].Start:ms[0].End] != genericValue {
 			t.Errorf("Scan(%q) = %+v, want one generic-secret match on the literal contents", p, ms)
+		}
+	}
+	// A value that only starts with "$" is a secret, not a variable. A
+	// whole $NAME is a reference, as in a shell script.
+	for _, p := range []string{`password = "$` + genericValue + `"`, "url = https://deploy:$" + genericValue + "@git.internal/repo.git"} {
+		if out, ms := Apply(p); len(ms) != 1 || strings.Contains(out, genericValue) || strings.Contains(out, urlPassword) {
+			t.Errorf("Apply(%q) = %q, %+v: want the value redacted", p, out, ms)
 		}
 	}
 }
@@ -271,6 +300,162 @@ func TestEmptyAndPlainText(t *testing.T) {
 
 // Every rule is gated by a literal check, and the gate never hides a match:
 // for each rule, a text the regular expression matches must pass its gate.
+// An armored OpenPGP secret key and the credential of an Authorization
+// header, in a request or a git extraheader, are found and redacted; the
+// scheme stays readable.
+// A remembered value is hidden in its own file under any spelling of the
+// path. One shaped like a token is hidden everywhere (a commit patch, a
+// sandbox run, a prompt); any other stays confined to its file.
+func TestRememberedValueScope(t *testing.T) {
+	token := "q7Zx" + "Lm29Vb84Kp"
+	weak := "hunter" + "2x"
+	code := "exec." + "Command(cmd)"
+	Remember("deploy/app.yaml", token)
+	Remember("deploy/app.yaml", weak)
+	Remember("deploy/app.yaml", code)
+	for _, name := range []string{"deploy/app.yaml", "./deploy//app.yaml", "deploy/x/../app.yaml", `deploy\app.yaml`, "Deploy/App.yaml"} {
+		if out := KeepLinesIn(name, "value: "+weak); strings.Contains(out, weak) {
+			t.Errorf("KeepLinesIn(%q) kept the value: %q", name, out)
+		}
+	}
+	if out, _ := Apply("+    value: " + token); strings.Contains(out, token) {
+		t.Errorf("a token-like value was not hidden outside its file: %q", out)
+	}
+	other := "cmd := " + code + " // " + weak
+	if out, _ := ApplyIn("main.go", other); out != other {
+		t.Errorf("a value that is not token-like was hidden outside its file: %q", out)
+	}
+	Alias("deploy/app.yaml", ".terraform/app.yaml")
+	if out := KeepLinesIn(".terraform/app.yaml", weak); strings.Contains(out, weak) {
+		t.Errorf("an alias of the file did not hide its value: %q", out)
+	}
+}
+
+func TestTokenLike(t *testing.T) {
+	for v, want := range map[string]bool{
+		"q7ZxLm29Vb84Kp":     true,
+		"dGVzdHRva2VuMTI=":   true,
+		"exec.Command(cmd)":  false,
+		"isAdmin==true1abcd": false,
+		"os.Getenv":          false,
+		"short1a":            false,
+		"alllettersnodigits": false,
+		"user.isAdmin12":     false,
+	} {
+		if got := tokenLike(v); got != want {
+			t.Errorf("tokenLike(%q) = %v, want %v", v, got, want)
+		}
+	}
+}
+
+// A name that only ends in "authorization" is not an Authorization header.
+func TestAuthorizationNeedsItsOwnName(t *testing.T) {
+	code := "isPreauthorization = computeHash1(x)"
+	if out, _ := Apply(code); out != code {
+		t.Errorf("Apply(%q) = %q", code, out)
+	}
+}
+
+// Reporting does not count prose or placeholders after a scheme as a
+// secret; redaction still hides them.
+func TestAuthorizationReportsOnlyCredentials(t *testing.T) {
+	for _, text := range []string{
+		"Authorization: Basic credentials over TLS",
+		"authorization: bearer authentication is required",
+		"Authorization: Bearer YOUR_TOKEN_HERE",
+	} {
+		if ms := Scan(text); len(ms) != 0 {
+			t.Errorf("Scan(%q) reported %+v", text, ms)
+		}
+	}
+	if ms := Scan("Authorization: Bearer abc123def456ghi7"); len(ms) != 1 {
+		t.Errorf("a real token was not reported: %+v", ms)
+	}
+}
+
+func TestPGPKeysAndAuthorizationValues(t *testing.T) {
+	pgp := "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlQOYBF" + "xyz\n=abcd\n-----END PGP PRIVATE KEY BLOCK-----"
+	if ms := Scan(pgp); len(ms) != 1 || ms[0].Rule != "private-key-block" {
+		t.Fatalf("Scan(pgp key) = %+v", ms)
+	}
+	token := "eC1hY2Nlc3MtdG9rZW46b3BhcXVl"
+	for _, text := range []string{
+		"Authorization: Basic " + token,
+		"\textraheader = AUTHORIZATION: basic " + token,
+		`headers["Authorization"] = "Bearer ` + token + `"`,
+		`req.Header.Set("Authorization", "Bearer ` + token + `")`,
+		`xhr.setRequestHeader('Authorization', 'Bearer ` + token + `')`,
+		`'Authorization' => 'Bearer ` + token + `'`,
+		`Authorization: Bot ` + token,
+		`Authorization: ` + token,
+		`http.Header{"Authorization": {"Bearer ` + token + `"}}`,
+		`req.Header["Authorization"] = []string{"Bearer ` + token + `"}`,
+		"headers: { Authorization: `Bearer " + token + "` }",
+		`{"Authorization": f"Bearer ` + token + `"}`,
+		`"{\"Authorization\": \"Bearer ` + token + `\"}"`,
+		`Authorization: Splunk ` + token,
+		`HTTP_AUTHORIZATION=Bearer ` + token,
+		`<Authorization>Bearer ` + token + `</Authorization>`,
+		`Authorization: Bearer ` + "OnlyLettersHereAbc",
+	} {
+		if strings.HasSuffix(text, "OnlyLettersHereAbc") {
+			if out, _ := Apply(text); strings.Contains(out, "OnlyLettersHereAbc") {
+				t.Errorf("Apply(%q) = %q: a token after a scheme is redacted whatever it looks like", text, out)
+			}
+			continue
+		}
+		out, ms := Apply(text)
+		if len(ms) != 1 || strings.Contains(out, token) || !strings.Contains(out, "[REDACTED:") {
+			t.Errorf("Apply(%q) = %q, %+v", text, out, ms)
+		}
+	}
+	for _, prose := range []string{
+		"Authorization: Bearer", "authorization: required", "Authorization: optional, see below",
+		"authorization: required_for_all_users", "authorization = self.get_authorization_header()",
+		"authorization: process.env.AUTH_TOKEN", "authorization=AuthorizationMiddleware",
+		"The authorization, 2024-01-01 release notes",
+	} {
+		if ms := Matches(prose); len(ms) != 0 {
+			t.Errorf("%q matched: %+v", prose, ms)
+		}
+	}
+}
+
+// Values the infrastructure seeders report by their name are redacted too,
+// and so are values the reporting rules skip as placeholders or plain
+// strings. Scan, which reports, is unchanged: those stay out of it.
+func TestRedactionCoversWhatTheSeedersReport(t *testing.T) {
+	value := "hunter22"
+	for _, text := range []string{
+		"ENV DB_PASSWORD=" + value,
+		"ARG API_TOKEN=\"" + value + "\"",
+		"env:\n  - name: DB_PASSWORD\n    value: \"" + value + "\"\n",
+		`password = "` + value + `"`,
+		`password = "example-` + value + `"`,
+	} {
+		out, ms := Apply(text)
+		if len(ms) == 0 || strings.Contains(out, value) {
+			t.Errorf("Apply(%q) = %q: the value was not redacted", text, out)
+		}
+		if KeepLines(text) == text {
+			t.Errorf("KeepLines(%q) left the value", text)
+		}
+	}
+	if ms := Scan("ENV DB_PASSWORD=" + value); len(ms) != 0 {
+		t.Errorf("Scan reported a value the Docker seeder reports already: %+v", ms)
+	}
+	for _, text := range []string{"ENV DB_PASSWORD=$DB_PASSWORD", "ENV DB_PASSWORD=${DB_PASSWORD}", `password = "{{ vault }}"`, "- name: DB_TOKEN\n  value: true"} {
+		if out, _ := Apply(text); out != text {
+			t.Errorf("Apply(%q) = %q: a reference was hidden", text, out)
+		}
+	}
+	for _, name := range Rules() {
+		if strings.HasPrefix(name, "config-") {
+			t.Errorf("Rules lists the redaction-only rule %s, which disable_rules cannot name", name)
+		}
+	}
+}
+
 func TestRuleGatesNeverHideAMatch(t *testing.T) {
 	samples := map[string]string{
 		"private-key-block":     "-----BEGIN RSA PRIVATE KEY-----\nMIIB\n-----END RSA PRIVATE KEY-----",
@@ -287,6 +472,11 @@ func TestRuleGatesNeverHideAMatch(t *testing.T) {
 		"jwt":                   "eyJhbGciOiJ" + ".eyJzdWIiOiIx" + ".c2lnbmF0dXJl",
 		"basic-auth-url":        "postgres://app:" + "s3cr3t-Pa55w0rd" + "@db.internal/app",
 		"generic-secret":        "Client-Secret: \"" + "q9Zr7Lm2Xv8Tn4Kd" + "\"",
+		"authorization-header":  "Authorization: Basic " + "eC1hY2Nlc3MtdG9rZW46b3BhcXVl",
+		"authorization-value":   "Authorization: " + "eC1hY2Nlc3MtdG9rZW46b3BhcXVl0451",
+		"config-env-secret":     "ENV APP_PASSWORD=" + "hunter22",
+		"config-k8s-secret":     "- name: DB_PASSWORD\n  value: " + "hunter22",
+		"config-short-secret":   `password = "` + "abc1" + `"`,
 	}
 	for _, r := range rules {
 		if len(r.any) == 0 {
@@ -302,7 +492,7 @@ func TestRuleGatesNeverHideAMatch(t *testing.T) {
 			continue
 		}
 		found := false
-		for _, m := range Scan(sample) {
+		for _, m := range Matches(sample) {
 			found = found || m.Rule == r.name || m.Start >= 0
 		}
 		if !found {

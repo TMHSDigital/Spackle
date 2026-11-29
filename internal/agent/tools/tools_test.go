@@ -1529,3 +1529,47 @@ func TestRemovedFileErrorsNameOnlyTheRelativePath(t *testing.T) {
 		}
 	}
 }
+
+// Version control metadata and Spackle's state can hold credentials (a git
+// remote's extraheader, a stored run), so no tool reads inside them.
+func TestToolsDoNotReadVersionControlOrState(t *testing.T) {
+	root, _ := newTarget(t)
+	write(t, root, ".spackle/runs/x/ledger.jsonl", "{}\n")
+	// On a case-sensitive file system this is a second directory; on the
+	// others it is .git itself. Either way it is refused by name.
+	write(t, root, ".GIT/config", "[core]\n")
+	r := newReg(t, root, 0)
+	for _, args := range []struct {
+		tool string
+		args map[string]any
+	}{
+		{"read_file", map[string]any{"path": ".git/config"}},
+		{"read_file", map[string]any{"path": "app/../.git/config"}},
+		{"read_file", map[string]any{"path": ".GIT/config"}},
+		{"read_file", map[string]any{"path": ".spackle/runs/x/ledger.jsonl"}},
+		{"list_dir", map[string]any{"path": ".git"}},
+	} {
+		res := call(r, args.tool, args.args)
+		if !res.IsError || !strings.Contains(res.Content, "version control or Spackle state") {
+			t.Errorf("%s %v = %s", args.tool, args.args, res.Content)
+		}
+	}
+	if res := call(r, "read_file", map[string]any{"path": "app/db.py"}); res.IsError {
+		t.Fatalf("an ordinary file was refused: %s", res.Content)
+	}
+}
+
+// A commit patch hides the values remembered for the files it touches,
+// even a value that is not token-like.
+func TestPatchHidesTheValuesOfItsFiles(t *testing.T) {
+	weak := "s3cret" + "-pw"
+	redact.Remember("deploy/app.yaml", weak)
+	patch := "diff --git a/deploy/app.yaml b/deploy/app.yaml\n--- a/deploy/app.yaml\n+++ b/deploy/app.yaml\n@@ -1 +1 @@\n+    value: " + weak + "\n"
+	out := patch
+	for _, m := range patchFile.FindAllStringSubmatch(out, -1) {
+		out, _ = redact.ApplyIn(m[1], out)
+	}
+	if strings.Contains(out, weak) {
+		t.Fatalf("the patch kept the value:\n%s", out)
+	}
+}

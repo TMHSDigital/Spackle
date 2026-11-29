@@ -81,6 +81,11 @@ func TestDisplayStripsCredentials(t *testing.T) {
 	if strings.Contains(got.Display, "hunter2") || strings.Contains(got.Display, "user") {
 		t.Fatalf("Display leaks credentials: %s", got.Display)
 	}
+	// A password with a raw "/" makes the URL unparsable; it is still
+	// removed from what is shown.
+	if got := stripCreds("http://user:a/bhunter2@host/x.git"); strings.Contains(got, "hunter2") || got != "http://host/x.git" {
+		t.Fatalf("stripCreds = %q", got)
+	}
 }
 
 func TestForgeRepositoryURLs(t *testing.T) {

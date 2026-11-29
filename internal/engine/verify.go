@@ -32,6 +32,55 @@ type VerifyOptions struct {
 	DetectRuntime func(ctx context.Context, preferred string) (sandbox.Runtime, error)
 	// Findings, when set, limits verify to the proofs of these finding ids.
 	Findings []string
+	// Dir is the directory verify is run from. When set, the run's target
+	// must be it or inside it.
+	Dir string
+}
+
+// within reports whether path is dir or inside it.
+func within(dir, path string) bool {
+	// Symbolic links and junctions are resolved on both sides, so a link
+	// inside dir that points elsewhere is judged by where it leads.
+	d, err1 := realPath(dir)
+	p, err2 := realPath(path)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	rel, err := filepath.Rel(d, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+func realPath(p string) (string, error) {
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(abs)
+}
+
+// checkManifest holds a stored proof to the scan's rules: a known language,
+// a command the language table allows, file names inside spackle_poc/, and
+// the image configured for the language in place of the stored one.
+func checkManifest(man *pocManifest, images map[string]string) error {
+	img := images[man.Language]
+	if img == "" {
+		return fmt.Errorf("no sandbox image is configured for its language %q", man.Language)
+	}
+	if err := agent.CheckProofCommand(man.Language, man.Command); err != nil {
+		return err
+	}
+	if len(man.Files) > 4 {
+		return fmt.Errorf("it names %d files; a proof has at most 4", len(man.Files))
+	}
+	for i, name := range man.Files {
+		clean, err := agent.CheckProofFile(name)
+		if err != nil {
+			return err
+		}
+		man.Files[i] = clean
+	}
+	man.Image = img
+	return nil
 }
 
 // VerifyOutcome is the result of re-running one stored proof.
@@ -57,6 +106,10 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Only a run this user made on this machine has its proofs run.
+	if err := checkOrigin(opts.RunDir, filepath.Base(opts.RunDir)); err != nil {
+		return nil, err
+	}
 	if run.TargetKind != "path" {
 		return nil, fmt.Errorf("%w: run %s scanned a %s target. Verify re-runs proofs against a local directory; scan the directory to verify it", ErrRefused, run.ID, run.TargetKind)
 	}
@@ -72,6 +125,12 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 	}
 	if st, serr := os.Stat(targetDir); serr != nil || !st.IsDir() {
 		return nil, fmt.Errorf("%w: the target of run %s (%s) is no longer a directory here. Run verify where the scanned directory still exists, or scan again", ErrRefused, run.ID, targetDir)
+	}
+	// The target is mounted into the sandbox. It must be the directory
+	// verify is run from, or inside it, so a run folder cannot point the
+	// proof at some other directory of the machine.
+	if opts.Dir != "" && !within(opts.Dir, targetDir) {
+		return nil, fmt.Errorf("%w: run %s scanned %s, which is not the current directory or inside it. Run verify from the scanned directory", ErrRefused, run.ID, targetDir)
 	}
 	rt, err := detectRuntime(ctx, opts.DetectRuntime, opts.Config.Sandbox.Runtime)
 	if err != nil {
@@ -93,6 +152,9 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 		if len(only) > 0 && !only[f.ID] {
 			continue
 		}
+		if !finding.SafeID(f.ID) {
+			return nil, fmt.Errorf("%w: finding id %q in run %s cannot name a folder, so the run was not written by Spackle", ErrRefused, f.ID, run.ID)
+		}
 		raw, rerr := os.ReadFile(filepath.Join(opts.RunDir, "findings", f.ID, "poc", "poc.json")) //nolint:gosec // inside the run directory
 		if rerr != nil {
 			continue // no stored proof for this finding
@@ -100,6 +162,12 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 		var man pocManifest
 		if json.Unmarshal(raw, &man) != nil || man.FindingID != f.ID || len(man.Command) == 0 || man.Marker == "" {
 			return nil, fmt.Errorf("the stored proof for %s is damaged: re-run the scan to produce a new one", f.ID)
+		}
+		// The stored proof is held to the rules a scan applies before it
+		// runs one, and runs in the image the operator's configuration
+		// names for its language, whatever the manifest says.
+		if perr := checkManifest(&man, opts.Config.Sandbox.Images); perr != nil {
+			return nil, fmt.Errorf("%w: the stored proof for %s cannot be run: %w. Re-run the scan to produce a new one", ErrRefused, f.ID, perr)
 		}
 		if f.Proof.Status != finding.ProofDemonstrated {
 			// The scan also stores a proof that ran and did not show the

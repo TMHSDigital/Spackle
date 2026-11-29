@@ -22,6 +22,11 @@ type runRow struct {
 	Target   string `json:"target,omitempty"`
 	Outcome  string `json:"outcome,omitempty"`
 	Findings int    `json:"findings"`
+	// CostUSD is the run's model spend, null when it is not known (a model
+	// with no price, or a run stored before costs were summarized).
+	CostUSD   *float64 `json:"cost_usd"`
+	CostKnown bool     `json:"cost_known"`
+	cost      string
 	// Extra says what else the run left in the state directory: a clone of
 	// a git URL target, a fix worktree.
 	Extra []string `json:"extra"`
@@ -53,7 +58,7 @@ func runRuns(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle runs: unknown format %q: choose text or json\n", *format)
 		return ExitUsage
 	}
-	cfg, err := g.load()
+	cfg, err := g.load(env.Stderr)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle runs: %v\n", err)
 		return ExitUsage
@@ -92,7 +97,7 @@ func printRunRow(env Env, r runRow) {
 	}
 	// The target and the notes come from the stored run, which a scanned
 	// repository can influence, so they are cleaned before printing.
-	line := fmt.Sprintf("%s  %-16s %3d finding(s)  %s", r.RunID, r.Outcome, r.Findings, report.CleanText(r.Target))
+	line := fmt.Sprintf("%s  %-16s %3d finding(s)  %-12s  %s", r.RunID, r.Outcome, r.Findings, r.cost, report.CleanText(r.Target))
 	if len(r.Extra) > 0 {
 		line += "  [" + report.CleanText(strings.Join(r.Extra, ", ")) + "]"
 	}
@@ -103,6 +108,9 @@ func printRunRow(env Env, r runRow) {
 // Names come from reading the directory, never from an argument, so nothing
 // outside the runs directory can be named.
 func storedRuns(stateDir string) ([]runRow, error) {
+	if err := engine.CheckStateDir(stateDir); err != nil {
+		return nil, err
+	}
 	dir := engine.RunsDir(stateDir)
 	names, err := report.RunNames(dir)
 	if err != nil {
@@ -121,14 +129,18 @@ func storedRuns(stateDir string) ([]runRow, error) {
 			row.Error = lerr.Error()
 		} else {
 			row.Target, row.Outcome, row.Findings = sum.Target, sum.Outcome, sum.Findings
+			row.CostUSD, row.CostKnown, row.cost = sum.Cost(), sum.CostKnown, sum.CostText()
 			if !sum.Started.IsZero() {
 				row.started = sum.Started
 				row.Started = sum.Started.UTC().Format(time.RFC3339)
 			}
 		}
-		for _, extra := range []string{"clones", "worktrees"} {
-			if st, serr := os.Stat(filepath.Join(stateDir, extra, name)); serr == nil && st.IsDir() {
-				row.Extra = append(row.Extra, strings.TrimSuffix(extra, "s"))
+		for _, extra := range []struct{ label, dir string }{
+			{"clone", engine.CloneDir(stateDir, name)},
+			{"worktree", engine.WorktreeDir(stateDir, name)},
+		} {
+			if st, serr := os.Stat(extra.dir); serr == nil && st.IsDir() {
+				row.Extra = append(row.Extra, extra.label)
 			}
 		}
 		rows = append(rows, row)
@@ -202,7 +214,7 @@ func runRunsPrune(env Env, args []string) int {
 			return ExitUsage
 		}
 	}
-	cfg, err := g.load()
+	cfg, err := g.load(env.Stderr)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle runs prune: %v\n", err)
 		return ExitUsage
@@ -245,11 +257,7 @@ func runRunsPrune(env Env, args []string) int {
 	for _, r := range doomed {
 		// r.RunID is a directory name read from the runs directory, so each
 		// path below stays inside the state directory.
-		for _, dir := range []string{
-			filepath.Join(engine.RunsDir(cfg.StateDir), r.RunID),
-			filepath.Join(cfg.StateDir, "clones", r.RunID),
-			filepath.Join(cfg.StateDir, "worktrees", r.RunID),
-		} {
+		for _, dir := range engine.RunDirs(cfg.StateDir, r.RunID) {
 			if rerr := os.RemoveAll(dir); rerr != nil {
 				fmt.Fprintf(env.Stderr, "spackle runs prune: %s could not be removed: %v\n", filepath.ToSlash(dir), rerr)
 				failed++
@@ -264,7 +272,7 @@ func runRunsPrune(env Env, args []string) int {
 }
 
 func runRunsCompare(env Env, args []string) int {
-	fs := newFlagSet(env, "runs compare", "<older-run-id> <newer-run-id>", "Compare the findings of two stored runs: new in the newer run, gone from it, and in both.\nA run id may be a unique prefix, or \"latest\". Findings are matched by id, which includes the\nline, so code that moved shows as one finding gone and one new.\nWith --fail-on, it exits 1 when a new finding is at or above that severity.")
+	fs := newFlagSet(env, "runs compare", "<older-run-id> <newer-run-id>", "Compare the findings of two stored runs: new in the newer run, gone from it, and in both.\nA run id may be a unique prefix, or \"latest\". Findings are matched by id, then by a fingerprint of\nthe flagged code, so a finding that only moved to another line is still present.\nWith --fail-on, it exits 1 when a new finding is at or above that severity.")
 	var g globalFlags
 	g.registerGroups(fs, flagsConfig|flagsFailOn)
 	format := fs.String("format", "text", "output `format`: text or json")
@@ -280,7 +288,7 @@ func runRunsCompare(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle runs compare: unknown format %q: choose text or json\n", *format)
 		return ExitUsage
 	}
-	cfg, err := g.load()
+	cfg, err := g.load(env.Stderr)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle runs compare: %v\n", err)
 		return ExitUsage

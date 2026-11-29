@@ -24,6 +24,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/mapper"
 	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/sandbox"
+	"github.com/TMHSDigital/spackle/internal/seed"
 	"github.com/TMHSDigital/spackle/internal/target"
 	"github.com/TMHSDigital/spackle/internal/textx"
 	"github.com/TMHSDigital/spackle/internal/walk"
@@ -135,10 +136,13 @@ func Debug(ctx context.Context, opts DebugOptions) (_ Result, err error) {
 	}
 
 	say("Mapping %s", tgt.Display)
-	m, err := mapper.Build(ctx, root, mapper.Options{CacheDir: filepath.Join(cfg.StateDir, "cache"), Walk: walkOptions(cfg)})
+	m, err := mapper.Build(ctx, root, mapper.Options{CacheDir: CacheDir(cfg.StateDir), Walk: walkOptions(cfg)})
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
 	}
+	// Debug mode runs no seeders, but its agents read files: credentials
+	// the infrastructure checks find are registered for redaction first.
+	seed.RememberSecrets(ctx, m.Files)
 	lang := m.Tests.Language
 	proofLang, supported := proglang.Lookup(lang)
 	if !supported {
@@ -150,7 +154,7 @@ func Debug(ctx context.Context, opts DebugOptions) (_ Result, err error) {
 	}
 	var reproCmd []string
 	if test != "" {
-		reproCmd = proofLang.SingleTest(m.Tests.TestCommand, test)
+		reproCmd = singleTestCommand(cfg.Test, proofLang, m.Tests, test)
 	}
 
 	// Debug needs a model and a container runtime. Both are checked before a
@@ -176,7 +180,7 @@ func Debug(ctx context.Context, opts DebugOptions) (_ Result, err error) {
 		missing = append(missing, "no container runtime is available")
 	}
 	if len(missing) > 0 {
-		return Result{}, fmt.Errorf("%w: %s", ErrRefused, debugRefusal(missing, lang, m.Tests.TestCommand, reproCmd))
+		return Result{}, fmt.Errorf("%w: %s", ErrRefused, debugRefusal(missing, lang, strings.Join(suiteCommand(cfg.Test, m.Tests), " "), reproCmd))
 	}
 
 	pricer := llm.NewPricer(llm.PricesFromConfig(cfg.Pricing))
@@ -199,6 +203,7 @@ func Debug(ctx context.Context, opts DebugOptions) (_ Result, err error) {
 	if err != nil {
 		return Result{}, err
 	}
+	r.root = root
 	defer r.done(&err)
 	led := r.led
 	r.lab = r.newLab(root, m.Tests, rt, "")
@@ -238,6 +243,21 @@ func Debug(ctx context.Context, opts DebugOptions) (_ Result, err error) {
 	}
 
 	d := &debugRun{r: r, l: r.lab, root: root, lang: lang, m: m, test: test, issue: issue, good: opts.Good, seq: mapSeq}
+	var testNotes []string
+	if test != "" {
+		testNotes = append(testNotes, testConfigNote("single", cfg.Test.Single))
+	}
+	if cfg.Fix.On() {
+		testNotes = append(testNotes, testConfigNote("command", cfg.Test.Command))
+	}
+	for _, note := range testNotes {
+		if note == "" {
+			continue
+		}
+		if err := d.note("%s", note); err != nil {
+			return Result{}, err
+		}
+	}
 	// One box for the whole run. Its evidence files are listed in the order
 	// the sandbox runs happened.
 	d.box = r.lab.box("", mapSeq, func(rel string) { d.evidence = append(d.evidence, rel) })
@@ -256,8 +276,11 @@ func Debug(ctx context.Context, opts DebugOptions) (_ Result, err error) {
 			if _, aerr := led.Append(mapSeq, ledger.TypeReject, ledger.Reject{Stage: "engine", Intent: f.ID, Reason: verr.Error()}); aerr != nil {
 				return Result{}, aerr
 			}
-		} else if _, aerr := led.Append(mapSeq, ledger.TypeFinding, *f); aerr != nil {
-			return Result{}, aerr
+		} else {
+			r.fingerprint(f)
+			if _, aerr := led.Append(mapSeq, ledger.TypeFinding, *f); aerr != nil {
+				return Result{}, aerr
+			}
 		}
 	}
 	return r.end(startSeq, outcome)
@@ -311,9 +334,8 @@ func (d *debugRun) run(ctx context.Context, purpose string, cmd []string, files 
 	return res, d.evidence[len(d.evidence)-1], nil
 }
 
-func sandboxOutput(res sandbox.Result, limit int) string {
-	out, _ := redact.Apply(strings.TrimSpace(res.Stdout + "\n" + res.Stderr))
-	return textx.Clip(out, limit)
+func sandboxOutput(res sandbox.Result, files map[string]string, limit int) string {
+	return textx.Clip(hideFileSecrets(files, strings.TrimSpace(res.Stdout+"\n"+res.Stderr)), limit)
 }
 
 func sandboxResult(res sandbox.Result) string {
@@ -518,7 +540,7 @@ func (d *debugRun) reproduce(ctx context.Context, reproCmd []string, prover *age
 			// be true. Stop before a model is asked about it.
 			return reproduction{}, fmt.Errorf("%w: no test named %q was found when running %q in the sandbox. Check the spelling of --test; it must name a test the project's own runner can select", ErrRefused, d.test, strings.Join(reproCmd, " "))
 		}
-		rep := reproduction{command: reproCmd, output: sandboxOutput(res, 4000), result: sandboxResult(res), isolation: res.Isolation, attempts: 1}
+		rep := reproduction{command: reproCmd, output: sandboxOutput(res, nil, 4000), result: sandboxResult(res), isolation: res.Isolation, attempts: 1}
 		rep.reproduced = d.stillFails(rep, res)
 		rep.passes = !rep.reproduced
 		return rep, nil
@@ -717,7 +739,7 @@ func (d *debugRun) check(rep reproduction) agent.Check {
 				return "", "", false, rerr
 			}
 			if res.ExitCode != 0 || res.TimedOut {
-				return "the patched code does not compile or parse:\n" + sandboxOutput(res, 1200), "", false, nil
+				return "the patched code does not compile or parse:\n" + sandboxOutput(res, files, 1200), "", false, nil
 			}
 			checked = append(checked, "the changed files compile")
 		}
@@ -731,9 +753,9 @@ func (d *debugRun) check(rep reproduction) agent.Check {
 		}
 		if d.stillFails(rep, res) {
 			if rep.poc != nil {
-				return "the reproduction script still shows the problem against the patched code, so the cause is still there:\n" + sandboxOutput(res, 1200), "", false, nil
+				return "the reproduction script still shows the problem against the patched code, so the cause is still there:\n" + sandboxOutput(res, files, 1200), "", false, nil
 			}
-			return fmt.Sprintf("the test %s still fails against the patched code (%s):\n%s", d.test, sandboxResult(res), sandboxOutput(res, 1200)), "", false, nil
+			return fmt.Sprintf("the test %s still fails against the patched code (%s):\n%s", d.test, sandboxResult(res), sandboxOutput(res, files, 1200)), "", false, nil
 		}
 		if rep.poc != nil {
 			checked = append(checked, "the reproduction no longer shows the problem")
@@ -741,9 +763,9 @@ func (d *debugRun) check(rep reproduction) agent.Check {
 			checked = append(checked, "the test "+d.test+" now passes")
 		}
 
-		// The test command is one of a fixed set the mapper chooses; it is
-		// never taken from target content.
-		if suite := strings.Fields(d.m.Tests.TestCommand); len(suite) > 0 {
+		// The suite command is the operator's [test] command or one of a
+		// fixed set the mapper chooses; it is never taken from target content.
+		if suite := suiteCommand(d.r.cfg.Test, d.m.Tests); len(suite) > 0 {
 			res, ev, rerr := d.run(ctx, "fix-tests", suite, files, d.root)
 			if rerr != nil {
 				return "", "", false, rerr

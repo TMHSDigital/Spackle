@@ -423,6 +423,16 @@ func TestHopByHopHeadersDropped(t *testing.T) {
 	}
 }
 
+// A Refresh header may leave out "url=": the URL after the first ";" is
+// masked all the same, and the delay stays readable.
+func TestRefreshWithoutURLIsMasked(t *testing.T) {
+	for _, v := range []string{"0; /cb?token=r3fresh0451", "0;https://app.test/cb?token=r3fresh0451", "5; URL='/x?code=r3fresh0451'"} {
+		if got := maskURLValues("Refresh", v); strings.Contains(got, "r3fresh0451") || !strings.HasPrefix(got, v[:1]) {
+			t.Errorf("maskURLValues(Refresh, %q) = %q", v, got)
+		}
+	}
+}
+
 func TestExchangeRedaction(t *testing.T) {
 	secret := "AKIA" + "IOSFODNN7EXAMPLE"
 	var auth atomic.Value
@@ -430,6 +440,23 @@ func TestExchangeRedaction(t *testing.T) {
 		auth.Store(r.Header.Get("Authorization") + "|" + r.Header.Get("X-Operator"))
 		w.Header().Add("Set-Cookie", "sessionid=topsecretvalue; Path=/; HttpOnly")
 		w.Header().Add("Set-Cookie", "theme=dark; Path=/")
+		w.Header().Set("X-Auth-Token", "opaque-tok-0451")
+		w.Header().Set("X-Session-Id", "opaque-sid-0451")
+		w.Header().Set("Authentication-Info", "nextnonce=opaque-nn-0451")
+		w.Header().Set("WWW-Authenticate", `Bearer realm="api"`)
+		w.Header().Set("Location", "/cb?access_token=opaque-loc-0451&state=s1")
+		w.Header().Set("Refresh", "0; url=/home?sid=opaque-ref-0451")
+		w.Header().Set("Content-Location", "/reset/"+"ghp_"+"0451abcdefghijklmnopqrstuvwxyzABCDEFGHIJ")
+		w.Header().Set("Link", "</cb#id_token=opaque-frag-0451&x=1>; rel=next")
+		w.Header().Set("Access-Control-Allow-Origin", "https://app.example.test")
+		w.Header().Set("Public-Key-Pins", `pin-sha256="abc"`)
+		w.Header().Set("X-Redirect-After", "1")
+		for _, h := range []string{"X-Pwd", "X-Pass", "X-Pin", "X-Nonce", "X-Hmac", "X-Mfa-Code", "X-Accesskey", "X-Masterkey", "X-Passphrase", "X-Totp", "X-Sessid", "X-Sig", "X-Api-Sig", "X-Access"} {
+			w.Header().Set(h, "opaque-"+h+"-0451")
+		}
+		for _, h := range []string{"X-Access-Key", "X-Credential", "X-Bearer", "X-Csrf", "X-Xsrf", "X-Jwt", "X-Sid", "X-Ticket", "X-Passwd", "X-Request-Signature", "X-Key", "X-Otp"} {
+			w.Header().Set(h, "opaque-"+h+"-0451")
+		}
 		_, _ = io.WriteString(w, "key: "+secret+"\n")
 	}))
 	defer in.Close()
@@ -456,6 +483,31 @@ func TestExchangeRedaction(t *testing.T) {
 	}
 	if !strings.Contains(sc, "sessionid=[redacted]") || !strings.Contains(sc, "HttpOnly") || !strings.Contains(sc, "theme=[redacted]") {
 		t.Fatalf("Set-Cookie = %q, want names and attributes kept", sc)
+	}
+	// A credential the target hands out in a header is masked by name;
+	// a challenge that only names a scheme stays readable.
+	for _, name := range []string{"X-Auth-Token", "X-Session-Id", "Authentication-Info"} {
+		if ex.RespHeaders[name] != "[redacted]" {
+			t.Fatalf("response header %s recorded as %q", name, ex.RespHeaders[name])
+		}
+	}
+	for name, v := range ex.RespHeaders {
+		if strings.Contains(v, "0451") {
+			t.Errorf("response header %s kept a credential: %q", name, v)
+		}
+	}
+	if loc := ex.RespHeaders["Location"]; !strings.Contains(loc, "/cb?access_token=") || !strings.Contains(loc, "state=") {
+		t.Errorf("Location = %q, want the path and parameter names kept", loc)
+	}
+	// Headers that describe the response, not a credential, stay readable.
+	if ex.RespHeaders["Access-Control-Allow-Origin"] != "https://app.example.test" {
+		t.Errorf("CORS header masked: %q", ex.RespHeaders["Access-Control-Allow-Origin"])
+	}
+	if r := ex.RespHeaders["Refresh"]; !strings.HasPrefix(r, "0; url=/home?sid=") {
+		t.Errorf("Refresh = %q, want the delay and URL kept", r)
+	}
+	if ex.RespHeaders["Www-Authenticate"] != `Bearer realm="api"` {
+		t.Fatalf("WWW-Authenticate = %q, want it kept", ex.RespHeaders["Www-Authenticate"])
 	}
 	if strings.Contains(ex.RespBody, secret) || !strings.Contains(ex.RespBody, "[REDACTED:") {
 		t.Fatalf("response body not redacted: %q", ex.RespBody)

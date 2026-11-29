@@ -138,6 +138,9 @@ func buildDoc(run Run, clean func(string) string) doc {
 			status = "available"
 		}
 		note := strings.TrimSpace(s.Note)
+		if s.Version != "" {
+			note = strings.TrimSpace("Version " + s.Version + ". " + note)
+		}
 		if e := strings.TrimSpace(s.Error); e != "" {
 			if note != "" {
 				note += " "
@@ -258,18 +261,40 @@ func usageSummary(u Usage) []kv {
 	if u.CostKnown {
 		cost = fmt.Sprintf("$%.4f", u.CostUSD)
 	}
-	return []kv{
+	out := []kv{
 		{"Model calls", fmt.Sprint(u.ModelCalls), false},
 		{"Tokens", tokens, false},
 		{"Cost", cost, false},
-		{"Sandbox runs", fmt.Sprint(u.SandboxRuns), false},
 	}
+	// One line per stage, so the split of a budget across the stages and
+	// their models can be read off the report.
+	for _, name := range u.Stages() {
+		s := u.ByStage[name]
+		cost := "cost unknown"
+		if s.CostKnown {
+			cost = fmt.Sprintf("$%.4f", s.CostUSD)
+		}
+		calls := "calls"
+		if s.Calls == 1 {
+			calls = "call"
+		}
+		line := fmt.Sprintf("%d %s, %d input and %d output tokens, %s", s.Calls, calls, s.InputTokens, s.OutputTokens, cost)
+		if len(s.Models) > 0 {
+			line += " (" + strings.Join(s.Models, ", ") + ")"
+		}
+		out = append(out, kv{"Stage " + name, line, false})
+	}
+	return append(out, kv{"Sandbox runs", fmt.Sprint(u.SandboxRuns), false})
 }
 
 func countsText(c Counts) string {
-	return fmt.Sprintf("%d open, %d with a patch available, %d fixed, %d dismissed. By severity, all but dismissed: %d critical, %d high, %d medium, %d low, %d none. "+
+	accepted := ""
+	if c.Accepted > 0 {
+		accepted = fmt.Sprintf(", %d accepted by the baseline", c.Accepted)
+	}
+	return fmt.Sprintf("%d open, %d with a patch available, %d fixed%s, %d dismissed. By severity, all but dismissed: %d critical, %d high, %d medium, %d low, %d none. "+
 		"Demonstrated by a proof of concept: %d.",
-		c.Open, c.PatchAvailable, c.Fixed, c.Dismissed, c.Critical, c.High, c.Medium, c.Low, c.None, c.Demonstrated)
+		c.Open, c.PatchAvailable, c.Fixed, accepted, c.Dismissed, c.Critical, c.High, c.Medium, c.Low, c.None, c.Demonstrated)
 }
 
 // summaryLine is the one-line total that ends the terminal report. The
@@ -277,13 +302,17 @@ func countsText(c Counts) string {
 // dismissed.
 func summaryLine(run Run) string {
 	c := run.Count()
-	n := c.Open + c.PatchAvailable + c.Fixed
+	n := c.Open + c.PatchAvailable + c.Fixed + c.Accepted
 	noun := "findings"
 	if n == 1 {
 		noun = "finding"
 	}
-	return fmt.Sprintf("Summary: %d %s (%d critical, %d high, %d medium, %d low), %d demonstrated, %d fixed, %d dismissed",
-		n, noun, c.Critical, c.High, c.Medium, c.Low, c.Demonstrated, c.Fixed, c.Dismissed)
+	accepted := ""
+	if c.Accepted > 0 {
+		accepted = fmt.Sprintf(", %d accepted", c.Accepted)
+	}
+	return fmt.Sprintf("Summary: %d %s (%d critical, %d high, %d medium, %d low), %d demonstrated, %d fixed%s, %d dismissed",
+		n, noun, c.Critical, c.High, c.Medium, c.Low, c.Demonstrated, c.Fixed, accepted, c.Dismissed)
 }
 
 // patchLine is shown above the summary line when patches were written and
@@ -350,6 +379,9 @@ func (b builder) identity(f finding.Finding) []block {
 	out = append(out, b.kv("Status", f.Status, false))
 	if f.DismissReason != "" {
 		out = append(out, b.kv("Dismiss reason", f.DismissReason, false))
+	}
+	if f.AcceptReason != "" {
+		out = append(out, b.kv("Accepted because", f.AcceptReason, false))
 	}
 	return out
 }

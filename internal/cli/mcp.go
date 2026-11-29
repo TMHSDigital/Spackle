@@ -51,11 +51,12 @@ func runMCP(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle mcp: unexpected argument %q.\nThe server takes flags only. Name the directories a client may scan with --root.\n", pos[0])
 		return ExitUsage
 	}
-	cfg, _, err := config.Load(configPath)
+	cfg, path, err := config.Load(configPath)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle mcp: %v\n", err)
 		return ExitUsage
 	}
+	warnIgnored(env.Stderr, path, cfg.Ignored)
 	if offline {
 		cfg.Offline = true
 	}

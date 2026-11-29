@@ -11,6 +11,7 @@ import (
 
 	"github.com/TMHSDigital/spackle/internal/gitx"
 	"github.com/TMHSDigital/spackle/internal/llm"
+	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/textx"
 )
 
@@ -117,6 +118,9 @@ func (r *Registry) gitLogTool() builtin {
 	}
 }
 
+// patchFile names a file in a patch header: "--- a/path" or "+++ b/path".
+var patchFile = regexp.MustCompile(`(?m)^(?:---|\+\+\+) [ab]/(.+?)\s*$`)
+
 type gitShowArgs struct {
 	Rev  string `json:"rev"`
 	Path string `json:"path"`
@@ -154,6 +158,12 @@ func (r *Registry) gitShowTool() builtin {
 			}
 			if out == "" {
 				out = "[the commit has no changes under this path]"
+			}
+			// The patch shows lines of the files it touches, so the values
+			// the infrastructure checks found in those files are hidden in
+			// it too.
+			for _, m := range patchFile.FindAllStringSubmatch(out, -1) {
+				out, _ = redact.ApplyIn(m[1], out)
 			}
 			return "git_show " + a.Rev + " " + spec, out + "\n", nil
 		},
