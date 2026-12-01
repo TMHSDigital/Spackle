@@ -723,16 +723,16 @@ func (d *debugRun) failureText(rep reproduction, bisect string) string {
 // fixer uses: the changed files compile, the reproduction no longer shows
 // the failure (a script judged by agent.JudgeProof, a test by its exit
 // status), and the suite policy is the fixer's. The suite is run once on
-// the unmodified code, before the first candidate; a patch that breaks a
-// suite that passed there is rejected, and a suite that failed there is not
-// used, which the verification sentence says.
+// the unmodified code, before the first candidate, excluding the named test
+// for native Go runs. A patch that breaks a suite that passed there is
+// rejected; a suite that still fails is not used, and the reason says so.
 func (d *debugRun) check(rep reproduction) agent.Check {
 	return func(ctx context.Context, c agent.Candidate) (problem, verification string, verified bool, err error) {
-		suite, pass, err := d.baselineTests(ctx)
+		suite, pass, excludedTest, err := d.baselineTests(ctx)
 		if err != nil {
 			return "", "", false, err
 		}
-		fc := agent.FixCheck{Box: d.box, Language: d.lang, Image: d.image, PoC: rep.poc, Script: true, TestCmd: suite, BaselineTestsPass: pass}
+		fc := agent.FixCheck{Box: d.box, Language: d.lang, Image: d.image, PoC: rep.poc, Script: true, TestCmd: suite, BaselineTestsPass: pass, ExcludedTest: excludedTest}
 		if rep.poc == nil {
 			fc.FailingTest, fc.TestName = rep.command, d.test
 		}
@@ -744,25 +744,33 @@ func (d *debugRun) check(rep reproduction) agent.Check {
 // suite command is the operator's [test] command or one of a fixed set the
 // mapper chooses; it is never taken from target content. A run that fails
 // for a reason other than the budget leaves the suite unused, as in a scan.
-func (d *debugRun) baselineTests(ctx context.Context) (cmd []string, pass bool, err error) {
+// Native Go tests may be excluded so their known failure does not disable
+// regression checks for the remaining tests.
+func (d *debugRun) baselineTests(ctx context.Context) (cmd []string, pass bool, excludedTest string, err error) {
 	cmd = suiteCommand(d.r.cfg.Test, d.m.Tests)
 	if len(cmd) == 0 {
-		return nil, false, nil
+		return nil, false, "", nil
+	}
+	if d.test != "" && len(d.r.cfg.Test.Single) == 0 {
+		proofLang, _ := proglang.Lookup(d.lang)
+		if rest := proofLang.SuiteWithoutTest(cmd, d.test); rest != nil {
+			cmd, excludedTest = rest, d.test
+		}
 	}
 	if d.baseline != nil {
-		return cmd, *d.baseline, nil
+		return cmd, *d.baseline, excludedTest, nil
 	}
 	d.r.say("Running the project's tests once as a baseline")
 	res, _, err := d.run(ctx, "tests-baseline", cmd, nil, d.root)
 	if err != nil {
 		if errors.Is(err, budget.ErrExhausted) {
-			return nil, false, err
+			return nil, false, "", err
 		}
-		return nil, false, nil
+		return nil, false, "", nil
 	}
 	ok := res.ExitCode == 0 && !res.TimedOut
 	d.baseline = &ok
-	return cmd, ok, nil
+	return cmd, ok, excludedTest, nil
 }
 
 var debugSeverity = finding.Severity{Label: "none", Unscored: true, Reasoning: "A functional bug found in debug mode; not scored as a vulnerability."}

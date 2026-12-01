@@ -1,9 +1,50 @@
 package lang
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestSuiteWithoutTest(t *testing.T) {
+	for _, tc := range []struct {
+		language string
+		command  []string
+		name     string
+		want     string
+	}{
+		{"go", []string{"go", "test", "./..."}, "TestAdd", "go test -skip ^TestAdd$ ./..."},
+		{"go", []string{"go", "test", "-count=1", "./..."}, "TestParent/child", "go test -skip ^TestParent/child$ -count=1 ./..."},
+		{"go", []string{"go", "test", "./...", "-v", "fixture"}, "TestAdd", "go test -skip ^TestAdd$ ./... -v fixture"},
+		{"go", []string{"go", "test", "-skip", "TestOther"}, "TestAdd", ""},
+		{"go", []string{"go", "test", "--skip=TestOther"}, "TestAdd", ""},
+		{"go", []string{"go", "test", "-test.skip", "TestOther"}, "TestAdd", ""},
+		{"go", []string{"go", "test", "-test.skip=TestOther"}, "TestAdd", ""},
+		{"go", []string{"go", "test", "./...", "-args", "foo"}, "TestAdd", ""},
+		{"go", []string{"go", "test", "./...", "--args", "foo"}, "TestAdd", ""},
+		{"go", []string{"go", "test", "./...", "-args=foo"}, "TestAdd", ""},
+		{"go", []string{"go", "test", "--", "foo"}, "TestAdd", ""},
+		{"go", []string{"go", "env"}, "TestAdd", ""},
+		{"go", nil, "TestAdd", ""},
+		{"go", []string{"go", "test", "./..."}, "", ""},
+		{"python", []string{"python", "-m", "pytest"}, "test_add", ""},
+	} {
+		p, _ := Lookup(tc.language)
+		if got := strings.Join(p.SuiteWithoutTest(tc.command, tc.name), " "); got != tc.want {
+			t.Errorf("%s %v: %q, want %q", tc.language, tc.command, got, tc.want)
+		}
+	}
+}
+
+func TestSuiteWithoutTestDoesNotMutateTheOperatorCommand(t *testing.T) {
+	backing := []string{"go", "test", "./...", "keep", "keep"}
+	want := slices.Clone(backing)
+	p, _ := Lookup("go")
+	p.SuiteWithoutTest(backing[:3], "TestAdd")
+	if !slices.Equal(backing, want) {
+		t.Fatalf("operator command was changed: %v", backing)
+	}
+}
 
 // Every language in the table must be complete: a missing field shows up
 // only at run time otherwise, as a refusal or a wrong claim in a report.

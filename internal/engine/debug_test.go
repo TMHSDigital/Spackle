@@ -32,15 +32,21 @@ const (
 )
 
 // debugRuntime stands in for the container runtime. It decides what a run
-// does from the command and from calc.py as the run would see it: the
-// patched copy when one is given, otherwise the file in the source directory.
+// does from the command and the calculator source: the patched copy when
+// one is given, otherwise the file in the source directory.
 type debugRuntime struct {
 	mu   sync.Mutex
 	runs []sandbox.Spec
+	// calcFile defaults to calc.py.
+	calcFile string
+	// suiteWithoutTarget is the command with the known failing test excluded.
+	suiteWithoutTarget string
+	// otherTestFails makes that suite fail even with the target excluded.
+	otherTestFails bool
 	// suitePassesOnBug makes the full test suite pass on the unmodified
 	// code, as a suite that does not cover the bug does.
 	suitePassesOnBug bool
-	// suiteBreaksOnPatch makes the full test suite fail against patched code.
+	// suiteBreaksOnPatch makes the test suite fail against patched code.
 	suiteBreaksOnPatch bool
 	// markerAfterFix makes the reproduction script print its marker and
 	// then exit non-zero against fixed code.
@@ -65,9 +71,13 @@ func (d *debugRuntime) Run(_ context.Context, spec sandbox.Spec) (sandbox.Result
 	defer d.mu.Unlock()
 	d.runs = append(d.runs, spec)
 	res := sandbox.Result{Isolation: spec.Profile.WithDefaults().Summary()}
-	calc, patched := spec.Files["calc.py"]
+	calcFile := d.calcFile
+	if calcFile == "" {
+		calcFile = "calc.py"
+	}
+	calc, patched := spec.Files[calcFile]
 	if !patched {
-		b, _ := os.ReadFile(filepath.Join(spec.SourceDir, "calc.py"))
+		b, _ := os.ReadFile(filepath.Join(spec.SourceDir, calcFile))
 		calc = string(b)
 	}
 	buggy := !strings.Contains(calc, "a + b")
@@ -83,7 +93,7 @@ func (d *debugRuntime) Run(_ context.Context, spec sandbox.Spec) (sandbox.Result
 		suite = d.suite
 	}
 	switch {
-	case strings.Contains(cmd, "py_compile"):
+	case strings.Contains(cmd, "py_compile") || strings.HasPrefix(cmd, "go build "):
 	case isScript:
 		// The script "prints" itself, marker included, only when the bug is there.
 		switch {
@@ -103,6 +113,10 @@ func (d *debugRuntime) Run(_ context.Context, spec sandbox.Spec) (sandbox.Result
 	case cmd == suite:
 		if (buggy && !d.suitePassesOnBug) || (patched && d.suiteBreaksOnPatch) {
 			res.ExitCode, res.Stderr = 1, "1 failed"
+		}
+	case d.suiteWithoutTarget != "" && cmd == d.suiteWithoutTarget:
+		if d.otherTestFails || (patched && d.suiteBreaksOnPatch) {
+			res.ExitCode, res.Stderr = 1, "FAIL: TestOther"
 		}
 	default:
 		res.ExitCode, res.Stderr = 2, "unexpected command: "+cmd
@@ -140,7 +154,9 @@ func (d *debugRuntime) purposes(t *testing.T, runDir string) []string {
 
 // debugModel plays the two debug stages.
 type debugModel struct {
-	// fix is the content the model proposes for calc.py.
+	file string
+	line int
+	// fix is the content the model proposes for the source file.
 	fix string
 	// cannotReproduce makes the reproduce stage give up.
 	cannotReproduce bool
@@ -152,6 +168,13 @@ func (m debugModel) provider() *llm.Fake {
 	f := llm.NewFake()
 	f.Handler = func(req llm.Request, _ int) (llm.Response, error) {
 		resp := llm.Response{StopReason: llm.StopEnd, Usage: llm.Usage{InputTokens: 100, OutputTokens: 50, CostKnown: true}}
+		file, line := m.file, m.line
+		if file == "" {
+			file = "calc.py"
+		}
+		if line == 0 {
+			line = 2
+		}
 		var reply map[string]any
 		switch {
 		case strings.Contains(req.System, "reproduce a reported problem"):
@@ -170,12 +193,12 @@ func (m debugModel) provider() *llm.Fake {
 		case strings.Contains(req.System, "find the root cause"):
 			reply = map[string]any{
 				"title": "add subtracts instead of adding", "root_cause": "add returns a - b, so every sum is wrong.",
-				"file": "calc.py", "line": 2,
-				"quotes":      []map[string]any{{"file": "calc.py", "line": 2, "quote": "return a - b", "note": "wrong operator"}, {"file": "calc.py", "line": 1, "quote": "not in the file"}},
+				"file": file, "line": line,
+				"quotes":      []map[string]any{{"file": file, "line": line, "quote": "return a - b", "note": "wrong operator"}, {"file": file, "line": 1, "quote": "not in the file"}},
 				"fix_summary": "Use + in add.", "why": "The function is meant to add.",
 			}
 			if strings.Contains(req.System, "and fix it") {
-				reply["files"] = map[string]string{"calc.py": m.fix}
+				reply["files"] = map[string]string{file: m.fix}
 			}
 		default:
 			return resp, fmt.Errorf("unexpected stage: %s", textx.Clip(req.System, 200))

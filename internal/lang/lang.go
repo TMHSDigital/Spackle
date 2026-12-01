@@ -22,6 +22,7 @@ type Proof struct {
 
 	compileCheck func(changed []string) []string
 	singleTest   func(testCommand, name string) []string
+	withoutTest  func(command []string, name string) []string
 }
 
 // CompileCheck returns a cheap command that fails when a changed file no
@@ -53,6 +54,35 @@ func nodeCheck(changed []string) []string {
 	return nil
 }
 
+// SuiteWithoutTest excludes the same name selected by SingleTest from a
+// suite command. Nil means that the runner or command cannot be rewritten.
+func (p Proof) SuiteWithoutTest(command []string, name string) []string {
+	if p.withoutTest == nil || name == "" {
+		return nil
+	}
+	return p.withoutTest(command, name)
+}
+
+func goSuiteWithoutTest(command []string, name string) []string {
+	if len(command) < 2 || command[0] != "go" || command[1] != "test" {
+		return nil
+	}
+	for _, arg := range command[2:] {
+		if arg == "--" {
+			return nil
+		}
+		if strings.HasPrefix(arg, "-") {
+			flag, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+			switch flag {
+			case "args", "skip", "test.skip":
+				return nil
+			}
+		}
+	}
+	// Put the flag before any positional arguments passed to the test binary.
+	return append([]string{"go", "test", "-skip", "^" + name + "$"}, command[2:]...)
+}
+
 func nodeTest(_, name string) []string {
 	return []string{"node", "--test", "--test-name-pattern", name}
 }
@@ -62,6 +92,7 @@ var table = []Proof{
 	{
 		Name: "go", Display: "Go", DefaultImage: "golang:1.27", Programs: []string{"go"},
 		compileCheck: func([]string) []string { return []string{"go", "build", "./..."} },
+		withoutTest:  goSuiteWithoutTest,
 		singleTest: func(_, name string) []string {
 			return []string{"go", "test", "-count=1", "-run", "^" + name + "$", "./..."}
 		},

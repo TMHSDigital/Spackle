@@ -559,6 +559,8 @@ single = ["npx", "vitest", "run", "-t", "{name}"]
 
 Each is an argument vector, not a shell line: the program comes first, every argument is its own string, and the test name stays inside the one argument it is placed in. Both run only in the sandbox, in the image of the project's language (`[sandbox.images]`), so the program must exist in that image. They apply to the project's main language. A run that uses them says so in its notes. `single` must contain `{name}`, and an empty argument or a first element that starts with `-` is an error when the configuration is loaded.
 
+For Go `debug --test`, Spackle adds `-skip ^<name>$` to the suite command and checks the named test separately. The remaining suite is used for both the baseline and post-patch check. This requires the default single-test command and a suite starting with `go test`, with no existing `-skip` or `-test.skip` flag, `-args` or `--`. Other commands follow the baseline rule above. If the remaining suite still fails on the unmodified code, it is not used to check the patch, and the verification sentence says so.
+
 `spackle.toml` is read from the working directory. When you run Spackle from inside the project you scan, a `[test]` table committed in that project chooses commands Spackle runs in the sandbox; read it as you would a test script before running a scan with a model and a container runtime.
 
 ## Output
