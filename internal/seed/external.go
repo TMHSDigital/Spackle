@@ -965,7 +965,7 @@ func trivyLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 			})
 		}
 		for _, m := range res.Misconfigurations {
-			class, cwe := trivyMisconfigClass(res.Type, m.Title+" "+m.Description)
+			class, cwe := trivyMisconfigClass(res.Type, m.ID, m.Title+" "+m.Description)
 			if class == "" {
 				st.unclassified++
 				continue
@@ -1012,9 +1012,13 @@ var (
 // types default to container-hardening because every Trivy check on a
 // Dockerfile or manifest is a hardening check; cloud configuration has no
 // such safe default, so unrecognized checks there return "".
-func trivyMisconfigClass(fileType, text string) (class, cwe string) {
+func trivyMisconfigClass(fileType, id, text string) (class, cwe string) {
 	switch strings.ToLower(fileType) {
 	case "dockerfile", "kubernetes", "helm":
+		switch strings.ToUpper(id) {
+		case "DS-0002", "DS002", "AVD-DS-0002":
+			return "container-privilege", "CWE-250"
+		}
 		switch {
 		case trivyPrivRe.MatchString(text):
 			return "container-privilege", "CWE-250"

@@ -246,7 +246,7 @@ func TestParseTrivy(t *testing.T) {
 	wants := []want{
 		{"CVE-2021-23337:lodash", "vulnerable-dependency", "package-lock.json", "high"},
 		{"CVE-2020-0001:left-pad", "vulnerable-dependency", "package-lock.json", "low"},
-		{"DS002", "container-hardening", "Dockerfile", "high"},
+		{"DS002", "container-privilege", "Dockerfile", "high"},
 		{"DS001", "supply-chain", "Dockerfile", "medium"},
 		{"KSV017", "container-privilege", "deploy/pod.yaml", "high"},
 		{"AVD-AWS-0086", "public-storage", "deploy/main.tf", "high"},
@@ -691,7 +691,7 @@ func TestParseRealScannerOutput(t *testing.T) {
 		// DS-0026 (no HEALTHCHECK) is about the whole file, so it has no line.
 		{"trivy-0.76.2.json", trivyLeads, []want{
 			{"DS-0001", "Dockerfile", 1, "supply-chain"},
-			{"DS-0002", "Dockerfile", 2, "container-hardening"},
+			{"DS-0002", "Dockerfile", 2, "container-privilege"},
 			{"DS-0026", "Dockerfile", 0, "container-hardening"},
 		}, 0},
 	}
@@ -725,4 +725,34 @@ func TestParseRealScannerOutput(t *testing.T) {
 			}
 		})
 	}
+	t.Run("dockerfile-root-user-class-parity", func(t *testing.T) {
+		parseReal := func(file string, parse func([]byte, string, *parseStats) ([]Lead, error)) []Lead {
+			raw, err := os.ReadFile(filepath.Join("testdata", "real", file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			root, _ := writeTree(t, plantedScannerTree())
+			data := strings.ReplaceAll(string(raw), realRootPlaceholder, filepath.ToSlash(root))
+			var st parseStats
+			leads, err := parse([]byte(data), root, &st)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return leads
+		}
+		classFor := func(leads []Lead, ruleID string) string {
+			for _, l := range leads {
+				if l.RuleID == ruleID {
+					return l.Class
+				}
+			}
+			t.Fatalf("missing rule %q in leads", ruleID)
+			return ""
+		}
+		semgrepClass := classFor(parseReal("semgrep-1.187.0.json", semgrepLeads), "dockerfile.security.last-user-is-root.last-user-is-root")
+		trivyClass := classFor(parseReal("trivy-0.76.2.json", trivyLeads), "DS-0002")
+		if semgrepClass != trivyClass {
+			t.Fatalf("Dockerfile root user class mismatch: semgrep=%q trivy=%q", semgrepClass, trivyClass)
+		}
+	})
 }
