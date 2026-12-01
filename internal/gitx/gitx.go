@@ -62,8 +62,23 @@ var baseArgs = []string{
 	"-c", "protocol.file.allow=user",
 }
 
+// repoEnv names the variables that point git at a repository. A
+// pre-commit hook runs with some of them set to the operator's
+// repository, so baseEnv drops them for every gitx command.
+var repoEnv = []string{"GIT_DIR=", "GIT_WORK_TREE=", "GIT_INDEX_FILE=", "GIT_OBJECT_DIRECTORY=", "GIT_ALTERNATE_OBJECT_DIRECTORIES=", "GIT_COMMON_DIR=", "GIT_NAMESPACE=", "GIT_PREFIX="}
+
 func baseEnv() []string {
-	return append(os.Environ(),
+	// Drop repository-locating variables so a call made from a git hook
+	// (pre-commit sets GIT_DIR / GIT_INDEX_FILE, among others) still
+	// operates on the directory passed with -C, not the hook's repository.
+	env := make([]string, 0, 64)
+	for _, kv := range os.Environ() {
+		if slices.ContainsFunc(repoEnv, func(p string) bool { return strings.HasPrefix(kv, p) }) {
+			continue
+		}
+		env = append(env, kv)
+	}
+	return append(env,
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_ASKPASS=",
 		"GIT_CONFIG_NOSYSTEM=1",
@@ -963,11 +978,6 @@ func writeBlob(r io.Reader, root, target string, size int64, executable bool) er
 	return cerr
 }
 
-// repoEnv names the variables that point git at a repository. A
-// pre-commit hook runs with some of them set to the operator's
-// repository, so they are dropped before git init creates a new one.
-var repoEnv = []string{"GIT_DIR=", "GIT_WORK_TREE=", "GIT_INDEX_FILE=", "GIT_OBJECT_DIRECTORY=", "GIT_ALTERNATE_OBJECT_DIRECTORIES=", "GIT_COMMON_DIR=", "GIT_NAMESPACE=", "GIT_PREFIX="}
-
 // initExport creates root, if needed, as an empty repository with no hook
 // templates.
 func initExport(ctx context.Context, root string) error {
@@ -976,11 +986,7 @@ func initExport(ctx context.Context, root string) error {
 	}
 	cmd := exec.CommandContext(ctx, "git", append(append([]string{}, baseArgs...), "init", "-q", "--template=", root)...) //nolint:gosec // fixed program, argument vector, no shell
 	cmd.Dir = root
-	for _, kv := range baseEnv() {
-		if !slices.ContainsFunc(repoEnv, func(p string) bool { return strings.HasPrefix(kv, p) }) {
-			cmd.Env = append(cmd.Env, kv)
-		}
-	}
+	cmd.Env = baseEnv()
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("git init %s: %s", root, firstLine(strings.TrimSpace(string(out))))
 	}

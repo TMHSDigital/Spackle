@@ -227,6 +227,40 @@ func TestHeadSHAOutsideRepo(t *testing.T) {
 	}
 }
 
+// A git hook exports GIT_DIR and GIT_INDEX_FILE for the repository that
+// started the hook. gitx must ignore those so a call aimed at another
+// directory (a clone, worktree, or staged export) still reads that directory.
+func TestBaseEnvIgnoresHookRepositoryVariables(t *testing.T) {
+	hook := newRepo(t)
+	target := newRepo(t)
+	writeFile(t, hook, "hook-only.txt", "hook\n")
+	hookSHA := commit(t, hook, "hook marker")
+	targetSHA := git(t, target, "rev-parse", "HEAD")
+	if hookSHA == targetSHA {
+		t.Fatal("the two repositories need different commits for this test")
+	}
+
+	t.Setenv("GIT_DIR", filepath.Join(hook, ".git"))
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(hook, ".git", "index"))
+	t.Setenv("GIT_WORK_TREE", hook)
+
+	ctx := context.Background()
+	sha, err := HeadSHA(ctx, target)
+	if err != nil {
+		t.Fatalf("HeadSHA(target): %v", err)
+	}
+	if sha != targetSHA {
+		t.Fatalf("HeadSHA(target) = %s, want the target commit %s (hook was %s)", sha, targetSHA, hookSHA)
+	}
+	top, err := TopLevel(ctx, target)
+	if err != nil {
+		t.Fatalf("TopLevel(target): %v", err)
+	}
+	if !sameDir(t, top, target) {
+		t.Fatalf("TopLevel(target) = %q, want %q", top, target)
+	}
+}
+
 func TestWorktreeLeavesWorkingTreeUntouched(t *testing.T) {
 	dir := newRepo(t)
 	ctx := context.Background()
