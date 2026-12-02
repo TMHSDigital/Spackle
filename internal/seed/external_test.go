@@ -685,7 +685,7 @@ func TestParseRealScannerOutput(t *testing.T) {
 			{"DL3002", "Dockerfile", 2, "container-hardening"},
 		}, 1},
 		{"semgrep-1.187.0.json", semgrepLeads, []want{
-			{"dockerfile.security.last-user-is-root.last-user-is-root", "Dockerfile", 2, "container-privilege"},
+			{"dockerfile.security.last-user-is-root.last-user-is-root", "Dockerfile", 2, "container-hardening"},
 			{"generic.secrets.security.detected-github-token.detected-github-token", "conf.env", 1, "hardcoded-secret"},
 		}, 0},
 		// DS-0026 (no HEALTHCHECK) is about the whole file, so it has no line.
@@ -725,4 +725,37 @@ func TestParseRealScannerOutput(t *testing.T) {
 			}
 		})
 	}
+	t.Run("dockerfile-root-user-class-parity", func(t *testing.T) {
+		parseReal := func(file string, parse func([]byte, string, *parseStats) ([]Lead, error)) []Lead {
+			raw, err := os.ReadFile(filepath.Join("testdata", "real", file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			root, _ := writeTree(t, plantedScannerTree())
+			data := strings.ReplaceAll(string(raw), realRootPlaceholder, filepath.ToSlash(root))
+			var st parseStats
+			leads, err := parse([]byte(data), root, &st)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return leads
+		}
+		classFor := func(leads []Lead, ruleID string) string {
+			for _, l := range leads {
+				if l.RuleID == ruleID {
+					return l.Class
+				}
+			}
+			t.Fatalf("missing rule %q in leads", ruleID)
+			return ""
+		}
+		semgrepClass := classFor(parseReal("semgrep-1.187.0.json", semgrepLeads), "dockerfile.security.last-user-is-root.last-user-is-root")
+		trivyClass := classFor(parseReal("trivy-0.76.2.json", trivyLeads), "DS-0002")
+		hadolintClass := classFor(parseReal("hadolint-2.15.1.json", hadolintLeads), "DL3002")
+		// The built-in rule for the same line (docker-user-root) is the reference.
+		const builtin = "container-hardening"
+		if semgrepClass != builtin || trivyClass != builtin || hadolintClass != builtin {
+			t.Fatalf("Dockerfile root user class mismatch: semgrep=%q trivy=%q hadolint=%q, want %q from all three", semgrepClass, trivyClass, hadolintClass, builtin)
+		}
+	})
 }
