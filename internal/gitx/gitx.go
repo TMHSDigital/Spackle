@@ -64,7 +64,8 @@ var baseArgs = []string{
 
 // repoEnv names the variables that point git at a repository. A
 // pre-commit hook runs with some of them set to the operator's
-// repository, so baseEnv drops them for every gitx command.
+// repository, so baseEnv drops them for every gitx command. The reads of
+// the staged content put the hook's index back: see indexEnv.
 var repoEnv = []string{"GIT_DIR=", "GIT_WORK_TREE=", "GIT_INDEX_FILE=", "GIT_OBJECT_DIRECTORY=", "GIT_ALTERNATE_OBJECT_DIRECTORIES=", "GIT_COMMON_DIR=", "GIT_NAMESPACE=", "GIT_PREFIX="}
 
 func baseEnv() []string {
@@ -311,6 +312,49 @@ func networkCommand(args []string) bool {
 
 // run executes git in dir and returns trimmed stdout.
 func run(ctx context.Context, dir string, args ...string) (string, error) {
+	return runEnv(ctx, dir, baseEnv(), args...)
+}
+
+// runIndex is run for the commands that read what is staged in the
+// repository at dir: see indexEnv.
+func runIndex(ctx context.Context, dir string, args ...string) (string, error) {
+	return runEnv(ctx, dir, indexEnv(ctx, dir), args...)
+}
+
+// indexEnv returns baseEnv, plus the index a git hook was started with when
+// that index belongs to the repository at dir. git commit -a and git commit
+// <path> build the commit in a temporary index and name it to the
+// pre-commit hook in GIT_INDEX_FILE; the default index does not hold what is
+// being committed. The variable is kept only when it names a file in the
+// git directory of dir, so the index of another repository is never read.
+func indexEnv(ctx context.Context, dir string) []string {
+	env := baseEnv()
+	index := os.Getenv("GIT_INDEX_FILE")
+	if index == "" {
+		return env
+	}
+	// Git resolves a relative name against the directory the hook starts
+	// in, which is the directory this process started in.
+	abs, err := filepath.Abs(index)
+	if err != nil {
+		return env
+	}
+	gitDir, err := run(ctx, dir, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return env
+	}
+	holder, err := os.Stat(filepath.Dir(abs)) //nolint:gosec // G703: only compared with the repository's git directory, never opened
+	if err != nil {
+		return env
+	}
+	own, err := os.Stat(gitDir)
+	if err != nil || !os.SameFile(holder, own) {
+		return env
+	}
+	return append(env, "GIT_INDEX_FILE="+abs)
+}
+
+func runEnv(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	if dir != "" {
 		if err := checkLocalConfig(ctx, dir, networkCommand(args)); err != nil {
 			return "", err
@@ -318,7 +362,7 @@ func run(ctx context.Context, dir string, args ...string) (string, error) {
 	}
 	cmd := exec.CommandContext(ctx, "git", append(append([]string{}, baseArgs...), args...)...) //nolint:gosec // fixed program, argument vector, no shell
 	cmd.Dir = dir
-	cmd.Env = baseEnv()
+	cmd.Env = env
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -647,7 +691,7 @@ func ChangedStaged(ctx context.Context, dir string, exclude ...string) ([]string
 // tree differs from the index: edits that are not staged.
 func UnstagedFiles(ctx context.Context, dir string, exclude ...string) ([]string, error) {
 	args := append([]string{"diff", "--name-only", "-z", "--relative", "--no-textconv", "--no-ext-diff", "--diff-filter=ACMR"}, excludeSpec(exclude)...)
-	out, err := run(ctx, dir, args...)
+	out, err := runIndex(ctx, dir, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -675,6 +719,15 @@ func splitNUL(out string) []string {
 	return entries
 }
 
+// runDiff runs a git diff against spec. A diff of the staged content
+// (--cached) reads the index, so it goes through runIndex.
+func runDiff(ctx context.Context, dir, spec string, args ...string) (string, error) {
+	if spec == "--cached" {
+		return runIndex(ctx, dir, args...)
+	}
+	return run(ctx, dir, args...)
+}
+
 // changedFiles lists the files under dir that git diff against spec reports
 // as added, copied, modified or renamed.
 func changedFiles(ctx context.Context, dir, spec string, pathspec ...string) ([]string, error) {
@@ -685,7 +738,7 @@ func changedFiles(ctx context.Context, dir, spec string, pathspec ...string) ([]
 	// intact. --no-textconv and --no-ext-diff keep the repository's own
 	// configuration from starting a program.
 	args := append([]string{"diff", "--name-only", "-z", "--relative", "--no-textconv", "--no-ext-diff", "--diff-filter=ACMR", spec}, pathspec...)
-	out, err := run(ctx, dir, args...)
+	out, err := runDiff(ctx, dir, spec, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -851,7 +904,7 @@ type indexEntry struct {
 // that looks for the enclosing repository finds it and applies the
 // exported ignore files, not the ones of a repository dest sits in.
 func ExportIndex(ctx context.Context, dir, dest string, exclude ...string) error {
-	out, err := run(ctx, dir, append([]string{"ls-files", "--stage", "-z"}, excludeSpec(exclude)...)...)
+	out, err := runIndex(ctx, dir, append([]string{"ls-files", "--stage", "-z"}, excludeSpec(exclude)...)...)
 	if err != nil {
 		return err
 	}

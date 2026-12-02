@@ -93,7 +93,7 @@ func changedLines(ctx context.Context, dir, spec string, pathspec ...string) (ma
 	// --no-ext-diff keep it from starting a program, as in changedFiles.
 	args := append([]string{"-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--relative", "--no-textconv", "--no-ext-diff",
 		"--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=ACMR", spec}, pathspec...)
-	out, err := run(ctx, dir, args...)
+	out, err := runDiff(ctx, dir, spec, args...)
 	if err != nil {
 		return nil, err
 	}
