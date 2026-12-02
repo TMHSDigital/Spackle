@@ -246,7 +246,7 @@ func TestParseTrivy(t *testing.T) {
 	wants := []want{
 		{"CVE-2021-23337:lodash", "vulnerable-dependency", "package-lock.json", "high"},
 		{"CVE-2020-0001:left-pad", "vulnerable-dependency", "package-lock.json", "low"},
-		{"DS002", "container-privilege", "Dockerfile", "high"},
+		{"DS002", "container-hardening", "Dockerfile", "high"},
 		{"DS001", "supply-chain", "Dockerfile", "medium"},
 		{"KSV017", "container-privilege", "deploy/pod.yaml", "high"},
 		{"AVD-AWS-0086", "public-storage", "deploy/main.tf", "high"},
@@ -685,13 +685,13 @@ func TestParseRealScannerOutput(t *testing.T) {
 			{"DL3002", "Dockerfile", 2, "container-hardening"},
 		}, 1},
 		{"semgrep-1.187.0.json", semgrepLeads, []want{
-			{"dockerfile.security.last-user-is-root.last-user-is-root", "Dockerfile", 2, "container-privilege"},
+			{"dockerfile.security.last-user-is-root.last-user-is-root", "Dockerfile", 2, "container-hardening"},
 			{"generic.secrets.security.detected-github-token.detected-github-token", "conf.env", 1, "hardcoded-secret"},
 		}, 0},
 		// DS-0026 (no HEALTHCHECK) is about the whole file, so it has no line.
 		{"trivy-0.76.2.json", trivyLeads, []want{
 			{"DS-0001", "Dockerfile", 1, "supply-chain"},
-			{"DS-0002", "Dockerfile", 2, "container-privilege"},
+			{"DS-0002", "Dockerfile", 2, "container-hardening"},
 			{"DS-0026", "Dockerfile", 0, "container-hardening"},
 		}, 0},
 	}
@@ -751,8 +751,11 @@ func TestParseRealScannerOutput(t *testing.T) {
 		}
 		semgrepClass := classFor(parseReal("semgrep-1.187.0.json", semgrepLeads), "dockerfile.security.last-user-is-root.last-user-is-root")
 		trivyClass := classFor(parseReal("trivy-0.76.2.json", trivyLeads), "DS-0002")
-		if semgrepClass != trivyClass {
-			t.Fatalf("Dockerfile root user class mismatch: semgrep=%q trivy=%q", semgrepClass, trivyClass)
+		hadolintClass := classFor(parseReal("hadolint-2.15.1.json", hadolintLeads), "DL3002")
+		// The built-in rule for the same line (docker-user-root) is the reference.
+		const builtin = "container-hardening"
+		if semgrepClass != builtin || trivyClass != builtin || hadolintClass != builtin {
+			t.Fatalf("Dockerfile root user class mismatch: semgrep=%q trivy=%q hadolint=%q, want %q from all three", semgrepClass, trivyClass, hadolintClass, builtin)
 		}
 	})
 }

@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A Dockerfile that runs as root is filed under `container-hardening` whichever scanner reports it. Semgrep's `last-user-is-root`, `missing-user` and `missing-user-entrypoint` rules were filed under `container-privilege`, while the built-in rules, hadolint and Trivy used `container-hardening` for the same line.
 - `spackle scan --staged` reads the staged content from the index instead of the working tree, so a risky line that is staged and then fixed only in the working tree fails the scan. The built-in rules and the external scanners read an export of the index under the state directory, which is removed when the scan ends; `--diff-scope lines` matches leads to the staged line numbers. The report says how many staged files also have unstaged edits, which were not scanned. With a model, a `--staged` scan writes no fixes and says why.
 - A scan that commits no fix now removes its fix worktree and `spackle/<run>` branch, even when the scan is cancelled during the fixes, and says in the run note if it cannot.
 

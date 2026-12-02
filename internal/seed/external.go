@@ -649,10 +649,22 @@ type semgrepReport struct {
 }
 
 // parseSemgrep converts `semgrep scan --json` output to leads. The class
-// comes from the first CWE in the rule's metadata that classForCWE knows;
-// results with no such CWE are skipped.
+// comes from the first CWE in the rule's metadata that classForCWE knows
+// (see semgrepRootUserRules for the exception); results with no such CWE
+// are skipped.
 func parseSemgrep(data []byte, root string) ([]Lead, error) {
 	return semgrepLeads(data, root, &parseStats{})
+}
+
+// semgrepRootUserRules names, by the last part of the rule id, the Semgrep
+// Dockerfile rules about an image that runs as root. Their CWE (250 or 269)
+// maps to container-privilege, but the same flaw is container-hardening
+// from the built-in rules (docker-user-root, docker-no-user), hadolint
+// (DL3002) and Trivy (DS-0002), so these rules are filed there too.
+var semgrepRootUserRules = map[string]bool{
+	"last-user-is-root":       true,
+	"missing-user":            true,
+	"missing-user-entrypoint": true,
 }
 
 func semgrepLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
@@ -676,6 +688,9 @@ func semgrepLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 		if class == "" {
 			st.unclassified++
 			continue
+		}
+		if class == "container-privilege" && semgrepRootUserRules[r.CheckID[strings.LastIndex(r.CheckID, ".")+1:]] {
+			class = "container-hardening"
 		}
 		rel, ok := scannerPath(root, r.Path)
 		if !ok {
@@ -965,7 +980,7 @@ func trivyLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 			})
 		}
 		for _, m := range res.Misconfigurations {
-			class, cwe := trivyMisconfigClass(res.Type, m.ID, m.Title+" "+m.Description)
+			class, cwe := trivyMisconfigClass(res.Type, m.Title+" "+m.Description)
 			if class == "" {
 				st.unclassified++
 				continue
@@ -1012,13 +1027,9 @@ var (
 // types default to container-hardening because every Trivy check on a
 // Dockerfile or manifest is a hardening check; cloud configuration has no
 // such safe default, so unrecognized checks there return "".
-func trivyMisconfigClass(fileType, id, text string) (class, cwe string) {
+func trivyMisconfigClass(fileType, text string) (class, cwe string) {
 	switch strings.ToLower(fileType) {
 	case "dockerfile", "kubernetes", "helm":
-		switch strings.ToUpper(id) {
-		case "DS-0002", "DS002", "AVD-DS-0002":
-			return "container-privilege", "CWE-250"
-		}
 		switch {
 		case trivyPrivRe.MatchString(text):
 			return "container-privilege", "CWE-250"
