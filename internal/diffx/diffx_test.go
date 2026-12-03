@@ -175,3 +175,26 @@ func TestEditOfAnEmptyFileIsAModificationThatApplies(t *testing.T) {
 		t.Fatalf("conf.ini should exist and be empty: %v", err)
 	}
 }
+
+func TestStatCountsLinesThatLookLikeHeaders(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, before, after string
+		added, removed      int
+	}{
+		{"removed sql comments", "-- one\n-- two\nSELECT 1;\n", "SELECT 1;\n", 0, 2},
+		{"added increment", "x\n", "x\n++i;\n", 1, 0},
+		{"yaml separator replaced", "---\na: 1\n", "a: 2\n", 1, 2},
+		{"plain edit", "a\nb\n", "a\nc\n", 1, 1},
+	}
+	for _, c := range cases {
+		if a, r := Stat(Unified("f.txt", c.before, c.after)); a != c.added || r != c.removed {
+			t.Errorf("%s: Stat = (%d, %d), want (%d, %d)", c.name, a, r, c.added, c.removed)
+		}
+	}
+	// File headers are still not counted, for several files in one patch.
+	two := Unified("a.txt", "a\n", "b\n") + Unified("b.txt", "", "new\n") + Unified("c.txt", "gone\n", "")
+	if a, r := Stat(two); a != 2 || r != 2 {
+		t.Errorf("multi-file Stat = (%d, %d), want (2, 2)", a, r)
+	}
+}
