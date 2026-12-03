@@ -384,8 +384,18 @@ func ReadText(abs string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	b = bytes.TrimPrefix(b, []byte{0xEF, 0xBB, 0xBF})
-	return strings.ReplaceAll(string(b), "\r\n", "\n"), nil
+	return Text(b), nil
+}
+
+// BOM is the UTF-8 byte order mark some editors put at the start of a file.
+const BOM = "\xEF\xBB\xBF"
+
+// Text is the form in which a file's bytes are read everywhere: without a
+// leading byte order mark and with CRLF as LF. Code that maps what a model
+// was shown back onto the file uses it to rebuild that view.
+func Text(b []byte) string {
+	b = bytes.TrimPrefix(b, []byte(BOM))
+	return strings.ReplaceAll(string(b), "\r\n", "\n")
 }
 
 func looksBinary(path string) (bool, error) {

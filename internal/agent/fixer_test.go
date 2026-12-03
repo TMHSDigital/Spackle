@@ -13,6 +13,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/llm"
 	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/sandbox"
+	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
 const (
@@ -483,7 +484,13 @@ func TestFixRetryKeepsTheRejectionInAnEnvelope(t *testing.T) {
 func TestRestoreSecretsKeepsAMultiLineKeyInACRLFFile(t *testing.T) {
 	key := "-----BEGIN RSA PRIVATE KEY-----\r\nMIIBOgIBAAJBAK" + "xyz\r\nabc\r\n-----END RSA PRIVATE KEY-----"
 	orig := "KEY = \"\"\"" + key + "\"\"\"\r\nx = 1\r\n"
-	view := strings.ReplaceAll(redact.KeepLines(orig), "\r\n", "\n")
+	// The view is built as the read tools build it: line endings are
+	// normalized first and the secret is replaced by its marker second, so
+	// the marker carries the hash of the LF form of the value.
+	view := redact.KeepLinesIn("app.py", walk.Text([]byte(orig)))
+	if !strings.Contains(view, "[REDACTED:") {
+		t.Fatalf("the view holds no marker, the test proves nothing:\n%q", view)
+	}
 	content := strings.Replace(view, "x = 1", "x = 2", 1)
 	content = strings.ReplaceAll(content, "\n", "\r\n")
 	got, err := restoreSecrets("app.py", orig, content)
@@ -492,6 +499,37 @@ func TestRestoreSecretsKeepsAMultiLineKeyInACRLFFile(t *testing.T) {
 	}
 	if want := strings.Replace(orig, "x = 1", "x = 2", 1); got != want {
 		t.Fatalf("restored:\n%q\nwant:\n%q", got, want)
+	}
+}
+
+// A fix goes through the same steps as in a run: the model reads the file
+// through walk.ReadText and the redaction, and loadOriginals gets what it
+// wrote. A CRLF file with a byte order mark and a multi-line secret keeps
+// all three.
+func TestLoadOriginalsKeepsCRLFTheBOMAndAMultiLineSecret(t *testing.T) {
+	key := "-----BEGIN RSA PRIVATE KEY-----\r\nMIIBOgIBAAJBAK" + "xyz\r\nabc\r\n-----END RSA PRIVATE KEY-----"
+	orig := "\xEF\xBB\xBFKEY = \"\"\"" + key + "\"\"\"\r\nx = 1\r\n"
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "app.py"), []byte(orig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	text, err := walk.ReadText(filepath.Join(root, "app.py"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := redact.KeepLinesIn("app.py", text)
+	if !strings.Contains(view, "[REDACTED:") || strings.Contains(view, "MIIBOgIBAAJBAK") {
+		t.Fatalf("the view does not hide the key:\n%q", view)
+	}
+	clean, originals, err := loadOriginals(root, map[string]string{"app.py": strings.Replace(view, "x = 1", "x = 2", 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(orig, "x = 1", "x = 2", 1); clean["app.py"] != want {
+		t.Fatalf("new content:\n%q\nwant:\n%q", clean["app.py"], want)
+	}
+	if originals["app.py"] != orig {
+		t.Fatalf("original:\n%q\nwant:\n%q", originals["app.py"], orig)
 	}
 }
 

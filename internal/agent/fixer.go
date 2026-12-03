@@ -126,6 +126,11 @@ func loadOriginals(root string, files map[string]string) (clean, originals map[s
 		if rerr != nil {
 			return nil, nil, fmt.Errorf("file %q: %w", name, rerr)
 		}
+		// The model read the file without its byte order mark, so the mark
+		// is put back: removing it is not part of any fix.
+		if strings.HasPrefix(orig, walk.BOM) && !strings.HasPrefix(content, walk.BOM) {
+			content = walk.BOM + content
+		}
 		if content == orig {
 			return nil, nil, fmt.Errorf("file %q is unchanged", name)
 		}
@@ -144,8 +149,14 @@ func restoreSecrets(file, orig, content string) (string, error) {
 	if strings.Contains(orig, "\r\n") {
 		eol = "\r\n"
 	}
-	for _, m := range redact.MatchesIn(file, orig) {
-		value := orig[m.Start:m.End]
+	// The secrets are looked for in the text the model was shown, which is
+	// the file as walk.Text reads it (LF line endings), not in the raw
+	// bytes: the marker of a secret that spans lines carries the hash of
+	// that form of the value, and the raw form of a CRLF file has another.
+	view := walk.Text([]byte(orig))
+	for _, m := range redact.MatchesIn(file, view) {
+		// The value goes back with the file's own line endings.
+		value := strings.ReplaceAll(view[m.Start:m.End], "\n", eol)
 		marker := redact.Marker(m.Rule, m.Hash)
 		// A secret that spans lines is shown as its marker followed by
 		// the same number of line breaks, so the lines around it keep
