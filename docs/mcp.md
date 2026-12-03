@@ -28,7 +28,7 @@ Arguments a tool does not define are refused, not ignored. A call that passes `m
 
 **`compare_runs`** joins two stored runs on finding id and content fingerprint (so a finding whose code only moved is still present) and returns the findings that are `new` in the newer run, `gone` from it, and `still_present` (with any change of status or severity), as `spackle runs compare --format json` prints them. It takes `older` and `newer`, each a run id, a unique prefix of one, or `latest`.
 
-**`doctor`** returns the checks that `spackle doctor` prints, as rows with `area`, `name`, `status` (`ok`, `missing`, `warn` or `fail`) and `note`. Without `--allow-model` it does not contact a model provider.
+**`doctor`** returns the checks that `spackle doctor` prints, as rows with `area`, `name`, `status` (`ok`, `missing`, `warn`, `fail`, or `off` for an external scanner the configuration leaves out) and `note`. Without `--allow-model` it does not contact a model provider.
 
 A run id that contains a path separator or `..` is refused before any lookup, so a run id can never name a path outside the runs directory.
 

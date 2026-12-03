@@ -218,7 +218,7 @@ func (s *server) buildTools() []tool {
 		},
 		{
 			Name: "doctor", Title: "Check the Spackle environment",
-			Description: "Report what this machine has for Spackle to use: git, the container runtime and sandbox images, the built-in and external scanners, and the model configuration. Each row has an area, a name, a status (ok, missing, warn or fail) and a note. Rows marked missing are optional and only reduce coverage.",
+			Description: "Report what this machine has for Spackle to use: git, the container runtime and sandbox images, the built-in and external scanners, and the model configuration. Each row has an area, a name, a status (ok, missing, warn, fail, or off) and a note. Rows marked missing are optional and only reduce coverage, and off marks an external scanner the configuration leaves out.",
 			InputSchema: schema(`{"type":"object","properties":{},"additionalProperties":false}`),
 			// The model check may make a free round-trip to a remote provider.
 			Annotations: annotations{ReadOnlyHint: true, OpenWorldHint: s.modelEnabled()},

@@ -140,7 +140,7 @@ Optional. It is skipped when the budget is gone, and it never fails the run. Cha
 ### Reports
 
 - Reads: the ledger only.
-- Writes: terminal, Markdown, HTML, JSON and SARIF 2.1.0.
+- Writes: terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report.
 - Model: no.
 
 Rendering uses no clock, no environment and no map iteration order, so the same ledger always produces the same bytes. `spackle report` re-renders a stored run. `spackle verify` re-runs stored proofs in the sandbox against the current code, appends the outcomes to the same ledger, and rewrites the reports.
@@ -196,7 +196,7 @@ Every directory under `internal/`:
 | `mcp` | The MCP server over standard input and output |
 | `policy` | Tests only. Enforces repository-wide invariants, such as no listener anywhere in the module |
 | `redact` | Secret detection and redaction, used by seeders, tools, evidence writers and the provider wrapper |
-| `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON and SARIF 2.1.0 |
+| `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report |
 | `sandbox` | Runs untrusted code in a locked-down container by driving the `docker` or `podman` command line |
 | `seed` | Lead producers: built-in rules for code, secrets and infrastructure files, and adapters for external scanners |
 | `target` | Classifies a target as a path, a git remote or a running URL |

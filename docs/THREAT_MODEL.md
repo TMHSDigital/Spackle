@@ -89,7 +89,7 @@ flowchart TB
 | Malicious scanner output injects fake leads or instructions | External scanner adapters | Scanner output is parsed into typed leads. Lead text is enveloped before a model sees it. A lead that fails validation is rejected. Drafts must quote real code, and the reviewer tries to refute each finding from fresh context | `engine: TestInvalidLeadIsRejectedNotReported`, `TestReviewerRefutationDismissesWithReason`; `agent: TestPlanValidatesAgainstTheRealTarget` |
 | Target content changes the scope, budget or tool permissions | Any model stage | No tool exists that can change them. Hostile tool requests are refused and the run continues | `agent: TestHostileToolRequestsAreRefusedAndTheRunContinues`; `agent/tools: TestConfinement`, `TestCallErrors` |
 | Target content breaks out of a report | HTML, Markdown, terminal and JSON reports | Every renderer escapes target content for its format | `report: TestInjectionHTML`, `TestInjectionMarkdown`, `TestInjectionTerminal`, `TestInjectionJSON` |
-| A dependency or CI action is replaced with a malicious version | Build and release | Three direct dependencies. GitHub Actions are pinned by commit SHA. Releases carry an SBOM and provenance | Dependency review and provenance verification. There is no unit test for this |
+| A dependency or CI action is replaced with a malicious version | Build and release | Three direct dependencies in the binary, and one more (goldmark) that only the site generator uses. GitHub Actions are pinned by commit SHA. Releases carry an SBOM and provenance | Dependency review and provenance verification. There is no unit test for this |
 
 ### Repudiation
 

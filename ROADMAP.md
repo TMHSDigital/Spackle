@@ -2,7 +2,7 @@
 
 ## Status
 
-Version 0.1.0 was released on 2026-11-22. It is the first release, and every milestone below is in it. Work since then is on `main` and is listed under "Unreleased" in [CHANGELOG.md](CHANGELOG.md), which records what has landed.
+Version 0.2.2 was released on 2026-11-29 and is the latest release. Version 0.1.0, of 2026-11-22, was the first, and every milestone below is in it. What each release since added is in [CHANGELOG.md](CHANGELOG.md), and work since 0.2.2 is on `main` and listed there under "Unreleased".
 
 ## v0.1.0 milestones (done)
 
@@ -20,7 +20,7 @@ These are intentions, in no fixed order. None of them is scheduled, and none of 
 
 Running targets:
 
-- Authenticated running-target scans: custom headers and login flows. Today the probe sends unauthenticated requests.
+- Login flows for running-target scans. Today a scan can send a header you configure for a host (on `main`, see [docs/config.md](docs/config.md)), but it performs no login and keeps no session.
 - Model-driven investigation of endpoints beyond the baseline probe's findings. Today a model assesses what the probe flagged and does not explore further.
 - Running-target proofs inside the sandbox. Today a running-target finding rests on recorded requests and responses.
 - Authenticated crawling with a browser engine.

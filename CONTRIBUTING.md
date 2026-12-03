@@ -131,7 +131,7 @@ go test ./internal/report -update
 | `mcp` | The stdio MCP server |
 | `policy` | Tests only: repository-wide invariants such as no listener anywhere in the module |
 | `redact` | Secret detection and redaction, used by seeders, tools, evidence writers and the provider wrapper |
-| `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, and SARIF 2.1.0 |
+| `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report |
 | `sandbox` | Runs untrusted code in a locked-down container through the `docker` or `podman` command line |
 | `seed` | Lead producers: built-in rules for code, secrets, Dockerfile, Kubernetes, Terraform, and CI workflows, and external scanner adapters |
 | `target` | Classifies a target as a local path, git URL, or running URL |

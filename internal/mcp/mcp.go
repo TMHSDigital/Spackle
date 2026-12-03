@@ -62,7 +62,7 @@ var ErrOptions = errors.New("invalid MCP server options")
 type Check struct {
 	Area   string `json:"area"`
 	Name   string `json:"name"`
-	Status string `json:"status"` // ok|missing|warn|fail
+	Status string `json:"status"` // ok|missing|warn|fail, or off for a scanner the configuration leaves out
 	Note   string `json:"note"`
 }
 

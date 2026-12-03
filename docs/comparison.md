@@ -2,7 +2,7 @@
 
 ## How to read this
 
-Spackle is new and unproven. Every other tool on this page is established, has real users, and has been tested against far more code and far more targets than Spackle has. Where this page says "Spackle does differently", it describes what the v0.1.0 code does, not a measured comparison with the other tool. Spackle's own benchmark numbers are in the README, generated from committed results files; [benchmark.md](benchmark.md) explains what they do and do not show.
+Spackle is new and unproven. Every other tool on this page is established, has real users, and has been tested against far more code and far more targets than Spackle has. Where this page says "Spackle does differently", it describes what the current code does, not a measured comparison with the other tool. Spackle's own benchmark numbers are in the README, generated from committed results files; [benchmark.md](benchmark.md) explains what they do and do not show.
 
 Spackle uses several of these tools as lead sources. Its seeders can run Semgrep, gitleaks, osv-scanner, Trivy, and hadolint when they are installed, and feed their output into the pipeline. In those cases Spackle depends on the other tool and does not replace it.
 
@@ -118,11 +118,11 @@ Does better than Spackle:
 
 Spackle does differently:
 
-- Does not use nuclei as a lead source in v0.1 and has no comparable template library. Its running-target baseline is a small fixed set of non-destructive probes against one application.
+- Does not use nuclei as a lead source and has no comparable template library. Its running-target baseline is a small fixed set of non-destructive probes against one application.
 - Binds every request to an authorized scope, and refuses redirects and links that leave it.
 - Sends state-changing methods only when the scope allows them.
 - Stores every request and response as evidence, and with a model has each probe finding assessed and explained, with follow-up requests held to the same scope.
-- Does not write fixes for running-target findings in v0.1. Fixes are for code findings.
+- Does not write fixes for running-target findings. Fixes are for code findings.
 
 ## CAI (Cybersecurity AI by Alias Robotics)
 

@@ -412,7 +412,7 @@ spackle scan .\examples\demo-app --provider anthropic --model claude-opus-5-5</c
   <h2 id="h-findings"><span id="h-findings-text">Anatomy of a finding</span><a class="anchor" href="#h-findings" aria-label="Link to this section">#</a></h2>
   <div class="body">
     <p>Every finding has the same parts: identity, severity with its CVSS 4.0 vector, the flaw, the exploitation scenario, the proof, the blast radius, the remediation, and a confidence label with its reason. The finding at the top of this page is one of them, shortened. With a model, the exploitation scenario and remediation are written for the specific application instead of the class.</p>
-    <p>Reports render as terminal text, Markdown, HTML, JSON and SARIF. <code>spackle report &lt;run-id&gt; --format html</code> rebuilds any of them from the ledger. <a href="findings.html">docs/findings.md</a> documents every field, and the <a href="https://github.com/TMHSDigital/Spackle#anatomy-of-a-finding">README</a> prints this finding in full.</p>
+    <p>Reports render as terminal text, Markdown, HTML, JSON, SARIF and a GitLab SAST report. <code>spackle report &lt;run-id&gt; --format html</code> rebuilds any of them from the ledger. <a href="findings.html">docs/findings.md</a> documents every field, and the <a href="https://github.com/TMHSDigital/Spackle#anatomy-of-a-finding">README</a> prints this finding in full.</p>
   </div>
 </section>
 

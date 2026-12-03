@@ -23,7 +23,7 @@ import (
 type check struct {
 	area   string
 	name   string
-	status string // ok|missing|warn|fail
+	status string // ok|missing|warn|fail, or off for a scanner the configuration leaves out
 	note   string
 }
 
