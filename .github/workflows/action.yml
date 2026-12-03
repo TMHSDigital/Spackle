@@ -87,8 +87,11 @@ jobs:
           HIGH: ${{ steps.default.outputs.high }}
           MEDIUM: ${{ steps.default.outputs.medium }}
           LOW: ${{ steps.default.outputs.low }}
+          CATEGORY: ${{ steps.default.outputs.sarif-category }}
         run: |
           test "${HAS_SARIF}" = "true" || { echo "::error::has-sarif is '${HAS_SARIF}', want true"; exit 1; }
+          # A scan of a subdirectory is uploaded under a category of its own.
+          test "${CATEGORY}" = "spackle-examples-demo-app" || { echo "::error::sarif-category is '${CATEGORY}', want spackle-examples-demo-app"; exit 1; }
           jq -e '.runs[0].results | length > 0' "${SARIF}" > /dev/null || { echo "::error::the SARIF report does not parse or has no results"; exit 1; }
           test -n "${RUN_ID}" || { echo "::error::run-id is empty"; exit 1; }
           test -f "${RUN_DIR}/ledger.jsonl" || { echo "::error::run-dir '${RUN_DIR}' holds no ledger"; exit 1; }
@@ -106,6 +109,17 @@ jobs:
           upload-sarif: 'false'
           upload-run: 'true'
           fail-on: never
+          sarif-category: second-scan
+      - name: Check that the second use has its own reports and category
+        shell: bash
+        env:
+          FIRST: ${{ steps.default.outputs.sarif }}
+          SECOND: ${{ steps.never.outputs.sarif }}
+          CATEGORY: ${{ steps.never.outputs.sarif-category }}
+        run: |
+          test -n "${SECOND}" && test "${FIRST}" != "${SECOND}" || { echo "::error::both uses of the action wrote their SARIF report to '${FIRST}'"; exit 1; }
+          test -f "${FIRST}" && test -f "${SECOND}" || { echo "::error::a SARIF report is missing: '${FIRST}', '${SECOND}'"; exit 1; }
+          test "${CATEGORY}" = "second-scan" || { echo "::error::sarif-category is '${CATEGORY}', want the input value second-scan"; exit 1; }
       # An offline run demonstrates nothing, so with this gate the findings
       # that fail the default run do not count.
       - name: fail-on-confidence demonstrated

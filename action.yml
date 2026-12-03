@@ -28,6 +28,16 @@ inputs:
     description: 'Upload the SARIF report to GitHub code scanning. Needs "security-events: write".'
     required: false
     default: 'true'
+  sarif-category:
+    description: >-
+      Category the SARIF report is uploaded under. Code scanning keeps one
+      analysis per category for a commit, so two uses of this action for one
+      commit need different categories, or the second upload replaces the
+      first. Empty uses "spackle" when path is ".", and otherwise "spackle-"
+      followed by the path with every character other than a letter, a digit,
+      ".", "_" and "-" turned into "-".
+    required: false
+    default: ''
   upload-run:
     description: >-
       Upload the run directory (ledger, reports, proofs, patches) as a workflow
@@ -104,6 +114,9 @@ outputs:
   sarif:
     description: Path of the SARIF report.
     value: ${{ steps.scan.outputs.sarif }}
+  sarif-category:
+    description: Category the SARIF report is uploaded under.
+    value: ${{ steps.scan.outputs.sarif-category }}
   exit-code:
     description: Exit code of the scan (0 no findings at or above fail-on, 1 findings, 2 usage, 3 failure).
     value: ${{ steps.scan.outputs.exit-code }}
@@ -203,6 +216,7 @@ runs:
       shell: bash
       env:
         SPACKLE_PATH: ${{ inputs.path }}
+        SPACKLE_SARIF_CATEGORY: ${{ inputs.sarif-category }}
         SPACKLE_FAIL_ON: ${{ inputs.fail-on }}
         SPACKLE_FAIL_ON_CONFIDENCE: ${{ inputs.fail-on-confidence }}
         SPACKLE_PROVIDER: ${{ inputs.provider }}
@@ -219,7 +233,22 @@ runs:
         # The scanners installed by the step above are on PATH for this
         # step only.
         if [ -n "${SPACKLE_SCANNERS_DIR}" ]; then export PATH="${SPACKLE_SCANNERS_DIR}:${PATH}"; fi
-        out="${RUNNER_TEMP}/spackle-report"
+        # A directory of its own for each use of the action, so a second
+        # use in one job never reads the reports of the first.
+        out="$(mktemp -d "${RUNNER_TEMP}/spackle-report.XXXXXX")"
+        # Code scanning keeps one analysis per category for a commit. A scan
+        # of a subdirectory gets a category of its own, so two scans of one
+        # commit do not replace each other's alerts.
+        category="${SPACKLE_SARIF_CATEGORY}"
+        if [ -z "${category}" ]; then
+          category=spackle
+          sub="${SPACKLE_PATH#./}"
+          sub="${sub%/}"
+          if [ -n "${sub}" ] && [ "${sub}" != "." ]; then
+            category="spackle-$(printf '%s' "${sub}" | tr -c 'A-Za-z0-9._-' '-')"
+          fi
+        fi
+        echo "sarif-category=${category}" >> "${GITHUB_OUTPUT}"
         # Inputs are passed through the environment and as separate
         # arguments, never interpolated into this script.
         args=(scan "${SPACKLE_PATH}" --yes --format sarif,markdown,json --out "${out}" --fail-on "${SPACKLE_FAIL_ON}")
@@ -277,7 +306,7 @@ runs:
       uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       with:
         sarif_file: ${{ steps.scan.outputs.sarif }}
-        category: spackle
+        category: ${{ steps.scan.outputs.sarif-category }}
 
     - name: Upload the run directory
       if: ${{ inputs.upload-run == 'true' && steps.scan.outputs.run-dir != '' }}
