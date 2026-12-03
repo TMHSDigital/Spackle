@@ -121,19 +121,26 @@ func Build(ctx context.Context, root string, opts Options) (Map, error) {
 			}
 		}
 	}
+	// A cached map of HEAD is good for the files that are as HEAD has them:
+	// all tracked files of a clean tree, or all but the changed ones of a
+	// --changed scan. The walk also lists files git does not track: ignored
+	// ones, which git status never reports, and untracked ones, which an
+	// operator can have it hide. Nothing says whether those are as they
+	// were when the entry was written, so they are read again every time.
 	var prev *cacheFile
-	if opts.CacheDir != "" {
-		switch {
-		case commit != "":
-			if c, ok := loadCache(opts.CacheDir, commit); ok {
-				c.Map.Files = listing.Files
-				return c.Map, nil
-			}
-		case head != "" && opts.Changed != nil:
-			// The work tree differs from HEAD only in the changed files,
-			// so the map of HEAD holds the rest.
-			if c, ok := loadCache(opts.CacheDir, head); ok {
-				prev = &c
+	if opts.CacheDir != "" && head != "" && (commit != "" || opts.Changed != nil) {
+		if c, ok := loadCache(opts.CacheDir, head); ok {
+			if tracked, terr := gitx.TrackedFiles(ctx, root); terr == nil {
+				reread := map[string]bool{}
+				for rel := range opts.Changed {
+					reread[rel] = true
+				}
+				for _, f := range listing.Files {
+					if !tracked[f.Rel] {
+						reread[f.Rel] = true
+					}
+				}
+				prev, opts.Changed = &c, reread
 			}
 		}
 	}
@@ -143,7 +150,8 @@ func Build(ctx context.Context, root string, opts Options) (Map, error) {
 		return Map{}, err
 	}
 	m.Commit = commit
-	if commit != "" && opts.CacheDir != "" {
+	// An entry that was just used is not written again.
+	if commit != "" && opts.CacheDir != "" && prev == nil {
 		// A cache write failure costs time on the next run, nothing else.
 		_ = saveCache(opts.CacheDir, commit, m, fileFrameworks)
 	}

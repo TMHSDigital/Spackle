@@ -313,6 +313,78 @@ func TestCacheIsKeyedByCleanCommit(t *testing.T) {
 	}
 }
 
+// The walk lists files git ignores, and git status does not report them, so
+// a tree can be "clean" at the cached commit while such files changed. The
+// cached map must then still describe what is on disk now. The same holds
+// for untracked files of an operator who has git status hide them.
+func TestCacheSeesFilesGitDoesNotTrack(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed; the map cache needs a commit hash")
+	}
+	root := pyApp(t)
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(root))
+	git := func(args ...string) {
+		t.Helper()
+		full := append([]string{"-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"}, args...)
+		cmd := exec.Command("git", full...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	write(t, root, ".gitignore", "local/\n")
+	git("init", "-q", "-b", "main")
+	git("config", "core.autocrlf", "false")
+	git("config", "status.showUntrackedFiles", "no")
+	git("add", "-A")
+	git("commit", "-q", "-m", "init")
+	write(t, root, "local/big.py", strings.Repeat("# filler\n", walk.MaxFileSize/9+1))
+
+	cache := t.TempDir()
+	first, err := Build(context.Background(), root, Options{CacheDir: cache})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Commit) != 40 {
+		t.Fatalf("commit = %q, want a full hash: git reports this tree as clean", first.Commit)
+	}
+
+	// An ignored file shrinks into a web app, another ignored file and an
+	// untracked one appear. git status still prints nothing.
+	write(t, root, "local/big.py", "from flask import Flask\napp = Flask(__name__)\n\n@app.route('/local')\ndef local():\n    return 'x'\n")
+	write(t, root, "local/extra.py", "import os\n\ndef env():\n    return os.environ['X']\n")
+	write(t, root, "untracked.py", "@app.route('/untracked')\ndef u(): pass\n")
+	texts := walk.NewTexts()
+	got, err := Build(context.Background(), root, Options{CacheDir: cache, Texts: texts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := Build(context.Background(), root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Commit != first.Commit {
+		t.Fatalf("commit = %q, want %s", got.Commit, first.Commit)
+	}
+	// The tracked files were not read again: the cache still does its job.
+	for _, f := range got.Files {
+		if _, read := texts.Get(f.Abs); read && f.Rel == "app.py" {
+			t.Errorf("%s is tracked and unchanged, and was read again", f.Rel)
+		}
+	}
+	got.Files, want.Files, want.Commit = nil, nil, got.Commit
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("map from the cache differs from a full build:\n got %+v\nwant %+v", got, want)
+	}
+	routes := map[string]bool{}
+	for _, e := range got.Entry {
+		routes[e.File] = true
+	}
+	if !routes["local/big.py"] || !routes["untracked.py"] {
+		t.Fatalf("entry points of the files git does not track are missing: %+v", got.Entry)
+	}
+}
+
 // One map cache file is written per scanned commit. Only the newest
 // maxCacheEntries are kept, and never the one just written.
 func TestMapCacheIsPruned(t *testing.T) {

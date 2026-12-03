@@ -444,6 +444,20 @@ func HasTracked(ctx context.Context, dir string) bool {
 	return err == nil && strings.TrimSpace(out) != ""
 }
 
+// TrackedFiles returns the files under dir that git tracks, as paths
+// relative to dir with forward slashes.
+func TrackedFiles(ctx context.Context, dir string) (map[string]bool, error) {
+	out, err := run(ctx, dir, "ls-files", "-z", "--", ".")
+	if err != nil {
+		return nil, err
+	}
+	tracked := map[string]bool{}
+	for _, f := range splitNUL(out) {
+		tracked[f] = true
+	}
+	return tracked, nil
+}
+
 // Status returns `git status --porcelain` output. An empty string means the
 // work tree is clean.
 func Status(ctx context.Context, dir string) (string, error) {
