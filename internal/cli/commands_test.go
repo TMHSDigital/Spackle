@@ -195,6 +195,25 @@ func TestVerifyDeterministicRunIsRefused(t *testing.T) {
 	}
 }
 
+// The command hands the engine the directory it is run from, and the engine
+// refuses a run whose target is not that directory or inside it. This goes
+// through the real engine, with no stub, from a directory that has nothing
+// to do with the scan.
+func TestVerifyFromAnotherDirectoryIsRefused(t *testing.T) {
+	cfg, _ := scanOnce(t, "none")
+	t.Chdir(t.TempDir())
+
+	code, stdout, stderr := run("verify", "latest", "--config", cfg)
+	if code != ExitUsage || stdout != "" {
+		t.Fatalf("code=%d (want %d) stdout=%q\nstderr: %s", code, ExitUsage, stdout, stderr)
+	}
+	for _, want := range []string{"spackle verify: run refused", "which is not the current directory or inside it", "Run verify from the scanned directory"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr lacks %q:\n%s", want, stderr)
+		}
+	}
+}
+
 func TestVerifyWithTheSandboxDisabledIsRefused(t *testing.T) {
 	cfg, runDir := scanOnce(t, "none")
 	chdirToTarget(t, runDir)
