@@ -47,7 +47,7 @@ func (e BaselineEntry) String() string {
 	return fmt.Sprintf("%s %s (%s)", e.ID, e.Title, e.Location)
 }
 
-// / expired reports whether the entry no longer applies at now. The date is a
+// expired reports whether the entry no longer applies at now. The date is a
 // day in UTC, so the same baseline gives the same answer in CI and on a
 // machine in another time zone at the same moment.
 func (e BaselineEntry) expired(now time.Time) bool {
