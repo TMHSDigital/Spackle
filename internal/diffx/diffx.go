@@ -99,11 +99,20 @@ func markNoEOL(lines []string, noEOL bool) []string {
 	return marked
 }
 
-// Stat counts added and removed lines in a unified diff.
+// Stat counts added and removed lines in a unified diff. The "---" and
+// "+++" file header lines are told apart by position, not by prefix: they
+// sit between a "diff --git" line and the first "@@" of the file, while
+// inside a hunk every "+" and "-" line counts, so an added "++i;" (written
+// "+++i;") or a removed "-- note" (written "--- note") is not skipped.
 func Stat(diff string) (added, removed int) {
+	inHunk := false
 	for _, line := range strings.Split(diff, "\n") {
 		switch {
-		case strings.HasPrefix(line, "+++"), strings.HasPrefix(line, "---"):
+		case strings.HasPrefix(line, "diff --git "):
+			inHunk = false
+		case strings.HasPrefix(line, "@@"):
+			inHunk = true
+		case !inHunk:
 		case strings.HasPrefix(line, "+"):
 			added++
 		case strings.HasPrefix(line, "-"):
