@@ -178,13 +178,12 @@ const patchPart = "diff --git "
 // first part (the commit message and the stat) with the names of every
 // file. The cost is one pass over the patch, however many files it has.
 func redactPatch(ctx context.Context, out string) (string, error) {
-	first := strings.Index(out, "\n"+patchPart)
+	// The first part starts at the first line that begins with patchPart.
+	first := len(out)
 	if strings.HasPrefix(out, patchPart) {
 		first = 0
-	} else if first >= 0 {
-		first++
-	} else {
-		first = len(out)
+	} else if i := strings.Index(out, "\n"+patchPart); i >= 0 {
+		first = i + 1
 	}
 	head, rest := out[:first], out[first:]
 	var b strings.Builder
