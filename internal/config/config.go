@@ -323,6 +323,12 @@ type Output struct {
 type Price struct {
 	InputPerMTok  float64 `toml:"input_per_mtok"`
 	OutputPerMTok float64 `toml:"output_per_mtok"`
+	// CacheReadPerMTok and CacheWritePerMTok price input tokens the
+	// provider read from or wrote to its prompt cache. Left out, they come
+	// from the built-in table for a model listed there; any other model
+	// pays the input price for cache reads and 125% of it for cache writes.
+	CacheReadPerMTok  float64 `toml:"cache_read_per_mtok"`
+	CacheWritePerMTok float64 `toml:"cache_write_per_mtok"`
 }
 
 // Duration parses TOML strings such as "30m".

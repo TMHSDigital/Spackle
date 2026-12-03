@@ -219,7 +219,7 @@ func New(m config.Model, opts Options) (Provider, error) {
 func PricesFromConfig(in map[string]config.Price) map[string]Price {
 	out := make(map[string]Price, len(in))
 	for model, p := range in {
-		out[model] = Price{Input: p.InputPerMTok, Output: p.OutputPerMTok}
+		out[model] = Price{Input: p.InputPerMTok, Output: p.OutputPerMTok, CacheRead: p.CacheReadPerMTok, CacheWrite: p.CacheWritePerMTok}
 	}
 	return out
 }

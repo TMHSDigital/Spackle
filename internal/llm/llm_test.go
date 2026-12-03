@@ -461,6 +461,38 @@ func TestPricer(t *testing.T) {
 	}
 }
 
+// The 10 percent rule for cached input is one vendor's. A model priced only
+// by the operator pays the full input price for cached tokens unless the
+// entry says otherwise, so the spend cap is never reached late.
+func TestPricerCachedInput(t *testing.T) {
+	near := func(got, want float64) bool { return got > want-1e-9 && got < want+1e-9 }
+	cached := Usage{InputTokens: 100_000, CachedInputTokens: 90_000}
+	written := Usage{InputTokens: 100_000, CacheWriteTokens: 40_000}
+	p := NewPricer(PricesFromConfig(map[string]config.Price{
+		"gpt-x":           {InputPerMTok: 2.5, OutputPerMTok: 10},
+		"gpt-y":           {InputPerMTok: 2.5, OutputPerMTok: 10, CacheReadPerMTok: 1.25, CacheWritePerMTok: 3},
+		"claude-opus-5-5": {InputPerMTok: 3, OutputPerMTok: 15},
+		"claude-opus-5":   {InputPerMTok: 6, OutputPerMTok: 30},
+	}))
+	for _, c := range []struct {
+		model string
+		u     Usage
+		want  float64
+		why   string
+	}{
+		{"gpt-x", cached, (10_000*2.5 + 90_000*2.5) / 1e6, "no cache price set: cached input at the input price"},
+		{"gpt-x", written, (60_000*2.5 + 40_000*2.5*1.25) / 1e6, "no cache price set: cache writes at 125% of input"},
+		{"gpt-y", cached, (10_000*2.5 + 90_000*1.25) / 1e6, "the entry's own cache read price"},
+		{"gpt-y", written, (60_000*2.5 + 40_000*3) / 1e6, "the entry's own cache write price"},
+		{"claude-opus-5-5", cached, (10_000*3 + 90_000*0.20) / 1e6, "an override of a built-in model keeps its cache read price"},
+		{"claude-opus-5", cached, (10_000*6 + 90_000*0.6) / 1e6, "a built-in model with no cache read price keeps the 10% rule"},
+	} {
+		if got := p.Cost(c.model, false, c.u); !got.CostKnown || !near(got.CostUSD, c.want) {
+			t.Errorf("%s: cost = %v, want %v (%s)", c.model, got.CostUSD, c.want, c.why)
+		}
+	}
+}
+
 func TestLoopbackDetection(t *testing.T) {
 	yes := []string{"http://localhost:11434", "http://127.0.0.1:8080/v1", "http://[::1]:1", "http://app.localhost/", "http://127.9.9.9"}
 	no := []string{"https://api.anthropic.com", "http://192.168.0.2", "http://10.0.0.1", "http://localhost.example.com", "http://0.0.0.0:80", "", "not a url"}

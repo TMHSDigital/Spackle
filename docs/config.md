@@ -345,6 +345,18 @@ Everything else needs one of two things:
 
   For a router that names models `vendor/model`, an entry for either the full name or the part after the slash matches.
 
+  An entry can also price the input tokens the provider read from or wrote to its prompt cache:
+
+  ```toml
+  [pricing."<model name>"]
+  input_per_mtok = 2.5
+  output_per_mtok = 10.0
+  cache_read_per_mtok = 1.25
+  cache_write_per_mtok = 2.5
+  ```
+
+  Without them, an entry for a model of the table above keeps that model's cached input price (the listed value, or 10% of the entry's input price) and the 125% rule for cache writes. An entry for any other model is charged the full input price for cached input, and 125% of it for cache writes: the 10% discount is one vendor's, and guessing it for another would let a run spend more than its dollar cap before the cap is reached. Set `cache_read_per_mtok` when your provider bills cached input for less.
+
 - A provider that reports the cost of each request. OpenRouter does, and Spackle uses its figure.
 
 A local model always costs zero.

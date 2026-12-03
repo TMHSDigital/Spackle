@@ -6,8 +6,8 @@ import "strings"
 type Price struct {
 	Input  float64
 	Output float64
-	// CacheRead and CacheWrite price cached input. Zero means "derive from
-	// Input": reads at 10 percent, writes at 125 percent.
+	// CacheRead and CacheWrite price cached input. Zero means "not stated":
+	// see Pricer.cachePrices for what is charged then.
 	CacheRead  float64
 	CacheWrite float64
 }
@@ -83,13 +83,7 @@ func (p Pricer) Cost(model string, local bool, u Usage) Usage {
 		u.CostUSD, u.CostKnown = 0, false
 		return u
 	}
-	read, write := price.CacheRead, price.CacheWrite
-	if read == 0 {
-		read = price.Input * 0.10
-	}
-	if write == 0 {
-		write = price.Input * 1.25
-	}
+	read, write := p.cachePrices(model, price)
 	plain := u.InputTokens - u.CachedInputTokens - u.CacheWriteTokens
 	if plain < 0 {
 		plain = 0
@@ -100,6 +94,36 @@ func (p Pricer) Cost(model string, local bool, u Usage) Usage {
 		float64(u.OutputTokens)*price.Output) / 1e6
 	u.CostKnown = true
 	return u
+}
+
+// cachePrices returns what a cached input token costs to read and to write
+// for a model whose price is price. A price that names them is used as it
+// is. Otherwise a model of the built-in table keeps that table's values,
+// and its rule of 10 percent of input for a read it does not list; this
+// holds for an operator's override of such a model too. For any other
+// model the 10 percent rule would be a guess that makes the spend cap fire
+// late, so a cache read costs the full input price there. A cache write
+// costs 125 percent of input when nothing says otherwise.
+func (p Pricer) cachePrices(model string, price Price) (read, write float64) {
+	read, write = price.CacheRead, price.CacheWrite
+	builtin, listed := builtinPrices[model]
+	if read == 0 {
+		switch {
+		case listed && builtin.CacheRead != 0:
+			read = builtin.CacheRead
+		case listed:
+			read = price.Input * 0.10
+		default:
+			read = price.Input
+		}
+	}
+	if write == 0 {
+		write = builtin.CacheWrite
+	}
+	if write == 0 {
+		write = price.Input * 1.25
+	}
+	return read, write
 }
 
 // EstimateCost prices a hypothetical number of tokens, for the estimate

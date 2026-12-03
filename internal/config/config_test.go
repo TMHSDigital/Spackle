@@ -166,6 +166,8 @@ enabled = false
 [pricing."some/model"]
 input_per_mtok = 1.0
 output_per_mtok = 2.0
+cache_read_per_mtok = 0.5
+cache_write_per_mtok = 1.5
 `)
 	cfg, used, err := Load(p)
 	if err != nil {
@@ -196,7 +198,7 @@ output_per_mtok = 2.0
 	if got := cfg.ForStage("investigator"); got != cfg.Model {
 		t.Fatalf("investigator = %+v, want the default model", got)
 	}
-	if cfg.Pricing["some/model"].OutputPerMTok != 2.0 {
+	if pr := cfg.Pricing["some/model"]; pr.OutputPerMTok != 2.0 || pr.CacheReadPerMTok != 0.5 || pr.CacheWritePerMTok != 1.5 {
 		t.Fatalf("pricing = %+v", cfg.Pricing)
 	}
 }
