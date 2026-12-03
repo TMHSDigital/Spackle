@@ -1,6 +1,7 @@
 name: tool-versions
 
-# golangci-lint and GoReleaser are pinned in .github/tool-versions.env.
+# golangci-lint, GoReleaser and govulncheck are pinned in
+# .github/tool-versions.env.
 # Nothing updates that file automatically, so this job compares each pin
 # with the tool's latest release once a week and fails when one is behind.
 #
@@ -50,6 +51,15 @@ jobs:
           }
           check GOLANGCI_LINT_VERSION golangci/golangci-lint "${GOLANGCI_LINT_VERSION}"
           check GORELEASER_VERSION goreleaser/goreleaser "${GORELEASER_VERSION}"
+          # govulncheck is a Go module with no GitHub releases: the module
+          # proxy says which version is the latest.
+          latest="$(curl -fsSL https://proxy.golang.org/golang.org/x/vuln/@latest | jq -r .Version)"
+          if [ "${GOVULNCHECK_VERSION}" = "${latest}" ]; then
+            echo "GOVULNCHECK_VERSION is pinned at ${GOVULNCHECK_VERSION}, the latest release."
+          else
+            echo "::error file=.github/tool-versions.env::GOVULNCHECK_VERSION is pinned at ${GOVULNCHECK_VERSION} and the latest release is ${latest}. Update .github/tool-versions.env."
+            behind=1
+          fi
           exit "${behind}"
       # Each check runs even when an earlier one failed, so one stale pin
       # does not hide another.
