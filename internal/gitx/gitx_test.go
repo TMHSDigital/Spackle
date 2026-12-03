@@ -228,6 +228,38 @@ func TestHeadSHAOutsideRepo(t *testing.T) {
 	}
 }
 
+// gitx recognizes some failures by git's message, so git must print its
+// messages untranslated whatever language the operator's shell uses.
+func TestBaseEnvPinsTheMessageLanguage(t *testing.T) {
+	t.Setenv("LANG", "de_DE.UTF-8")
+	t.Setenv("LANGUAGE", "de")
+	t.Setenv("LC_ALL", "de_DE.UTF-8")
+	t.Setenv("LC_MESSAGES", "de_DE.UTF-8")
+	// os/exec uses the last value of a variable that is set twice.
+	last := map[string]string{}
+	for _, kv := range baseEnv() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			last[k] = v
+		}
+	}
+	for _, k := range []string{"LC_ALL", "LANGUAGE"} {
+		if last[k] != "C" {
+			t.Errorf("%s = %q for git, want C", k, last[k])
+		}
+	}
+	if !Available() {
+		t.Skip("git is not installed")
+	}
+	// With the German catalog installed this message reads "Kein
+	// Git-Repository"; where it is not installed the check below still
+	// holds and the assertions above carry the test.
+	dir := t.TempDir()
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
+	if _, err := TopLevel(context.Background(), dir); !errors.Is(err, ErrNotRepo) {
+		t.Fatalf("err = %v, want ErrNotRepo", err)
+	}
+}
+
 // A git hook exports GIT_DIR and GIT_INDEX_FILE for the repository that
 // started the hook. gitx must ignore those so a call aimed at another
 // directory (a clone, worktree, or staged export) still reads that directory.

@@ -89,6 +89,12 @@ func baseEnv() []string {
 		// command that reads them (show, archive, checkout), which runs the
 		// remote's transport programs. Spackle never wants that.
 		"GIT_NO_LAZY_FETCH=1",
+		// runEnv tells "not a git repository" and a refused lazy fetch
+		// apart from other failures by git's message, and git translates
+		// its messages. These two make it print them untranslated; they
+		// come last, so they win over the operator's own values.
+		"LC_ALL=C",
+		"LANGUAGE=C",
 	)
 }
 
