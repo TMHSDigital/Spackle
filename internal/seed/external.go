@@ -40,10 +40,22 @@ type Noter interface {
 type parseStats struct {
 	unclassified int // no class in finding.DefaultVector fits
 	outside      int // path missing or not inside the target
+	// toolErrors counts the errors the scanner listed in its own report
+	// (a rule that did not load, a file it could not parse), and
+	// firstToolError is the first one's message.
+	toolErrors     int
+	firstToolError string
 }
 
 func (s parseStats) note() string {
 	var parts []string
+	if s.toolErrors > 0 {
+		part := fmt.Sprintf("the scanner listed %d error(s) in its report, so its results can be incomplete", s.toolErrors)
+		if s.firstToolError != "" {
+			part += " (the first: " + s.firstToolError + ")"
+		}
+		parts = append(parts, part)
+	}
 	if s.unclassified > 0 {
 		parts = append(parts, fmt.Sprintf("%d result(s) skipped because no Spackle class fits them", s.unclassified))
 	}
@@ -79,6 +91,12 @@ type external struct {
 	// quietExit lists exit codes that mean "nothing to scan" for this tool
 	// when it printed no JSON.
 	quietExit []int
+	// okExit lists the exit codes that mean the scanner ran to its end and
+	// its report is whole: a clean run and, for a tool that signals
+	// findings through its exit status, that status. Any other code is a
+	// failed run, also when the tool printed a report that decodes, which
+	// is then often an empty one.
+	okExit []int
 	// versionArgs prints the tool's version, for the run's seeder status
 	// and spackle doctor.
 	versionArgs []string
@@ -159,6 +177,10 @@ func newSemgrep(entries []string) *external {
 	}
 	return &external{
 		name: "semgrep", bin: "semgrep", network: network, site: "semgrep.dev", leads: semgrepLeads,
+		// Without --error Semgrep exits 0 with or without findings; 1 is
+		// its findings status. 2 and above are failures (a fatal error,
+		// rules that could not be loaded or parsed).
+		okExit:       []int{0, 1},
 		versionArgs:  []string{"--version"},
 		targetIgnore: ".semgrepignore",
 		rules:        rules,
@@ -205,6 +227,8 @@ func External() []Seeder {
 		newSemgrep(nil),
 		&external{
 			name: "gitleaks", bin: "gitleaks", network: netLocal, site: "gitleaks.io", leads: gitleaksLeads,
+			// --exit-code 0 below makes findings exit 0, so 1 is an error.
+			okExit:      []int{0},
 			versionArgs: []string{"version"},
 			// gitleaks also reads .gitleaksignore from the scanned
 			// directory, which no flag turns off; the status names it.
@@ -219,8 +243,10 @@ func External() []Seeder {
 		&external{
 			name: "osv-scanner", bin: "osv-scanner", network: netDownloads, site: "google.github.io/osv-scanner", leads: osvLeads,
 			versionArgs: []string{"--version"},
-			// 128 is osv-scanner's "no package sources found".
+			// 128 is osv-scanner's "no package sources found", and 1 is
+			// "vulnerabilities found". 127 is its general error.
 			quietExit: []int{128},
+			okExit:    []int{0, 1, 128},
 			// --config overrides the osv-scanner.toml it would read next to
 			// each manifest.
 			args: func(root string, _ []walk.File, work string) ([]string, bool, error) {
@@ -229,6 +255,8 @@ func External() []Seeder {
 		},
 		&external{
 			name: "trivy", bin: "trivy", network: netDownloads, site: "trivy.dev", leads: trivyLeads,
+			// Without --exit-code trivy exits 0 whatever it finds.
+			okExit:      []int{0},
 			versionArgs: []string{"--version"},
 			// trivy reads trivy.yaml and .trivyignore from its working
 			// directory, which is the empty work directory.
@@ -238,6 +266,8 @@ func External() []Seeder {
 		},
 		&external{
 			name: "hadolint", bin: "hadolint", network: netLocal, site: "hadolint.github.io/hadolint", leads: hadolintLeads,
+			// hadolint exits 1 when a rule fired.
+			okExit:      []int{0, 1},
 			versionArgs: []string{"--version"},
 			// hadolint reads .hadolint.yaml from its working directory, which
 			// is the empty work directory, so the files are named in full.
@@ -386,8 +416,6 @@ func (e *external) Run(ctx context.Context, root string, files []walk.File) ([]L
 		}
 		return nil, fmt.Errorf("%s failed without producing a report: %w; its error output was: %s; run %s by hand on the target to see the full message", e.name, runErr, scrub(stderr.String(), 300), e.bin)
 	}
-	// Scanners exit non-zero when they find something, so the exit status
-	// is only consulted when the report cannot be read.
 	var st parseStats
 	leads, err := e.leads(stdout.Bytes(), absRoot, &st)
 	if err != nil {
@@ -395,6 +423,19 @@ func (e *external) Run(ctx context.Context, root string, files []walk.File) ([]L
 			return nil, fmt.Errorf("%s failed (%w) and its output is not a readable report: %w; its error output was: %s; run %s by hand on the target to see the full message", e.name, runErr, err, scrub(stderr.String(), 300), e.bin)
 		}
 		return nil, err
+	}
+	// Some scanners exit non-zero when they find something, so a non-zero
+	// status alone is not a failure. One that is not in okExit is: the
+	// scanner stopped early, and a report it still printed (often with no
+	// results) must not be read as a clean scan.
+	if runErr != nil {
+		var exitErr *exec.ExitError
+		if !errors.As(runErr, &exitErr) {
+			return nil, fmt.Errorf("%s failed: %w; its error output was: %s; run %s by hand on the target to see the full message", e.name, runErr, scrub(stderr.String(), 300), e.bin)
+		}
+		if code := exitErr.ExitCode(); !slices.Contains(e.okExit, code) {
+			return nil, fmt.Errorf("%s exited with status %d, which is not a finished scan, after printing a report with %d result(s) that is not used; its error output was: %s; run %s by hand on the target to see the full message", e.name, code, len(leads), scrub(stderr.String(), 300), e.bin)
+		}
 	}
 	note := st.note()
 	if found := ignoreFiles(absRoot, e.targetIgnore, files); len(found) > 0 {
@@ -626,6 +667,8 @@ func badReport(tool string, err error) error {
 // ---- semgrep ----
 
 type semgrepReport struct {
+	// Errors is what Semgrep says went wrong during the scan.
+	Errors  []json.RawMessage `json:"errors"`
 	Results []struct {
 		CheckID string `json:"check_id"`
 		Path    string `json:"path"`
@@ -659,6 +702,18 @@ func semgrepLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 	var rep semgrepReport
 	if err := json.Unmarshal(data, &rep); err != nil {
 		return nil, badReport("semgrep", err)
+	}
+	// An entry's shape differs between error kinds and Semgrep versions,
+	// so each is counted whatever it holds and only a plain message is
+	// read from it.
+	for _, raw := range rep.Errors {
+		st.toolErrors++
+		var e struct {
+			Message string `json:"message"`
+		}
+		if st.firstToolError == "" && json.Unmarshal(raw, &e) == nil {
+			st.firstToolError = scrub(e.Message, 200)
+		}
 	}
 	var leads []Lead
 	for _, r := range rep.Results {

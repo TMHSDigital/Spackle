@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -61,7 +62,7 @@ func stubScanner(t *testing.T, stdout, stderr string, exit int) *external {
 	t.Setenv("STUB_STDERR", stderr)
 	t.Setenv("STUB_EXIT", strconv.Itoa(exit))
 	return &external{
-		name: "stub", bin: name, site: "example.test", quietExit: []int{3},
+		name: "stub", bin: name, site: "example.test", quietExit: []int{3}, okExit: []int{0, 1},
 		args: func(string, []walk.File, string) ([]string, bool, error) { return nil, true, nil },
 		leads: func(data []byte, _ string, _ *parseStats) ([]Lead, error) {
 			var files []string
@@ -74,6 +75,49 @@ func stubScanner(t *testing.T, stdout, stderr string, exit int) *external {
 			}
 			return leads, nil
 		},
+	}
+}
+
+// Every adapter says which exit codes mean its scanner ran to the end, and
+// a clean run (0) is always one of them. An adapter that left the list out
+// would have its findings exit code treated as a failure.
+func TestEveryScannerNamesItsFinishedExitCodes(t *testing.T) {
+	for _, s := range External() {
+		x := s.(*external)
+		if !slices.Contains(x.okExit, 0) {
+			t.Errorf("%s: okExit = %v, want it to hold 0", x.name, x.okExit)
+		}
+		for _, code := range x.quietExit {
+			if !slices.Contains(x.okExit, code) {
+				t.Errorf("%s: exit code %d means nothing to scan and is not in okExit %v", x.name, code, x.okExit)
+			}
+		}
+	}
+}
+
+// Semgrep lists what went wrong during a scan in the "errors" array of its
+// report. They are counted in the seeder's note, so a scan with rules that
+// did not load does not read like a scan that found nothing.
+func TestSemgrepErrorsReachTheNote(t *testing.T) {
+	report := `{"results":[],"errors":[` +
+		`{"code":2,"level":"error","type":"SemgrepError","message":"invalid configuration file found (1 configs were invalid)"},` +
+		`{"code":3,"level":"warn","type":["PartialParsing",[]],"message":"Syntax error at line 3"},` +
+		`"an entry of a shape nobody expected"]}`
+	var st parseStats
+	leads, err := semgrepLeads([]byte(report), t.TempDir(), &st)
+	if err != nil || len(leads) != 0 {
+		t.Fatalf("leads = %v, err = %v", leads, err)
+	}
+	note := st.note()
+	for _, want := range []string{"the scanner listed 3 error(s) in its report", "its results can be incomplete", "invalid configuration file found"} {
+		if !strings.Contains(note, want) {
+			t.Errorf("note = %q, want it to say %q", note, want)
+		}
+	}
+	// A report with no errors says nothing about them.
+	st = parseStats{}
+	if _, err := semgrepLeads([]byte(`{"results":[],"errors":[]}`), t.TempDir(), &st); err != nil || st.note() != "" {
+		t.Fatalf("note = %q, err = %v", st.note(), err)
 	}
 }
 
@@ -91,6 +135,10 @@ func TestExternalScannerSubprocess(t *testing.T) {
 		{name: "failure without a report", stderr: "boom", exit: 2, wantErr: []string{"failed without producing a report", "boom"}},
 		{name: "findings exit with a report", stdout: `["a.py","b.py"]`, exit: 1, leads: 2},
 		{name: "failure with output that is not a report", stdout: "not json", exit: 1, wantErr: []string{"not a readable report"}},
+		// A scanner can fail and still print a report that decodes, often
+		// an empty one. That is not a clean scan.
+		{name: "failure exit with an empty report", stdout: `[]`, stderr: "the rules could not be loaded", exit: 2, wantErr: []string{"stub exited with status 2", "not a finished scan", "the rules could not be loaded"}},
+		{name: "failure exit with a report that has results", stdout: `["a.py"]`, exit: 7, wantErr: []string{"stub exited with status 7", "1 result(s)"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e := stubScanner(t, c.stdout, c.stderr, c.exit)
