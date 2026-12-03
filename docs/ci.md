@@ -223,7 +223,7 @@ The install step does three things before it runs anything:
 
 1. Downloads the archive and `checksums.txt` from the release with the GitHub CLI.
 2. Checks the archive's SHA-256 against its line in `checksums.txt`.
-3. Runs `gh attestation verify <archive> --repo TMHSDigital/Spackle`, which checks that the archive carries build provenance from this repository's release workflow.
+3. Runs `gh attestation verify <archive> --repo TMHSDigital/Spackle --signer-workflow TMHSDigital/Spackle/.github/workflows/release.yml`, which checks that the archive carries build provenance from this repository's release workflow and from no other workflow of the repository.
 
 If either check fails, the step fails and Spackle is never run. Action inputs reach the scan through environment variables and as separate arguments. They are never interpolated into the script.
 
@@ -247,7 +247,8 @@ Spackle is one static binary. Download a release archive, verify it, and run it.
 ```shell
 # Verify, with the GitHub CLI
 sha256sum --ignore-missing -c checksums.txt
-gh attestation verify spackle_<version>_linux_amd64.tar.gz --repo TMHSDigital/Spackle
+gh attestation verify spackle_<version>_linux_amd64.tar.gz --repo TMHSDigital/Spackle \
+  --signer-workflow TMHSDigital/Spackle/.github/workflows/release.yml
 
 # Scan
 spackle scan . --yes --format sarif,markdown --out spackle-report --fail-on high --no-fix

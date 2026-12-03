@@ -165,11 +165,15 @@ runs:
         archive="spackle_${tag#v}_${os}_${arch}.${ext}"
         gh release download "${tag}" --repo TMHSDigital/Spackle --dir "${dir}" --clobber \
           --pattern "${archive}" --pattern checksums.txt
-        # Verify the archive against the signed checksum list, then verify
-        # that the archive was built by the Spackle release workflow.
+        # Check the archive against the checksum list of the release, which
+        # catches a damaged download. Then verify its build provenance: that
+        # is the check of where the archive comes from, and it names the
+        # release workflow, so an attestation made by any other workflow of
+        # the repository does not pass.
         (cd "${dir}" && grep " ${archive}\$" checksums.txt > expected.txt && \
           (sha256sum -c expected.txt 2>/dev/null || shasum -a 256 -c expected.txt))
-        gh attestation verify "${dir}/${archive}" --repo TMHSDigital/Spackle
+        gh attestation verify "${dir}/${archive}" --repo TMHSDigital/Spackle \
+          --signer-workflow TMHSDigital/Spackle/.github/workflows/release.yml
         if [ "${ext}" = "zip" ]; then
           unzip -q -o "${dir}/${archive}" -d "${dir}"
         else

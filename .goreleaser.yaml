@@ -85,5 +85,6 @@ release:
       --certificate-identity-regexp 'https://github.com/TMHSDigital/Spackle/.github/workflows/release.yml@refs/tags/v.*' \
       --certificate-oidc-issuer https://token.actions.githubusercontent.com
     sha256sum --ignore-missing -c checksums.txt
-    gh attestation verify <archive> --repo TMHSDigital/Spackle
+    gh attestation verify <archive> --repo TMHSDigital/Spackle \
+      --signer-workflow TMHSDigital/Spackle/.github/workflows/release.yml
     ```
