@@ -98,8 +98,12 @@ for name in "${want[@]}"; do
       ;;
     semgrep)
       # The virtual environment and the semgrep link stay under <bin dir>,
-      # so nothing is added to the runner's own PATH.
-      PIPX_HOME="${bin}/.pipx" PIPX_BIN_DIR="${bin}" pipx install --force "semgrep==${SEMGREP_VERSION}"
+      # so nothing is added to the runner's own PATH. Semgrep and its
+      # dependencies come from PyPI by version, with no hash to check them
+      # against, so this install runs without the token the release
+      # downloads above use: code it brings along cannot read it.
+      env -u GH_TOKEN -u GITHUB_TOKEN PIPX_HOME="${bin}/.pipx" PIPX_BIN_DIR="${bin}" \
+        pipx install --force "semgrep==${SEMGREP_VERSION}"
       ;;
   esac
   echo "Installed ${name}."

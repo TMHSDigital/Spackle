@@ -78,12 +78,15 @@ inputs:
     default: ''
   scanners:
     description: >-
-      External scanners to install before the scan, at the versions and SHA-256
-      hashes pinned in .github/scanners/pins.env of this action: a comma-separated
-      list of gitleaks, hadolint, osv-scanner, trivy and semgrep, or "all". Each
-      download is checked against its pinned hash before it is installed, and a
-      mismatch or an unknown name fails the job. Linux x64 runners only. Empty
-      installs none, and the scan runs whichever scanners the runner already has.
+      External scanners to install before the scan, at the versions pinned in
+      .github/scanners/pins.env of this action: a comma-separated list of
+      gitleaks, hadolint, osv-scanner, trivy and semgrep, or "all". gitleaks,
+      hadolint, osv-scanner and trivy are release files, each checked against
+      its pinned SHA-256 before it is installed. semgrep is installed from PyPI
+      by version with pipx, which checks no hash, and without the token. A
+      hash mismatch or an unknown name fails the job. Linux x64 runners only.
+      Empty installs none, and the scan runs whichever scanners the runner
+      already has.
     required: false
     default: ''
   spackle-dir:
