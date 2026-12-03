@@ -397,6 +397,48 @@ var remembered struct {
 	files  map[string]map[string]bool // file key -> values
 	global map[string]int             // token-like value -> files holding it
 	alias  map[string][]string        // file key -> other keys for the same file
+	// index finds the token-like values in one pass over a text. It is
+	// built once there are enough of them to be worth it, and holds the
+	// values of the moment it was built: one that was forgotten since is
+	// checked against global when it matches, and the ones added since are
+	// in pending until the next build.
+	index   *multi
+	pending []string
+}
+
+// indexFrom is the number of token-like values from which they are looked
+// for through an index. Below it a pass per value is as fast and costs no
+// build.
+const indexFrom = 64
+
+// staleIndex reports whether the index should be built again: there is none
+// and there are enough values for one, or the values added since it was
+// built have grown to a share of it. The caller holds the lock.
+func staleIndex() bool {
+	if remembered.index == nil {
+		return len(remembered.global) >= indexFrom
+	}
+	return len(remembered.pending) > max(indexFrom/2, len(remembered.index.values)/8)
+}
+
+// refreshIndex builds the index again when it is stale.
+func refreshIndex() {
+	remembered.RLock()
+	stale := staleIndex()
+	remembered.RUnlock()
+	if !stale {
+		return
+	}
+	remembered.Lock()
+	defer remembered.Unlock()
+	if !staleIndex() {
+		return
+	}
+	values := make([]string, 0, len(remembered.global))
+	for v := range remembered.global {
+		values = append(values, v)
+	}
+	remembered.index, remembered.pending = newMulti(values), nil
 }
 
 // fileKey is the form a path is remembered under: forward slashes, cleaned,
@@ -477,6 +519,9 @@ func Remember(file, value string) {
 		remembered.n++
 		if tokenLike(v) {
 			remembered.global[v]++
+			if remembered.global[v] == 1 && remembered.index != nil && !remembered.index.contains(v) {
+				remembered.pending = append(remembered.pending, v)
+			}
 		}
 	}
 }
@@ -530,31 +575,71 @@ func Alias(file, other string) {
 // covers. They rank after every rule, so a rule that names the same bytes
 // names the match.
 func rememberedMatches(file, text string, markers [][]int, prio int) []candidate {
+	refreshIndex()
 	remembered.RLock()
 	defer remembered.RUnlock()
-	values := map[string]bool{}
-	for v := range remembered.global {
-		values[v] = true
-	}
-	if key := fileKey(file); key != "" {
-		for _, k := range append([]string{key}, remembered.alias[key]...) {
-			for v := range remembered.files[k] {
-				values[v] = true
-			}
+	var out []candidate
+	// each takes the occurrences of one value from left to right, without
+	// overlap between them: the next one starts at or after the end of the
+	// one before.
+	add := func(value string, start, end int) {
+		if !overlapsAny(markers, start, end) {
+			out = append(out, candidate{Match: Match{Rule: "config-secret", Start: start, End: end, Hash: Hash(value)}, prio: prio})
 		}
 	}
-	var out []candidate
-	for value := range values {
+	each := func(value string) {
 		for from := 0; ; {
 			i := strings.Index(text[from:], value)
 			if i < 0 {
-				break
+				return
 			}
-			start, end := from+i, from+i+len(value)
-			if !overlapsAny(markers, start, end) {
-				out = append(out, candidate{Match: Match{Rule: "config-secret", Start: start, End: end, Hash: Hash(value)}, prio: prio})
+			add(value, from+i, from+i+len(value))
+			from += i + len(value)
+		}
+	}
+
+	// The token-like values, which are hidden in every text. With an index
+	// they are found in one pass over the text. It reports every
+	// occurrence, in the order of their ends, so one that overlaps the
+	// last one taken for the same value is passed over, as each does.
+	if ix := remembered.index; ix != nil {
+		var last map[int32]int
+		ix.find(text, func(vi int32, end int) {
+			value := ix.values[vi]
+			if remembered.global[value] == 0 {
+				return // forgotten since the index was built
 			}
-			from = end
+			start := end - len(value)
+			if start < last[vi] {
+				return
+			}
+			if last == nil {
+				last = map[int32]int{}
+			}
+			last[vi] = end
+			add(value, start, end)
+		})
+		for _, value := range remembered.pending {
+			if remembered.global[value] > 0 {
+				each(value)
+			}
+		}
+	} else {
+		for value := range remembered.global {
+			each(value)
+		}
+	}
+
+	// The values of this file, which are hidden in it and nowhere else.
+	if key := fileKey(file); key != "" {
+		seen := map[string]bool{}
+		for _, k := range append([]string{key}, remembered.alias[key]...) {
+			for value := range remembered.files[k] {
+				if remembered.global[value] == 0 && !seen[value] {
+					seen[value] = true
+					each(value)
+				}
+			}
 		}
 	}
 	return out
