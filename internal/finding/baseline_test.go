@@ -95,3 +95,35 @@ func TestBaselineMatcher(t *testing.T) {
 		t.Error("a nil matcher accepted a finding")
 	}
 }
+
+// An expiry date is a calendar day in UTC, on every machine: the entry
+// accepts through the day before and nothing from 00:00 UTC of the day
+// written. The time zone of the machine that runs the scan plays no part,
+// so a baseline behaves the same in CI and on a laptop.
+func TestBaselineExpiryIsADayInUTC(t *testing.T) {
+	e := BaselineEntry{ID: "SPK-00000001", Expires: "2026-12-03"}
+	west := time.FixedZone("UTC-8", -8*3600)
+	east := time.FixedZone("UTC+9", 9*3600)
+	for _, c := range []struct {
+		name    string
+		now     time.Time
+		expired bool
+	}{
+		{"the last second of the day before, in UTC", time.Date(2026, 12, 2, 23, 59, 59, 0, time.UTC), false},
+		{"midnight UTC of the day written", time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC), true},
+		// 15:59 on the 2nd in UTC-8 is 23:59 UTC on the 2nd.
+		{"the afternoon before, west of UTC", time.Date(2026, 12, 2, 15, 59, 0, 0, west), false},
+		// 16:00 on the 2nd in UTC-8 is midnight UTC on the 3rd.
+		{"the evening before, west of UTC", time.Date(2026, 12, 2, 16, 0, 0, 0, west), true},
+		// 08:59 on the 3rd in UTC+9 is still the 2nd in UTC.
+		{"the morning of the day written, east of UTC", time.Date(2026, 12, 3, 8, 59, 0, 0, east), false},
+		{"later that morning, east of UTC", time.Date(2026, 12, 3, 9, 0, 0, 0, east), true},
+	} {
+		if got := e.expired(c.now); got != c.expired {
+			t.Errorf("%s (%s): expired = %v, want %v", c.name, c.now.Format(time.RFC3339), got, c.expired)
+		}
+	}
+	if (BaselineEntry{}).expired(time.Now()) {
+		t.Error("an entry with no date expired")
+	}
+}

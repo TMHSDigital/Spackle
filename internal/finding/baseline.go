@@ -36,8 +36,9 @@ type BaselineEntry struct {
 	Location    string `json:"location"`
 	// Reason says why the finding is accepted.
 	Reason string `json:"reason,omitempty"`
-	// Expires is a date (YYYY-MM-DD). From that day on the entry no longer
-	// accepts anything.
+	// Expires is a date (YYYY-MM-DD), read as a day in UTC. From 00:00 UTC
+	// of that day on the entry no longer accepts anything, whatever the
+	// time zone of the machine that runs the scan.
 	Expires string `json:"expires,omitempty"`
 }
 
@@ -46,7 +47,9 @@ func (e BaselineEntry) String() string {
 	return fmt.Sprintf("%s %s (%s)", e.ID, e.Title, e.Location)
 }
 
-// expired reports whether the entry no longer applies on day now.
+// / expired reports whether the entry no longer applies at now. The date is a
+// day in UTC, so the same baseline gives the same answer in CI and on a
+// machine in another time zone at the same moment.
 func (e BaselineEntry) expired(now time.Time) bool {
 	if e.Expires == "" {
 		return false
