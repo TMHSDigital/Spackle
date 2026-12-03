@@ -36,9 +36,13 @@ jobs:
           CGO_ENABLED: '0'
       - name: Test with the race detector
         run: go test -race -shuffle=on ./...
-      # One cell of the matrix also measures coverage and puts the figure in
-      # the job summary, so a package that loses its tests is visible. The
-      # step fails when the total falls below COVERAGE_FLOOR.
+      # One cell of the matrix also measures coverage and puts the figures in
+      # the job summary. The step fails when the total falls below
+      # COVERAGE_FLOOR. The total counts a statement as covered when any
+      # package's tests run it, and a small package hardly moves it, so the
+      # step also measures each package by its own tests alone and fails when
+      # one falls below PACKAGE_FLOOR or has no tests at all: that is what
+      # makes a package that lost its tests visible.
       - name: Coverage
         if: matrix.os == 'ubuntu-latest' && matrix.go == '1.27'
         shell: bash
@@ -48,6 +52,12 @@ jobs:
           # set (91.0%). When coverage has risen, raise it to 2 points under
           # the new total; never lower it to make a change pass.
           COVERAGE_FLOOR: '89.0'
+          # The lowest statement coverage (percent) a package under internal/
+          # may have from its own tests. The lowest measured when this was
+          # set was 81%. Packages listed in NO_TESTS_OK have no test files
+          # on purpose (constants only).
+          PACKAGE_FLOOR: '75.0'
+          NO_TESTS_OK: internal/version
         run: |
           go test -short -coverprofile=coverage.out -coverpkg=./internal/... ./... > /dev/null
           total="$(go tool cover -func=coverage.out | awk '/^total:/ { sub(/%/, "", $NF); print $NF }')"
@@ -61,6 +71,41 @@ jobs:
             echo "::error file=.github/workflows/ci.yml::Total coverage ${total}% is below the floor of ${COVERAGE_FLOOR}%. Add tests for the code this change left untested."
             exit 1
           fi
+          # Each package by its own tests: no -coverpkg here.
+          go test -short -cover ./internal/... > coverage-packages.txt
+          {
+            echo
+            echo "Coverage of each package from its own tests (the floor is ${PACKAGE_FLOOR}%):"
+            echo
+            echo "| Package | Coverage |"
+            echo "| :--- | ---: |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          awk -v floor="${PACKAGE_FLOOR}" -v allowed="${NO_TESTS_OK}" '
+            {
+              # The package is the field with the import path, wherever go
+              # test puts it on the line.
+              pkg = ""
+              for (i = 1; i <= NF; i++) if ($i ~ /\/internal\//) pkg = $i
+              if (pkg == "") next
+              sub(/^.*\/internal\//, "internal/", pkg)
+              if ($0 ~ /\[no test files\]/) {
+                if (index(" " allowed " ", " " pkg " ")) { printf "| `%s` | no tests, by design |\n", pkg; next }
+                printf "| `%s` | no test files |\n", pkg
+                printf "::error file=.github/workflows/ci.yml::%s has no test files. Add tests, or list it in NO_TESTS_OK if it holds no logic.\n", pkg > "/dev/stderr"
+                bad = 1; next
+              }
+              cov = ""
+              for (i = 1; i <= NF; i++) if ($i == "coverage:") cov = $(i + 1)
+              if (cov == "" || cov == "[no") { printf "| `%s` | no statements |\n", pkg; next }
+              printf "| `%s` | %s |\n", pkg, cov
+              sub(/%/, "", cov)
+              if (cov + 0 < floor + 0) {
+                printf "::error file=.github/workflows/ci.yml::%s is covered %s%% by its own tests, below the floor of %s%%. Add tests for it.\n", pkg, cov, floor > "/dev/stderr"
+                bad = 1
+              }
+            }
+            END { exit bad }
+          ' coverage-packages.txt >> "$GITHUB_STEP_SUMMARY"
 
   lint:
     runs-on: ubuntu-latest
