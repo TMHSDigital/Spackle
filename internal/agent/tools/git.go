@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/gitx"
@@ -159,13 +161,66 @@ func (r *Registry) gitShowTool() builtin {
 			if out == "" {
 				out = "[the commit has no changes under this path]"
 			}
-			// The patch shows lines of the files it touches, so the values
-			// the infrastructure checks found in those files are hidden in
-			// it too.
-			for _, m := range patchFile.FindAllStringSubmatch(out, -1) {
-				out, _ = redact.ApplyIn(m[1], out)
+			if out, err = redactPatch(ctx, out); err != nil {
+				return "", "", err
 			}
 			return "git_show " + a.Rev + " " + spec, out + "\n", nil
 		},
 	}
+}
+
+// patchPart starts the part of a patch that belongs to one file.
+const patchPart = "diff --git "
+
+// redactPatch hides the values the infrastructure checks found in the files
+// a patch touches: a patch shows lines of those files. Each file's part is
+// scanned once, with the names in its own header, and the text before the
+// first part (the commit message and the stat) with the names of every
+// file. The cost is one pass over the patch, however many files it has.
+func redactPatch(ctx context.Context, out string) (string, error) {
+	first := strings.Index(out, "\n"+patchPart)
+	if strings.HasPrefix(out, patchPart) {
+		first = 0
+	} else if first >= 0 {
+		first++
+	} else {
+		first = len(out)
+	}
+	head, rest := out[:first], out[first:]
+	var b strings.Builder
+	b.Grow(len(out))
+	names := map[string]bool{}
+	var parts []string
+	for rest != "" {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		end := len(rest)
+		if i := strings.Index(rest, "\n"+patchPart); i >= 0 {
+			end = i + 1
+		}
+		part := rest[:end]
+		rest = rest[end:]
+		// The two header lines come before the hunks, so the first two
+		// matches are the header and never a changed line that looks
+		// like one. A rename names two files.
+		done := ""
+		for _, m := range patchFile.FindAllStringSubmatch(part, 2) {
+			if m[1] == done {
+				continue
+			}
+			done = m[1]
+			names[m[1]] = true
+			part, _ = redact.ApplyIn(m[1], part)
+		}
+		parts = append(parts, part)
+	}
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		head, _ = redact.ApplyIn(name, head)
+	}
+	b.WriteString(head)
+	for _, part := range parts {
+		b.WriteString(part)
+	}
+	return b.String(), nil
 }

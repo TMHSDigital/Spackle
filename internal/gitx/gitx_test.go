@@ -480,6 +480,36 @@ func TestRevListAndLog(t *testing.T) {
 	}
 }
 
+// Show is read by a tool that returns a few kilobytes, so the patch of a
+// huge commit is cut instead of being held and returned whole.
+func TestShowIsBounded(t *testing.T) {
+	dir := newRepo(t)
+	line := strings.Repeat("x", 99) + "\n"
+	writeFile(t, dir, "big.txt", strings.Repeat(line, MaxShow/len(line)+2000))
+	writeFile(t, dir, "small.txt", "small\n")
+	commit(t, dir, "big commit")
+	ctx := context.Background()
+	out, err := Show(ctx, dir, "HEAD", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) > MaxShow+200 || !strings.Contains(out, "big commit") {
+		t.Fatalf("Show returned %d bytes, want at most about %d, starting with the commit", len(out), MaxShow)
+	}
+	last := out[strings.LastIndexByte(out, '\n')+1:]
+	if !strings.HasPrefix(last, "[git show output cut") {
+		t.Fatalf("the cut is not announced; last line: %q", last)
+	}
+	if before := strings.TrimSuffix(out, "\n"+last); !strings.HasSuffix(before, strings.Repeat("x", 99)) {
+		t.Fatalf("the output was not cut at a line end: ...%q", before[len(before)-20:])
+	}
+	// A patch under the bound is returned whole, without the note.
+	out, err = Show(ctx, dir, "HEAD", "small.txt")
+	if err != nil || !strings.HasSuffix(out, "+small") || strings.Contains(out, "output cut") {
+		t.Fatalf("small patch: %q, err = %v", out, err)
+	}
+}
+
 func TestOptionInjectionIsRefused(t *testing.T) {
 	dir := newRepo(t)
 	ctx := context.Background()

@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"math/rand/v2"
@@ -1565,11 +1566,39 @@ func TestPatchHidesTheValuesOfItsFiles(t *testing.T) {
 	weak := "s3cret" + "-pw"
 	redact.Remember("deploy/app.yaml", weak)
 	patch := "diff --git a/deploy/app.yaml b/deploy/app.yaml\n--- a/deploy/app.yaml\n+++ b/deploy/app.yaml\n@@ -1 +1 @@\n+    value: " + weak + "\n"
-	out := patch
-	for _, m := range patchFile.FindAllStringSubmatch(out, -1) {
-		out, _ = redact.ApplyIn(m[1], out)
+	out, err := redactPatch(context.Background(), patch)
+	if err != nil || strings.Contains(out, weak) {
+		t.Fatalf("the patch kept the value (err = %v):\n%s", err, out)
+	}
+}
+
+// A patch of many files is redacted one file at a time: each file's part
+// with that file's values, and the commit message with the values of every
+// file. The parts come back in order and otherwise unchanged.
+func TestPatchOfManyFilesIsRedactedFileByFile(t *testing.T) {
+	weak := "pa55" + "-of-file-7"
+	redact.Remember("svc/f007.yaml", weak)
+	var b strings.Builder
+	b.WriteString("commit 0123456\n\n    set " + weak + " for f007\n\n 600 files changed\n\n")
+	for i := range 600 {
+		name := fmt.Sprintf("svc/f%03d.yaml", i)
+		fmt.Fprintf(&b, "diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-    value: old%d\n+    value: %s\n", name, name, name, name, i, map[bool]string{true: weak, false: "plain"}[i == 7])
+	}
+	patch := b.String()
+	out, err := redactPatch(context.Background(), patch)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if strings.Contains(out, weak) {
-		t.Fatalf("the patch kept the value:\n%s", out)
+		t.Fatalf("the value of svc/f007.yaml is still in the patch or the commit message")
+	}
+	if strings.Count(out, "[REDACTED:") != 2 || strings.Count(out, "diff --git ") != 600 || !strings.Contains(out, "-    value: old599\n+    value: plain\n") {
+		t.Fatalf("the patch was changed beyond the two places the value stood in: %d markers, %d parts", strings.Count(out, "[REDACTED:"), strings.Count(out, "diff --git "))
+	}
+	// Nothing is redacted once the run is cancelled.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := redactPatch(ctx, patch); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled: err = %v", err)
 	}
 }

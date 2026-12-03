@@ -361,30 +361,56 @@ func indexEnv(ctx context.Context, dir string) []string {
 }
 
 func runEnv(ctx context.Context, dir string, env []string, args ...string) (string, error) {
+	out, _, err := runCapped(ctx, dir, env, 0, args...)
+	return out, err
+}
+
+// capped keeps the first limit bytes written to it and counts the rest.
+type capped struct {
+	buf     bytes.Buffer
+	limit   int
+	dropped int
+}
+
+func (c *capped) Write(p []byte) (int, error) {
+	keep := len(p)
+	if c.limit > 0 {
+		keep = min(keep, c.limit-c.buf.Len())
+	}
+	c.buf.Write(p[:keep])
+	c.dropped += len(p) - keep
+	return len(p), nil
+}
+
+// runCapped is runEnv that keeps at most limit bytes of git's output (all
+// of it when limit is 0) and returns how many bytes it left out. git still
+// runs to its end; the rest of what it prints is read and dropped.
+func runCapped(ctx context.Context, dir string, env []string, limit int, args ...string) (string, int, error) {
 	if dir != "" {
 		if err := checkLocalConfig(ctx, dir, networkCommand(args)); err != nil {
-			return "", err
+			return "", 0, err
 		}
 	}
 	cmd := exec.CommandContext(ctx, "git", append(append([]string{}, baseArgs...), args...)...) //nolint:gosec // fixed program, argument vector, no shell
 	cmd.Dir = dir
 	cmd.Env = env
-	var stdout, stderr bytes.Buffer
+	stdout := capped{limit: limit}
+	var stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if strings.Contains(msg, "not a git repository") {
-			return "", ErrNotRepo
+			return "", 0, ErrNotRepo
 		}
 		if msg == "" {
 			msg = err.Error()
 		}
 		if strings.Contains(msg, "lazy fetching disabled") {
-			return "", fmt.Errorf("git %s: this is a partial clone and the objects it needs are not on this machine; Spackle does not fetch them, because fetching runs the remote's programs. Fetch them yourself (git fetch --refetch, or clone without --filter) and run again", scrubURLCreds(strings.Join(args, " ")))
+			return "", 0, fmt.Errorf("git %s: this is a partial clone and the objects it needs are not on this machine; Spackle does not fetch them, because fetching runs the remote's programs. Fetch them yourself (git fetch --refetch, or clone without --filter) and run again", scrubURLCreds(strings.Join(args, " ")))
 		}
-		return "", fmt.Errorf("git %s: %s", scrubURLCreds(strings.Join(args, " ")), scrubURLCreds(firstLine(msg)))
+		return "", 0, fmt.Errorf("git %s: %s", scrubURLCreds(strings.Join(args, " ")), scrubURLCreds(firstLine(msg)))
 	}
-	return strings.TrimRight(stdout.String(), "\r\n"), nil
+	return strings.TrimRight(stdout.buf.String(), "\r\n"), stdout.dropped, nil
 }
 
 func firstLine(s string) string {
@@ -558,7 +584,13 @@ func Log(ctx context.Context, dir, path string, n int) (string, error) {
 	return run(ctx, dir, args...)
 }
 
-// Show returns the patch of one commit, limited to path when given.
+// MaxShow is how many bytes of a commit Show returns at most.
+const MaxShow = 2 << 20
+
+// Show returns the patch of one commit, limited to path when given. A
+// vendoring or formatting commit can be many megabytes and its readers use
+// a few kilobytes, so the output is cut at the last line end within MaxShow
+// and its last line then says how much was left out.
 func Show(ctx context.Context, dir, rev, path string) (string, error) {
 	if strings.HasPrefix(rev, "-") {
 		return "", fmt.Errorf("revision %q is not valid", rev)
@@ -570,7 +602,15 @@ func Show(ctx context.Context, dir, rev, path string) (string, error) {
 	if path != "" {
 		args = append(args, "--", path)
 	}
-	return run(ctx, dir, args...)
+	out, dropped, err := runCapped(ctx, dir, baseEnv(), MaxShow, args...)
+	if err != nil || dropped == 0 {
+		return out, err
+	}
+	if i := strings.LastIndexByte(out, '\n'); i >= 0 {
+		dropped += len(out) - i
+		out = out[:i]
+	}
+	return out + fmt.Sprintf("\n[git show output cut here: %d more bytes are not shown. Pass a path to see one file]", dropped), nil
 }
 
 // AddWorktree creates a new branch at HEAD checked out in a new worktree
