@@ -3,6 +3,11 @@ name: action
 # Runs the composite action in this repository (action.yml) the way a consumer
 # would, with a binary built from the checkout, so a renamed flag, a changed
 # report name or a broken script fails here and not in someone else's workflow.
+#
+# A second job installs the latest release through the action, which is the
+# path every consumer takes and the one the first job skips. It also runs
+# once a week and on request, because a release can break it without any
+# change in this repository: run it after publishing one.
 
 on:
   push:
@@ -12,6 +17,8 @@ on:
       - internal/cli/**
       - internal/engine/**
       - internal/gitx/**
+      - internal/report/**
+      - internal/seed/**
       - .goreleaser.yaml
       - .github/scanners/**
       - .github/workflows/action.yml
@@ -21,9 +28,14 @@ on:
       - internal/cli/**
       - internal/engine/**
       - internal/gitx/**
+      - internal/report/**
+      - internal/seed/**
       - .goreleaser.yaml
       - .github/scanners/**
       - .github/workflows/action.yml
+  schedule:
+    - cron: '41 5 * * 3'
+  workflow_dispatch:
 
 permissions: read-all
 
@@ -34,6 +46,9 @@ concurrency:
 jobs:
   scan:
     name: scan the demo app (${{ matrix.os }})
+    # The weekly run is for the release install below; this job tests the
+    # checkout, which a schedule does not change.
+    if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -255,3 +270,44 @@ jobs:
           check "diff-base HEAD" "${DIFFBASE}" 0
           check "diff-base unknown revision" "${BADBASE}" 2
           exit "${fail}"
+
+  release-install:
+    name: install the latest release (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # No spackle-dir: the action resolves the newest release, downloads
+      # its archive for this runner, checks the archive's hash and build
+      # provenance, and unpacks it. The scan that follows runs the released
+      # binary with the action steps of this checkout, which can be ahead
+      # of it, so its result is not judged here.
+      - name: Install through the action
+        continue-on-error: true
+        uses: ./
+        with:
+          path: examples/demo-app
+          upload-sarif: 'false'
+          fail-on: never
+      - name: Check the installed release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh release view --repo TMHSDigital/Spackle --json tagName --jq .tagName)"
+          if ! command -v spackle >/dev/null; then
+            echo "::error::the action did not put spackle on PATH, so its install step failed for release ${tag}. See the step above: the archive name, the checksum file, the attestation or the unpacking"
+            exit 1
+          fi
+          got="$(spackle version)"
+          echo "latest release: ${tag}"
+          echo "installed: ${got}"
+          case "${got}" in
+            "spackle ${tag#v} "*) ;;
+            *) echo "::error::spackle version prints '${got}', want release ${tag}"; exit 1 ;;
+          esac

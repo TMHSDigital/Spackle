@@ -195,6 +195,8 @@ A release is a `v*` tag on `main`. The release workflow runs the tests, builds a
 - [ ] The `go` directive in `go.mod` names a current patch release of the oldest supported Go line.
 - [ ] `go run ./tools/demoassets -live -check` passes, so the finding in `README.md` and on the site is what this version prints. If it does not, run `make demo-assets` and commit the result.
 
+After the release workflow has finished, run the `action` workflow by hand (`gh workflow run action.yml`). Its "install the latest release" job installs the new release through the GitHub Action on Linux, macOS and Windows, as a consumer's workflow does: it fails when the archive name, the checksum file or the build provenance of the release is not what `action.yml` expects. The job also runs once a week. `go test ./tools/readme` keeps the archive name in `.goreleaser.yaml` and in `action.yml` the same.
+
 ## Benchmark
 
 `make bench` (or `.\make.ps1 bench`) runs the corpus under `bench/corpus/` and writes a results file under `bench/results/`.
