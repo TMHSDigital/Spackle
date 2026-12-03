@@ -167,7 +167,7 @@ repos:
       - id: spackle
 ```
 
-`--staged` and the hooks file are new in v0.2.0.
+`--staged` and the hooks file are new in v0.2.0. Reading the staged content from the index is on `main` and not in v0.2.2 yet: the v0.2.2 binary, and the hook at `rev: v0.2.2`, read the working-tree version of the staged files, and can act on the wrong repository when git starts the hook with `GIT_DIR` set. Both are fixed in the next release.
 
 Pull requests from forks do not receive repository secrets, so a model step has no key there. Keep the deterministic default for those runs.
 
@@ -206,6 +206,8 @@ Spackle runs Semgrep, gitleaks, osv-scanner, Trivy and hadolint when it finds th
           version: v0.2.2
           scanners: gitleaks,hadolint,osv-scanner
 ```
+
+The `scanners` input is on `main` and not in v0.2.2 yet. The action at `@v0.2.2` does not have it, so with that tag no scanner is installed and the scan runs the built-in rules alone. The example above works from the next release on.
 
 The versions and SHA-256 hashes are pinned in [`.github/scanners/pins.env`](../.github/scanners/pins.env) of the action, the same file the repository's own scanner tests install from, so `uses: TMHSDigital/Spackle@<tag>` pins the scanners too. gitleaks, hadolint, osv-scanner and Trivy are release files: each is downloaded with the GitHub CLI and checked against its pinned hash before it is extracted, and a file that does not match fails the job before anything runs. Semgrep is installed from PyPI with `pipx` at its pinned version; pip checks no hash for it or for its dependencies. The scanners go into the runner's temporary directory and are on `PATH` for the scan step only.
 
@@ -278,6 +280,8 @@ spackle:
     reports:
       sast: spackle-report/report.gl-sast.json
 ```
+
+`--format gitlab-sast` is on `main` and not in v0.2.2 yet. The v0.2.2 binary refuses it as an unknown report format and exits with code 2, so this job works from the next release on; set `SPACKLE_VERSION` to that release.
 
 `when: always` keeps the report when the scan fails the job. The merge request widget compares the report with the one from the target branch, so run the job on the default branch too.
 
