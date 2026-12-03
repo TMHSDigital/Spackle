@@ -23,6 +23,11 @@ type RunStart struct {
 	Ref string `json:"ref,omitempty"`
 	// ResumedFrom is the id of the run this run continues (scan --resume).
 	ResumedFrom string `json:"resumed_from,omitempty"`
+	// HandledLeads holds the ids of the leads that the runs this run
+	// continues already investigated. A resumed run writes only the
+	// intents it goes on with, so without this list a run that resumes it
+	// in turn could not tell those leads from ones nobody looked at.
+	HandledLeads []string `json:"handled_leads,omitempty"`
 	// Since is the base revision of a diff scan (scan --since), and Changed
 	// marks a scan of uncommitted changes (scan --changed). A resumed run
 	// takes its file set from them.

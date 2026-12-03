@@ -157,6 +157,77 @@ func TestResumeContinuesWhereTheBudgetRanOut(t *testing.T) {
 	}
 }
 
+// A run that is resumed twice still knows what the first run investigated.
+// The first run turns the SQL lead into a finding of its own, which has
+// another id than the lead, so only the record of handled leads keeps the
+// lead from coming back as "not selected for investigation".
+func TestResumingAResumedRunKeepsWhatWasInvestigated(t *testing.T) {
+	sha1 := md5Lead()
+	sha1.RuleID, sha1.Title, sha1.Line = "sha1", "SHA-1 used", 2
+	intent := func(title, class string, l seed.Lead, priority string) string {
+		return `{"title":"` + title + `","class":"` + class + `","hypothesis":"Is it reachable?","files":["app.py"],"lead_ids":["` + leadID(l, "fake") + `"],"priority":` + priority + `}`
+	}
+	plan := `{"intents":[` + intent("find query", "sql-injection", sqlLead(), "1") + `,` +
+		intent("check the hash", "weak-hash", md5Lead(), "2") + `,` + intent("check the other hash", "weak-hash", sha1, "3") + `]}`
+	noFinding := `{"verdict":"no_finding","reason":"the digest is a cache key, not a credential"}`
+	usage := llm.Usage{InputTokens: 10_000, CostKnown: true}
+
+	// Run 1: the planner, the SQL investigation and its review fit in the
+	// budget (an investigation is estimated at 30,000 tokens).
+	fake := script{plan: plan, investigate: goodDraft(), review: `{"verdict":"confirmed","reason":"q is interpolated on line 4"}`, usage: usage}.provider()
+	o := agenticOpts(t, fake, fakeSeeder{name: "fake", leads: []seed.Lead{sqlLead(), md5Lead(), sha1}})
+	o.Config.Budget.Tokens = 45_000
+	res, err := Run(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !Resumable(res.Run) || len(res.Run.Skipped) == 0 || len(res.Run.Skipped[0].Intents) != 2 {
+		t.Fatalf("run 1: outcome %s, skipped %+v, want two investigations left", res.Run.Outcome, res.Run.Skipped)
+	}
+
+	// Run 2 continues with a budget for one more investigation.
+	o2 := resumeOpts(o, script{investigate: noFinding, usage: usage}.provider())
+	o2.Resume = "latest"
+	o2.Config.Budget.Tokens = 35_000
+	res2, err := Run(context.Background(), o2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !Resumable(res2.Run) || len(res2.Run.Skipped[0].Intents) != 1 {
+		t.Fatalf("run 2: outcome %s, skipped %+v, want one investigation left", res2.Run.Outcome, res2.Run.Skipped)
+	}
+
+	// Run 3 continues run 2 and finishes the plan.
+	o3 := resumeOpts(o, script{investigate: noFinding}.provider())
+	o3.Resume, o3.RunID = "latest", "20261122-140000-aaaaaa"
+	res3, err := Run(context.Background(), o3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res3.Run.Outcome != "completed" {
+		t.Fatalf("run 3 outcome = %s", res3.Run.Outcome)
+	}
+	for _, run := range []report.Run{res2.Run, res3.Run} {
+		var sql []finding.Finding
+		for _, f := range run.Findings {
+			if f.Class == "sql-injection" {
+				sql = append(sql, f)
+			}
+			// Run 2 did not reach the last lead, and says so. Run 3
+			// finished the plan, so no lead was left unlooked at.
+			if b, _ := json.Marshal(f); run.ID == res3.Run.ID && strings.Contains(string(b), "not selected for investigation") {
+				t.Errorf("run %s reports %s as never looked at, though a run of the chain investigated it", run.ID, f.ID)
+			}
+		}
+		if len(sql) != 1 || sql[0].Confidence.Level != finding.ConfidenceHigh {
+			t.Errorf("run %s: SQL findings = %v, want only the one run 1 confirmed", run.ID, briefFindings(sql))
+		}
+		if len(run.Findings) != 3 {
+			t.Errorf("run %s: findings = %v, want one per lead", run.ID, briefFindings(run.Findings))
+		}
+	}
+}
+
 func TestResumeRefusals(t *testing.T) {
 	first, _ := exhaustedRun(t)
 	fake := script{investigate: goodDraft(), review: `{"verdict":"confirmed","reason":"ok"}`}.provider()

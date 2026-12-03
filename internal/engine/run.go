@@ -283,6 +283,11 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	}
 	if resume != nil {
 		start.ResumedFrom = resume.runID
+		// A run that resumes this one reads the list back: see loadResume.
+		for id := range resume.handled {
+			start.HandledLeads = append(start.HandledLeads, id)
+		}
+		slices.Sort(start.HandledLeads)
 	}
 	start.Since, start.Changed, start.Staged = opts.Since, opts.Changed, opts.Staged
 	if linesScope(opts.DiffScope) {

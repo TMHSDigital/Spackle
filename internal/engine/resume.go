@@ -26,9 +26,10 @@ type resumeState struct {
 	// intents are the investigations the earlier run planned and did not
 	// reach, in plan order.
 	intents []agent.Intent
-	// handled holds the lead ids of the investigations it did reach. Their
-	// outcome is in findings, so this run does not report them again as
-	// leads nobody looked at.
+	// handled holds the lead ids of the investigations it did reach, and of
+	// the ones the runs before it reached when it was a resumed run itself.
+	// Their outcome is in findings, so this run does not report them again
+	// as leads nobody looked at.
 	handled map[string]bool
 	// findings are the earlier run's findings. They are carried into the
 	// new report unless this run reaches its own conclusion about one.
@@ -101,7 +102,17 @@ func loadResume(ctx context.Context, stateDir, id, root string, force bool) (*re
 	}
 
 	var intents []agent.Intent
+	// A run that was itself resumed wrote only the intents it went on
+	// with. What the runs before it investigated is in its start event.
+	var before []string
 	for _, e := range events {
+		if e.Type == ledger.TypeRunStart {
+			var start ledger.RunStart
+			if err := e.Decode(&start); err != nil {
+				return nil, fmt.Errorf("--resume: %w", err)
+			}
+			before = start.HandledLeads
+		}
 		if e.Type != ledger.TypeIntent {
 			continue
 		}
@@ -116,6 +127,9 @@ func loadResume(ctx context.Context, stateDir, id, root string, force bool) (*re
 		return nil, fmt.Errorf("--resume: run %s (%s) has no planned investigation left to continue. Start a new scan instead", run.ID, run.Outcome)
 	}
 	st := &resumeState{runID: run.ID, intents: left, handled: map[string]bool{}, findings: run.Findings, since: run.Since, changed: run.Changed, diffScope: run.DiffScope}
+	for _, id := range before {
+		st.handled[id] = true
+	}
 	for _, it := range done {
 		for _, id := range it.LeadIDs {
 			st.handled[id] = true
