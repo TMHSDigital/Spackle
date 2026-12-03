@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Git commands started by Spackle no longer inherit `GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE`, or the other repository-locating variables that a git hook exports, so a scan run from a pre-commit hook still acts on the directory Spackle chose, not the hook's repository. A `--staged` scan still reads the index the hook was given when it belongs to the scanned repository, which is where `git commit -a` and `git commit <path>` put the content being committed.
 - `spackle scan --staged` reads the staged content from the index instead of the working tree, so a risky line that is staged and then fixed only in the working tree fails the scan. The built-in rules and the external scanners read an export of the index under the state directory, which is removed when the scan ends; `--diff-scope lines` matches leads to the staged line numbers. The report says how many staged files also have unstaged edits, which were not scanned. With a model, a `--staged` scan writes no fixes and says why.
 - A scan that commits no fix now removes its fix worktree and `spackle/<run>` branch, even when the scan is cancelled during the fixes, and says in the run note if it cannot.
+- `--diff-scope lines` no longer drops every lead in a changed file whose path holds a space. git ends such a name with a TAB in its diff headers, and the TAB was kept as part of the name, so no lead matched the file.
 
 ## [0.2.2] - 2026-11-29
 

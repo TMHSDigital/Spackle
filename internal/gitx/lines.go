@@ -146,8 +146,10 @@ func parseChangedLines(out string) map[string][]LineRange {
 
 // diffPath turns the name on a "+++ " line into a path relative to the
 // diff, or "" for /dev/null. git quotes a name with unusual characters in
-// C style, prefix included.
+// C style, prefix included, and ends a name that holds a space with a TAB,
+// which is not part of the name (a TAB inside a name is quoted).
 func diffPath(name string) string {
+	name = strings.TrimSuffix(name, "\t")
 	if strings.HasPrefix(name, `"`) {
 		if u, err := strconv.Unquote(name); err == nil {
 			name = u

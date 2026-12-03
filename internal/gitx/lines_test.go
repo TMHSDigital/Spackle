@@ -38,8 +38,9 @@ func TestParseChangedLines(t *testing.T) {
 		"similarity index 90%",
 		"rename from old name.py",
 		"rename to new name.py",
-		"--- a/old name.py",
-		"+++ b/new name.py",
+		// git ends the name with a TAB when it holds a space.
+		"--- a/old name.py\t",
+		"+++ b/new name.py\t",
 		"@@ -5 +5 @@",
 		"-x",
 		"+y",
@@ -57,6 +58,13 @@ func TestParseChangedLines(t *testing.T) {
 		`+++ "b/tab\there.py"`,
 		"@@ -0,0 +1 @@",
 		"+x",
+		// A quoted name with a space has the TAB after the closing quote.
+		`diff --git "a/sp ace\ttab.py" "b/sp ace\ttab.py"`,
+		`--- "a/sp ace\ttab.py"` + "\t",
+		`+++ "b/sp ace\ttab.py"` + "\t",
+		"@@ -2 +2 @@",
+		"-x",
+		"+y",
 		"diff --git a/top.py b/top.py",
 		"--- a/top.py",
 		"+++ b/top.py",
@@ -67,12 +75,13 @@ func TestParseChangedLines(t *testing.T) {
 		"Binary files a/image.png and b/image.png differ",
 	}, "\n")
 	want := map[string][]LineRange{
-		"app.py":       {{3, 3}, {11, 12}, {21, 22}},
-		"crlf.py":      {{1, 2}},
-		"new name.py":  {{5, 5}},
-		"new.py":       {{1, 3}},
-		"tab\there.py": {{1, 1}},
-		"top.py":       {{1, 1}},
+		"app.py":         {{3, 3}, {11, 12}, {21, 22}},
+		"crlf.py":        {{1, 2}},
+		"new name.py":    {{5, 5}},
+		"new.py":         {{1, 3}},
+		"tab\there.py":   {{1, 1}},
+		"sp ace\ttab.py": {{2, 2}},
+		"top.py":         {{1, 1}},
 	}
 	if got := parseChangedLines(out); !reflect.DeepEqual(got, want) {
 		t.Fatalf("parseChangedLines =\n%v\nwant\n%v", got, want)
@@ -100,10 +109,12 @@ func TestChangedLinesSince(t *testing.T) {
 	dir := newRepo(t)
 	writeFile(t, dir, "app.py", "a\nb\nc\nd\ne\n")
 	writeFile(t, dir, "same.py", "x\n")
+	writeFile(t, dir, "my dir/sp ace.py", "a\nb\n")
 	commit(t, dir, "base")
 	git(t, dir, "checkout", "-q", "-b", "feature")
 	writeFile(t, dir, "app.py", "a\nB\nc\ne\n")
 	writeFile(t, dir, "sub/new.py", "1\n2\n")
+	writeFile(t, dir, "my dir/sp ace.py", "a\nB\n")
 	commit(t, dir, "feature work")
 	// Uncommitted work is not part of the change.
 	writeFile(t, dir, "same.py", "wip\n")
@@ -114,8 +125,9 @@ func TestChangedLinesSince(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string][]LineRange{
-		"app.py":     {{2, 2}, {3, 4}},
-		"sub/new.py": {{1, 2}},
+		"app.py":           {{2, 2}, {3, 4}},
+		"sub/new.py":       {{1, 2}},
+		"my dir/sp ace.py": {{2, 2}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("changed lines = %v, want %v", got, want)
