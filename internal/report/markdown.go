@@ -141,19 +141,36 @@ func mdBlock(b *strings.Builder, bl block) {
 // mdInline escapes text for use inside a paragraph, list item, heading or
 // table cell. Whitespace, newlines included, collapses to single spaces, and
 // every character markdown or GitHub gives a meaning to is backslash-escaped,
-// the table pipe included.
+// the table pipe included. GitHub also makes a link of a bare web address,
+// so the colon of "://" and the dot of a "www." that starts a word are
+// escaped too: a file name or a title from the target must not come out as
+// a link in the job summary.
 func mdInline(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	var b strings.Builder
 	b.Grow(len(s) + 8)
-	for _, r := range s {
+	for i, r := range s {
 		switch r {
 		case '\\', '`', '*', '_', '[', ']', '<', '>', '|', '#', '~', '!', '&', '$', '@':
 			b.WriteByte('\\')
+		case ':':
+			if strings.HasPrefix(s[i:], "://") {
+				b.WriteByte('\\')
+			}
+		case '.':
+			if i >= 3 && strings.EqualFold(s[i-3:i], "www") && (i == 3 || !isWordByte(s[i-4])) {
+				b.WriteByte('\\')
+			}
 		}
 		b.WriteRune(r)
 	}
 	return b.String()
+}
+
+// isWordByte reports whether c is an ASCII letter or digit, or part of a
+// character outside ASCII.
+func isWordByte(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
 }
 
 // mdPara escapes multi-line prose. Line breaks are kept; each line is

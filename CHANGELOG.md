@@ -38,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Redaction no longer slows down with the number of credential values the infrastructure checks find. Every text that is redacted was searched once per remembered value; with 1,000 values one megabyte took 1.2 seconds, and with 10,000 values 9.9 seconds, for every file a tool read. The values are now found in one pass: 4 and 41 milliseconds for the same inputs.
 - The size of a fix is counted correctly when it adds lines that start with `++` or removes lines that start with `--` (SQL comments, YAML separators). Such lines were taken for file headers and left out of the count the 400-line limit on a patch is checked against.
 - `spackle verify` no longer turns a finding the baseline accepted back to open when its proof still succeeds. The finding stays accepted, with its reason and its SARIF suppression.
+- The markdown report, and the job summary the Action makes from it, no longer show a bare web address from the scanned code as a link (a file named `www.example.org`, a title that holds `https://...`). The text is unchanged; GitHub just does not link it.
 - `--diff-scope lines` no longer drops every lead in a changed file whose path holds a space. git ends such a name with a TAB in its diff headers, and the TAB was kept as part of the name, so no lead matched the file.
 
 ## [0.2.2] - 2026-11-29

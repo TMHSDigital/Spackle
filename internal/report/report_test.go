@@ -669,6 +669,21 @@ func TestMarkdownHelpers(t *testing.T) {
 	if got, want := mdInline("a|b\nc <d>"), `a\|b c \<d\>`; got != want {
 		t.Errorf("mdInline = %q, want %q", got, want)
 	}
+	// GitHub turns a bare web address into a link. A backslash before the
+	// colon of "://" or the dot of "www." keeps it text, and is not shown.
+	for in, want := range map[string]string{
+		"Not read: www.example.org (too large)":  `Not read: www\.example.org (too large)`,
+		"see https://example.org/a?b=1 and more": `see https\://example.org/a?b=1 and more`,
+		"HTTP://EXAMPLE.ORG, ftp://example.org":  `HTTP\://EXAMPLE.ORG, ftp\://example.org`,
+		"(WWW.example.org)":                      `(WWW\.example.org)`,
+		"wwwx.example.org and awww.example.org":  "wwwx.example.org and awww.example.org",
+		"a: b, c:d, 12:30, std::string, a/b//c":  "a: b, c:d, 12:30, std::string, a/b//c",
+		"www. alone and the end www.":            `www\. alone and the end www\.`,
+	} {
+		if got := mdInline(in); got != want {
+			t.Errorf("mdInline(%q) = %q, want %q", in, got, want)
+		}
+	}
 	if got, want := mdCode("a`b"), "`` a`b ``"; got != want {
 		t.Errorf("mdCode = %q, want %q", got, want)
 	}
