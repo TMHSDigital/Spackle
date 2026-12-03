@@ -276,7 +276,9 @@ func truncate(text string, limit int) string {
 	return head + fmt.Sprintf("[truncated: %d more bytes; narrow the request]\n", len(text)-cut)
 }
 
-// files returns the target listing, computed once per Registry.
+// files returns the target listing. It is computed once for the cache the
+// registries of a run share, and not at all when the run gave the cache the
+// listing its mapper made.
 func (r *Registry) files() ([]walk.File, error) {
 	if r.rootErr != nil {
 		return nil, r.rootErr

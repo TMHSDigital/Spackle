@@ -342,7 +342,10 @@ func parseVersion(out string) string {
 	return ""
 }
 
-// Note returns what the last Run dropped, or "".
+// Note returns what there is to say about the scanner beyond its leads, or
+// "": before a run the rules it is configured with, and after one also what
+// the run dropped, the errors the scanner listed in its report, and the
+// ignore files of the target it honored.
 func (e *external) Note() string {
 	e.mu.Lock()
 	defer e.mu.Unlock()

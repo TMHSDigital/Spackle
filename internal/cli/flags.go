@@ -60,7 +60,7 @@ type flagGroup uint
 const (
 	flagsConfig   flagGroup = 1 << iota // --config
 	flagsModel                          // --provider, --model, --base-url
-	flagsBudget                         // --budget-tokens, --budget-usd, --max-findings
+	flagsBudget                         // --budget-tokens, --budget-usd, --allow-unpriced, --max-findings
 	flagsOffline                        // --offline
 	flagsFix                            // --fix, --no-fix
 	flagsPR                             // --pr

@@ -121,9 +121,11 @@ func ApplyReview(f finding.Finding, rev Review) finding.Finding {
 	return f
 }
 
-// Correlate asks the model which confirmed findings combine into a larger
-// attack and returns the findings with their kill chain and related ids
-// filled in. Chains that name unknown ids are ignored. A failure here is not
+// Correlate asks the model which open findings combine into a larger attack
+// and returns the findings with their kill chain and related ids filled in.
+// Open findings include leads no investigation confirmed. At most 60 are
+// sent, the first in the order given, and a chain can only name those:
+// ids that were not sent, or are unknown, are ignored. A failure here is not
 // fatal: the findings are returned unchanged with the error.
 func Correlate(ctx context.Context, r *Runner, parent int64, sealer *envelope.Sealer, fs []finding.Finding) ([]finding.Finding, error) {
 	type row struct {
@@ -140,13 +142,16 @@ func Correlate(ctx context.Context, r *Runner, parent int64, sealer *envelope.Se
 		if f.Status != finding.StatusOpen {
 			continue
 		}
+		if len(rows) == 60 {
+			break
+		}
 		index[f.ID] = i
 		rows = append(rows, row{f.ID, f.Title, f.Class, f.Location.String(), f.BlastRadius.Gains, f.Exploitation.Preconditions})
 	}
 	if len(rows) < 2 {
 		return fs, nil
 	}
-	raw, err := json.MarshalIndent(capSlice(rows, 60), "", " ")
+	raw, err := json.MarshalIndent(rows, "", " ")
 	if err != nil {
 		return fs, err
 	}

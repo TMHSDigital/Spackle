@@ -125,8 +125,10 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (Response, error)
 		if err != nil {
 			return Response{}, err
 		}
-		// The API requires alternating roles; tool results are user turns,
-		// so merge them into a preceding user turn if there is one.
+		// Tool results are user turns. Each message is sent as its own
+		// turn, so two user turns can follow one another (the results of a
+		// tool call and then the request for a final answer); the API
+		// treats consecutive turns of one role as one.
 		body.Messages = append(body.Messages, am)
 	}
 

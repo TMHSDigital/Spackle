@@ -23,6 +23,8 @@ const JSONSchema = "spackle.report/v1"
 //	           finding.Finding JSON exactly as the ledger holds it
 //	dismissed  findings the reviewer refuted, same shape, with dismiss_reason
 //	skipped    one entry per budget cap that was reached
+//	rejected   drafts and leads the run turned down, each with the stage
+//	           that did and its reason
 //	notes      free-text notes the run recorded about what it did not do
 //	coverage   the target map summary and one entry per seeder
 //	usage      model calls, tokens, cost and sandbox runs, and the model

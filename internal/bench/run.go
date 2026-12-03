@@ -34,8 +34,10 @@ type Options struct {
 
 // Run scans every fixture in the corpus and scores the findings.
 //
-// A fixture whose scan fails is recorded with its Error and its truth entries
-// count as false negatives. The run stops early, returning what was done with
+// A fixture whose scan fails is recorded with its Error. Its own row counts
+// its truth entries as false negatives, and the totals leave the fixture out
+// of every figure (see Totals.FailedFixtures), so the rows of a results file
+// with a failed fixture do not add up to its totals. The run stops early, returning what was done with
 // a Note, when the context is cancelled, when a scan is refused for a reason
 // that would repeat for every fixture, or when the cumulative model spend
 // reaches Config.Budget.USD. Callers can tell a stopped run from a complete

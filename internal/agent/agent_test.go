@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -477,6 +478,34 @@ func TestCorrelateLinksOnlyKnownFindings(t *testing.T) {
 	}
 	if out[0].BlastRadius.KillChain == "" || strings.Join(out[0].BlastRadius.Related, ",") != "SPK-BBBBBBBB" || strings.Join(out[1].BlastRadius.Related, ",") != a.ID {
 		t.Fatalf("%+v / %+v", out[0].BlastRadius, out[1].BlastRadius)
+	}
+}
+
+// At most 60 open findings are sent to the model, and a chain can only name
+// one of those: an id the model was not shown is not linked, also when a
+// finding with that id exists.
+func TestCorrelateLinksOnlyFindingsItSent(t *testing.T) {
+	var fs []finding.Finding
+	for i := range 62 {
+		f := baseFinding(t)
+		f.ID = fmt.Sprintf("SPK-%08X", i+1)
+		fs = append(fs, f)
+	}
+	first, second, unsent := fs[0].ID, fs[1].ID, fs[61].ID
+	reply := `{"chains":[{"ids":["` + first + `","` + second + `","` + unsent + `"],"narrative":"One leads to the next."}]}`
+	f := setup(t, budget.Caps{}, llm.Say(reply))
+	out, err := Correlate(context.Background(), f.runner, 0, f.sealer, fs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(out[0].BlastRadius.Related, ","); got != second {
+		t.Fatalf("related of the first finding = %q, want only %s", got, second)
+	}
+	if out[61].BlastRadius.KillChain != "" || len(out[61].BlastRadius.Related) != 0 {
+		t.Fatalf("a finding that was not sent got a chain: %+v", out[61].BlastRadius)
+	}
+	if sent := f.fake.Requests[0].Messages[0].Text; !strings.Contains(sent, fs[59].ID) || strings.Contains(sent, fs[60].ID) {
+		t.Fatal("the request does not hold exactly the first 60 findings")
 	}
 }
 

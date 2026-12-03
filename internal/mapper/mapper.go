@@ -394,8 +394,8 @@ func isManifest(rel string) bool {
 	return false
 }
 
-// isTestFile reports whether a path is test code. Test code is not attack
-// surface, so it contributes to the harness and not to entry points.
+// linePattern is one thing the mapper looks for on a line of source: an
+// entry point or a trust boundary of the given kind.
 type linePattern struct {
 	re     *regexp.Regexp
 	kind   string
