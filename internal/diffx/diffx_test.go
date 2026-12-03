@@ -175,3 +175,31 @@ func TestEditOfAnEmptyFileIsAModificationThatApplies(t *testing.T) {
 		t.Fatalf("conf.ini should exist and be empty: %v", err)
 	}
 }
+
+// A changed line counts whatever its text starts with. An added "++i;" is
+// written "+++i;" and a removed "-- note" is written "--- note", which look
+// like the file header lines and are not: those stand before the first hunk.
+func TestStatCountsLinesThatLookLikeHeaders(t *testing.T) {
+	for _, c := range []struct {
+		name, path, before, after string
+		added, removed            int
+	}{
+		{"removed SQL comments", "a.sql", "-- one\n-- two\nSELECT 1;\n", "SELECT 1;\n", 0, 2},
+		{"added increment", "a.c", "x\n", "x\n++i;\n", 1, 0},
+		{"a YAML separator replaced", "a.yaml", "a: 1\n---\nb: 2\n", "a: 1\n+++\nb: 2\n", 1, 1},
+		{"a new file of dashes", "new.md", "", "---\ntitle: x\n---\n", 3, 0},
+		{"a deleted file of pluses", "old.txt", "+++\n+++\n", "", 0, 2},
+		{"an ordinary edit", "a.py", "a\nb\nc\n", "a\nB\nc\n", 1, 1},
+	} {
+		diff := Unified(c.path, c.before, c.after)
+		if added, removed := Stat(diff); added != c.added || removed != c.removed {
+			t.Errorf("%s: Stat = (%d, %d), want (%d, %d) for\n%s", c.name, added, removed, c.added, c.removed, diff)
+		}
+	}
+	// Two files in one patch: the header of the second is not counted and
+	// its changed lines are.
+	two := Unified("a.sql", "-- gone\nx\n", "x\n") + Unified("b.c", "y\n", "y\n++j;\n")
+	if added, removed := Stat(two); added != 1 || removed != 1 {
+		t.Errorf("two files: Stat = (%d, %d), want (1, 1) for\n%s", added, removed, two)
+	}
+}
