@@ -184,11 +184,6 @@ func storedPatch(names []string, originals, files map[string]string) string {
 	return diff.String()
 }
 
-// hideKnownSecrets replaces every secret value of the original file with its
-// marker wherever it appears in the new content. The model may move a
-// marker into a context no rule recognizes (a comment, a print, a renamed
-// variable), and restoreSecrets has then put the value there; the patch
-// must still not show it.
 // hideAllKnownSecrets redacts sandbox output and also hides every secret
 // value of the patched files' originals. A patch can print a value that was
 // restored into a file, in a form no rule recognizes, and that output goes
@@ -201,12 +196,14 @@ func hideAllKnownSecrets(originals map[string]string, out string) string {
 	return out
 }
 
+// hideKnownSecrets replaces every secret value of the original file with its
+// marker wherever it appears in the new content. The model may move a
+// marker into a context no rule recognizes (a comment, a print, a renamed
+// variable), and restoreSecrets has then put the value there; the patch
+// must still not show it. A short value is left to the rules, which hide it
+// where it is a secret: see redact.HideValuesOf.
 func hideKnownSecrets(file, orig, content string) string {
-	for _, m := range redact.MatchesIn(file, orig) {
-		value := orig[m.Start:m.End]
-		content = strings.ReplaceAll(content, value, redact.Marker(m.Rule, m.Hash)+strings.Repeat("\n", strings.Count(value, "\n")))
-	}
-	return content
+	return redact.HideValuesOf(file, orig, content, true)
 }
 
 // Fix asks the model for a patch and verifies it in the sandbox, up to

@@ -479,6 +479,30 @@ func TestFixRetryKeepsTheRejectionInAnEnvelope(t *testing.T) {
 	}
 }
 
+// A short password that is also a piece of other words in the file is
+// hidden where it is a password and nowhere else: the stored patch and the
+// sandbox output sent back to the model stay readable.
+func TestShortSecretDoesNotGarbleThePatchOrTheOutput(t *testing.T) {
+	orig := "from app.models import User\n" +
+		"DATABASE_URL = \"postgres://app:app@localhost/app\"\n" +
+		"application = get_app()\n" +
+		"debug = True\n"
+	fixed := strings.Replace(orig, "debug = True", "debug = False", 1)
+	patch := storedPatch([]string{"settings.py"}, map[string]string{"settings.py": orig}, map[string]string{"settings.py": fixed})
+	for _, want := range []string{" from app.models import User", " application = get_app()", "-debug = True", "+debug = False"} {
+		if !strings.Contains(patch, want) {
+			t.Errorf("the patch lost the line %q:\n%s", want, patch)
+		}
+	}
+	if strings.Contains(patch, "app:app@") || !strings.Contains(patch, "[REDACTED:") {
+		t.Errorf("the patch does not hide the password where it is one:\n%s", patch)
+	}
+	out := hideAllKnownSecrets(map[string]string{"settings.py": orig}, "ImportError: cannot import name 'User' from 'app.models'")
+	if !strings.Contains(out, "'app.models'") {
+		t.Errorf("the sandbox output was garbled: %q", out)
+	}
+}
+
 // A multi-line secret in a CRLF file is written back as it was, without
 // extra lines, when the model kept its marker.
 func TestRestoreSecretsKeepsAMultiLineKeyInACRLFFile(t *testing.T) {

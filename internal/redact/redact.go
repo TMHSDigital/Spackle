@@ -756,6 +756,32 @@ func entropy(s string) float64 {
 	return h
 }
 
+// HideValuesOf replaces each secret value of source, the content of file,
+// with its marker wherever that value appears in text. It is for text no
+// rule can be relied on to recognize the value in: the output of a program
+// that printed it, or new content a model moved it into. With keepLines a
+// value that spans lines is followed by the same number of newlines, as in
+// KeepLines.
+//
+// A short word ("pass", "test", "app") is a piece of other words, not a
+// secret by itself, and replacing it everywhere would garble the text. A
+// value is hidden when it is at least 8 bytes long, or at least 4 and not
+// letters only.
+func HideValuesOf(file, source, text string, keepLines bool) string {
+	for _, m := range MatchesIn(file, source) {
+		v := source[m.Start:m.End]
+		if len(v) < 8 && (len(v) < 4 || strings.IndexFunc(v, func(r rune) bool { return !unicode.IsLetter(r) }) < 0) {
+			continue
+		}
+		mark := Marker(m.Rule, m.Hash)
+		if keepLines {
+			mark += strings.Repeat("\n", strings.Count(v, "\n"))
+		}
+		text = strings.ReplaceAll(text, v, mark)
+	}
+	return text
+}
+
 // KeepLines is Apply that keeps every line where it was: a
 // secret that spans lines is replaced by its marker followed by the same
 // number of newlines.
