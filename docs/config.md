@@ -472,7 +472,7 @@ The same rules bind the baseline probe and the `http_request` tool a model uses.
 spackle scan http://localhost:8081 --authorize scope.toml --routes-from .
 ```
 
-**A running-target scan is not authenticated.** There is no setting for a login, a session cookie or an authorization header, and a cookie the target sets is not sent back. The scan covers what an anonymous visitor can reach, and every report of such a scan says so in its run notes.
+**A running-target scan does not log in.** Without an `[[auth]]` entry it covers what an anonymous visitor can reach, and the report says so in its run notes. With one it sends the header you configured and nothing more: it performs no login flow, and a cookie the target sets is not sent back. See [Authenticated scans](#authenticated-scans).
 
 ## Sandbox
 
