@@ -274,7 +274,12 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 		output, _ := redact.Apply(strings.TrimSpace(res.Stdout + "\n" + res.Stderr))
 		if reproduces {
 			out.Note = "The proof still succeeds against the current code."
-			f.Status = finding.StatusOpen
+			// A finding the baseline accepted was accepted with its flaw
+			// still there, so the proof succeeding changes nothing about
+			// it. Any other finding is open (again).
+			if f.Status != finding.StatusAccepted {
+				f.Status = finding.StatusOpen
+			}
 			f.Proof.Result = textx.Clip(output, 4000)
 			if f.Remediation.Patch != "" {
 				f.Remediation.Verification = "not applied: the proof still succeeds against the current code, so the patch has not been merged or does not hold there"

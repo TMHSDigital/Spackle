@@ -9,7 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/ledger"
+	"github.com/TMHSDigital/spackle/internal/sandbox"
 )
 
 // refusedWithoutARun asserts that Verify refused with want in its message
@@ -172,5 +174,52 @@ func TestVerifyRefusesWithoutADirectoryToRunAgainst(t *testing.T) {
 	refusedWithoutARun(t, "the scanned directory is gone", rt, before, err, "is no longer a directory here")
 	if _, err := os.Stat(filepath.Join(filepath.Dir(res.RunDir), "outside")); err == nil {
 		t.Error("a folder was created outside the run directory")
+	}
+}
+
+// A finding the baseline accepted keeps that status when verify finds its
+// proof still succeeds: the operator accepted it knowing the flaw is there,
+// and verify does not read the baseline to decide otherwise.
+func TestVerifyKeepsAnAcceptedFindingAccepted(t *testing.T) {
+	rt := &gateRuntime{}
+	o, res, f := provenRun(t, rt)
+	// A second scan with a baseline that accepts the finding: it is still
+	// proved, and stored as accepted.
+	b, err := json.Marshal(finding.NewBaseline(res.Run.Findings, "known, tracked elsewhere"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "baseline.json")
+	if err := os.WriteFile(file, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o.Config.Scan.Baseline = file
+	o.RunID = "20261122-150000-bbbbbb"
+	res, err = Run(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := storedFinding(t, res.RunDir, f.ID)
+	if stored.Status != finding.StatusAccepted || stored.Proof.Status != finding.ProofDemonstrated {
+		t.Fatalf("the scan with the baseline stored status=%s proof=%s, want an accepted finding with a proof", stored.Status, stored.Proof.Status)
+	}
+
+	out, err := gateVerify(context.Background(), o, res, rt)
+	if err != nil || len(out) != 1 || !out[0].Reproduces {
+		t.Fatalf("verify: outcomes = %+v, err = %v", out, err)
+	}
+	if got := storedFinding(t, res.RunDir, f.ID); got.Status != finding.StatusAccepted || got.AcceptReason != "known, tracked elsewhere" {
+		t.Fatalf("after verify: status=%s reason=%q, want the finding still accepted", got.Status, got.AcceptReason)
+	}
+
+	// Once the proof stops succeeding the finding is fixed, accepted or not.
+	rt.proof = func(sandbox.Spec) (sandbox.Result, error) {
+		return sandbox.Result{ExitCode: 1, Stdout: "AssertionError"}, nil
+	}
+	if out, err = gateVerify(context.Background(), o, res, rt); err != nil || len(out) != 1 || out[0].Reproduces {
+		t.Fatalf("verify after the fix: outcomes = %+v, err = %v", out, err)
+	}
+	if got := storedFinding(t, res.RunDir, f.ID).Status; got != finding.StatusFixed {
+		t.Fatalf("after the fix: status = %s, want fixed", got)
 	}
 }
