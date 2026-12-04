@@ -387,8 +387,9 @@ func scan(text string, redaction bool, file string) []Match {
 
 // maxRemembered bounds the values kept for the whole process. Past it the
 // files registered first are forgotten, oldest first; a scan registers its
-// files again each time it runs.
-const maxRemembered = 1 << 20
+// files again each time it runs. It is a variable only so a test can lower
+// it; nothing else changes it.
+var maxRemembered = 1 << 20
 
 var remembered struct {
 	sync.RWMutex
