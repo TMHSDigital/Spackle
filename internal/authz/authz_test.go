@@ -736,3 +736,15 @@ func TestGrantAuth(t *testing.T) {
 	}})
 	wantRefused(t, err, "cannot be set")
 }
+
+// Scope entries with bad ports are refused when the scope is read; a request
+// URL with one must be refused too, whatever the scope lists (#202).
+func TestPermitsRefusesRequestPortOutOfRange(t *testing.T) {
+	g := grantFor(t, "http://example.test/", config.Scope{Hosts: []string{"example.test"}})
+	for _, raw := range []string{"http://example.test:0/", "http://example.test:99999/", "http://example.test:65536/"} {
+		wantRefused(t, g.Permits(mustURL(t, raw), "GET"), "port", "1 to 65535")
+	}
+	if err := g.Permits(mustURL(t, "http://example.test:80/"), "GET"); err != nil {
+		t.Fatalf("port 80 refused: %v", err)
+	}
+}
