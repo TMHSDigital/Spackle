@@ -665,6 +665,7 @@ const realRootPlaceholder = "@ROOT@"
 // (see testdata/real/README.md) to the parsers, so a parser that stops
 // reading a real report fails on every pull request, without the tools.
 func TestParseRealScannerOutput(t *testing.T) {
+	rootUser := map[string]string{} // report file -> class of the root-user lead
 	type want struct {
 		rule, file string
 		line       int
@@ -685,7 +686,7 @@ func TestParseRealScannerOutput(t *testing.T) {
 			{"DL3002", "Dockerfile", 2, "container-hardening"},
 		}, 1},
 		{"semgrep-1.187.0.json", semgrepLeads, []want{
-			{"dockerfile.security.last-user-is-root.last-user-is-root", "Dockerfile", 2, "container-privilege"},
+			{"dockerfile.security.last-user-is-root.last-user-is-root", "Dockerfile", 2, "container-hardening"},
 			{"generic.secrets.security.detected-github-token.detected-github-token", "conf.env", 1, "hardcoded-secret"},
 		}, 0},
 		// DS-0026 (no HEALTHCHECK) is about the whole file, so it has no line.
@@ -723,6 +724,22 @@ func TestParseRealScannerOutput(t *testing.T) {
 			if st.unclassified != c.skipped || st.outside != 0 {
 				t.Errorf("skipped %d unclassified and %d outside the root, want %d and 0", st.unclassified, st.outside, c.skipped)
 			}
+			for _, l := range leads {
+				if l.File == "Dockerfile" && l.Line == 2 {
+					rootUser[c.file] = l.Class
+				}
+			}
 		})
+	}
+	// Line 2 of the planted Dockerfile is its last USER, root. Every
+	// scanner that reports it must give the one class the built-in check
+	// gives, so their leads are one finding (#167).
+	if len(rootUser) != 3 {
+		t.Fatalf("the root user was reported by %v, want hadolint, semgrep and trivy", rootUser)
+	}
+	for file, class := range rootUser {
+		if class != dockerUserRoot.class {
+			t.Errorf("%s puts the root user in %s, the built-in check in %s", file, class, dockerUserRoot.class)
+		}
 	}
 }

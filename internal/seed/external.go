@@ -731,6 +731,9 @@ func semgrepLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 				class = classForCWE(c)
 			}
 		}
+		if c, ok := semgrepRuleClasses[ruleName(r.CheckID)]; ok && class != "" {
+			class = c
+		}
 		if class == "" {
 			st.unclassified++
 			continue
@@ -766,12 +769,27 @@ func semgrepLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 // ruleTitle turns a dotted rule id into a short title using its last
 // segment, which is the part a rule author chose to be descriptive.
 func ruleTitle(id string) string {
-	last := id[strings.LastIndex(id, ".")+1:]
-	t := strings.TrimSpace(strings.NewReplacer("-", " ", "_", " ").Replace(last))
+	t := strings.TrimSpace(strings.NewReplacer("-", " ", "_", " ").Replace(ruleName(id)))
 	if t == "" {
 		t = "semgrep finding"
 	}
 	return scrub(t, 100)
+}
+
+// ruleName is the last dotted part of a semgrep rule id, the rule's own
+// name without the path of the pack it came from.
+func ruleName(id string) string {
+	return id[strings.LastIndex(id, ".")+1:]
+}
+
+// semgrepRuleClasses places the rules whose first CWE leads to a class
+// other than the one the same flaw gets from the other checks. Semgrep
+// tags a Dockerfile whose last USER is root with CWE-250, which maps to
+// container-privilege, while the built-in Dockerfile check, hadolint
+// DL3002 and Trivy DS-0002 call it container-hardening. With one class,
+// the leads of every scanner on that line are one finding.
+var semgrepRuleClasses = map[string]string{
+	"last-user-is-root": "container-hardening",
 }
 
 // ---- gitleaks ----
