@@ -602,3 +602,18 @@ func TestUserinfoIsNeverSent(t *testing.T) {
 		t.Fatalf("userinfo was used: header %q, url %q", auth.Load(), ex.URL)
 	}
 }
+
+// A User-Agent with a line break or NUL would let the operator's setting
+// inject headers into every request: NewClient refuses it and nothing is
+// sent (#202).
+func TestNewClientRefusesBadUserAgent(t *testing.T) {
+	srv, hits := counter(t)
+	for _, ua := range []string{"spackle\r\nX-Injected: 1", "spackle\nX-Injected: 1", "spackle\rx", "spackle\x00x"} {
+		if _, err := NewClient(grantFor(t, srv.URL, ""), ClientOptions{UserAgent: ua}); err == nil {
+			t.Errorf("User-Agent %q was accepted", ua)
+		}
+	}
+	if hits.Load() != 0 {
+		t.Fatalf("hits = %d, want 0", hits.Load())
+	}
+}
