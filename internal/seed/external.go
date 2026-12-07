@@ -294,8 +294,8 @@ var TestedVersions = map[string]string{
 	"gitleaks":    "8.30.1",
 	"hadolint":    "2.15.1",
 	"osv-scanner": "2.7.1",
-	"semgrep":     "1.187.0",
-	"trivy":       "0.76.2",
+	"semgrep":     "1.188.0",
+	"trivy":       "0.77.0",
 }
 
 // Versioner is implemented by a seeder that can say which version of its
