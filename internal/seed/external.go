@@ -471,11 +471,14 @@ func ignoreFiles(root, name string, files []walk.File) []string {
 	if _, err := os.Stat(filepath.Join(root, name)); err == nil {
 		add(name)
 	}
+	// Many listed files share a directory: each is looked in once.
+	checked := map[string]bool{}
 	for _, f := range files {
 		if path.Base(f.Rel) == name {
 			add(f.Rel)
 		}
-		if dir := path.Dir(f.Rel); dir != "." {
+		if dir := path.Dir(f.Rel); dir != "." && !checked[dir] {
+			checked[dir] = true
 			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(dir), name)); err == nil {
 				add(dir + "/" + name)
 			}

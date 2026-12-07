@@ -1,6 +1,7 @@
 package walk
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -260,5 +261,35 @@ func TestIsTestPath(t *testing.T) {
 		if IsTestPath(rel) {
 			t.Errorf("IsTestPath(%q) = true, want false", rel)
 		}
+	}
+}
+
+// Binary files are sniffed several at a time after the walk; the listing
+// is the same as one made file by file (#201).
+func TestListSniffsManyFilesInOrder(t *testing.T) {
+	root := t.TempDir()
+	var want []string
+	for i := range 3 * maxSniffers {
+		name := fmt.Sprintf("f%02d.txt", i)
+		if i%3 == 0 {
+			write(t, root, name, "bin\x00ary")
+			continue
+		}
+		write(t, root, name, "text\n")
+		want = append(want, name)
+	}
+	res, err := List(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range res.Files {
+		got = append(got, f.Rel)
+	}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("files = %v, want %v", got, want)
+	}
+	if len(res.Skipped) != 0 {
+		t.Fatalf("skipped = %+v, want none", res.Skipped)
 	}
 }

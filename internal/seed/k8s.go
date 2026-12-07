@@ -152,6 +152,13 @@ var podSpecPaths = map[string][]string{
 }
 
 func k8sLeads(rel, text string) []Lead {
+	// A workload needs an apiVersion key. Most YAML files (CI, compose,
+	// app settings) have none and are not parsed at all. A backslash
+	// could spell the key with an escape in a quoted scalar, so such a
+	// file is still parsed.
+	if !strings.Contains(text, "apiVersion") && !strings.Contains(text, `\`) {
+		return nil
+	}
 	var leads []Lead
 	lines := strings.Split(text, "\n")
 	for _, doc := range yamlDocs(text) {

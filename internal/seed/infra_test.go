@@ -593,3 +593,15 @@ func TestRememberedValueFollowsALink(t *testing.T) {
 		t.Fatalf("the value was shown under the link's target: %q", out)
 	}
 }
+
+// A YAML file with no apiVersion key is not parsed, but one that could
+// spell the key with an escape still is (#201).
+func TestK8sSkipsYAMLWithoutAnAPIVersion(t *testing.T) {
+	if got := k8sLeads("compose.yaml", "kind: Pod\nspec:\n  containers:\n    - name: a\n      securityContext:\n        privileged: true\n"); got != nil {
+		t.Fatalf("a file with no apiVersion gave leads: %+v", got)
+	}
+	escaped := "\"api\u0056ersion\": v1\nkind: Pod\nspec:\n  containers:\n    - name: a\n      securityContext:\n        privileged: true\n"
+	if got := k8sLeads("pod.yaml", escaped); len(got) == 0 {
+		t.Fatal("a manifest whose apiVersion key is written with an escape gave no lead")
+	}
+}

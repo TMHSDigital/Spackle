@@ -13,8 +13,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 // MaxFileSize is the largest file Spackle reads as source. Larger files are
@@ -232,6 +235,7 @@ func ListWith(root string, opts Options) (Result, error) {
 
 	var res Result
 	skip := func(rel, reason string) { res.Skipped = append(res.Skipped, Skip{Rel: rel, Reason: reason}) }
+	var candidates []File
 
 	err = filepath.WalkDir(realRoot, func(abs string, d fs.DirEntry, werr error) error {
 		rel := "."
@@ -305,19 +309,23 @@ func ListWith(root string, opts Options) (Result, error) {
 			skip(rel, fmt.Sprintf("larger than %d bytes", MaxFileSize))
 			return nil
 		}
-		binary, berr := looksBinary(abs)
-		if berr != nil {
-			skip(rel, "unreadable: "+berr.Error())
-			return nil
-		}
-		if binary {
-			return nil // binaries are expected and not worth a note
-		}
-		res.Files = append(res.Files, File{Rel: rel, Abs: abs, Size: fi.Size(), Lang: LangOf(rel)})
+		// Whether it is binary is decided after the walk, on several
+		// files at once.
+		candidates = append(candidates, File{Rel: rel, Abs: abs, Size: fi.Size(), Lang: LangOf(rel)})
 		return nil
 	})
 	if err != nil {
 		return Result{}, fmt.Errorf("walk target %s: %w", root, err)
+	}
+	for i, s := range sniffAll(candidates) {
+		switch {
+		case s.err != nil:
+			skip(candidates[i].Rel, "unreadable: "+s.err.Error())
+		case s.binary:
+			// binaries are expected and not worth a note
+		default:
+			res.Files = append(res.Files, candidates[i])
+		}
 	}
 	sort.Slice(res.Files, func(i, j int) bool { return res.Files[i].Rel < res.Files[j].Rel })
 	sort.Slice(res.Skipped, func(i, j int) bool { return res.Skipped[i].Rel < res.Skipped[j].Rel })
@@ -396,6 +404,39 @@ const BOM = "\xEF\xBB\xBF"
 func Text(b []byte) string {
 	b = bytes.TrimPrefix(b, []byte(BOM))
 	return strings.ReplaceAll(string(b), "\r\n", "\n")
+}
+
+// sniff is the result of looksBinary for one file.
+type sniff struct {
+	binary bool
+	err    error
+}
+
+// maxSniffers bounds the files sniffed at once. Each costs an open, a read
+// of 8000 bytes and a close; on Windows, with real-time antivirus, the open
+// is the slow part and runs well in parallel.
+const maxSniffers = 8
+
+// sniffAll runs looksBinary on every file, a few at a time, and returns the
+// results in the order of files.
+func sniffAll(files []File) []sniff {
+	out := make([]sniff, len(files))
+	workers := min(maxSniffers, runtime.NumCPU(), len(files))
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Go(func() {
+			for {
+				i := int(next.Add(1)) - 1
+				if i >= len(files) {
+					return
+				}
+				out[i].binary, out[i].err = looksBinary(files[i].Abs)
+			}
+		})
+	}
+	wg.Wait()
+	return out
 }
 
 func looksBinary(path string) (bool, error) {
