@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Roles of a message.
@@ -140,6 +141,9 @@ type APIError struct {
 	Provider string
 	Status   int
 	Message  string
+	// RetryAfter is the wait the provider asked for in a Retry-After
+	// header, capped at maxRetryAfter; 0 when it named none.
+	RetryAfter time.Duration
 }
 
 func (e *APIError) Error() string {

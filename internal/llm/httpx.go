@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,6 +24,51 @@ var maxResponseBytes int64 = 32 << 20
 // from 1. It is a variable only so tests can shorten the wait.
 var retryWait = func(attempt int) time.Duration {
 	return time.Duration(attempt-1) * 2 * time.Second
+}
+
+// maxRetryAfter caps the wait a provider can ask for with Retry-After. A
+// longer request is cut to it: the retry may still fail, but a run is never
+// held for minutes by one header.
+const maxRetryAfter = 60 * time.Second
+
+// sleep waits for d or until ctx ends. It is a variable only so tests can
+// see the wait without taking it.
+var sleep = func(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+// parseRetryAfter reads a Retry-After header, either a number of seconds or
+// an HTTP date, as a wait from now. A missing, malformed or past value is 0.
+func parseRetryAfter(v string, now time.Time) time.Duration {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0
+	}
+	if secs, err := strconv.ParseInt(v, 10, 64); err == nil {
+		if secs <= 0 {
+			return 0
+		}
+		if secs > int64(maxRetryAfter/time.Second) {
+			return maxRetryAfter
+		}
+		return time.Duration(secs) * time.Second
+	}
+	if at, err := http.ParseTime(v); err == nil {
+		if d := at.Sub(now); d > 0 {
+			return min(d, maxRetryAfter)
+		}
+	}
+	return 0
 }
 
 // errUndecodable marks a response with a success status whose body could not
@@ -48,10 +94,21 @@ func doJSON(ctx context.Context, client *http.Client, provider, method, url stri
 	var lastErr error
 	for attempt := 1; attempt <= attempts; attempt++ {
 		if attempt > 1 {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(retryWait(attempt)):
+			// A provider that says when to come back (a rate limit, most
+			// often) is waited for, up to maxRetryAfter; the fixed backoff
+			// is the least wait either way.
+			wait := retryWait(attempt)
+			var apiErr *APIError
+			if errors.As(lastErr, &apiErr) && apiErr.RetryAfter > wait {
+				wait = apiErr.RetryAfter
+			}
+			// A wait that would outlast the deadline ends in no answer:
+			// report the provider's error now instead.
+			if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= wait {
+				return lastErr
+			}
+			if err := sleep(ctx, wait); err != nil {
+				return err
 			}
 		}
 		err := doOnce(ctx, client, provider, method, url, headers, payload, out)
@@ -112,7 +169,7 @@ func doOnce(ctx context.Context, client *http.Client, provider, method, url stri
 		return fmt.Errorf("read %s response: %w", provider, err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return &APIError{Provider: provider, Status: resp.StatusCode, Message: errorMessage(data)}
+		return &APIError{Provider: provider, Status: resp.StatusCode, Message: errorMessage(data), RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())}
 	}
 	if out == nil {
 		return nil
