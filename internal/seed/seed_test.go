@@ -451,3 +451,26 @@ func TestExternalScannerNamesMatchTheConfig(t *testing.T) {
 		t.Error("a built-in rule was taken for an external scanner")
 	}
 }
+
+// Two results that differ only outside the lead id are one lead; the
+// status says so and counts the lead once (#196).
+func TestMergedLeadsAreCountedInTheNote(t *testing.T) {
+	leads := []Lead{
+		{RuleID: "GHSA-1:lib", Class: "vulnerable-dependency", File: "package-lock.json", Title: "lib 1.0.0 is affected", Detail: "lib 1.0.0", Fix: "f"},
+		{RuleID: "GHSA-1:lib", Class: "vulnerable-dependency", File: "package-lock.json", Title: "lib 2.0.0 is affected", Detail: "lib 2.0.0", Fix: "f"},
+		{RuleID: "GHSA-2:other", Class: "vulnerable-dependency", File: "package-lock.json", Title: "other", Detail: "d", Fix: "f"},
+	}
+	got, statuses := RunAll(context.Background(), []Seeder{manyLeads{leads}}, "", nil, nil)
+	if len(got) != 2 {
+		t.Fatalf("leads = %d, want 2", len(got))
+	}
+	st := statuses[0]
+	if st.Leads != 2 || !strings.Contains(st.Note, "1 result was not listed as a lead of its own") {
+		t.Fatalf("status = %+v", st)
+	}
+
+	_, statuses = RunAll(context.Background(), []Seeder{manyLeads{leads[2:]}}, "", nil, nil)
+	if statuses[0].Note != "" {
+		t.Fatalf("a seeder with no repeated lead has the note %q", statuses[0].Note)
+	}
+}

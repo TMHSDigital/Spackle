@@ -197,6 +197,14 @@ func RunAllScoped(ctx context.Context, seeders []Seeder, root string, files []wa
 				got[i].Source = s.Name()
 				got[i].Finalize()
 			}
+			// A lead id holds the seeder, rule, file, line and endpoint,
+			// so two results that differ only elsewhere (two installed
+			// versions with one advisory, two credentials of one rule on
+			// one line) are one lead. Say how many were merged.
+			got, merged := uniqueCount(got)
+			if merged > 0 {
+				st.Note = strings.TrimSpace(st.Note + " " + mergedNote(merged))
+			}
 			st.Leads = len(got)
 			leads = append(leads, got...)
 		}
@@ -256,6 +264,12 @@ func capLeads(leads []Lead) ([]Lead, string) {
 
 // Unique drops leads with a repeated ID, keeping the first.
 func Unique(leads []Lead) []Lead {
+	out, _ := uniqueCount(leads)
+	return out
+}
+
+// uniqueCount is Unique that also returns how many leads it dropped.
+func uniqueCount(leads []Lead) ([]Lead, int) {
 	seen := map[string]bool{}
 	out := leads[:0:0]
 	for _, l := range leads {
@@ -265,7 +279,15 @@ func Unique(leads []Lead) []Lead {
 		seen[l.ID] = true
 		out = append(out, l)
 	}
-	return out
+	return out, len(leads) - len(out)
+}
+
+// mergedNote says that n results were listed as one lead with another.
+func mergedNote(n int) string {
+	if n == 1 {
+		return "1 result was not listed as a lead of its own: it had the rule, file and line of an earlier one and differed only in its detail (for example another installed version of a package, or another match on the line). Check the scanner's own output for every instance."
+	}
+	return fmt.Sprintf("%d results were not listed as leads of their own: each had the rule, file and line of an earlier one and differed only in its detail (for example another installed version of a package, or another match on the line). Check the scanner's own output for every instance.", n)
 }
 
 // Sort orders leads by file, line, source and rule so output is stable.
