@@ -41,7 +41,7 @@ What the action does, in order:
 2. With `scanners` set, installs those scanners at their pinned versions, checking each download's SHA-256.
 3. Runs `spackle scan <path> --yes --format sarif,markdown,json --out <temp dir> --fail-on <fail-on>`, with `--no-fix` unless you set `fix: true`.
 4. Appends the Markdown report to the job summary.
-5. Uploads the SARIF report to code scanning, under the category `spackle`, or `spackle-<path>` for a scan of a subdirectory (see `sarif-category`).
+5. Uploads the SARIF report to code scanning, under the category `spackle`, or `spackle-<path>` for a scan of a subdirectory (see `sarif-category`). With `upload-sarif: false` it prints the findings as workflow annotations instead (the `github` report format), so a repository without code scanning still sees them on the changed lines of a pull request. Annotations are on `main`, not in v0.2.2 yet: with v0.2.2 nothing is printed.
 6. With `upload-run: true`, uploads the run directory as a workflow artifact.
 7. Fails the job with the scan's exit code. The uploads run first, so a failing scan still shows its alerts.
 
@@ -55,7 +55,7 @@ Release archives exist for Linux, macOS and Windows runners on x64 and arm64.
 | `version` | `latest` | Spackle release to install, for example `v0.2.2`. `latest` resolves the newest release |
 | `fail-on` | `high` | Lowest severity that fails the job: `critical`, `high`, `medium`, `low` or `never`. It is always passed to the scan, so `fail_on` in a committed `spackle.toml` does not apply in the Action |
 | `fail-on-confidence` | empty | Lowest confidence a finding needs to count toward `fail-on`: `plausible` (every finding), `high` or `demonstrated`. Empty uses `fail_on_confidence` from a committed `spackle.toml`, whose default is `plausible` |
-| `upload-sarif` | `true` | Upload the SARIF report to code scanning. Needs `security-events: write` |
+| `upload-sarif` | `true` | Upload the SARIF report to code scanning. Needs `security-events: write`. With `false`, the findings are printed as annotations instead (up to ten of each level), which need no permission |
 | `sarif-category` | empty | Category the SARIF report is uploaded under. Code scanning keeps one analysis per category for a commit, so two uses of the action for one commit (two values of `path`, a matrix over services) need different categories, or the second upload replaces the first and its alerts are closed. Empty uses `spackle` when `path` is `.`, and otherwise `spackle-` followed by the path, with every character other than a letter, a digit, `.`, `_` and `-` turned into `-`. On `main`, not in v0.2.2 yet |
 | `upload-run` | `false` | Upload the run directory (ledger, reports, proofs, patches) as the artifact `spackle-run-<run id>`, so you can download it and run `spackle report` or `spackle verify` on it later. It holds code excerpts and proof output, so treat it as sensitive |
 | `provider` | empty | Model provider: `anthropic`, `openai`, `openai-compatible` or `ollama`. Empty runs the deterministic stages only, unless a committed `spackle.toml` has a `[model]` table (see below) |
@@ -255,7 +255,7 @@ gh attestation verify spackle_<version>_linux_amd64.tar.gz --repo TMHSDigital/Sp
 spackle scan . --yes --format sarif,markdown --out spackle-report --fail-on high --no-fix
 ```
 
-The reports land in `spackle-report/report.sarif` and `spackle-report/report.md`. Status lines go to standard error. Use the exit code to pass or fail the job. All six formats are also kept under `.spackle/runs/<run-id>/reports/`.
+The reports land in `spackle-report/report.sarif` and `spackle-report/report.md`. Status lines go to standard error. Use the exit code to pass or fail the job. All seven formats are also kept under `.spackle/runs/<run-id>/reports/`.
 
 To add a model, export the key variable from your CI system's secret store and pass `--provider`, `--model` and `--budget-usd`, or commit a `spackle.toml`. To report only on what a change touched, pass `--since <base revision>` after fetching that revision.
 

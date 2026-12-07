@@ -44,7 +44,7 @@ func TestReportReproducesTheStoredReport(t *testing.T) {
 
 	for format, file := range map[string]string{
 		"markdown": "report.md", "json": "report.json", "sarif": "report.sarif", "html": "report.html", "terminal": "report.txt",
-		"gitlab-sast": "report.gl-sast.json",
+		"gitlab-sast": "report.gl-sast.json", "github": "report.github.txt",
 	} {
 		code, stdout, stderr := run("report", "latest", "--config", cfg, "--format", format)
 		// A report is a rendering, not a gate: it exits 0 whatever the run found.

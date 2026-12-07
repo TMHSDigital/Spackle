@@ -151,11 +151,7 @@ func gitlabVulnerability(f finding.Finding, prefix string) gitlabVuln {
 		})
 	}
 	if l := f.Location; l.File != "" {
-		file := strings.TrimLeft(strings.ReplaceAll(l.File, `\`, "/"), "/")
-		if p := strings.Trim(strings.ReplaceAll(prefix, `\`, "/"), "/"); p != "" {
-			file = p + "/" + file
-		}
-		v.Location.File = CleanText(file)
+		v.Location.File = repoPath(l.File, prefix)
 		if l.StartLine > 0 {
 			v.Location.StartLine = l.StartLine
 			v.Location.EndLine = max(l.StartLine, l.EndLine)

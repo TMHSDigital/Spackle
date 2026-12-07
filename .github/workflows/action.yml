@@ -95,6 +95,8 @@ jobs:
           jq -e '.runs[0].results | length > 0' "${SARIF}" > /dev/null || { echo "::error::the SARIF report does not parse or has no results"; exit 1; }
           test -n "${RUN_ID}" || { echo "::error::run-id is empty"; exit 1; }
           test -f "${RUN_DIR}/ledger.jsonl" || { echo "::error::run-dir '${RUN_DIR}' holds no ledger"; exit 1; }
+          # With upload-sarif off the action printed these as annotations.
+          grep -q '^::error file=examples/demo-app/' "${RUN_DIR}/reports/report.github.txt" || { echo "::error::the run holds no annotation of a critical or high finding with a path from the repository root"; exit 1; }
           for n in "${CRITICAL}" "${HIGH}" "${MEDIUM}" "${LOW}"; do
             case "${n}" in ''|*[!0-9]*) echo "::error::a severity count is '${n}', want a number"; exit 1 ;; esac
           done

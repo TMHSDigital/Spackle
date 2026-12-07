@@ -217,6 +217,7 @@ runs:
       env:
         SPACKLE_PATH: ${{ inputs.path }}
         SPACKLE_SARIF_CATEGORY: ${{ inputs.sarif-category }}
+        SPACKLE_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
         SPACKLE_FAIL_ON: ${{ inputs.fail-on }}
         SPACKLE_FAIL_ON_CONFIDENCE: ${{ inputs.fail-on-confidence }}
         SPACKLE_PROVIDER: ${{ inputs.provider }}
@@ -291,6 +292,12 @@ runs:
           run_id="${run_id%% *}"
           echo "run-id=${run_id}" >> "${GITHUB_OUTPUT}"
           echo "run-dir=${run_line#Run * stored in }" >> "${GITHUB_OUTPUT}"
+          # Without code scanning, the findings are annotated on the
+          # changed lines instead: the run keeps them as workflow commands,
+          # and printing them is all the runner needs. A release older than
+          # the github format has no such file and prints nothing.
+          annotations="${run_line#Run * stored in }/reports/report.github.txt"
+          if [ "${SPACKLE_UPLOAD_SARIF}" != "true" ] && [ -f "${annotations}" ]; then cat "${annotations}"; fi
         fi
         if [ -f "${out}/report.json" ] && command -v jq > /dev/null; then
           for sev in critical high medium low; do

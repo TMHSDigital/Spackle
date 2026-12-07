@@ -109,7 +109,7 @@ func (g *globalFlags) registerGroups(fs *flag.FlagSet, groups flagGroup) {
 		fs.StringVar(&g.authorize, "authorize", "", "scope `file` that authorizes a live target")
 	}
 	if has(flagsOutput) {
-		fs.StringVar(&g.format, "format", "", "report `formats`, comma separated: terminal, markdown, html, json, sarif, gitlab-sast")
+		fs.StringVar(&g.format, "format", "", "report `formats`, comma separated: terminal, markdown, html, json, sarif, gitlab-sast, github")
 		fs.StringVar(&g.out, "out", "", "`directory` to write reports into")
 	}
 	if has(flagsYes) {

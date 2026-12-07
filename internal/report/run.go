@@ -298,11 +298,14 @@ var renderers = map[string]renderer{
 	"sarif":    {"sarif", renderSARIF},
 	// gitlab-sast is GitLab's gl-sast-report.json.
 	"gitlab-sast": {"gl-sast.json", renderGitLabSAST},
+	// github is GitHub Actions workflow commands that annotate the lines
+	// of a pull request.
+	"github": {"github.txt", renderGitHub},
 }
 
 // Formats lists the supported format names in a fixed order.
 func Formats() []string {
-	return []string{"terminal", "markdown", "html", "json", "sarif", "gitlab-sast"}
+	return []string{"terminal", "markdown", "html", "json", "sarif", "gitlab-sast", "github"}
 }
 
 // Ext returns the file extension for a format, without the dot.
