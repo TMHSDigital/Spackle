@@ -8,7 +8,6 @@
 package gitx
 
 import (
-	"archive/tar"
 	"bufio"
 	"bytes"
 	"context"
@@ -806,101 +805,50 @@ func changedFiles(ctx context.Context, dir, spec string, pathspec ...string) ([]
 }
 
 // Archive exports the tree at rev into dest (which must exist), without any
-// .git directory. It is how a specific commit is handed to the sandbox.
+// .git directory. It is how a specific commit is handed to the sandbox. Run
+// in a subdirectory of a repository, it exports that subdirectory, at the
+// paths relative to it, as git archive would.
+//
+// The tree is listed with ls-tree and its blobs read with cat-file, as
+// ExportIndex reads the index: git archive would apply the export-ignore
+// and export-subst attributes and leave out or rewrite committed files.
+// Only the object database is read: the operator's index and working tree
+// are not touched, and no filter or end-of-line conversion runs, so the
+// export holds the bytes that were committed. Symlinks and submodules are
+// left out, and each file is capped at maxExportFile.
 func Archive(ctx context.Context, dir, rev, dest string) error {
 	if strings.HasPrefix(rev, "-") {
 		return fmt.Errorf("revision %q is not valid", rev)
 	}
-	// git archive only reads the object database: it does not touch the
-	// operator's index or working tree, unlike a checkout with --work-tree.
-	// autocrlf is forced off so the export holds the bytes that were
-	// committed, whatever the machine-wide git configuration says.
-	if err := checkLocalConfig(ctx, dir, false); err != nil {
-		return err
-	}
-	args := append(append([]string{}, baseArgs...), "-c", "core.autocrlf=false", "archive", "--format=tar", rev)
-	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // fixed program, argument vector, no shell
-	cmd.Dir = dir
-	cmd.Env = baseEnv()
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	stdout, err := cmd.StdoutPipe()
+	out, err := run(ctx, dir, "ls-tree", "-r", "-z", rev)
 	if err != nil {
-		return err
+		if errors.Is(err, ErrUnsafeConfig) {
+			return err
+		}
+		return fmt.Errorf("export %s: %s", rev, strings.TrimPrefix(err.Error(), "git ls-tree -r -z "+rev+": "))
 	}
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("export %s: %w", rev, err)
+	var entries []indexEntry
+	for _, rec := range splitNUL(out) {
+		meta, path, ok := strings.Cut(rec, "\t")
+		f := strings.Fields(meta) // mode, type, object
+		if !ok || len(f) != 3 || f[1] != "blob" {
+			continue
+		}
+		switch f[0] {
+		case "100644":
+			entries = append(entries, indexEntry{oid: f[2], path: path})
+		case "100755":
+			entries = append(entries, indexEntry{oid: f[2], path: path, exec: true})
+		}
 	}
-	uerr := untar(stdout, dest)
-	// git pads the archive after the end-of-archive marker. Drain it, or
-	// git blocks on a full pipe and Wait never returns.
-	_, _ = io.Copy(io.Discard, stdout)
-	werr := cmd.Wait()
-	if uerr != nil {
-		return fmt.Errorf("export %s: %w", rev, uerr)
-	}
-	if werr != nil {
-		return fmt.Errorf("export %s: %s", rev, firstLine(strings.TrimSpace(stderr.String())))
-	}
-	return nil
-}
-
-// untar extracts a tar stream into dest. Entries that would land outside
-// dest, and anything that is not a regular file or directory, are skipped:
-// symlinks in a commit must not become a way out of the export directory.
-func untar(r io.Reader, dest string) error {
 	root, err := filepath.Abs(dest)
 	if err != nil {
 		return err
 	}
-	tr := tar.NewReader(r)
-	for {
-		hdr, err := tr.Next()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		target := filepath.Join(root, filepath.FromSlash(hdr.Name))
-		if rel, rerr := filepath.Rel(root, target); rerr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			continue
-		}
-		// The export is mounted read-only into the sandbox, whose user is
-		// neither the owner nor in the group, so everything is made
-		// world-readable. The modes are set explicitly afterwards because a
-		// strict umask would otherwise strip them.
-		switch hdr.Typeflag {
-		case tar.TypeDir:
-			if err := mkdirAllReadable(root, target); err != nil {
-				return err
-			}
-		case tar.TypeReg:
-			if err := mkdirAllReadable(root, filepath.Dir(target)); err != nil {
-				return err
-			}
-			mode := os.FileMode(0o644)
-			if hdr.Mode&0o111 != 0 {
-				mode = 0o755
-			}
-			f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode) //nolint:gosec // target is confined to dest above; world-readable for the sandbox user by design
-			if err != nil {
-				return err
-			}
-			if err := f.Chmod(mode); err != nil && runtime.GOOS != "windows" {
-				_ = f.Close()
-				return err
-			}
-			// Cap each file so a crafted archive cannot fill the disk.
-			_, cerr := io.Copy(f, io.LimitReader(tr, 64<<20))
-			if clerr := f.Close(); cerr == nil {
-				cerr = clerr
-			}
-			if cerr != nil {
-				return cerr
-			}
-		}
+	if err := catBlobs(ctx, dir, root, entries); err != nil {
+		return fmt.Errorf("export %s: %w", rev, err)
 	}
+	return nil
 }
 
 // mkdirAllReadable creates dir and any missing parents below root with mode
@@ -944,8 +892,8 @@ func ExportDir(parent string) (string, error) {
 	return dir, nil
 }
 
-// maxExportFile caps each file ExportIndex writes, as untar caps the files
-// of an archive, so a crafted index cannot fill the disk.
+// maxExportFile caps each file ExportIndex and Archive write, so a crafted
+// index or commit cannot fill the disk.
 const maxExportFile = 64 << 20
 
 // indexEntry is one file of the index that ExportIndex writes.
@@ -989,6 +937,16 @@ func ExportIndex(ctx context.Context, dir, dest string, exclude ...string) error
 	if err := initExport(ctx, root); err != nil {
 		return err
 	}
+	if err := catBlobs(ctx, dir, root, entries); err != nil {
+		return fmt.Errorf("export the index: %w", err)
+	}
+	return nil
+}
+
+// catBlobs reads the blobs of entries from the object database of the
+// repository at dir with one cat-file process and writes each under root
+// (see writeBlobs).
+func catBlobs(ctx context.Context, dir, root string, entries []indexEntry) error {
 	if len(entries) == 0 {
 		return nil
 	}
@@ -1006,7 +964,7 @@ func ExportIndex(ctx context.Context, dir, dest string, exclude ...string) error
 		return err
 	}
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("export the index: %w", err)
+		return err
 	}
 	go func() {
 		w := bufio.NewWriter(stdin)
@@ -1022,10 +980,10 @@ func ExportIndex(ctx context.Context, dir, dest string, exclude ...string) error
 	_, _ = io.Copy(io.Discard, stdout)
 	werr := cmd.Wait()
 	if rerr != nil {
-		return fmt.Errorf("export the index: %w", rerr)
+		return rerr
 	}
 	if werr != nil {
-		return fmt.Errorf("export the index: %s", firstLine(strings.TrimSpace(stderr.String())))
+		return errors.New(firstLine(strings.TrimSpace(stderr.String())))
 	}
 	return nil
 }
@@ -1067,7 +1025,7 @@ func writeBlobs(r *bufio.Reader, root string, entries []indexEntry) error {
 }
 
 // writeBlob copies size bytes of r to target, a new file under root that
-// the sandbox user can read, as untar writes one.
+// the sandbox user can read.
 func writeBlob(r io.Reader, root, target string, size int64, executable bool) error {
 	if err := mkdirAllReadable(root, filepath.Dir(target)); err != nil {
 		return err

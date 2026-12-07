@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The bisect of `spackle debug --good` exports each commit with every committed file. It used `git archive`, which leaves out paths marked `export-ignore` and rewrites `export-subst` files, so in a repository that marks its tests `export-ignore` every probe said the test did not exist. A committed file over 64 MiB is now left out of the export instead of being cut at that size.
 - A seeder whose results share a rule, file and line (two installed versions of one package with the same advisory, two credentials of one rule on one line) now says in its status how many were listed as one lead, and its lead count no longer includes them. They used to be merged with nothing to show for it.
 - Semgrep's `last-user-is-root` result on a Dockerfile is a `container-hardening` lead, the class the built-in Dockerfile check, hadolint DL3002 and Trivy DS-0002 give the same flaw. It was `container-privilege`, so with Semgrep and another scanner installed one root user showed as two findings.
 - Git commands started by Spackle no longer inherit `GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE`, or the other repository-locating variables that a git hook exports, so a scan run from a pre-commit hook still acts on the directory Spackle chose, not the hook's repository. A `--staged` scan still reads the index the hook was given when it belongs to the scanned repository, which is where `git commit -a` and `git commit <path>` put the content being committed.
