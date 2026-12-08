@@ -137,6 +137,7 @@ h3 { font: 600 1rem/1.35 var(--sans); margin: 0 0 0.3rem; }
 .plain li::marker { color: var(--dim); }
 figure { margin: 1.5rem 0; }
 figure img { width: 860px; border-radius: 12px; }
+figure img.rec { width: 872px; }
 
 /* confidence ladder and other term lists */
 .terms { margin: 0 0 1rem; }
@@ -348,6 +349,12 @@ spackle scan ./examples/demo-app</code></pre>
 
     <figure>
       <img src="assets/demo.svg" width="860" height="516" alt="spackle in a terminal: a scan of the bundled demo app lists findings with their severity and confidence, then prints a one-line summary.">
+    </figure>
+
+    <p>The same scan as a recording, on a machine that also has gitleaks installed (so two more findings), followed by one of its findings in full with <code>spackle report latest --finding SPK-6826EB1F</code>:</p>
+
+    <figure>
+      <img class="rec" src="assets/demo-scan.webp" width="872" height="572" loading="lazy" alt="A terminal recording: spackle scan of the bundled demo app prints 20 findings with severity and confidence and a one-line summary, then spackle report shows one command injection finding in full: the flaw, an exploitation scenario, the blast radius and the remediation.">
     </figure>
 
     <p>That scan is deterministic: built-in rules plus any scanners you have installed. Every finding it prints is labelled <code>plausible</code>, because nothing has confirmed it yet. To have Spackle investigate, prove and fix, give it a model and a container runtime:</p>

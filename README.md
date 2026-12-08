@@ -12,6 +12,12 @@
 
 **[Website](https://tmhsdigital.github.io/Spackle/)** · [Quick start](#quick-start) · [How it works](#how-it-works) · [Findings](#anatomy-of-a-finding) · [Running targets](#running-target-mode) · [CI and pre-commit](#ci-and-pre-commit) · [MCP](#mcp) · [Configuration](#configuration) · [Changelog](CHANGELOG.md)
 
+<br>
+
+<img src="docs/assets/demo-scan.webp" alt="A terminal recording: spackle scan of the bundled demo app prints 20 findings with severity and confidence and a one-line summary, then spackle report --finding SPK-6826EB1F shows one command injection finding in full: the flaw, an exploitation scenario, the blast radius and the remediation." width="872"/>
+
+<sub>Real output, no model, key or container runtime (gitleaks installed): <code>spackle scan .\examples\demo-app</code>, then <code>spackle report latest --finding SPK-6826EB1F</code>.</sub>
+
 </div>
 
 Point it at your own code, your own running application, or your own infrastructure files. It reports what is wrong, shows the evidence, says how sure it is, and hands you a checked patch. Built for developers, AppSec engineers and small security teams testing systems they own or are authorized to test.
