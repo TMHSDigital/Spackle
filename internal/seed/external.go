@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TMHSDigital/spackle/internal/config"
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/walk"
@@ -142,19 +143,6 @@ func IsExternal(name string) bool {
 	return false
 }
 
-// defaultSemgrepRules is what semgrep runs when [scan.semgrep] config is
-// not set: a named rule set, not "auto", because semgrep refuses --config
-// auto with metrics off, and metrics stay off so that nothing about the
-// scanned project is sent. The rules are still downloaded.
-var defaultSemgrepRules = []string{"p/default"}
-
-// isSemgrepPack reports whether a [scan.semgrep] config entry names a
-// registry pack or rule; every other entry is a path inside the target. It
-// matches config.IsSemgrepPack, which a test checks.
-func isSemgrepPack(entry string) bool {
-	return strings.HasPrefix(entry, "p/") || strings.HasPrefix(entry, "r/")
-}
-
 // newSemgrep returns the semgrep adapter running entries, the [scan.semgrep]
 // config list (nil means the default). A registry entry is passed as
 // written; a path is resolved inside the target when the scan runs, so it
@@ -162,17 +150,17 @@ func isSemgrepPack(entry string) bool {
 // from the network and may run offline.
 func newSemgrep(entries []string) *external {
 	if len(entries) == 0 {
-		entries = defaultSemgrepRules
+		entries = config.DefaultSemgrepConfig
 	}
 	entries = slices.Clone(entries)
 	network := netLocal
 	for _, e := range entries {
-		if isSemgrepPack(e) {
+		if config.IsSemgrepPack(e) {
 			network = netDownloads
 		}
 	}
 	rules := ""
-	if !slices.Equal(entries, defaultSemgrepRules) {
+	if !slices.Equal(entries, config.DefaultSemgrepConfig) {
 		rules = "Rules: " + strings.Join(entries, ", ") + "."
 	}
 	return &external{
@@ -188,7 +176,7 @@ func newSemgrep(entries []string) *external {
 		args: func(root string, _ []walk.File, _ string) ([]string, bool, error) {
 			argv := []string{"scan", "--json", "--quiet"}
 			for _, e := range entries {
-				if isSemgrepPack(e) {
+				if config.IsSemgrepPack(e) {
 					argv = append(argv, "--config", e)
 					continue
 				}

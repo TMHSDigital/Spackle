@@ -293,3 +293,35 @@ func TestListSniffsManyFilesInOrder(t *testing.T) {
 		t.Fatalf("skipped = %+v, want none", res.Skipped)
 	}
 }
+
+// SameDir compares directories by identity, and falls back to the cleaned
+// spelling when one of them cannot be stat'ed (#211).
+func TestSameDir(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	missing := filepath.Join(dir, "gone")
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{dir, dir, true},
+		{sub, filepath.Join(dir, "x", "..", "sub"), true},
+		{sub + string(filepath.Separator), sub, true},
+		{dir, sub, false},
+		{missing, missing, true},
+		{missing, filepath.Join(dir, ".", "gone"), true},
+		{missing, sub, false},
+	} {
+		if got := SameDir(c.a, c.b); got != c.want {
+			t.Errorf("SameDir(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
+		}
+	}
+	if runtime.GOOS == "windows" {
+		if !SameDir(dir, strings.ToUpper(dir)) {
+			t.Errorf("SameDir does not match %q spelled in upper case", dir)
+		}
+	}
+}

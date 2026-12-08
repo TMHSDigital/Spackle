@@ -3,8 +3,6 @@ package engine
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/agent"
@@ -12,6 +10,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/gitx"
 	"github.com/TMHSDigital/spackle/internal/ledger"
 	"github.com/TMHSDigital/spackle/internal/report"
+	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
 // notInvestigatedPrefix starts the budget skip entry of a planned
@@ -89,7 +88,7 @@ func loadResume(ctx context.Context, stateDir, id, root string, force bool) (*re
 	if run.Staged {
 		return nil, fmt.Errorf("--resume: run %s scanned the staged changes (--staged), which change with every git add, so it cannot be resumed. Scan again with --staged", run.ID)
 	}
-	if run.TargetPath == "" || !sameDir(run.TargetPath, root) {
+	if run.TargetPath == "" || !walk.SameDir(run.TargetPath, root) {
 		return nil, fmt.Errorf("--resume: run %s scanned %s, not %s. Resume it with the directory it scanned", run.ID, run.Target, root)
 	}
 	commit := ""
@@ -197,16 +196,4 @@ func orNone(commit string) string {
 		return "(none)"
 	}
 	return commit
-}
-
-// sameDir reports whether two paths are the same directory. It compares
-// file identity, not spelling, so a short Windows name or a different case
-// does not matter.
-func sameDir(a, b string) bool {
-	sa, err1 := os.Stat(a)
-	sb, err2 := os.Stat(b)
-	if err1 != nil || err2 != nil {
-		return filepath.Clean(a) == filepath.Clean(b)
-	}
-	return os.SameFile(sa, sb)
 }

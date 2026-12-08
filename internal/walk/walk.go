@@ -332,6 +332,20 @@ func ListWith(root string, opts Options) (Result, error) {
 	return res, nil
 }
 
+// SameDir reports whether two paths are the same directory. It compares
+// file identity, not spelling: on Windows the same directory can be written
+// with a short (8.3) name, a different case, or forward slashes. When
+// either path cannot be stat'ed (it was moved or deleted) there is no
+// identity to compare, and the cleaned spellings are compared instead.
+func SameDir(a, b string) bool {
+	sa, err1 := os.Stat(a)
+	sb, err2 := os.Stat(b)
+	if err1 != nil || err2 != nil {
+		return filepath.Clean(a) == filepath.Clean(b)
+	}
+	return os.SameFile(sa, sb)
+}
+
 // Inside reports whether path is root or lies beneath it. Both must be
 // absolute and already cleaned of symlinks by the caller.
 func Inside(root, path string) bool {

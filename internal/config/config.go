@@ -238,7 +238,10 @@ type Semgrep struct {
 }
 
 // DefaultSemgrepConfig is the rule set Semgrep runs when [scan.semgrep]
-// config is not set.
+// config is not set: a named rule set, not "auto", because Semgrep refuses
+// --config auto with metrics off, and metrics stay off so that nothing
+// about the scanned project is sent. The rules are still downloaded. The
+// seed package reads it too; nothing may change it.
 var DefaultSemgrepConfig = []string{"p/default"}
 
 // IsSemgrepPack reports whether a [scan.semgrep] config entry names a

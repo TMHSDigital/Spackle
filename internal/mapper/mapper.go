@@ -114,7 +114,7 @@ func Build(ctx context.Context, root string, opts Options) (Map, error) {
 	// does not count as a change.
 	commit, head := "", ""
 	if sha, err := gitx.HeadSHA(ctx, root); err == nil {
-		if top, terr := gitx.TopLevel(ctx, root); terr == nil && sameDir(top, root) {
+		if top, terr := gitx.TopLevel(ctx, root); terr == nil && walk.SameDir(top, root) {
 			head = sha
 			if clean, cerr := gitx.IsCleanExcept(ctx, root, stateDirName); cerr == nil && clean {
 				commit = sha
@@ -351,15 +351,6 @@ func readText(texts *walk.Texts, f walk.File) (string, error) {
 		texts.Put(f.Abs, text)
 	}
 	return text, err
-}
-
-// sameDir reports whether two paths are the same directory. It compares
-// file identity, not spelling: on Windows the same directory can be written
-// with a short (8.3) name, a different case, or forward slashes.
-func sameDir(a, b string) bool {
-	sa, err1 := os.Stat(a)
-	sb, err2 := os.Stat(b)
-	return err1 == nil && err2 == nil && os.SameFile(sa, sb)
 }
 
 func isCodeLang(lang string) bool {

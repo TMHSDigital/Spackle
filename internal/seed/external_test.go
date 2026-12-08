@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TMHSDigital/spackle/internal/config"
 	"github.com/TMHSDigital/spackle/internal/finding"
 )
 
@@ -503,16 +502,6 @@ func TestSemgrepConfiguredRules(t *testing.T) {
 		_, err := bad.Run(context.Background(), root, files)
 		if err == nil || !strings.Contains(err.Error(), "[scan.semgrep] config") {
 			t.Errorf("%s: err = %v", entry, err)
-		}
-	}
-}
-
-// The seed package classifies [scan.semgrep] config entries the way the
-// config package validates them.
-func TestSemgrepPackMatchesConfig(t *testing.T) {
-	for _, e := range []string{"p/default", "r/a.b", "rules", "./p/x.yml", "pr/x", "r", ".semgrep"} {
-		if isSemgrepPack(e) != config.IsSemgrepPack(e) {
-			t.Errorf("%q: seed says %v, config says %v", e, isSemgrepPack(e), config.IsSemgrepPack(e))
 		}
 	}
 }
