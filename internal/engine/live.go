@@ -209,7 +209,7 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	// that is interrupted still shows exactly what was sent.
 	exDir := filepath.Join(runDir, "evidence", "exchanges")
 	if err := os.MkdirAll(exDir, 0o700); err != nil {
-		return Result{}, r.fail(fmt.Errorf("write evidence: %w", err))
+		return Result{}, fmt.Errorf("write evidence: %w", err)
 	}
 	var recordErr error
 	client, err := dast.NewClient(grant, dast.ClientOptions{
@@ -231,19 +231,19 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 		},
 	})
 	if err != nil {
-		return Result{}, r.fail(err)
+		return Result{}, err
 	}
 
 	r.say("Probing %s within the authorized scope (%s)", tgt.Display, grant.Summary())
 	base, err := dast.Baseline(ctx, client, tgt.URL, dast.Options{Seeds: routes})
 	if err != nil {
 		if ctx.Err() != nil {
-			return Result{}, r.fail(fmt.Errorf("the probe of the target was interrupted: %w", err))
+			return Result{}, fmt.Errorf("the probe of the target was interrupted: %w", err)
 		}
-		return Result{}, r.fail(fmt.Errorf("the target could not be probed: %w. Check that it is running and reachable from this machine", err))
+		return Result{}, fmt.Errorf("the target could not be probed: %w. Check that it is running and reachable from this machine", err)
 	}
 	if recordErr != nil {
-		return Result{}, r.fail(fmt.Errorf("write evidence: %w", recordErr))
+		return Result{}, fmt.Errorf("write evidence: %w", recordErr)
 	}
 	mapSeq, err := led.Append(startSeq, ledger.TypeMap, ledger.MapSummary{Endpoints: len(base.Endpoints)})
 	if err != nil {
@@ -287,10 +287,10 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	if agentic && len(findings) > 0 {
 		findings, outcome, err = r.assessLive(ctx, findings, parent, mapSeq, client, tgt)
 		if err != nil {
-			return Result{}, r.fail(err)
+			return Result{}, err
 		}
 		if recordErr != nil {
-			return Result{}, r.fail(fmt.Errorf("write evidence: %w", recordErr))
+			return Result{}, fmt.Errorf("write evidence: %w", recordErr)
 		}
 	}
 

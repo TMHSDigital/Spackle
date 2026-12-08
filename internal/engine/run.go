@@ -313,7 +313,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	if agentic {
 		findings, parent, outcome, err = r.agentic(ctx, scanRoot, m, leads, leadSeq, mapSeq)
 		if err != nil {
-			return Result{}, r.fail(err)
+			return Result{}, err
 		}
 	} else {
 		findings, parent, err = r.deterministic(leads, leadSeq)
