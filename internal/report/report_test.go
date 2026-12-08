@@ -679,6 +679,12 @@ func TestMarkdownHelpers(t *testing.T) {
 		"wwwx.example.org and awww.example.org":  "wwwx.example.org and awww.example.org",
 		"a: b, c:d, 12:30, std::string, a/b//c":  "a: b, c:d, 12:30, std::string, a/b//c",
 		"www. alone and the end www.":            `www\. alone and the end www\.`,
+		// An @ that starts a word would mention a GitHub user and stays
+		// escaped. An @ inside a word is an email address: GitHub links it
+		// whether escaped or not (#214), so it is written as is.
+		"ping @octocat and (@team/x)":               `ping \@octocat and (\@team/x)`,
+		"contact admin@example.org, first.l@x.test": "contact admin@example.org, first.l@x.test",
+		"@start and a@":                             `\@start and a@`,
 	} {
 		if got := mdInline(in); got != want {
 			t.Errorf("mdInline(%q) = %q, want %q", in, got, want)

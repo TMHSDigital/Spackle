@@ -144,15 +144,22 @@ func mdBlock(b *strings.Builder, bl block) {
 // the table pipe included. GitHub also makes a link of a bare web address,
 // so the colon of "://" and the dot of a "www." that starts a word are
 // escaped too: a file name or a title from the target must not come out as
-// a link in the job summary.
+// a link in the job summary. An @ that starts a word is escaped so it does
+// not mention a GitHub user. Email addresses are not kept from becoming
+// mailto links: GitHub links them whatever is escaped (#214), so an @ inside
+// a word is written as is rather than with a backslash that changes nothing.
 func mdInline(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	var b strings.Builder
 	b.Grow(len(s) + 8)
 	for i, r := range s {
 		switch r {
-		case '\\', '`', '*', '_', '[', ']', '<', '>', '|', '#', '~', '!', '&', '$', '@':
+		case '\\', '`', '*', '_', '[', ']', '<', '>', '|', '#', '~', '!', '&', '$':
 			b.WriteByte('\\')
+		case '@':
+			if i == 0 || !isWordByte(s[i-1]) {
+				b.WriteByte('\\')
+			}
 		case ':':
 			if strings.HasPrefix(s[i:], "://") {
 				b.WriteByte('\\')
