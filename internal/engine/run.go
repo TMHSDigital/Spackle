@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -184,9 +185,11 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	// file is read once per scan.
 	texts := walk.NewTexts()
 	mapOpts := mapper.Options{CacheDir: CacheDir(stateDir), Walk: walkOptions(opts.Config), Texts: texts}
-	if d := diffBase(opts); d != nil && d.changed {
+	if d := diffBase(opts); d != nil && (d.changed || tree.stagedInPlace) {
 		// The files of a --changed scan are exactly where the work tree
-		// differs from HEAD, so the cached map of HEAD covers the rest.
+		// differs from HEAD, so the cached map of HEAD covers the rest. So
+		// are the staged files when the working tree holds exactly what
+		// is staged.
 		mapOpts.Changed = changed
 	}
 	m, err := mapper.Build(ctx, scanRoot, mapOpts)
@@ -232,7 +235,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	if changed != nil {
 		scanNotes = append(scanNotes, diffNote(diffBase(opts).label, len(changed), leftOut))
 		if opts.Staged {
-			scanNotes = append(scanNotes, stagedNote(ctx, root, stateDir, changed))
+			scanNotes = append(scanNotes, stagedNote(ctx, root, stateDir, changed, tree.stagedInPlace))
 			if tree.stagedNoFix {
 				scanNotes = append(scanNotes, stagedNoFixNote)
 			}
@@ -395,6 +398,9 @@ type scanTree struct {
 	keep    func(seed.Lead) bool
 	// stagedNoFix is set when a --staged scan turned fixes off.
 	stagedNoFix bool
+	// stagedInPlace is set when a --staged scan reads the working tree,
+	// which holds exactly the staged content (#183), instead of an export.
+	stagedInPlace bool
 }
 
 // prepareTree clones a git URL target, loads the run a resumed scan
@@ -485,8 +491,22 @@ func prepareTree(ctx context.Context, opts *Options, tgt target.Target, runID st
 	// same relative ones.
 	t.scanRoot = t.root
 	if opts.Staged {
-		if t.scanRoot, t.cleanup, err = exportStaged(ctx, t.root, stateDir, runID); err != nil {
-			return scanTree{}, fmt.Errorf("%w: %w", ErrRefused, err)
+		// The usual case: the working tree holds exactly what is staged.
+		// It is then read in place, with the cached map of HEAD, so the
+		// hook's cost follows the commit, not the repository.
+		staged := make([]string, 0, len(t.changed))
+		for f := range t.changed {
+			staged = append(staged, f)
+		}
+		sort.Strings(staged)
+		inPlace, ierr := gitx.StagedReadableInPlace(ctx, t.root, staged, stateDirUnder(t.root, stateDir)...)
+		switch {
+		case ierr == nil && inPlace:
+			t.stagedInPlace = true
+		default:
+			if t.scanRoot, t.cleanup, err = exportStaged(ctx, t.root, stateDir, runID); err != nil {
+				return scanTree{}, fmt.Errorf("%w: %w", ErrRefused, err)
+			}
 		}
 		// A fix is built on the working tree, which is not what was
 		// scanned, so a staged scan writes none.

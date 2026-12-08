@@ -222,8 +222,12 @@ func changedMap(m mapper.Map, changed map[string]bool) mapper.Map {
 // stagedNote says that a --staged scan read the staged content from the
 // index, and how many of the staged files have unstaged edits that were
 // not scanned.
-func stagedNote(ctx context.Context, root, stateDir string, changed map[string]bool) string {
+func stagedNote(ctx context.Context, root, stateDir string, changed map[string]bool, inPlace bool) string {
 	note := "The staged files were read from the index, so what was scanned is what the commit will contain."
+	if inPlace {
+		// No tracked file has unstaged edits, so there is nothing to count.
+		return "The working tree holds exactly the staged content, so it was read in place: what was scanned is what the commit will contain."
+	}
 	unstaged, err := gitx.UnstagedFiles(ctx, root, stateDirUnder(root, stateDir)...)
 	if err != nil {
 		return note

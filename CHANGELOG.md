@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `spackle scan --staged` reads the working tree in place, with the cached map of the last commit, when it holds exactly the staged content: no tracked file has unstaged edits and no staged file has a `filter`, `ident` or `working-tree-encoding` attribute. A pre-commit hook then costs time in proportion to the commit, where it used to export, map and delete every tracked file on each commit. Otherwise the staged content is still exported from the index, as before.
 - With Ollama, a tool call that returns nothing is sent back to the model as "(no output)", as the Anthropic and OpenAI providers already did, instead of as an empty message.
 - The pinned scanners move to hadolint 2.16.1, Trivy 0.77.0 and Semgrep 1.188.0: the Action's `scanners` input installs them, and `spackle doctor` names them as the tested versions.
 - A scan whose investigations fail on a provider error (a rate limit, an outage, the network) three times in a row stops, with the new outcome `provider-failed` and exit code 3, instead of failing every remaining investigation and ending as `completed`. The `budget.skip` event lists such investigations in a new `failed` field, and `scan --resume` retries them, also after a completed run where one failed; `spackle scan` prints the command.

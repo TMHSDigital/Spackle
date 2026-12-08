@@ -412,3 +412,39 @@ func changedFiles(ctx context.Context, dir, spec string, pathspec ...string) ([]
 	}
 	return splitNUL(out), nil
 }
+
+// StagedReadableInPlace reports whether the staged content under dir can be
+// read from the working tree instead of an export of the index (#183): no
+// tracked file under dir differs between the working tree and the index
+// (an unstaged edit or deletion), and no staged file has a filter, ident or
+// working-tree-encoding attribute. Those make the working tree's bytes
+// differ from the staged blob while git diff shows no change, so a file
+// with one is read from the index. Line endings are not checked: every
+// reader normalizes them. exclude is as for ChangedStaged.
+func StagedReadableInPlace(ctx context.Context, dir string, staged []string, exclude ...string) (bool, error) {
+	args := append([]string{"diff", "--name-only", "-z", "--relative", "--no-textconv", "--no-ext-diff"}, excludeSpec(exclude)...)
+	out, err := runIndex(ctx, dir, args...)
+	if err != nil {
+		return false, err
+	}
+	if out != "" {
+		return false, nil
+	}
+	// A bounded number of paths per call keeps the command line short.
+	const perCall = 100
+	for start := 0; start < len(staged); start += perCall {
+		chunk := staged[start:min(start+perCall, len(staged))]
+		out, err := runIndex(ctx, dir, append([]string{"check-attr", "-z", "filter", "ident", "working-tree-encoding", "--"}, chunk...)...)
+		if err != nil {
+			return false, err
+		}
+		// -z output is path, attribute, value, each NUL-terminated.
+		fields := strings.Split(out, "\x00")
+		for i := 2; i < len(fields); i += 3 {
+			if v := fields[i]; v != "unspecified" && v != "unset" {
+				return false, nil
+			}
+		}
+	}
+	return true, nil
+}

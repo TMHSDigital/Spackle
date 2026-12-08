@@ -609,3 +609,63 @@ func TestStagedWritesNoFix(t *testing.T) {
 		t.Fatalf("fixes off: notes = %q, err = %v", res.Plan.Notes, err)
 	}
 }
+
+// rootSeeder records the root a seeder is given: the target, or an export.
+type rootSeeder struct{ root *string }
+
+func (rootSeeder) Name() string              { return "root" }
+func (rootSeeder) Available() (bool, string) { return true, "" }
+func (s rootSeeder) Run(_ context.Context, root string, _ []walk.File) ([]seed.Lead, error) {
+	*s.root = root
+	return nil, nil
+}
+
+// When the working tree holds exactly the staged content, a --staged scan
+// reads it in place, writes no export, and still reports the staged risky
+// line; an unstaged edit anywhere sends it back to the export (#183).
+func TestStagedReadsACleanTreeInPlace(t *testing.T) {
+	var root string
+	o := opts(t, markerSeeder{}, rootSeeder{&root})
+	diffTarget(t, o.Target)
+	o.Config.StateDir = filepath.Join(o.Target, ".spackle")
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(o.Target, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(".gitignore", ".spackle/\n")
+	write("risky.py", "a = 1\n")
+	gitIn(t, o.Target, "add", "-A")
+	gitIn(t, o.Target, "commit", "-q", "-m", "add risky.py")
+	write("risky.py", "a = 1\nb = RISKY\n")
+	gitIn(t, o.Target, "add", "risky.py")
+	o.Staged = true
+
+	res, err := Run(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !walk.SameDir(root, o.Target) {
+		t.Fatalf("the seeders read %s, want the target %s itself", root, o.Target)
+	}
+	if len(res.Run.Findings) != 1 || res.Run.Findings[0].Location.StartLine != 2 {
+		t.Fatalf("findings = %+v", res.Run.Findings)
+	}
+	if !containsNote(res.Run.Notes, "it was read in place") {
+		t.Fatalf("notes = %q", res.Run.Notes)
+	}
+
+	// An unstaged edit to another tracked file: the index is exported.
+	write("app.py", "edited, not staged\n")
+	o.RunID = "20261122-120007-abcdef"
+	if res, err = Run(context.Background(), o); err != nil {
+		t.Fatal(err)
+	}
+	if walk.SameDir(root, o.Target) || !containsNote(res.Run.Notes, "The staged files were read from the index") {
+		t.Fatalf("root %s, notes %q: want an export", root, res.Run.Notes)
+	}
+	if len(res.Run.Findings) != 1 {
+		t.Fatalf("findings = %+v", res.Run.Findings)
+	}
+}
