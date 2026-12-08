@@ -246,6 +246,45 @@ func TestOllamaWireShape(t *testing.T) {
 	}
 }
 
+// Every adapter sends an empty tool result as "(no output)", so no model is
+// shown a tool turn with nothing in it. An error keeps its marker.
+func TestEmptyToolResultIsTheSameForEveryProvider(t *testing.T) {
+	req := toolReq()
+	req.Messages[2].ToolResults = []ToolResult{{CallID: "t1", Name: "read_file"}}
+	toolText := func(t *testing.T, c *capture) any {
+		t.Helper()
+		msgs := c.body["messages"].([]any)
+		content := msgs[len(msgs)-1].(map[string]any)["content"]
+		if blocks, ok := content.([]any); ok { // Anthropic: tool_result blocks
+			return blocks[0].(map[string]any)["content"]
+		}
+		return content
+	}
+	oaReply := `{"choices":[{"message":{"content":"hi"},"finish_reason":"stop"}]}`
+	for name, run := range map[string]func(*capture) Provider{
+		"anthropic": func(c *capture) Provider { return NewAnthropic("m", c.srv.URL, "k", c.srv.Client()) },
+		"openai":    func(c *capture) Provider { return NewOpenAI("openai", "m", c.srv.URL, "k", c.srv.Client()) },
+		"ollama":    func(c *capture) Provider { return NewOllama("m", c.srv.URL, c.srv.Client()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			reply := oaReply
+			switch name {
+			case "anthropic":
+				reply = `{"content":[{"type":"text","text":"hi"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`
+			case "ollama":
+				reply = `{"message":{"role":"assistant","content":"hi"},"done_reason":"stop"}`
+			}
+			c := serve(t, 200, reply)
+			if _, err := run(c).Complete(context.Background(), req); err != nil {
+				t.Fatal(err)
+			}
+			if got := toolText(t, c); got != "(no output)" {
+				t.Fatalf("empty tool result sent as %q, want %q", got, "(no output)")
+			}
+		})
+	}
+}
+
 // A failed probe names the endpoint without its query, where a key may be.
 func TestOllamaProbeErrorDropsTheQuery(t *testing.T) {
 	p := NewOllama("m", "http://user:pw0451@127.0.0.1:1?token=k3y0451", http.DefaultClient)

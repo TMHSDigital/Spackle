@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- With Ollama, a tool call that returns nothing is sent back to the model as "(no output)", as the Anthropic and OpenAI providers already did, instead of as an empty message.
 - The pinned scanners move to hadolint 2.16.1, Trivy 0.77.0 and Semgrep 1.188.0: the Action's `scanners` input installs them, and `spackle doctor` names them as the tested versions.
 - A provider that answers a rate limit or an outage with `Retry-After` is waited for before the request is retried, up to 60 seconds, instead of being retried after the fixed 2 and 4 seconds, which mostly failed again during a rate-limit window. A wait that would outlast the run's deadline is not taken.
 - A `[pricing]` entry can set `cache_read_per_mtok` and `cache_write_per_mtok`. Without them, a model that is not in the built-in table is now charged the full input price for cached input; it used to be charged 10% of it, which is one vendor's discount, so for other providers the recorded cost was too low and the dollar cap was reached late. Set `cache_read_per_mtok` if your provider bills cached input for less. An entry that overrides a built-in model keeps that model's cached input price.

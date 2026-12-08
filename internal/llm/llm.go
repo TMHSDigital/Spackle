@@ -205,3 +205,45 @@ func requestSize(req Request) int {
 
 // EstimateRequestTokens approximates the input tokens of a request.
 func EstimateRequestTokens(req Request) int { return (requestSize(req) + 3) / 4 }
+
+// defaultMaxTokens is the output limit sent when a request sets none, by
+// the providers whose API requires one.
+const defaultMaxTokens = 16000
+
+// toolSchema returns a tool's argument schema, or an empty object schema
+// for a tool that takes no arguments: every provider requires one.
+func toolSchema(t ToolDef) json.RawMessage {
+	if len(t.Schema) == 0 {
+		return json.RawMessage(`{"type":"object","properties":{}}`)
+	}
+	return t.Schema
+}
+
+// toolResultText is the text sent for a tool result. An empty result is
+// sent as "(no output)" by every provider, so a model is never shown a tool
+// turn with nothing in it. withErrorMark prefixes an error with "ERROR: ",
+// for APIs that have no error flag on a tool result.
+func toolResultText(r ToolResult, withErrorMark bool) string {
+	content := r.Content
+	if withErrorMark && r.IsError {
+		content = "ERROR: " + content
+	}
+	if content == "" {
+		content = "(no output)"
+	}
+	return content
+}
+
+// oaTools encodes tool definitions in the OpenAI function form, which
+// Ollama's native API takes too.
+func oaTools(defs []ToolDef) []oaTool {
+	tools := make([]oaTool, 0, len(defs))
+	for _, t := range defs {
+		ot := oaTool{Type: "function"}
+		ot.Function.Name = t.Name
+		ot.Function.Description = t.Description
+		ot.Function.Parameters = toolSchema(t)
+		tools = append(tools, ot)
+	}
+	return tools
+}

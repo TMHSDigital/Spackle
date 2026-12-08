@@ -111,14 +111,10 @@ type anthResponse struct {
 func (a *Anthropic) Complete(ctx context.Context, req Request) (Response, error) {
 	body := anthRequest{Model: a.model, MaxTokens: req.MaxTokens, System: req.System, CacheControl: &anthCache{Type: "ephemeral"}}
 	if body.MaxTokens <= 0 {
-		body.MaxTokens = 16000
+		body.MaxTokens = defaultMaxTokens
 	}
 	for _, t := range req.Tools {
-		schema := t.Schema
-		if len(schema) == 0 {
-			schema = json.RawMessage(`{"type":"object","properties":{}}`)
-		}
-		body.Tools = append(body.Tools, anthTool{Name: t.Name, Description: t.Description, InputSchema: schema})
+		body.Tools = append(body.Tools, anthTool{Name: t.Name, Description: t.Description, InputSchema: toolSchema(t)})
 	}
 	for _, m := range req.Messages {
 		am, err := toAnthropic(m)
@@ -216,11 +212,7 @@ func toAnthropic(m Message) (anthMessage, error) {
 		// in parallel.
 		blocks := make([]anthBlock, 0, len(m.ToolResults))
 		for _, r := range m.ToolResults {
-			content := r.Content
-			if content == "" {
-				content = "(no output)"
-			}
-			blocks = append(blocks, anthBlock{Type: "tool_result", ToolUseID: r.CallID, Content: content, IsError: r.IsError})
+			blocks = append(blocks, anthBlock{Type: "tool_result", ToolUseID: r.CallID, Content: toolResultText(r, false), IsError: r.IsError})
 		}
 		return encodeAnth("user", blocks)
 	case RoleUser:

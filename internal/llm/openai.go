@@ -149,7 +149,7 @@ func (o *OpenAI) Complete(ctx context.Context, req Request) (Response, error) {
 	body := oaRequest{Model: o.model}
 	maxTokens := req.MaxTokens
 	if maxTokens <= 0 {
-		maxTokens = 16000
+		maxTokens = defaultMaxTokens
 	}
 	if o.kind == "openai" || o.isAzure() {
 		body.MaxCompletionTokens = maxTokens
@@ -183,29 +183,13 @@ func (o *OpenAI) Complete(ctx context.Context, req Request) (Response, error) {
 			body.Messages = append(body.Messages, am)
 		case RoleTool:
 			for _, r := range m.ToolResults {
-				content := r.Content
-				if r.IsError {
-					content = "ERROR: " + content
-				}
-				if content == "" {
-					content = "(no output)"
-				}
-				body.Messages = append(body.Messages, oaMessage{Role: "tool", Content: strPtr(content), ToolCallID: r.CallID})
+				body.Messages = append(body.Messages, oaMessage{Role: "tool", Content: strPtr(toolResultText(r, true)), ToolCallID: r.CallID})
 			}
 		default:
 			return Response{}, fmt.Errorf("message role %q is not supported", m.Role)
 		}
 	}
-	for _, t := range req.Tools {
-		ot := oaTool{Type: "function"}
-		ot.Function.Name = t.Name
-		ot.Function.Description = t.Description
-		ot.Function.Parameters = t.Schema
-		if len(ot.Function.Parameters) == 0 {
-			ot.Function.Parameters = json.RawMessage(`{"type":"object","properties":{}}`)
-		}
-		body.Tools = append(body.Tools, ot)
-	}
+	body.Tools = oaTools(req.Tools)
 
 	var out oaResponse
 	if err := doJSON(ctx, o.client, o.kind, http.MethodPost, o.endpoint("/chat/completions"), o.headers(), body, &out); err != nil {

@@ -95,26 +95,13 @@ func (o *Ollama) Complete(ctx context.Context, req Request) (Response, error) {
 			body.Messages = append(body.Messages, am)
 		case RoleTool:
 			for _, r := range m.ToolResults {
-				content := r.Content
-				if r.IsError {
-					content = "ERROR: " + content
-				}
-				body.Messages = append(body.Messages, olMessage{Role: "tool", Content: content, ToolName: r.Name})
+				body.Messages = append(body.Messages, olMessage{Role: "tool", Content: toolResultText(r, true), ToolName: r.Name})
 			}
 		default:
 			return Response{}, fmt.Errorf("message role %q is not supported", m.Role)
 		}
 	}
-	for _, t := range req.Tools {
-		ot := oaTool{Type: "function"}
-		ot.Function.Name = t.Name
-		ot.Function.Description = t.Description
-		ot.Function.Parameters = t.Schema
-		if len(ot.Function.Parameters) == 0 {
-			ot.Function.Parameters = json.RawMessage(`{"type":"object","properties":{}}`)
-		}
-		body.Tools = append(body.Tools, ot)
-	}
+	body.Tools = oaTools(req.Tools)
 
 	var out olResponse
 	if err := doJSON(ctx, o.client, "ollama", http.MethodPost, o.baseURL+"/api/chat", nil, body, &out); err != nil {
