@@ -173,7 +173,23 @@ type agenticState struct {
 	// notReached holds the ids of the planned intents the run did not
 	// investigate, for the budget skip that scan --resume reads.
 	notReached []string
+	// failed holds the ids of the intents whose investigation failed on a
+	// provider error, with a skip line each, for scan --resume to retry.
+	failed      []string
+	failedLines []string
+	// failStreak counts the investigations in a row that failed so.
+	failStreak int
 }
+
+// maxProviderFailures is how many investigations in a row may fail on a
+// provider error before the run stops: during a rate-limit window or an
+// outage each remaining one would fail the same way and still be paid for.
+const maxProviderFailures = 3
+
+// failedPrefix starts the skip line of an investigation that failed on a
+// provider error. It differs from notInvestigatedPrefix, which old ledgers
+// are resumed by counting.
+const failedPrefix = "Failed on a provider error: "
 
 func newAgenticState() *agenticState {
 	return &agenticState{capState: capState{outcome: ledger.OutcomeCompleted}, parent: map[string]int64{}, fates: map[string]leadFate{}}
@@ -341,7 +357,11 @@ func (r *runner) agentic(ctx context.Context, root string, m mapper.Map, leads [
 		}
 	}
 
+	st.skipped = append(st.failedLines, st.skipped...)
 	if len(st.skipped) > 0 || st.capNote != "" {
+		if st.capNote == "" && len(st.failed) > 0 && len(st.skipped) == len(st.failed) {
+			st.capNote = "provider: an investigation failed on a provider error"
+		}
 		if st.capNote == "" {
 			st.capNote = "budget"
 		}
@@ -350,7 +370,7 @@ func (r *runner) agentic(ctx context.Context, root string, m mapper.Map, leads [
 			// what it left undone.
 			st.skipped = []string{"Chain analysis: cut short."}
 		}
-		if _, err := r.led.Append(mapSeq, ledger.TypeBudgetSkip, ledger.BudgetSkip{Cap: st.capNote, Skipped: st.skipped, Intents: st.notReached}); err != nil {
+		if _, err := r.led.Append(mapSeq, ledger.TypeBudgetSkip, ledger.BudgetSkip{Cap: st.capNote, Skipped: st.skipped, Intents: st.notReached, Failed: st.failed}); err != nil {
 			return nil, nil, "", err
 		}
 	}
@@ -381,8 +401,24 @@ func (r *runner) investigateOne(ctx context.Context, st *agenticState, sg agenti
 			return goOn, err
 		}
 		st.settle(it.LeadIDs, fateIncomplete, reason)
+		if !llm.IsProviderFailure(ierr) {
+			st.failStreak = 0
+			return goOn, nil
+		}
+		// The provider, not the investigation, failed: scan --resume can
+		// retry it. Several in a row mean the rest would fail too.
+		st.failed = append(st.failed, it.ID)
+		st.failedLines = append(st.failedLines, fmt.Sprintf(failedPrefix+"%s (%s)", it.Title, strings.Join(it.Files, ", ")))
+		st.failStreak++
+		if st.failStreak >= maxProviderFailures {
+			st.capNote = fmt.Sprintf("provider: %d investigations in a row failed on a provider error, the last with: %s", st.failStreak, textx.Clip(ierr.Error(), 200))
+			st.outcome = ledger.OutcomeProviderFailed
+			r.say("The model provider failed on %d investigations in a row: stopping", st.failStreak)
+			return stopAfter, nil
+		}
 		return goOn, nil
 	}
+	st.failStreak = 0
 	if inv.Finding == nil {
 		if inv.NoFinding != "" {
 			st.settle(it.LeadIDs, fateDismissed, inv.NoFinding)

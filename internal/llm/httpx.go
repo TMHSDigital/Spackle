@@ -71,6 +71,29 @@ func parseRetryAfter(v string, now time.Time) time.Duration {
 	return 0
 }
 
+// transportError marks a request that did not reach the provider or got no
+// answer from it: a network failure, not an answer the provider gave.
+type transportError struct{ err error }
+
+func (e *transportError) Error() string { return e.err.Error() }
+func (e *transportError) Unwrap() error { return e.err }
+
+// IsProviderFailure reports whether err is the provider failing rather than
+// the request being wrong: a rate limit, a server error or overload, or a
+// network failure on the way, once the retries are spent. The same request
+// can succeed later. A cancelled or timed-out run is not one.
+func IsProviderFailure(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.Retryable()
+	}
+	var te *transportError
+	return errors.As(err, &te)
+}
+
 // errUndecodable marks a response with a success status whose body could not
 // be decoded. The provider has already done, and charged for, the work, so
 // doJSON does not send the request again.
@@ -161,7 +184,7 @@ func doOnce(ctx context.Context, client *http.Client, provider, method, url stri
 		if cerr := ctx.Err(); cerr != nil {
 			return fmt.Errorf("%s request stopped: %w", provider, cerr)
 		}
-		return fmt.Errorf("%s request failed: %w. Check the network and base_url", provider, scrubURLError(err))
+		return &transportError{fmt.Errorf("%s request failed: %w. Check the network and base_url", provider, scrubURLError(err))}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))

@@ -8,7 +8,7 @@ import "testing"
 func TestStoredWordsDoNotChange(t *testing.T) {
 	for got, want := range map[string]string{
 		OutcomeCompleted: "completed", OutcomeBudgetExhausted: "budget-exhausted",
-		OutcomeInterrupted: "interrupted", OutcomeFailed: "failed", OutcomeIncomplete: "incomplete",
+		OutcomeInterrupted: "interrupted", OutcomeFailed: "failed", OutcomeIncomplete: "incomplete", OutcomeProviderFailed: "provider-failed",
 		VerdictConfirmed: "confirmed", VerdictDismissed: "dismissed",
 		VerdictDemonstrated: "demonstrated", VerdictNotReproduced: "not-reproduced",
 		VerdictFixed: "fixed", VerdictFixUnverified: "fix-unverified", VerdictFixRejected: "fix-rejected",
@@ -22,7 +22,7 @@ func TestStoredWordsDoNotChange(t *testing.T) {
 			t.Errorf("stored word %q, want %q", got, want)
 		}
 	}
-	if len(Outcomes()) != 5 {
-		t.Errorf("Outcomes() = %v, want the five outcomes", Outcomes())
+	if len(Outcomes()) != 6 {
+		t.Errorf("Outcomes() = %v, want the six outcomes", Outcomes())
 	}
 }

@@ -28,7 +28,7 @@ func runScan(env Env, args []string) int {
 	dryRun := fs.Bool("dry-run", false, "show what would be scanned and the cost estimate; call no model and store no run")
 	ref := fs.String("ref", "", "`branch or tag` to scan, for a git URL target (default: the remote's default branch)")
 	since := fs.String("since", "", "report only on files changed since this `revision`, for a directory in a git repository (for example the base commit of a pull request)")
-	resume := fs.String("resume", "", "continue the stored scan with this `run id` (or \"latest\") where its budget ran out or it was interrupted, with a new budget")
+	resume := fs.String("resume", "", "continue the stored scan with this `run id` (or \"latest\") where its budget ran out, it was interrupted or the provider failed, with a new budget")
 	changedOnly := fs.Bool("changed", false, "report only on files that differ from the last commit, staged or not, and new files git does not ignore: a scan before you commit")
 	staged := fs.Bool("staged", false, "report only on files whose staged version differs from the last commit: a pre-commit hook that judges what is being committed (the staged content is read from the index)")
 	diffScope := fs.String("diff-scope", "", "with --since, --changed or --staged: `file` reports every lead in a changed file (the default), lines only the leads on changed lines")
@@ -81,7 +81,19 @@ func runScan(env Env, args []string) int {
 	}
 	fmt.Fprintf(env.Stderr, "Run %s stored in %s\n", res.RunID, res.RunDir)
 	if engine.Resumable(res.Run) {
-		fmt.Fprintf(env.Stderr, "The budget ran out before every planned investigation was done. To continue with the rest under a new budget:\n  spackle scan %s %s\n", tgt, engine.ResumeFlags(res.Run))
+		switch res.Run.Outcome {
+		case ledger.OutcomeProviderFailed:
+			fmt.Fprintf(env.Stderr, "The model provider failed on several investigations in a row (a rate limit, an outage or the network), so the run stopped. Once it answers again, retry the failed investigations and continue with the rest:\n  spackle scan %s %s\n", tgt, engine.ResumeFlags(res.Run))
+		case ledger.OutcomeBudgetExhausted:
+			fmt.Fprintf(env.Stderr, "The budget ran out before every planned investigation was done. To continue with the rest under a new budget:\n  spackle scan %s %s\n", tgt, engine.ResumeFlags(res.Run))
+		default:
+			fmt.Fprintf(env.Stderr, "%d investigation(s) failed on a provider error and were not done. To retry them:\n  spackle scan %s %s\n", engine.ProviderFailures(res.Run), tgt, engine.ResumeFlags(res.Run))
+		}
+	}
+	if res.Run.Outcome == ledger.OutcomeProviderFailed {
+		// Most of the plan was not investigated: not a pass whatever the
+		// report holds.
+		return ExitError
 	}
 	if res.Run.Outcome == ledger.OutcomeInterrupted {
 		// The report holds what was found before the interrupt. The run

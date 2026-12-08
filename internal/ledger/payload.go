@@ -110,6 +110,10 @@ type BudgetSkip struct {
 	// reach, in plan order. scan --resume continues with them. Ledgers
 	// written before this field have only the skip lines.
 	Intents []string `json:"intents,omitempty"`
+	// Failed are the ids of the planned investigations that failed on a
+	// provider error (a rate limit, an outage, the network), in plan
+	// order. scan --resume retries them.
+	Failed []string `json:"failed,omitempty"`
 }
 
 // Verdict is the data of a verdict event: a change to a finding's standing.
@@ -182,6 +186,10 @@ const (
 	OutcomeBudgetExhausted = "budget-exhausted"
 	OutcomeInterrupted     = "interrupted"
 	OutcomeFailed          = "failed"
+	// OutcomeProviderFailed: the model provider failed (rate limit, outage,
+	// network) on several investigations in a row, so the run stopped.
+	// scan --resume retries them.
+	OutcomeProviderFailed = "provider-failed"
 	// OutcomeIncomplete is never written. A run whose ledger has no run.end
 	// event loads with it: the process died before the run ended.
 	OutcomeIncomplete = "incomplete"
@@ -189,7 +197,7 @@ const (
 
 // Outcomes lists every outcome a loaded run can have.
 func Outcomes() []string {
-	return []string{OutcomeCompleted, OutcomeBudgetExhausted, OutcomeInterrupted, OutcomeFailed, OutcomeIncomplete}
+	return []string{OutcomeCompleted, OutcomeBudgetExhausted, OutcomeInterrupted, OutcomeFailed, OutcomeProviderFailed, OutcomeIncomplete}
 }
 
 // ToolCall is the data of a tool.call event. Arguments are redacted and

@@ -729,6 +729,25 @@ func TestScanExitCodesOfUnfinishedRuns(t *testing.T) {
 		t.Fatalf("budget-exhausted: exit = %d\nstderr: %s", code, stderr)
 	}
 
+	// A run that stopped on provider failures did not finish: not a pass,
+	// and the command to retry is printed (#190).
+	stopped := report.Run{ID: "20261125-000000-cccccc", Command: "scan", Mode: "agentic", Outcome: ledger.OutcomeProviderFailed,
+		Skipped: []ledger.BudgetSkip{{Cap: "provider: 3 investigations in a row failed", Skipped: []string{"Failed on a provider error: a (app.py)"}, Failed: []string{"I-1", "I-2", "I-3"}, Intents: []string{"I-4"}}}}
+	fakeEngine(t, engine.Result{RunID: stopped.ID, RunDir: runDir, Run: stopped}, nil)
+	code, _, stderr = run("scan", target, "--config", cfg, "--format", "json")
+	if code != ExitError || !strings.Contains(stderr, "model provider failed") || !strings.Contains(stderr, "--resume 20261125-000000-cccccc") {
+		t.Fatalf("provider-failed: exit = %d\nstderr: %s", code, stderr)
+	}
+	// One failed investigation in a completed run: exit by the findings,
+	// with the command that retries it.
+	retry := report.Run{ID: "20261125-000000-dddddd", Command: "scan", Mode: "agentic", Outcome: ledger.OutcomeCompleted,
+		Skipped: []ledger.BudgetSkip{{Cap: "provider: an investigation failed on a provider error", Failed: []string{"I-2"}}}}
+	fakeEngine(t, engine.Result{RunID: retry.ID, RunDir: runDir, Run: retry}, nil)
+	code, _, stderr = run("scan", target, "--config", cfg, "--format", "json")
+	if code != ExitOK || !strings.Contains(stderr, "1 investigation(s) failed on a provider error") || !strings.Contains(stderr, "--resume 20261125-000000-dddddd") {
+		t.Fatalf("completed with a provider failure: exit = %d\nstderr: %s", code, stderr)
+	}
+
 	fakeEngine(t, engine.Result{}, errors.New("disk full"))
 	if code, _, stderr := run("scan", target, "--config", cfg, "--format", "json"); code != ExitError || !strings.Contains(stderr, "disk full") {
 		t.Fatalf("engine error: exit = %d\nstderr: %s", code, stderr)

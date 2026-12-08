@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -124,5 +125,42 @@ func TestDoJSONDoesNotWaitPastTheDeadline(t *testing.T) {
 	}
 	if n := calls.Load(); n != 1 || len(*asked) != 0 {
 		t.Fatalf("calls = %d, waits = %v: want one call and no wait", n, *asked)
+	}
+}
+
+// A rate limit, a server error and a network failure are the provider's;
+// a request the provider refuses as wrong and a cancelled run are not.
+func TestIsProviderFailure(t *testing.T) {
+	noBackoff(t)
+	for _, c := range []struct {
+		err  error
+		want bool
+	}{
+		{&APIError{Status: 429}, true},
+		{&APIError{Status: 503}, true},
+		{&APIError{Status: 400}, false},
+		{&APIError{Status: 401}, false},
+		{errors.New("decode failed"), false},
+		{context.Canceled, false},
+	} {
+		if got := IsProviderFailure(c.err); got != c.want {
+			t.Errorf("IsProviderFailure(%v) = %v, want %v", c.err, got, c.want)
+		}
+	}
+	// A server that is gone: the request never gets an answer.
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	url := srv.URL
+	srv.Close()
+	err := doJSON(context.Background(), http.DefaultClient, "fake", http.MethodPost, url, nil, map[string]string{}, &struct{}{})
+	if err == nil || !IsProviderFailure(err) {
+		t.Fatalf("a refused connection: err = %v, provider failure = %v", err, IsProviderFailure(err))
+	}
+	if !IsProviderFailure(fmt.Errorf("investigate: %w", err)) {
+		t.Fatal("a wrapped network failure is not recognized")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := doJSON(ctx, http.DefaultClient, "fake", http.MethodPost, url, nil, map[string]string{}, &struct{}{}); IsProviderFailure(err) {
+		t.Fatalf("a cancelled run is a provider failure: %v", err)
 	}
 }

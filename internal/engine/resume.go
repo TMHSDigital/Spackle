@@ -148,6 +148,10 @@ func notReached(run report.Run, intents []agent.Intent) (left, done []agent.Inte
 		for _, id := range skip.Intents {
 			ids[id] = true
 		}
+		// Investigations that failed on a provider error are retried.
+		for _, id := range skip.Failed {
+			ids[id] = true
+		}
 	}
 	if len(ids) > 0 {
 		for _, it := range intents {
@@ -177,10 +181,20 @@ func skippedLines(run report.Run) int {
 	return n
 }
 
-// Resumable reports whether a stored run stopped on its budget with planned
-// investigations it did not reach, which scan --resume can continue.
+// Resumable reports whether scan --resume can continue a stored run: it
+// stopped on its budget or on provider failures with planned
+// investigations it did not reach, or an investigation of it failed on a
+// provider error and can be retried.
 func Resumable(run report.Run) bool {
-	if run.Command != ledger.CommandScan || run.Mode != ledger.ModeAgentic || run.Outcome != ledger.OutcomeBudgetExhausted || run.Staged {
+	if run.Command != ledger.CommandScan || run.Mode != ledger.ModeAgentic || run.Staged {
+		return false
+	}
+	for _, skip := range run.Skipped {
+		if len(skip.Failed) > 0 {
+			return true
+		}
+	}
+	if run.Outcome != ledger.OutcomeBudgetExhausted && run.Outcome != ledger.OutcomeProviderFailed {
 		return false
 	}
 	for _, skip := range run.Skipped {
@@ -189,6 +203,16 @@ func Resumable(run report.Run) bool {
 		}
 	}
 	return skippedLines(run) > 0
+}
+
+// ProviderFailures returns how many investigations of a stored run failed
+// on a provider error and can be retried with scan --resume.
+func ProviderFailures(run report.Run) int {
+	n := 0
+	for _, skip := range run.Skipped {
+		n += len(skip.Failed)
+	}
+	return n
 }
 
 func orNone(commit string) string {
