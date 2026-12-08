@@ -268,16 +268,60 @@ func Unique(leads []Lead) []Lead {
 	return out
 }
 
-// uniqueCount is Unique that also returns how many leads it dropped.
+// maxMergedNamed is how many merged results one lead's detail names.
+const maxMergedNamed = 10
+
+// uniqueCount is Unique that also returns how many leads it dropped. A
+// dropped lead that says something the kept one does not (another installed
+// version in its title, another fingerprint in its detail) is named in the
+// kept lead's detail, so the finding lists every instance (#196). The lead
+// id, and so the finding id, stays the same.
 func uniqueCount(leads []Lead) ([]Lead, int) {
-	seen := map[string]bool{}
+	type merge struct {
+		said  map[string]bool
+		named []string
+		more  int
+	}
+	at := map[string]int{}
+	merges := map[string]*merge{}
 	out := leads[:0:0]
 	for _, l := range leads {
-		if seen[l.ID] {
+		i, dup := at[l.ID]
+		if !dup {
+			at[l.ID] = len(out)
+			out = append(out, l)
 			continue
 		}
-		seen[l.ID] = true
-		out = append(out, l)
+		kept := out[i]
+		m := merges[l.ID]
+		if m == nil {
+			m = &merge{said: map[string]bool{kept.Title: true, kept.Detail: true}}
+			merges[l.ID] = m
+		}
+		what := l.Title
+		if m.said[what] {
+			what = l.Detail
+		}
+		if m.said[what] {
+			continue
+		}
+		m.said[what] = true
+		if len(m.named) < maxMergedNamed {
+			m.named = append(m.named, strings.TrimSuffix(what, "."))
+		} else {
+			m.more++
+		}
+	}
+	for id, m := range merges {
+		if len(m.named) == 0 {
+			continue
+		}
+		list := strings.Join(m.named, "; ")
+		if m.more > 0 {
+			list += fmt.Sprintf("; and %d more", m.more)
+		}
+		l := &out[at[id]]
+		l.Detail = strings.TrimSpace(l.Detail + " The scanner reported more results with this rule, file and line, listed as this one lead: " + list + ".")
 	}
 	return out, len(leads) - len(out)
 }
@@ -285,9 +329,9 @@ func uniqueCount(leads []Lead) ([]Lead, int) {
 // mergedNote says that n results were listed as one lead with another.
 func mergedNote(n int) string {
 	if n == 1 {
-		return "1 result was not listed as a lead of its own: it had the rule, file and line of an earlier one and differed only in its detail (for example another installed version of a package, or another match on the line). Check the scanner's own output for every instance."
+		return "1 result was not listed as a lead of its own: it had the rule, file and line of an earlier one and differed only in its detail (for example another installed version of a package, or another match on the line). The detail of that lead names it."
 	}
-	return fmt.Sprintf("%d results were not listed as leads of their own: each had the rule, file and line of an earlier one and differed only in its detail (for example another installed version of a package, or another match on the line). Check the scanner's own output for every instance.", n)
+	return fmt.Sprintf("%d results were not listed as leads of their own: each had the rule, file and line of an earlier one and differed only in its detail (for example another installed version of a package, or another match on the line). The detail of each such lead names them.", n)
 }
 
 // Sort orders leads by file, line, source and rule so output is stable.

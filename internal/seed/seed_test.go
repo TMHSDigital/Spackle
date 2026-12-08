@@ -469,8 +469,48 @@ func TestMergedLeadsAreCountedInTheNote(t *testing.T) {
 		t.Fatalf("status = %+v", st)
 	}
 
+	// The lead that was kept names what was merged into it (#196).
+	for _, l := range got {
+		if l.RuleID == "GHSA-1:lib" && (!strings.HasPrefix(l.Detail, "lib 1.0.0") || !strings.Contains(l.Detail, "lib 2.0.0 is affected")) {
+			t.Fatalf("the kept lead does not name the merged one: %q", l.Detail)
+		}
+	}
+
 	_, statuses = RunAll(context.Background(), []Seeder{manyLeads{leads[2:]}}, "", nil, nil)
 	if statuses[0].Note != "" {
 		t.Fatalf("a seeder with no repeated lead has the note %q", statuses[0].Note)
+	}
+}
+
+// Two same-rule credentials on one line share a title; the kept lead names
+// the other by its detail, which holds the fingerprint. A repeat that says
+// nothing new, and repeats past the limit, are counted, not listed.
+func TestMergedLeadsAreNamedInTheDetail(t *testing.T) {
+	sec := func(fp string) Lead {
+		return Lead{RuleID: "aws-key", File: "a.env", Line: 3, Title: "Hardcoded secret (aws-key)", Detail: "fingerprint " + fp, Fix: "f"}
+	}
+	leads := []Lead{sec("aa"), sec("bb"), sec("aa")}
+	for i := range leads {
+		leads[i].Finalize()
+	}
+	got, merged := uniqueCount(leads)
+	if len(got) != 1 || merged != 2 {
+		t.Fatalf("got %d leads, %d merged", len(got), merged)
+	}
+	if d := got[0].Detail; !strings.HasPrefix(d, "fingerprint aa") || !strings.Contains(d, "fingerprint bb") || strings.Count(d, "fingerprint aa") != 1 {
+		t.Fatalf("detail = %q", d)
+	}
+
+	many := []Lead{sec("first")}
+	for i := 0; i < maxMergedNamed+3; i++ {
+		many = append(many, sec(fmt.Sprintf("x%02d", i)))
+	}
+	for i := range many {
+		many[i].Finalize()
+	}
+	got, _ = uniqueCount(many)
+	d := got[0].Detail
+	if strings.Contains(d, fmt.Sprintf("x%02d", maxMergedNamed)) || !strings.Contains(d, "and 3 more") {
+		t.Fatalf("detail past the limit = %q", d)
 	}
 }
