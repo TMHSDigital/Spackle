@@ -13,6 +13,10 @@ name: tool-versions
 # It also checks the default sandbox images, which are the DefaultImage
 # string literals in internal/lang/lang.go: the job fails when one of them
 # is within 60 days of its end of life.
+#
+# Last, it checks what nothing else does: every action pinned by commit is
+# at its latest release, the Dockerfile's base image digests are current,
+# and every direct Go module is at its latest release.
 
 on:
   schedule:
@@ -30,7 +34,7 @@ permissions: read-all
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Compare pins with the latest releases
@@ -119,3 +123,86 @@ jobs:
             fi
           done
           exit "${bad}"
+      # Every action is pinned to a commit with its tag in a comment
+      # ("uses: owner/repo@<sha> # vX.Y.Z"). The tag must still name that
+      # commit, and be the latest release of the action.
+      - name: Actions are pinned at their latest release
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bad=0
+          pins="$(grep -hoE 'uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} # v[0-9][^ ]*' action.yml .github/workflows/*.yml | sed 's/^uses: //' | sort -u)"
+          test -n "${pins}" || { echo "::error::no pinned actions were found"; exit 1; }
+          while read -r ref _ tag; do
+            action="${ref%@*}"
+            sha="${ref#*@}"
+            repo="$(printf '%s' "${action}" | cut -d/ -f1-2)"
+            # The newest release whose tag is a version: some repositories
+            # also publish other releases (codeql-action its bundles).
+            latest="$(gh api "repos/${repo}/releases?per_page=30" --jq '[.[] | select(.draft or .prerelease | not) | .tag_name | select(test("^v[0-9]"))][0]')"
+            tagged="$(gh api "repos/${repo}/commits/${tag}" --jq .sha 2> /dev/null || echo none)"
+            if [ "${tagged}" != "${sha}" ]; then
+              echo "::error::${action} is pinned at ${sha} with the comment ${tag}, but ${tag} names ${tagged}. Pin the commit of the tag."
+              bad=1
+            elif [ "${tag}" != "${latest}" ]; then
+              echo "::error::${action} is pinned at ${tag} and the latest release is ${latest}. Update the commit and the comment."
+              bad=1
+            else
+              echo "${action} is pinned at ${tag}, the latest release."
+            fi
+          done <<< "${pins}"
+          exit "${bad}"
+      # The Dockerfile pins its base images by digest. The runtime image
+      # must be the digest its tag names today. For the build image, which
+      # is rebuilt often, the Go release inside it must be the latest patch
+      # of its minor version, so the image's toolchain does not lag behind
+      # the one the release archives are built with.
+      - name: Dockerfile base images are current
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          bad=0
+          while read -r image; do
+            ref="${image%@*}"
+            pinned="${image#*@}"
+            case "${ref}" in
+              golang:*)
+                minor="${ref#golang:}"
+                have="$(docker buildx imagetools inspect "golang@${pinned}" --format '{{json .Image}}' | jq -r '[.. | objects | .Env? // empty | .[] | select(startswith("GOLANG_VERSION="))][0] | sub("GOLANG_VERSION="; "")')"
+                want="$(curl -fsSL 'https://go.dev/dl/?mode=json&include=all' | jq -r --arg m "go${minor}." '[.[] | select(.stable) | .version | select(startswith($m)) | sub("^go"; "")] | sort_by(split(".") | map(tonumber)) | last')"
+                if [ "${have}" = "${want}" ]; then
+                  echo "${ref} is pinned at a digest with Go ${have}, the latest ${minor} release."
+                else
+                  echo "::error file=Dockerfile::${ref} is pinned at a digest with Go ${have}, and the latest ${minor} release is ${want}. Update the digest."
+                  bad=1
+                fi ;;
+              *)
+                current="$(docker buildx imagetools inspect "${ref}" --format '{{json .Manifest}}' | jq -r .digest)"
+                if [ "${current}" = "${pinned}" ]; then
+                  echo "${ref} is pinned at the digest its tag names."
+                else
+                  echo "::error file=Dockerfile::${ref} is pinned at ${pinned} and the tag now names ${current}. Update the digest."
+                  bad=1
+                fi ;;
+            esac
+          done < <(grep -E '^FROM ' Dockerfile | grep -oE '[^ ]+@sha256:[0-9a-f]+' || true)
+          exit "${bad}"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: ${{ !cancelled() }}
+        with:
+          go-version-file: go.mod
+      - name: Direct Go modules are at their latest release
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          updates="$(go list -m -u -json all | jq -r 'select(.Main != true and .Indirect != true and .Update != null) | "\(.Path) \(.Version) \(.Update.Version)"')"
+          if [ -z "${updates}" ]; then
+            echo "Every direct module is at its latest release."
+            exit 0
+          fi
+          while read -r path have want; do
+            echo "::error file=go.mod::${path} is at ${have} and ${want} is released. Run go get ${path}@${want} and go mod tidy."
+          done <<< "${updates}"
+          exit 1
