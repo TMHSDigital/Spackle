@@ -392,7 +392,7 @@ func TestReviewVerdicts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := setup(t, budget.Caps{}, llm.Say(tc.reply))
 			f.runner.Stage = "reviewer"
-			rev, err := ReviewFinding(context.Background(), f.runner, 0, f.sealer, f.reg, fnd)
+			rev, err := ReviewFinding(context.Background(), f.runner, 0, f.sealer, f.reg, fnd, "")
 			if err != nil {
 				t.Fatal(err)
 			}

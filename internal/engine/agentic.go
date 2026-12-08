@@ -150,6 +150,7 @@ const (
 	fateFound                      // an investigated finding stands for the lead
 	fateDismissed                  // investigated and not confirmed
 	fateIncomplete                 // the investigation gave no usable result
+	fateCarried                    // an earlier run dismissed it, and its code is unchanged
 )
 
 // leadFate is the fate of one lead. reason is the investigator's reason for
@@ -257,7 +258,13 @@ func (r *runner) agentic(ctx context.Context, root string, m mapper.Map, leads [
 	// code a model could read: an investigation would find nothing and
 	// dismiss it. It is reported as the rule found it.
 	planLeads := make([]seed.Lead, 0, len(leads))
+	// A lead an earlier run dismissed, whose code is unchanged, is not
+	// planned again: it is reported with the earlier decision.
 	for _, l := range leads {
+		if _, ok := r.carried[l.ID]; ok {
+			st.fates[l.ID] = leadFate{kind: fateCarried}
+			continue
+		}
 		if l.Source != seed.HistorySource {
 			planLeads = append(planLeads, l)
 		}
@@ -439,7 +446,7 @@ func (r *runner) investigateOne(ctx context.Context, st *agenticState, sg agenti
 
 	f := *inv.Finding
 	step := goOn
-	rev, rerr := agent.ReviewFinding(ctx, sg.reviewer, seq, r.sealer, sg.newRegistry(), f)
+	rev, rerr := agent.ReviewFinding(ctx, sg.reviewer, seq, r.sealer, sg.newRegistry(), f, r.earlierFor(f))
 	switch {
 	case rerr == nil:
 		f = agent.ApplyReview(f, rev)
@@ -531,6 +538,8 @@ func (r *runner) leftoverFindings(st *agenticState, leads []seed.Lead, leadSeq m
 			f = FromLead(l, "Investigated by reading the code and not confirmed.")
 			f.Status = finding.StatusDismissed
 			f.DismissReason = "Investigated and not confirmed: " + fate.reason
+		case fateCarried:
+			f = carriedFinding(l, r.carried[l.ID])
 		case fateIncomplete:
 			f = FromLead(l, "The investigation of this lead did not produce a usable result ("+textx.Clip(fate.reason, 200)+"), so it is reported as an unconfirmed lead.")
 		default:

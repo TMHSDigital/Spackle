@@ -55,6 +55,12 @@ type runner struct {
 	// redacted lines of each file read (nil when it could not be read).
 	root    string
 	sources map[string][]string
+	// earlier holds the dismissals of earlier runs of the same target, by
+	// fingerprint, and carried the leads among them this run left out of
+	// planning, by lead id. Both are nil when there are none (see
+	// carryEarlier).
+	earlier map[string]earlierDismissal
+	carried map[string]earlierDismissal
 }
 
 // maxFingerprintFile is the largest file whose lines a fingerprint reads.
@@ -319,6 +325,13 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	if agentic {
 		start.Mode, start.Provider, start.Model = ledger.ModeAgentic, defaultProv.Name(), defaultProv.Model()
 		start.Isolation = r.lab.isolation()
+	}
+	// Earlier dismissals of this directory rank the leads; a resumed run
+	// carries the findings of the run it continues instead.
+	if agentic && resume == nil && tgt.Kind == target.KindPath {
+		if note := r.carryEarlier(root, leads); note != "" {
+			scanNotes = append(scanNotes, note)
+		}
 	}
 	startSeq, err := r.begin(start)
 	if err != nil {

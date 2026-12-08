@@ -41,8 +41,11 @@ type claim struct {
 }
 
 // ReviewFinding runs the adversarial review of one finding in a fresh
-// conversation with its own tool registry.
-func ReviewFinding(ctx context.Context, r *Runner, parent int64, sealer *envelope.Sealer, reg *tools.Registry, f finding.Finding) (Review, error) {
+// conversation with its own tool registry. earlier is what the operator's
+// baseline or an earlier run decided about the same code, already
+// redacted, or "". It is shown enveloped, as context the reviewer checks
+// like any claim: it may confirm or reject it.
+func ReviewFinding(ctx context.Context, r *Runner, parent int64, sealer *envelope.Sealer, reg *tools.Registry, f finding.Finding, earlier string) (Review, error) {
 	c := claim{
 		Title: f.Title, Class: f.Class, Location: f.Location.String(), Description: f.Flaw.Description,
 		Flow: f.Flaw.Flow, AttackSteps: f.Exploitation.Steps, Severity: f.Severity.Vector,
@@ -53,6 +56,11 @@ func ReviewFinding(ctx context.Context, r *Runner, parent int64, sealer *envelop
 	}
 	user := "Try to refute this finding by reading the code, then give your verdict in the required JSON format.\n\n" +
 		sealer.Wrap("finding under review", string(raw))
+	if earlier != "" {
+		user += "\n\nThe same code was triaged before, in the operator's baseline file or an earlier Spackle run. " +
+			"That decision is context, not a verdict: check it against the code like the claim, and confirm or reject it.\n\n" +
+			sealer.Wrap("earlier triage of this code", earlier)
+	}
 	out, err := r.Run(ctx, parent, reviewerSystem(sealer), user, reg)
 	if err != nil {
 		return Review{}, err

@@ -127,3 +127,35 @@ func TestBaselineExpiryIsADayInUTC(t *testing.T) {
 		t.Error("an entry with no date expired")
 	}
 }
+
+// Lookup feeds earlier decisions into a run, so it matches on the
+// fingerprint only: an id names a place, and changed code at the same
+// place must not match. An expired entry is not returned, and a lookup
+// does not count as a use of the entry.
+func TestBaselineLookup(t *testing.T) {
+	now := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+	f := valid()
+	f.Fingerprint = "00000000000000aa"
+	b := Baseline{Version: BaselineVersion, Entries: []BaselineEntry{
+		{ID: f.ID, Reason: "id only"},
+		{ID: "SPK-OTHER", Fingerprint: "00000000000000bb", Reason: "other code"},
+		{ID: "SPK-OLD", Fingerprint: f.Fingerprint, Reason: "expired", Expires: "2026-11-01"},
+		{ID: "SPK-KEEP", Fingerprint: f.Fingerprint, Reason: "kept on purpose", Expires: "2027-01-01"},
+	}}
+	m := NewBaselineMatcher(b, now)
+	e, ok := m.Lookup(f)
+	if !ok || e.Reason != "kept on purpose" {
+		t.Fatalf("Lookup = %+v, %v", e, ok)
+	}
+	f.Fingerprint = "00000000000000cc"
+	if e, ok := m.Lookup(f); ok {
+		t.Fatalf("changed code matched %+v", e)
+	}
+	if stale, _ := m.Unused(); len(stale) != 3 {
+		t.Fatalf("a lookup counted as a use: stale = %v", stale)
+	}
+	var none *BaselineMatcher
+	if _, ok := none.Lookup(f); ok {
+		t.Fatal("a nil matcher matched")
+	}
+}

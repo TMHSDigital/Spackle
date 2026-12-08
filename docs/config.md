@@ -400,6 +400,12 @@ What happens when a cap is reached:
 
 Before a run that will call a paid model, Spackle prints an estimate and asks you to confirm. `--yes` skips the question. With no terminal and no `--yes` the run is refused: a pipe is not consent to spend money. A run on a local model does not ask.
 
+### Earlier decisions
+
+An agentic scan of a directory does not argue again about code that was already triaged. Before planning it reads the last five agentic scans of the same directory in the state directory (a resumed run, a git URL and a running target do not), and keeps the findings those runs dismissed after an investigation or a review, with their reasons, at most 500. A lead whose finding fingerprint matches one of them is left out of planning and reported as dismissed, with a reason that starts "Carried from run <id>" and says it was not investigated again. The run notes list those leads, with the run that dismissed each and its reason. The fingerprint is made from the flagged code, so once the flagged lines change the old dismissal no longer matches and the lead is planned as usual. A carried dismissal is not carried again by the next run: it lasts while the run that made it is among the last five scans of the directory.
+
+When the reviewer checks a finding whose code an earlier run dismissed, or that an entry of the [baseline file](ci.md#accept-known-findings-with-a-baseline) accepts (an entry with a fingerprint that has not expired), it is shown that decision and its reason, redacted and marked as untrusted data, as context it may confirm or reject. Earlier decisions only change which leads are planned and what the reviewer reads: no budget, the scope or a tool permission depends on them. To have every lead investigated again, scan with another `state_dir`.
+
 ## Scope
 
 A local directory or a git URL needs no scope. A running target, given as an `http://` or `https://` URL, always does, and that includes `localhost`. Nothing is sent, and no run directory is created, until the scope gate passes.

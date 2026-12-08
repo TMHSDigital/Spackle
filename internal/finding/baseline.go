@@ -161,6 +161,22 @@ func (m *BaselineMatcher) Apply(f *Finding) bool {
 	return false
 }
 
+// Lookup returns the first entry that has not expired and has the
+// fingerprint of f, without applying it or counting it as used. It matches
+// on the fingerprint only: an id names a place, and changed code at the
+// same place must not match.
+func (m *BaselineMatcher) Lookup(f Finding) (BaselineEntry, bool) {
+	if m == nil || f.Fingerprint == "" {
+		return BaselineEntry{}, false
+	}
+	for _, e := range m.b.Entries {
+		if e.Fingerprint == f.Fingerprint && !e.expired(m.now) {
+			return e, true
+		}
+	}
+	return BaselineEntry{}, false
+}
+
 // Unused returns the entries that matched no finding and have not expired
 // (stale: the finding is gone or changed), and those that have expired.
 func (m *BaselineMatcher) Unused() (stale, expired []BaselineEntry) {

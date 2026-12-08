@@ -187,6 +187,8 @@ To accept one finding of a later scan, a false positive for example, name it: `s
 
 Entries match by the finding's fingerprint, which is made from the flagged code and not its line number, so a finding that only moved stays accepted. Editing the flagged code changes the fingerprint, and the finding fails the gate again. Entries without a fingerprint match by finding id. A run lists the entries that matched no finding (the finding is gone or its code changed) and those that have expired, so the file can be kept current. Running `spackle baseline` again with the same `--out` rewrites the file from the newer run and keeps the reason and expiry of each entry that still matches. Entries that match nothing in that run are dropped, so the rewrite is refused when the run was a diff scan (`--since`, `--changed` or `--staged`) and entries would be lost: such a run holds only the findings of the changed files. Use `--finding` there. A baseline that cannot be read refuses the scan with exit code 2.
 
+With a model configured, an accepted entry also reaches the reviewer: when it checks a finding whose code matches the entry's fingerprint, the entry's reason is shown to it as context it may confirm or reject. Expired entries and entries without a fingerprint are not shown. See [Earlier decisions](config.md#earlier-decisions), which also covers how a scan uses the dismissals of earlier runs.
+
 ### SARIF and code scanning
 
 The report is SARIF 2.1.0. What it carries:
