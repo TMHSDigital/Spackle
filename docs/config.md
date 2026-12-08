@@ -571,6 +571,8 @@ command = ["npx", "vitest", "run"]
 single = ["npx", "vitest", "run", "-t", "{name}"]
 ```
 
+With `--test`, the named test fails on the unmodified code, so the suite that a debug fix is held to is run without it when the suite command is `go test` (`-skip ^<name>$`), pytest (`--deselect <name>` for a node id, `-k "not <name>"` for a plain name) or `node --test` (`--test-skip-pattern <name>`), and has no filter of its own, whether it is the default or `[test] command`. Any other suite command, `npm test` or `npx vitest run` for example, runs whole; it then fails on the unmodified code and is not used, which the fix's verification sentence says.
+
 Each is an argument vector, not a shell line: the program comes first, every argument is its own string, and the test name stays inside the one argument it is placed in. Both run only in the sandbox, in the image of the project's language (`[sandbox.images]`), so the program must exist in that image. They apply to the project's main language. A run that uses them says so in its notes. `single` must contain `{name}`, and an empty argument or a first element that starts with `-` is an error when the configuration is loaded.
 
 `spackle.toml` is read from the working directory. When you run Spackle from inside the project you scan, a `[test]` table committed in that project chooses commands Spackle runs in the sandbox; read it as you would a test script before running a scan with a model and a container runtime.

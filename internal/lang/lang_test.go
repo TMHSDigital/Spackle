@@ -75,6 +75,52 @@ func TestSingleTestCommands(t *testing.T) {
 	}
 }
 
+// The suite without one named test, for debug --test (#166): only for
+// runners that can leave a test out, and nil for any other command.
+func TestSuiteWithoutCommands(t *testing.T) {
+	for _, c := range []struct{ suite, want string }{
+		{"go test ./...", "go test -skip ^TestAdd$ ./..."},
+		{"go test -race ./pkg/...", "go test -skip ^TestAdd$ -race ./pkg/..."},
+		{"python -m pytest -q", "python -m pytest -q -k not TestAdd"},
+		{"python3 -m pytest", "python3 -m pytest -k not TestAdd"},
+		{"pytest tests", "pytest tests -k not TestAdd"},
+		{"node --test", "node --test --test-skip-pattern TestAdd"},
+		{"python -m pytest -k slow", ""}, // a -k of its own cannot be combined safely
+		{"go test -skip X ./...", ""},
+		{"node --test --test-skip-pattern X", ""},
+		{"python -m unittest discover", ""},
+		{"npm test", ""},
+		{"go vet ./...", ""},
+		{"make test", ""},
+		{"", ""},
+	} {
+		got := SuiteWithout(strings.Fields(c.suite), "TestAdd")
+		if strings.Join(got, " ") != c.want {
+			t.Errorf("%q: %q, want %q", c.suite, got, c.want)
+		}
+	}
+	// A pytest node id is deselected; a name a -k expression cannot hold is
+	// not guessed at.
+	if got := strings.Join(SuiteWithout([]string{"pytest"}, "test_calc.py::T::test_add"), " "); got != "pytest --deselect test_calc.py::T::test_add" {
+		t.Errorf("node id: %q", got)
+	}
+	for _, name := range []string{"test_a[1]", "a.b", "1abc"} {
+		if got := SuiteWithout([]string{"pytest"}, name); got != nil {
+			t.Errorf("%q: %q, want nil", name, got)
+		}
+	}
+	// The k expression is one argument.
+	if got := SuiteWithout([]string{"pytest"}, "test_a"); len(got) != 3 || got[2] != "not test_a" {
+		t.Errorf("pytest argv = %q", got)
+	}
+	// The caller's vector is not changed.
+	suite := []string{"go", "test", "./..."}
+	_ = SuiteWithout(suite, "TestAdd")
+	if strings.Join(suite, " ") != "go test ./..." {
+		t.Errorf("the suite vector was changed: %q", suite)
+	}
+}
+
 func TestCompileCheckCommands(t *testing.T) {
 	for _, c := range []struct {
 		lang    string

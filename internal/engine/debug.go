@@ -98,6 +98,8 @@ type debugRun struct {
 	evidence []string
 	// baseline is nil until the suite has been run on the unmodified code.
 	baseline *bool
+	// suiteLeavesOut is the named test when the suite command leaves it out.
+	suiteLeavesOut string
 }
 
 // Debug starts from a failing test or an issue description, reproduces the
@@ -733,7 +735,7 @@ func (d *debugRun) check(rep reproduction) agent.Check {
 		if err != nil {
 			return "", "", false, err
 		}
-		fc := agent.FixCheck{Box: d.box, Language: d.lang, Image: d.image, PoC: rep.poc, Script: true, TestCmd: suite, BaselineTestsPass: pass}
+		fc := agent.FixCheck{Box: d.box, Language: d.lang, Image: d.image, PoC: rep.poc, Script: true, TestCmd: suite, BaselineTestsPass: pass, SuiteLeavesOut: d.suiteLeavesOut}
 		if rep.poc == nil {
 			fc.FailingTest, fc.TestName = rep.command, d.test
 		}
@@ -745,10 +747,20 @@ func (d *debugRun) check(rep reproduction) agent.Check {
 // suite command is the operator's [test] command or one of a fixed set the
 // mapper chooses; it is never taken from target content. A run that fails
 // for a reason other than the budget leaves the suite unused, as in a scan.
+//
+// With --test the named test fails on the unmodified code by definition,
+// so a suite that holds it would never pass there and never be used. The
+// suite is run without that test where the runner can leave one out
+// (#166), so a patch that breaks another test is still rejected.
 func (d *debugRun) baselineTests(ctx context.Context) (cmd []string, pass bool, err error) {
 	cmd = suiteCommand(d.r.cfg.Test, d.m.Tests)
 	if len(cmd) == 0 {
 		return nil, false, nil
+	}
+	if d.test != "" {
+		if without := proglang.SuiteWithout(cmd, d.test); without != nil {
+			cmd, d.suiteLeavesOut = without, d.test
+		}
 	}
 	if d.baseline != nil {
 		return cmd, *d.baseline, nil

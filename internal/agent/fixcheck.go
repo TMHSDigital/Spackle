@@ -73,6 +73,9 @@ type FixCheck struct {
 	TestCmd []string
 	// BaselineTestsPass says whether TestCmd passed on the unmodified code.
 	BaselineTestsPass bool
+	// SuiteLeavesOut names a test that TestCmd leaves out (debug --test
+	// leaves out the failing test), for the reasons; "" when none is.
+	SuiteLeavesOut string
 }
 
 // Check returns the check that Diagnose and the fixer run on each candidate.
@@ -166,6 +169,11 @@ func (fc FixCheck) verify(ctx context.Context, c Candidate) (problem, verificati
 		checked = append(checked, "the test "+fc.TestName+" now passes")
 	}
 
+	suite, without := "the test suite", ""
+	if fc.SuiteLeavesOut != "" {
+		without = " other than " + fc.SuiteLeavesOut
+		suite = "the test suite without the test " + fc.SuiteLeavesOut
+	}
 	switch {
 	case len(fc.TestCmd) > 0 && fc.BaselineTestsPass:
 		run, rerr := fc.Box.run(ctx, "fix-tests", fc.Image, fc.TestCmd, c.Files)
@@ -173,11 +181,11 @@ func (fc FixCheck) verify(ctx context.Context, c Candidate) (problem, verificati
 			return "", "", false, rerr
 		}
 		if run.ExitCode != 0 || run.TimedOut {
-			return "the project's tests passed before the patch and fail after it:\n" + output(run.Stdout, run.Stderr, 1500), "", false, nil
+			return "the project's tests" + without + " passed before the patch and fail after it:\n" + output(run.Stdout, run.Stderr, 1500), "", false, nil
 		}
-		checked = append(checked, "the test suite still passes")
+		checked = append(checked, suite+" still passes")
 	case len(fc.TestCmd) > 0:
-		checked = append(checked, "the test suite was not used because it does not pass on the unmodified code")
+		checked = append(checked, suite+" was not used because it does not pass on the unmodified code")
 	default:
 		checked = append(checked, "no test suite was found to run")
 	}

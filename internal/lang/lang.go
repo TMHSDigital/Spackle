@@ -46,6 +46,72 @@ func (p Proof) SingleTest(testCommand, name string) []string {
 	return p.singleTest(testCommand, name)
 }
 
+// SuiteWithout returns the test suite command with the one test called
+// name left out, or nil when the suite's runner cannot leave a test out or
+// already filters its tests: go test (-skip), pytest (--deselect for a node
+// id, -k "not name" for a plain name, which also leaves out tests whose
+// names contain it) and node --test
+// (--test-skip-pattern). The caller validates name, as for SingleTest. The
+// suite vector itself is not changed.
+func SuiteWithout(suite []string, name string) []string {
+	has := func(flag string) bool {
+		for _, a := range suite {
+			if a == flag || strings.HasPrefix(a, flag+"=") {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case len(suite) >= 2 && suite[0] == "go" && suite[1] == "test":
+		if has("-skip") || has("--skip") {
+			return nil
+		}
+		out := []string{"go", "test", "-skip", "^" + name + "$"}
+		return append(out, suite[2:]...)
+	case isPytest(suite):
+		out := append([]string(nil), suite...)
+		switch {
+		case strings.Contains(name, "::"):
+			// A node id; a -k expression cannot hold one.
+			return append(out, "--deselect", name)
+		case !pyIdent(name) || has("-k"):
+			return nil
+		}
+		return append(out, "-k", "not "+name)
+	case len(suite) >= 2 && suite[0] == "node" && has("--test"):
+		if has("--test-skip-pattern") {
+			return nil
+		}
+		return append(append([]string(nil), suite...), "--test-skip-pattern", name)
+	}
+	return nil
+}
+
+// pyIdent reports whether s is a plain identifier, which a pytest -k
+// expression can name.
+func pyIdent(s string) bool {
+	for i, r := range s {
+		ok := r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || i > 0 && r >= '0' && r <= '9'
+		if !ok {
+			return false
+		}
+	}
+	return s != ""
+}
+
+// isPytest reports whether a command runs pytest: "pytest ..." or
+// "python -m pytest ...".
+func isPytest(cmd []string) bool {
+	if len(cmd) == 0 {
+		return false
+	}
+	if cmd[0] == "pytest" {
+		return true
+	}
+	return len(cmd) >= 3 && (cmd[0] == "python" || cmd[0] == "python3") && cmd[1] == "-m" && cmd[2] == "pytest"
+}
+
 func nodeCheck(changed []string) []string {
 	if len(changed) == 1 {
 		return []string{"node", "--check", changed[0]}
