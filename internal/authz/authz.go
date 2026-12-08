@@ -95,6 +95,7 @@ func Gate(target *url.URL, opts Options) (*Grant, error) {
 			Hosts:             []string{ep.String()},
 			MaxRequests:       opts.Config.MaxRequests,
 			RequestsPerSecond: opts.Config.RequestsPerSecond,
+			APISpec:           opts.Config.APISpec,
 		}
 	}
 	g.scope, g.hosts, g.prefixes, err = normalize(raw)

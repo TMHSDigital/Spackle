@@ -1,0 +1,94 @@
+openapi: 3.0.3
+info:
+  title: Item service
+  version: "1.0"
+  description: Fixture for the API description seed. Its text is never executed.
+servers:
+  - url: /{base}
+    variables:
+      base:
+        default: api
+        enum: [api, v2]
+paths:
+  /items:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/Query"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: X-Trace
+          in: header
+          schema:
+            type: string
+      responses:
+        200:
+          description: The items.
+    post:
+      requestBody:
+        $ref: "#/components/requestBodies/NewItem"
+      responses:
+        201:
+          description: Created.
+  /items/{itemId}:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 7
+    get:
+      summary: One item.
+    put:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+    delete:
+      summary: Remove an item.
+  /users/{name}/orders:
+    get:
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [alice, bob]
+        - name: status
+          in: query
+          example: open
+  /partners:
+    servers:
+      - url: http://outside.test/api
+    get:
+      summary: Served by another host.
+  /shared:
+    get:
+      parameters:
+        - $ref: "common.yaml#/components/parameters/Page"
+components:
+  parameters:
+    Query:
+      name: q
+      in: query
+      schema:
+        type: string
+  requestBodies:
+    NewItem:
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/NewItem"
+  schemas:
+    NewItem:
+      type: object
+      properties:
+        name:
+          type: string
+          example: widget
+        count:
+          type: integer

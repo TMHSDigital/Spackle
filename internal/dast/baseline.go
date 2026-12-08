@@ -41,6 +41,11 @@ type Options struct {
 	// used: a route with a path parameter, a pattern or another method is
 	// left out. Seeds go through the same scope check as every link.
 	Seeds []string
+	// Spec is an API description (OpenAPI, Swagger or Postman) whose
+	// operations are added to the crawl. Each goes through the same scope
+	// check as a link; an operation with an unsafe method is added only
+	// when the scope allows unsafe methods.
+	Spec *APISpec
 }
 
 // maxSeeds bounds how many routes one run may add to the crawl.
@@ -63,6 +68,7 @@ type scanner struct {
 	outOfScope     int
 	logoutSkipped  int
 	nonceFallback  int
+	specFound      int // operations in the API description, 0 without one
 }
 
 // Baseline crawls from start within scope and runs the passive and active checks. It never
@@ -94,6 +100,7 @@ func Baseline(ctx context.Context, c *Client, start *url.URL, opts Options) (Res
 	s.known[root.key()] = true
 	s.targets = append(s.targets, root)
 	s.seed(start, opts.Seeds)
+	s.seedSpec(start, opts.Spec)
 	s.crawl(first, maxPages)
 
 	if s.usable() {
@@ -254,11 +261,113 @@ func routePath(route string) (string, bool) {
 	return r, true
 }
 
+// seedSpec adds the operations of an API description as crawl targets and
+// notes what became of each: added, refused by the scope, skipped as
+// unsafe, unsupported, or not added for another reason.
+func (s *scanner) seedSpec(start *url.URL, spec *APISpec) {
+	if spec == nil {
+		return
+	}
+	s.specFound = spec.Found
+	allowUnsafe := s.c.grant.Scope().AllowUnsafeMethods
+	var added, refused, unsafe, unsupported, other, bodies int
+	for _, op := range spec.Operations {
+		if op.Unsupported != "" {
+			unsupported++
+			continue
+		}
+		method := op.Method
+		switch method {
+		case http.MethodGet, http.MethodHead:
+			method = http.MethodGet
+		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+			if !allowUnsafe {
+				unsafe++
+				continue
+			}
+		default:
+			unsupported++
+			continue
+		}
+		if method == http.MethodDelete {
+			// Like a link that looks like it deletes data, never sent.
+			other++
+			continue
+		}
+		u, ok := s.specURL(start, op)
+		if !ok {
+			refused++
+			continue
+		}
+		var t *target
+		if method == http.MethodGet {
+			t = newTarget(method, u, cloneValues(op.Query), "spec")
+		} else {
+			// The query stays on the URL; only the form fields are probed.
+			u.RawQuery = op.Query.Encode()
+			t = newTarget(method, u, cloneValues(op.Form), "spec")
+			if len(op.Form) == 0 && op.OtherBody {
+				bodies++
+			}
+		}
+		if s.discover(t) {
+			added++
+		} else {
+			other++
+		}
+	}
+	if spec.Found > len(spec.Operations) {
+		s.notes = append(s.notes, fmt.Sprintf("Only the first %d of %d API operations were read from the API description; the rest were not added to the crawl.", maxSpecOperations, spec.Found))
+	}
+	s.notes = append(s.notes, fmt.Sprintf("API description (%s): %d operation(s) found, %d added to the crawl, %d refused by the scope, %d skipped as unsafe because the scope allows safe methods only, %d skipped for an unsupported feature (an external or unresolved $ref, a path that does not parse, or a method other than GET, HEAD, POST, PUT and PATCH), %d not added (a DELETE, a duplicate, a static file, a path that looks like it ends a session or deletes data, or the target limit).",
+		spec.Format, spec.Found, added, refused, unsafe, unsupported, other))
+	if bodies > 0 {
+		s.notes = append(s.notes, fmt.Sprintf("%d operation(s) take a body that is not a form (JSON, XML or a file): they are listed as endpoints and were not sent, because the probe sends form fields only.", bodies))
+	}
+}
+
+// specURL returns the URL of an operation on the first of its base URLs
+// the scope permits, or false when it permits none.
+func (s *scanner) specURL(start *url.URL, op SpecOperation) (*url.URL, bool) {
+	bases := op.Bases
+	if len(bases) == 0 {
+		bases = []string{"/"}
+	}
+	for _, b := range bases {
+		ref, err := url.Parse(b)
+		if err != nil {
+			continue
+		}
+		base := start.ResolveReference(ref)
+		u, err := url.Parse(base.Scheme + "://" + base.Host + strings.TrimRight(base.EscapedPath(), "/") + op.Path)
+		if err != nil {
+			continue
+		}
+		if s.c.grant.Permits(u, "GET") == nil {
+			return u, true
+		}
+	}
+	return nil, false
+}
+
+func cloneValues(v url.Values) url.Values {
+	out := url.Values{}
+	for k, vs := range v {
+		out[k] = append([]string(nil), vs...)
+	}
+	return out
+}
+
 // crawl walks the in-scope pages breadth first, starting with the start URL
-// and any seeded routes. first holds the response to the start URL, which
-// has been fetched already.
+// and any seeded GET targets. first holds the response to the start URL,
+// which has been fetched already.
 func (s *scanner) crawl(first []hop, maxPages int) {
-	queue := append([]*target(nil), s.targets...)
+	var queue []*target
+	for _, t := range s.targets {
+		if t.ep.Method == http.MethodGet {
+			queue = append(queue, t)
+		}
+	}
 	pages := 0
 	for len(queue) > 0 && s.usable() {
 		if pages >= maxPages {
@@ -377,6 +486,15 @@ func (s *scanner) probeAll() {
 func (s *scanner) finish() {
 	if s.logoutSkipped > 0 {
 		s.notes = append(s.notes, fmt.Sprintf("%d link(s) or form(s) that look like they end a session or delete data (%s) were skipped on purpose.", s.logoutSkipped, strings.Join(logoutWords, ", ")))
+	}
+	if s.specFound > 0 {
+		answered := 0
+		for _, t := range s.targets {
+			if t.ep.Source == "spec" && t.fetched {
+				answered++
+			}
+		}
+		s.notes = append(s.notes, fmt.Sprintf("API coverage: %d of %d operation(s) in the API description were requested and answered (%d%%).", answered, s.specFound, answered*100/s.specFound))
 	}
 	if s.outOfScope > 0 {
 		s.notes = append(s.notes, fmt.Sprintf("%d URL(s) were outside the authorized scope and were not requested.", s.outOfScope))

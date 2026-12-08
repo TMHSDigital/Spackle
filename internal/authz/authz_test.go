@@ -661,6 +661,36 @@ statement = "my own staging box"
 	})
 }
 
+func TestScopeAPISpec(t *testing.T) {
+	// A scope file names the API description at the top level or under
+	// [scope], and the grant carries it.
+	for name, body := range map[string]string{
+		"top level":   "hosts = [\"localhost:8081\"]\napi_spec = \"openapi.yaml\"\n",
+		"scope table": "[scope]\nhosts = [\"localhost:8081\"]\napi_spec = \"openapi.yaml\"\n",
+	} {
+		g, err := Gate(mustURL(t, "http://localhost:8081/"), Options{ScopeFile: writeScope(t, body)})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if g.Scope().APISpec != "openapi.yaml" {
+			t.Errorf("%s: api_spec = %q", name, g.Scope().APISpec)
+		}
+	}
+	// A [scope] table from the configuration carries it too, and so does
+	// the scope a typed confirmation builds from that configuration.
+	g, err := Gate(mustURL(t, "http://localhost:8081/"), Options{Config: config.Scope{Hosts: []string{"localhost:8081"}, APISpec: "api.json"}})
+	if err != nil || g.Scope().APISpec != "api.json" {
+		t.Fatalf("config: api_spec = %q, err = %v", g.Scope().APISpec, err)
+	}
+	var stderr bytes.Buffer
+	g, err = Gate(mustURL(t, "http://localhost:8081/"), Options{
+		Config: config.Scope{APISpec: "api.json"}, Interactive: true, Stdin: strings.NewReader("localhost:8081\n"), Stderr: &stderr,
+	})
+	if err != nil || g.Scope().APISpec != "api.json" {
+		t.Fatalf("interactive: api_spec = %q, err = %v", g.Scope().APISpec, err)
+	}
+}
+
 func TestGrantAccessors(t *testing.T) {
 	file := writeScope(t, "hosts = [\"localhost:8081\"]\nstatement = \"I own this box\"\n")
 	g, err := Gate(mustURL(t, "http://localhost:8081/"), Options{ScopeFile: file, Yes: true})

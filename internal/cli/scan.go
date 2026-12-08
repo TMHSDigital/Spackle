@@ -35,6 +35,7 @@ func runScan(env Env, args []string) int {
 	force := fs.Bool("force", false, "with --resume, continue although the target's commit changed since that run")
 	secretsHistory := fs.Bool("secrets-history", false, "with --since: also run the built-in secret rules over the lines each commit of the range added, to find a credential added and removed within it (same as [scan] secrets_history)")
 	routesFrom := fs.String("routes-from", "", "for a running target: `directory` with the application's source; the HTTP routes found in it are added to the crawl")
+	apiSpec := fs.String("api-spec", "", "for a running target: OpenAPI 3, Swagger 2.0 or Postman collection `file` on this machine; its operations are added to the crawl within the scope")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return flagExit(err)
@@ -63,7 +64,7 @@ func runScan(env Env, args []string) int {
 	defer stop()
 
 	res, err := runEngine(ctx, engine.Options{Target: tgt, Config: cfg, Progress: env.Stderr, Confirm: confirmer(env, g.yes),
-		ScopeFile: g.authorize, Yes: g.yes, Interactive: isTerminal(env.Stdin), Stdin: env.Stdin, Ref: *ref, Since: *since, Changed: *changedOnly, Staged: *staged, DiffScope: *diffScope, Resume: *resume, Force: *force, DryRun: *dryRun, RoutesFrom: *routesFrom,
+		ScopeFile: g.authorize, Yes: g.yes, Interactive: isTerminal(env.Stdin), Stdin: env.Stdin, Ref: *ref, Since: *since, Changed: *changedOnly, Staged: *staged, DiffScope: *diffScope, Resume: *resume, Force: *force, DryRun: *dryRun, RoutesFrom: *routesFrom, APISpec: *apiSpec,
 	})
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)

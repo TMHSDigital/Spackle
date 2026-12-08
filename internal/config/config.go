@@ -117,6 +117,9 @@ type Scope struct {
 	// Auth lists headers sent to one host of the scope, each with its value
 	// read from an environment variable at run time ([[scope.auth]]).
 	Auth []ScopeAuth `toml:"auth"`
+	// APISpec is the path of an OpenAPI, Swagger or Postman file on this
+	// machine whose operations are added to the crawl (--api-spec).
+	APISpec string `toml:"api_spec"`
 }
 
 // ScopeAuth is one [[scope.auth]] entry: requests to Host carry the header
@@ -602,6 +605,9 @@ func (c *Config) merge(file Config) {
 	}
 	c.Scope.Statement = s.Statement
 	c.Scope.Auth = s.Auth
+	if s.APISpec != "" {
+		c.Scope.APISpec = s.APISpec
+	}
 	sb := file.Sandbox
 	if sb.Runtime != "" {
 		c.Sandbox.Runtime = sb.Runtime

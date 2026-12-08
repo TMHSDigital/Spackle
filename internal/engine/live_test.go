@@ -225,6 +225,99 @@ func TestLiveScanSeedsRoutesFromSource(t *testing.T) {
 	}
 }
 
+// apiSpecApp is a JSON API whose stack trace is at a path only its API
+// description names.
+func apiSpecApp(t *testing.T) *httptest.Server {
+	t.Helper()
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/":
+			fmt.Fprint(w, `{"service":"api"}`)
+		case "/v1/reports/42":
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprint(w, `{"error":"Traceback (most recent call last):\n  File \"/srv/app.py\", line 9, in report\nKeyError: 'x'"}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(app.Close)
+	return app
+}
+
+const apiSpecDoc = "openapi: 3.0.3\r\nservers:\r\n  - url: /v1\r\npaths:\r\n  /reports/{id}:\r\n    get:\r\n      parameters:\r\n        - name: id\r\n          in: path\r\n          schema: {type: integer, example: 42}\r\n    post:\r\n      requestBody:\r\n        content:\r\n          application/json: {}\r\n"
+
+func TestLiveScanSeedsAPISpec(t *testing.T) {
+	spec := filepath.Join(t.TempDir(), "openapi.yaml")
+	if err := os.WriteFile(spec, []byte(apiSpecDoc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, from := range []string{"flag", "scope file"} {
+		t.Run(from, func(t *testing.T) {
+			app := apiSpecApp(t)
+			o := liveOpts(t, app.URL)
+			o.ScopeFile, o.Yes = scopeFile(t, app.URL), true
+			if from == "flag" {
+				o.APISpec = spec
+			} else {
+				b, err := os.ReadFile(o.ScopeFile)
+				if err != nil {
+					t.Fatal(err)
+				}
+				b = append(b, fmt.Sprintf("api_spec = %q\n", spec)...)
+				if err := os.WriteFile(o.ScopeFile, b, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			res, err := Run(context.Background(), o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var leak bool
+			for _, f := range res.Run.Findings {
+				if f.Class == "information-disclosure" && f.Location.Endpoint == "/v1/reports/42" {
+					leak = true
+				}
+			}
+			if !leak {
+				t.Fatalf("the stack trace at the operation /v1/reports/{id} was not found: %+v", res.Run.Findings)
+			}
+			if !containsNote(res.Run.Notes, "The API description in") || !containsNote(res.Run.Notes, "OpenAPI 3.0.3): 2 operation(s) found, 1 added to the crawl, 0 refused by the scope, 1 skipped as unsafe") {
+				t.Fatalf("notes = %v", res.Run.Notes)
+			}
+		})
+	}
+}
+
+func TestAPISpecIsRefusedWhereItCannotApply(t *testing.T) {
+	// A directory scan has no running target to seed.
+	o := liveOpts(t, t.TempDir())
+	o.APISpec = filepath.Join(t.TempDir(), "openapi.yaml")
+	if _, err := Run(context.Background(), o); !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "--api-spec") {
+		t.Fatalf("directory target: err = %v", err)
+	}
+	// A file that is missing, or is not an API description, is refused
+	// before anything is sent.
+	notSpec := filepath.Join(t.TempDir(), "package.json")
+	if err := os.WriteFile(notSpec, []byte(`{"name":"x"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{filepath.Join(t.TempDir(), "missing.yaml"), notSpec} {
+		app, hits := flawedApp(t, "http://outside.test")
+		o = liveOpts(t, app.URL)
+		o.ScopeFile, o.Yes, o.APISpec = scopeFile(t, app.URL), true, file
+		if _, err := Run(context.Background(), o); !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "API description") {
+			t.Fatalf("%s: err = %v", file, err)
+		}
+		if hits.Load() != 0 {
+			t.Fatal("a refused run sent requests")
+		}
+		if entries, _ := os.ReadDir(RunsDir(o.Config.StateDir)); len(entries) != 0 {
+			t.Fatal("a refused run left a run directory")
+		}
+	}
+}
+
 func TestRoutesFromIsRefusedWhereItCannotApply(t *testing.T) {
 	// A directory scan has no running target to seed.
 	o := liveOpts(t, t.TempDir())

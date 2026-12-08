@@ -1,0 +1,78 @@
+{
+  "info": {
+    "_postman_id": "00000000-0000-0000-0000-000000000000",
+    "name": "Item service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://TEST_HOST/api"}
+  ],
+  "item": [
+    {
+      "name": "Items",
+      "item": [
+        {
+          "name": "List items",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/items?q=hello&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["items"],
+              "query": [
+                {"key": "q", "value": "hello"},
+                {"key": "limit", "value": "10"},
+                {"key": "debug", "value": "1", "disabled": true}
+              ]
+            }
+          }
+        },
+        {
+          "name": "One item",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/items/:itemId",
+              "variable": [{"key": "itemId", "value": "7"}]
+            }
+          }
+        },
+        {
+          "name": "Create item",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/items",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [{"key": "name", "value": "widget"}]
+            }
+          }
+        },
+        {
+          "name": "Replace item",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/items/7",
+            "body": {"mode": "raw", "raw": "{\"name\":\"widget\"}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "request": {
+        "method": "GET",
+        "url": {
+          "protocol": "http",
+          "host": ["{{baseUrl}}"],
+          "path": ["users", ":name", "orders"],
+          "variable": [{"key": "name", "value": "alice"}]
+        }
+      }
+    },
+    {
+      "name": "Partners",
+      "request": "http://outside.test/api/partners"
+    }
+  ]
+}

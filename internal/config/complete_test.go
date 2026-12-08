@@ -44,6 +44,7 @@ allow_unsafe_methods = true
 max_requests = 401
 requests_per_second = 6.0
 statement = "my own application"
+api_spec = "openapi.yaml"
 
 [[scope.auth]]
 host = "app.example.test"
@@ -123,6 +124,7 @@ var foundFileTreatment = map[string]string{
 	"scope.max_requests":         dropped,
 	"scope.requests_per_second":  dropped,
 	"scope.statement":            dropped,
+	"scope.api_spec":             dropped,
 	"scope.auth":                 dropped,
 	"sandbox.runtime":            kept,
 	"sandbox.network":            dropped,

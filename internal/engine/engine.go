@@ -59,6 +59,10 @@ type Options struct {
 	// target. Its HTTP routes, as the mapper finds them, are added to the
 	// crawl next to the start URL. Only for a running target.
 	RoutesFrom string
+	// APISpec is an OpenAPI, Swagger or Postman file on this machine whose
+	// operations are added to the crawl of a running target. Empty means
+	// the scope's api_spec, if any. Only for a running target.
+	APISpec string
 	// Since limits a scan of a directory to the files changed since this
 	// revision (see gitx.ChangedSince). Empty scans everything.
 	Since string

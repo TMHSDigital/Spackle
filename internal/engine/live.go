@@ -149,6 +149,19 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 		return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
 	}
 
+	// The API description is read from this machine only, never fetched
+	// from the target. --api-spec wins over the scope's api_spec.
+	specFile := opts.APISpec
+	if specFile == "" {
+		specFile = grant.Scope().APISpec
+	}
+	var spec *dast.APISpec
+	if specFile != "" {
+		if spec, err = dast.ReadAPISpec(specFile); err != nil {
+			return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
+		}
+	}
+
 	agentic := cfg.Model.Configured()
 	provs := newProviders(cfg, opts.ProviderFactory)
 	var defaultProv llm.Provider
@@ -205,6 +218,12 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 			return Result{}, err
 		}
 	}
+	if spec != nil {
+		note := fmt.Sprintf("The API description in %s (%s) was read: %d operation(s). Each was added to the crawl where the scope allows its host, path and method; the counts follow.", textx.Clip(specFile, 200), spec.Format, spec.Found)
+		if _, err := led.Append(startSeq, ledger.TypeNote, note); err != nil {
+			return Result{}, err
+		}
+	}
 
 	// Every exchange is stored as evidence the moment it happens, so a run
 	// that is interrupted still shows exactly what was sent.
@@ -236,7 +255,7 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	}
 
 	r.say("Probing %s within the authorized scope (%s)", tgt.Display, grant.Summary())
-	base, err := dast.Baseline(ctx, client, tgt.URL, dast.Options{Seeds: routes})
+	base, err := dast.Baseline(ctx, client, tgt.URL, dast.Options{Seeds: routes, Spec: spec})
 	if err != nil {
 		if ctx.Err() != nil {
 			return Result{}, fmt.Errorf("the probe of the target was interrupted: %w", err)

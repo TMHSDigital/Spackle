@@ -1,0 +1,53 @@
+{
+  "swagger": "2.0",
+  "info": {"title": "Item service", "version": "1.0"},
+  "basePath": "/api",
+  "paths": {
+    "/items": {
+      "get": {
+        "parameters": [
+          {"$ref": "#/parameters/Query"},
+          {"name": "limit", "in": "query", "type": "integer"}
+        ],
+        "responses": {"200": {"description": "The items."}}
+      },
+      "post": {
+        "consumes": ["application/x-www-form-urlencoded"],
+        "parameters": [
+          {"name": "name", "in": "formData", "type": "string", "default": "widget"}
+        ],
+        "responses": {"201": {"description": "Created."}}
+      }
+    },
+    "/items/{itemId}": {
+      "parameters": [
+        {"name": "itemId", "in": "path", "required": true, "type": "integer"}
+      ],
+      "get": {"responses": {"200": {"description": "One item."}}},
+      "put": {
+        "parameters": [
+          {"name": "item", "in": "body", "schema": {"type": "object"}}
+        ],
+        "responses": {"200": {"description": "Updated."}}
+      }
+    },
+    "/users/{name}/orders": {
+      "get": {
+        "parameters": [
+          {"name": "name", "in": "path", "required": true, "type": "string", "enum": ["alice", "bob"]},
+          {"name": "status", "in": "query", "type": "string", "x-example": "open"}
+        ],
+        "responses": {"200": {"description": "Orders."}}
+      }
+    },
+    "/shared": {
+      "get": {
+        "parameters": [{"$ref": "common.json#/parameters/Page"}],
+        "responses": {"200": {"description": "Shared."}}
+      }
+    }
+  },
+  "parameters": {
+    "Query": {"name": "q", "in": "query", "type": "string", "x-example": "hello"}
+  }
+}

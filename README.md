@@ -261,6 +261,7 @@ spackle scan http://localhost:8081 --authorize scope.toml
 - Hosts match exactly. Redirects and links that leave scope are not followed. `localhost` and `127.0.0.1` are different hosts.
 - Only GET, HEAD and OPTIONS are sent unless the scope file sets `allow_unsafe_methods = true`.
 - An API that links to nothing can be crawled from its source: `--routes-from <directory>` adds the plain GET routes found in the application's code, within the same scope. See [docs/config.md](docs/config.md#scope).
+- An API with an OpenAPI, Swagger or Postman file can be crawled from it: `--api-spec <file>` adds every operation the scope allows, with its query parameters probed. See [docs/config.md](docs/config.md#api-descriptions).
 - With a model configured, an investigator assesses each observation and may send follow-up requests through the same scope and the same request cap.
 
 ## Debug mode

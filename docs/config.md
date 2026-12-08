@@ -61,6 +61,7 @@ allow_unsafe_methods = false   # true permits POST, PUT, PATCH and DELETE
 max_requests = 400
 requests_per_second = 5.0
 statement = ""                 # your note on why you are authorized; recorded in the ledger
+# api_spec = "openapi.yaml"    # an OpenAPI, Swagger or Postman file whose operations are added to the crawl
 # [[scope.auth]]               # a header for one host, its value read from the environment
 # host = "localhost:8081"
 # header = "Authorization"
@@ -433,6 +434,7 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 | `requests_per_second` | 5 | Rate limit. Values above 50 are lowered to 50 |
 | `statement` | empty | Your note on why you are authorized. Recorded in the ledger |
 | `auth` | none | Headers sent to one host, each with its value read from an environment variable. See [Authenticated scans](#authenticated-scans) |
+| `api_spec` | empty | An OpenAPI, Swagger or Postman file on this machine whose operations are added to the crawl, as with `--api-spec`. See [API descriptions](#api-descriptions) |
 
 ### Matching rules
 
@@ -477,6 +479,27 @@ spackle scan http://localhost:8081 --authorize scope.toml --routes-from .
 ```
 
 **A running-target scan does not log in.** Without an `[[auth]]` entry it covers what an anonymous visitor can reach, and the report says so in its run notes. With one it sends the header you configured and nothing more: it performs no login flow, and a cookie the target sets is not sent back. See [Authenticated scans](#authenticated-scans).
+
+### API descriptions
+
+An API usually has a machine-readable description that lists every endpoint, method and parameter. `--api-spec <file>` (or `api_spec` in the scope file or the `[scope]` table) adds the operations of such a file to the crawl. The file is read from this machine only; it is never fetched from the target or anywhere else. `--api-spec` wins over `api_spec`, and both are refused for a directory or git URL target. Like every `[scope]` key, `api_spec` in a `spackle.toml` found in the working directory is not applied. `api_spec` was added on `main` after v0.2.2.
+
+```sh
+spackle scan http://localhost:8081 --authorize scope.toml --api-spec openapi.yaml
+```
+
+```toml
+hosts = ["localhost:8081"]
+api_spec = "openapi.yaml"   # a relative path is read from the working directory
+```
+
+- **Formats.** OpenAPI 3.x, Swagger 2.0 and Postman collections v2.0 and v2.1, each as JSON or YAML. The format is told by the content, not by the file name. Fields the crawl does not use are ignored.
+- **Where each operation is sent.** OpenAPI `servers` (at the top, on a path or on an operation, with each server variable at its default), Swagger `host`, `basePath` and `schemes`, and the URL of each Postman request with its `{{variables}}` taken from the collection. A relative server, or a description with none, is resolved against the URL you scan. The first server the scope permits is used; an operation whose servers are all outside the scope (another host, or a path outside `path_prefixes`) is not requested and is counted as refused by the scope.
+- **Parameter values.** A path parameter takes the `example`, the `default` or the first `enum` value given for it, when that is a short single line with no slash; otherwise a typed placeholder (`1` for an integer or number, `true` for a boolean, `test` for anything else). Query parameters are sent by name with a value chosen the same way, and probed like the parameters of a link. Header and cookie parameters are left out. A `$ref` inside the file (`#/components/parameters/...`, `#/parameters/...`) is followed; one that points to another file or a URL is not, and its operation is counted as unsupported.
+- **Unsafe methods.** An operation with POST, PUT or PATCH is added only when the scope sets `allow_unsafe_methods = true`; otherwise it is counted as skipped as unsafe. When it is added, its form fields (`application/x-www-form-urlencoded` or `multipart/form-data`, Swagger `formData`, a Postman `urlencoded` or `formdata` body) are probed as the fields of a POST form are. A JSON, XML or file body is not sent: the operation is listed as an endpoint, and the run notes count it. A DELETE operation is never sent.
+- **Bounds.** A file larger than 4 MiB is refused, and at most 2,000 operations are read (in path order for OpenAPI and Swagger, in file order for Postman); the run notes say when the cap cut the file. Each request counts toward the request cap, and each added GET operation is a page of the crawl, which fetches at most 40.
+- **Run notes.** The notes give the number of operations found, added to the crawl, refused by the scope, skipped as unsafe, skipped for an unsupported feature and not added for another reason (a duplicate, a DELETE, a path that looks like it ends a session or deletes data), and the API coverage: how many operations were requested and answered.
+- **Untrusted content.** The text of the file (descriptions, examples) is used only to choose values to send. Nothing in it is executed, and nothing from it reaches a model except through the requests it leads to and the responses they get, which are stored and handled like every other exchange.
 
 ## Sandbox
 
