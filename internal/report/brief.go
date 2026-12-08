@@ -62,6 +62,7 @@ type briefDoc struct {
 	NotChecked []string
 	Glossary   []briefTerm
 	FullReport string // the sentence that points at the full report
+	Chain      string // the run id and its evidence chain head
 }
 
 // isOutstanding reports whether a finding still needs action: the flaw is
@@ -85,6 +86,7 @@ func buildBrief(run Run, full string) briefDoc {
 		Date:       briefDate(run),
 		RunID:      b.orNone(run.ID),
 		Version:    b.orNone(run.Version),
+		Chain:      b.clean(ChainLine(run)),
 		Tally:      briefTally(run.Count(), len(open)),
 		Checked:    b.briefChecked(run),
 		NotChecked: b.briefNotChecked(run, open),
@@ -446,7 +448,7 @@ func renderBriefMarkdown(run Run, w io.Writer) error {
 		}
 	}
 
-	b.WriteString("\n" + mdInline(d.FullReport+" Made by Spackle "+d.Version+" from run "+d.RunID+".") + "\n")
+	b.WriteString("\n" + mdInline(d.FullReport+" Made by Spackle "+d.Version+". "+d.Chain) + "\n")
 	_, err := io.WriteString(w, b.String())
 	return err
 }

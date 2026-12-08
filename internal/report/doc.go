@@ -88,6 +88,7 @@ type doc struct {
 	Usage       []kv
 	SummaryLine string
 	PatchLine   string
+	ChainLine   string
 }
 
 // builder turns a Run into a doc, cleaning every untrusted string.
@@ -122,6 +123,7 @@ func buildDoc(run Run, clean func(string) string) doc {
 		Usage:       usageSummary(run.Usage),
 		SummaryLine: summaryLine(run),
 		PatchLine:   patchLine(run),
+		ChainLine:   b.clean(ChainLine(run)),
 	}
 	for _, f := range run.Active() {
 		d.Active = append(d.Active, b.finding(f))
@@ -313,6 +315,20 @@ func summaryLine(run Run) string {
 	}
 	return fmt.Sprintf("Summary: %d %s (%d critical, %d high, %d medium, %d low), %d demonstrated, %d fixed%s, %d dismissed",
 		n, noun, c.Critical, c.High, c.Medium, c.Low, c.Demonstrated, c.Fixed, accepted, c.Dismissed)
+}
+
+// ChainLine names the run and the head of its evidence chain, so a printed
+// report can be matched to the run it came from ("spackle runs verify"
+// prints the same head). A run from before the chain has no head to match.
+func ChainLine(run Run) string {
+	id := strings.TrimSpace(run.ID)
+	if id == "" {
+		id = notRecorded
+	}
+	if !run.Chained || run.ChainHead == "" {
+		return "Run " + id + " predates the evidence chain, so this report has no chain head to match it to its run."
+	}
+	return "Run " + id + ", evidence chain head " + run.ChainHead + "."
 }
 
 // patchLine is shown above the summary line when patches were written and

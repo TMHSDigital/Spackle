@@ -12,6 +12,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/engine"
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/ledger"
+	"github.com/TMHSDigital/spackle/internal/sshsig"
 )
 
 // maxIssueFile is how much of an issue file is read. An issue is a
@@ -46,6 +47,11 @@ func runDebug(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle debug: %v\n", err)
 		return ExitUsage
 	}
+	signer, err := sshsig.FromEnv(cfg.Output.SigningKeyEnv)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spackle debug: %v\n", err)
+		return ExitUsage
+	}
 	tgt := "."
 	if len(pos) == 1 {
 		tgt = pos[0]
@@ -72,7 +78,7 @@ func runDebug(env Env, args []string) int {
 		}
 		return ExitError
 	}
-	if err := emit(env, cfg, res.Run, res.RunDir); err != nil {
+	if err := emit(env, cfg, res.Run, res.RunDir, signer); err != nil {
 		fmt.Fprintf(env.Stderr, "spackle debug: %v\n", err)
 		return ExitError
 	}

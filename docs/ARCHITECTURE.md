@@ -191,7 +191,7 @@ Every directory under `internal/`:
 | `intel` | The exploitation data cache: downloads the CISA KEV catalog and the EPSS scores for `spackle intel update`, and looks up a run's CVEs in it |
 | `gitx` | Git through its command line, with hooks and other code-running features disabled: commit lookup, clone, worktree, commit, archive, draft pull request |
 | `lang` | The table of languages with proof and fix support: the programs a proof may start, the default sandbox image, the compile check and the single-test command |
-| `ledger` | The append-only `ledger.jsonl` writer and reader, and the event payload types |
+| `ledger` | The append-only, hash-chained `ledger.jsonl` writer and reader, the check of the chain and the evidence hashes, and the event payload types |
 | `llm` | The provider interface and its implementations (Anthropic, OpenAI-compatible, Ollama, a scripted fake), pricing, the redacting wrapper and the offline guard |
 | `mapper` | The target map, built with no model: languages, frameworks, entry points, trust boundaries, test command. Cached by commit |
 | `mcp` | The MCP server over standard input and output |
@@ -200,6 +200,7 @@ Every directory under `internal/`:
 | `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report |
 | `sandbox` | Runs untrusted code in a locked-down container by driving the `docker` or `podman` command line |
 | `seed` | Lead producers: built-in rules for code, secrets and infrastructure files, and adapters for external scanners |
+| `sshsig` | Signs reports and the ledger in the SSH signature format with an OpenSSH ed25519 key, so `ssh-keygen -Y verify` checks them |
 | `target` | Classifies a target as a path, a git remote or a running URL |
 | `textx` | The one rune-safe helper that clips a string before it goes into a ledger event, a prompt or an error message |
 | `version` | Build metadata set by the linker |
@@ -223,7 +224,7 @@ The system prompt tells the model that target content is data. Spackle does not 
 
 ## Ledger and reproducibility
 
-Each run writes `<state_dir>/runs/<run-id>/ledger.jsonl`. Run ids have the form `YYYYMMDD-HHMMSS-<6 hex>`, in UTC. The file holds one JSON object per line with the keys `seq`, `ts`, `parent`, `type` and `data`. `seq` is dense and starts at 1. `parent` is the sequence number of the event that caused this one.
+Each run writes `<state_dir>/runs/<run-id>/ledger.jsonl`. Run ids have the form `YYYYMMDD-HHMMSS-<6 hex>`, in UTC. The file holds one JSON object per line with the keys `seq`, `prev`, `ts`, `parent`, `type` and `data`. `seq` is dense and starts at 1. `prev` is the SHA-256 of the line before it as written (of nothing, for the first line), which chains the lines so `spackle runs verify` can find an edit; runs stored before the chain have no `prev`. `parent` is the sequence number of the event that caused this one.
 
 | Event type | Data |
 | :--- | :--- |
@@ -241,6 +242,7 @@ Each run writes `<state_dir>/runs/<run-id>/ledger.jsonl`. Run ids have the form 
 | `finding.upsert` | One finding in full |
 | `budget.skip` | Which cap was reached and what was not examined, with the ids of the planned investigations not reached, which `scan --resume` continues |
 | `note` | A plain sentence for the report |
+| `evidence` | Files of the run folder with their SHA-256: every evidence file before `run.end`, and the files `spackle verify` adds or changes |
 | `run.end` | Outcome: `completed`, `budget-exhausted`, `interrupted`, `provider-failed` (the model provider failed on three investigations in a row) or `failed`. A later run can continue a `budget-exhausted`, `interrupted` or `provider-failed` scan (`scan --resume`), and retries the investigations its `budget.skip` lists under `failed`; its `run.start` names this run in `resumed_from`, and lists in `handled_leads` the leads the runs before it already investigated, so a run can be resumed more than once |
 
 The ledger file is created exclusively and opened for append only, with mode 0600 in a 0700 directory. The reader rejects a file with a missing, reordered or truncated event. The ledger is not cryptographically chained. See [THREAT_MODEL.md](THREAT_MODEL.md) for what that means.

@@ -2,6 +2,8 @@ package report
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"os"
@@ -225,6 +227,8 @@ func fixtureFindings() []finding.Finding {
 func fixtureRun() Run {
 	return Run{
 		ID:          "20261122T120000Z-demo",
+		ChainHead:   "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+		Chained:     true,
 		Version:     "0.1.0",
 		Command:     "scan",
 		Target:      "examples/demo-app",
@@ -1069,6 +1073,14 @@ func TestLoadRoundTrip(t *testing.T) {
 			},
 		},
 	}
+	// The head is the hash of the last ledger line, as written.
+	raw, err := os.ReadFile(filepath.Join(dir, ledger.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := bytes.Split(bytes.TrimSuffix(raw, []byte("\n")), []byte("\n"))
+	sum := sha256.Sum256(lines[len(lines)-1])
+	want.ChainHead, want.Chained = hex.EncodeToString(sum[:]), true
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Load returned\n%+v\nwant\n%+v", got, want)
 	}

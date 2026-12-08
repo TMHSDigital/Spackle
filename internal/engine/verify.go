@@ -19,6 +19,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/sandbox"
+	"github.com/TMHSDigital/spackle/internal/sshsig"
 	"github.com/TMHSDigital/spackle/internal/textx"
 )
 
@@ -184,11 +185,20 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 		return nil, fmt.Errorf("%w: run %s has no stored proofs to re-run. Proofs are stored when a scan demonstrates a finding in the sandbox", ErrRefused, run.ID)
 	}
 
+	signer, err := sshsig.FromEnv(opts.Config.Output.SigningKeyEnv)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrRefused, err)
+	}
 	led, err := ledger.Open(opts.RunDir, opts.Clock)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = led.Close() }()
+	// The proof output written below is listed in an evidence event, also
+	// when verify stops early, so the run's chain covers it.
+	defer func() {
+		_, _ = led.RecordEvidence()
+		_ = led.Close()
+	}()
 
 	// Proofs run through agent.Box.Exec, as a scan runs them: each run is
 	// counted against the [budget] sandbox run and wall time caps, and is
@@ -304,6 +314,9 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 		}
 		outcomes = append(outcomes, out)
 	}
+	if _, err := led.RecordEvidence(); err != nil {
+		return outcomes, err
+	}
 	if err := led.Close(); err != nil {
 		return outcomes, err
 	}
@@ -311,5 +324,5 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 	if err != nil {
 		return outcomes, err
 	}
-	return outcomes, WriteArtifacts(opts.RunDir, updated)
+	return outcomes, WriteArtifacts(opts.RunDir, updated, signer)
 }

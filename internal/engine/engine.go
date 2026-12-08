@@ -25,6 +25,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/sandbox"
 	"github.com/TMHSDigital/spackle/internal/seed"
+	"github.com/TMHSDigital/spackle/internal/sshsig"
 )
 
 // ErrRefused marks a run that was refused before it started (bad target,
@@ -264,6 +265,7 @@ func ResolveRun(stateDir, id string) (string, error) {
 func (r *runner) fail(err error) error {
 	if !r.ended {
 		r.ended = true
+		_, _ = r.led.RecordEvidence()
 		_, _ = r.led.Append(0, ledger.TypeRunEnd, ledger.RunEnd{Outcome: ledger.OutcomeFailed, Note: err.Error()})
 	}
 	return err
@@ -280,9 +282,13 @@ func (r *runner) endOnError(err *error) {
 	}
 }
 
-// end is the last step of every mode: it writes the run.end event, closes
-// the ledger, and writes the reports and finding folders from it.
+// end is the last step of every mode: it lists the run's evidence files,
+// writes the run.end event, closes the ledger, and writes the reports and
+// finding folders from it.
 func (r *runner) end(startSeq int64, outcome string) (Result, error) {
+	if _, err := r.led.RecordEvidence(); err != nil {
+		return Result{}, err
+	}
 	if _, err := r.led.Append(startSeq, ledger.TypeRunEnd, ledger.RunEnd{Outcome: outcome}); err != nil {
 		return Result{}, err
 	}
@@ -290,18 +296,18 @@ func (r *runner) end(startSeq int64, outcome string) (Result, error) {
 	if err := r.led.Close(); err != nil {
 		return Result{}, err
 	}
-	return finish(r.runDir, r.runID)
+	return finish(r.runDir, r.runID, r.signer)
 }
 
 // finish loads the run back from its ledger and writes the per-finding
 // folders and the rendered reports. Everything here is derived from the
 // ledger, so "spackle report" can reproduce it.
-func finish(runDir, runID string) (Result, error) {
+func finish(runDir, runID string, signer *sshsig.Signer) (Result, error) {
 	run, err := report.Load(runDir)
 	if err != nil {
 		return Result{}, err
 	}
-	if err := WriteArtifacts(runDir, run); err != nil {
+	if err := WriteArtifacts(runDir, run, signer); err != nil {
 		return Result{}, err
 	}
 	return Result{RunID: runID, RunDir: runDir, Run: run}, nil
@@ -309,8 +315,9 @@ func finish(runDir, runID string) (Result, error) {
 
 // WriteArtifacts writes findings/<id>/finding.json (plus fix.patch and
 // review.md when present), reports/report.<ext> for every format, and the
-// run summary that listings read.
-func WriteArtifacts(runDir string, run report.Run) error {
+// run summary that listings read. With a signer, each report gets a .sig
+// next to it, and the ledger, as it stands, gets ledger.sig.
+func WriteArtifacts(runDir string, run report.Run, signer *sshsig.Signer) error {
 	for _, f := range run.Findings {
 		if !finding.SafeID(f.ID) {
 			return fmt.Errorf("finding id %q cannot name a folder: the run's ledger is not one Spackle wrote", f.ID)
@@ -348,7 +355,18 @@ func WriteArtifacts(runDir string, run report.Run) error {
 	}
 	for _, format := range report.Formats() {
 		ext, _ := report.Ext(format)
-		if err := renderFile(report.OutputFile(runDir, ext), format, run); err != nil {
+		path := report.OutputFile(runDir, ext)
+		if err := renderFile(path, format, run); err != nil {
+			return err
+		}
+		if signer != nil {
+			if err := signer.SignFile(path); err != nil {
+				return err
+			}
+		}
+	}
+	if signer != nil {
+		if err := signer.SignFileTo(filepath.Join(runDir, ledger.FileName), filepath.Join(runDir, ledger.SigName)); err != nil {
 			return err
 		}
 	}

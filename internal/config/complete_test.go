@@ -88,6 +88,7 @@ formats = ["json"]
 dir = "out"
 fail_on = "critical"
 fail_on_confidence = "high"
+signing_key_env = "SPACKLE_SIGNING_KEY"
 
 [pricing."gpt-x"]
 input_per_mtok = 1.0
@@ -151,6 +152,7 @@ var foundFileTreatment = map[string]string{
 	"output.dir":                 dropped,
 	"output.fail_on":             kept,
 	"output.fail_on_confidence":  kept,
+	"output.signing_key_env":     dropped,
 	"pricing":                    dropped,
 	"offline":                    kept,
 	"state_dir":                  dropped,

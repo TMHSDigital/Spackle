@@ -3,11 +3,18 @@
 //
 // The ledger is a JSON Lines file. Each line is one Event. Events are only
 // ever appended: nothing in Spackle rewrites or truncates a ledger.
+//
+// The ledger is hash-chained: every event carries in Prev the SHA-256 of
+// the line before it, so an edited, removed or inserted line breaks the
+// chain at the next event. Evidence files in the run directory are listed
+// with their SHA-256 in evidence events. Verify checks both.
 package ledger
 
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +26,10 @@ import (
 
 // FileName is the ledger file inside a run directory.
 const FileName = "ledger.jsonl"
+
+// SigName is the SSH signature of the ledger file, written next to it when
+// signing is on.
+const SigName = "ledger.sig"
 
 // Event types. Data shapes are defined by the packages that emit them.
 const (
@@ -36,12 +47,17 @@ const (
 	TypeReject       = "draft.reject"
 	TypeBudgetSkip   = "budget.skip"
 	TypeNote         = "note"
+	TypeEvidence     = "evidence"
 	TypeRunEnd       = "run.end"
 )
 
 // Event is one ledger line.
 type Event struct {
-	Seq    int64           `json:"seq"`
+	Seq int64 `json:"seq"`
+	// Prev is the lowercase hex SHA-256 of the previous line exactly as it
+	// was written, without its newline; for the first event, the SHA-256
+	// of nothing. It is empty in a ledger written before the chain.
+	Prev   string          `json:"prev,omitempty"`
 	TS     time.Time       `json:"ts"`
 	Parent int64           `json:"parent,omitempty"`
 	Type   string          `json:"type"`
@@ -56,12 +72,38 @@ func (e Event) Decode(v any) error {
 	return nil
 }
 
+// Chain describes the end of a ledger: the hash of its last line, and
+// whether its events are chained at all.
+type Chain struct {
+	// Head is the lowercase hex SHA-256 of the last line, or of nothing
+	// for an empty ledger.
+	Head string
+	// Chained is false for a ledger written before the chain.
+	Chained bool
+}
+
+// EmptyHash is the SHA-256 of nothing, the Prev of a ledger's first event.
+var EmptyHash = hashLine(nil)
+
+func hashLine(line []byte) string {
+	sum := sha256.Sum256(line)
+	return hex.EncodeToString(sum[:])
+}
+
 // Writer appends events to a ledger. It is safe for concurrent use.
 type Writer struct {
 	mu    sync.Mutex
 	f     *os.File
+	dir   string
 	seq   int64
 	clock func() time.Time
+	// prev is the hash of the last line written. chained is false when
+	// the writer continues a ledger from before the chain, which it keeps
+	// unchained: a chain that starts halfway would read as a break.
+	prev    string
+	chained bool
+	// listed holds the evidence files the ledger lists, newest hash per path.
+	listed map[string]string
 }
 
 // Create starts a new ledger in dir, which must not already contain one.
@@ -77,13 +119,14 @@ func Create(dir string, clock func() time.Time) (*Writer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create ledger %s: %w", path, err)
 	}
-	return &Writer{f: f, clock: orNow(clock)}, nil
+	return &Writer{f: f, dir: dir, clock: orNow(clock), prev: EmptyHash, chained: true, listed: map[string]string{}}, nil
 }
 
-// Open reopens an existing ledger for appending, continuing its sequence.
-// It is used by commands that add to a finished run, such as verify.
+// Open reopens an existing ledger for appending, continuing its sequence
+// and its chain. It is used by commands that add to a finished run, such
+// as verify.
 func Open(dir string, clock func() time.Time) (*Writer, error) {
-	events, err := Read(dir)
+	events, chain, err := ReadChain(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -92,9 +135,20 @@ func Open(dir string, clock func() time.Time) (*Writer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open ledger %s: %w", path, err)
 	}
-	w := &Writer{f: f, clock: orNow(clock)}
+	w := &Writer{f: f, dir: dir, clock: orNow(clock), prev: chain.Head, chained: chain.Chained || len(events) == 0, listed: map[string]string{}}
 	if n := len(events); n > 0 {
 		w.seq = events[n-1].Seq
+	}
+	for _, ev := range events {
+		if ev.Type != TypeEvidence {
+			continue
+		}
+		var d Evidence
+		if ev.Decode(&d) == nil {
+			for _, f := range d.Files {
+				w.listed[f.Path] = f.SHA256
+			}
+		}
 	}
 	return w, nil
 }
@@ -115,20 +169,65 @@ func (w *Writer) Append(parent int64, typ string, data any) (int64, error) {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	return w.appendLocked(parent, typ, raw)
+}
+
+func (w *Writer) appendLocked(parent int64, typ string, raw json.RawMessage) (int64, error) {
 	if w.f == nil {
 		return 0, errors.New("ledger is closed")
 	}
 	ev := Event{Seq: w.seq + 1, TS: w.clock().UTC(), Parent: parent, Type: typ, Data: raw}
+	if w.chained {
+		ev.Prev = w.prev
+	}
 	line, err := json.Marshal(ev)
 	if err != nil {
 		return 0, fmt.Errorf("encode %s event: %w", typ, err)
 	}
-	line = append(line, '\n')
-	if _, err := w.f.Write(line); err != nil {
+	if _, err := w.f.Write(append(line, '\n')); err != nil {
 		return 0, fmt.Errorf("append to ledger: %w", err)
 	}
 	w.seq = ev.Seq
+	w.prev = hashLine(line)
 	return ev.Seq, nil
+}
+
+// RecordEvidence appends an evidence event listing every evidence file in
+// the run directory that the ledger does not list yet, or lists with
+// another hash. It appends nothing when there is no such file, and nothing
+// to a ledger from before the chain. It returns the event's sequence
+// number, or 0.
+func (w *Writer) RecordEvidence() (int64, error) {
+	current, err := HashEvidence(w.dir)
+	if err != nil {
+		return 0, err
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.chained {
+		return 0, nil
+	}
+	var files []EvidenceFile
+	for _, path := range sortedKeys(current) {
+		if w.listed[path] != current[path] {
+			files = append(files, EvidenceFile{Path: path, SHA256: current[path]})
+		}
+	}
+	if len(files) == 0 {
+		return 0, nil
+	}
+	raw, err := json.Marshal(Evidence{Files: files})
+	if err != nil {
+		return 0, fmt.Errorf("encode %s event: %w", TypeEvidence, err)
+	}
+	seq, err := w.appendLocked(0, TypeEvidence, raw)
+	if err != nil {
+		return 0, err
+	}
+	for _, f := range files {
+		w.listed[f.Path] = f.SHA256
+	}
+	return seq, nil
 }
 
 // Close flushes and closes the ledger.
@@ -148,14 +247,23 @@ func (w *Writer) Close() error {
 
 // Read loads every event from the ledger in dir, in order. A malformed or
 // out-of-sequence line is an error that names the line, because a damaged
-// ledger must not render a report silently.
+// ledger must not render a report silently. It reads ledgers written
+// before the chain as well.
 func Read(dir string) ([]Event, error) {
+	events, _, err := ReadChain(dir)
+	return events, err
+}
+
+// ReadChain is Read that also returns the end of the chain. It does not
+// check the chain: Verify does.
+func ReadChain(dir string) ([]Event, Chain, error) {
 	path := filepath.Join(dir, FileName)
 	raw, err := os.ReadFile(path) //nolint:gosec // path is built from the run directory
 	if err != nil {
-		return nil, fmt.Errorf("read ledger %s: %w", path, err)
+		return nil, Chain{}, fmt.Errorf("read ledger %s: %w", path, err)
 	}
 	var events []Event
+	chain := Chain{Head: EmptyHash}
 	sc := bufio.NewScanner(bytes.NewReader(raw))
 	sc.Buffer(make([]byte, 0, 1<<20), 64<<20)
 	lineNo := 0
@@ -167,15 +275,19 @@ func Read(dir string) ([]Event, error) {
 		}
 		var ev Event
 		if err := json.Unmarshal(line, &ev); err != nil {
-			return nil, fmt.Errorf("ledger %s line %d is not valid JSON (%w): the file is truncated or was edited; re-run the scan to produce a clean ledger", path, lineNo, err)
+			return nil, Chain{}, fmt.Errorf("ledger %s line %d is not valid JSON (%w): the file is truncated or was edited; re-run the scan to produce a clean ledger", path, lineNo, err)
 		}
 		if want := int64(len(events) + 1); ev.Seq != want {
-			return nil, fmt.Errorf("ledger %s line %d has sequence %d, want %d: events are missing or reordered", path, lineNo, ev.Seq, want)
+			return nil, Chain{}, fmt.Errorf("ledger %s line %d has sequence %d, want %d: events are missing or reordered", path, lineNo, ev.Seq, want)
 		}
 		events = append(events, ev)
+		chain.Head = hashLine(sc.Bytes())
+		if ev.Prev != "" {
+			chain.Chained = true
+		}
 	}
 	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("read ledger %s: %w", path, err)
+		return nil, Chain{}, fmt.Errorf("read ledger %s: %w", path, err)
 	}
-	return events, nil
+	return events, chain, nil
 }

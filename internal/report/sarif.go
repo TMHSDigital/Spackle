@@ -32,6 +32,14 @@ type sarifRun struct {
 	Tool        sarifTool         `json:"tool"`
 	Invocations []sarifInvocation `json:"invocations"`
 	Results     []sarifResult     `json:"results"`
+	Properties  sarifRunProps     `json:"properties"`
+}
+
+// sarifRunProps names the stored run the log came from and the head of its
+// evidence chain (empty for a run from before the chain).
+type sarifRunProps struct {
+	RunID     string `json:"run_id"`
+	ChainHead string `json:"chain_head"`
 }
 
 type sarifTool struct {
@@ -212,6 +220,7 @@ func renderSARIF(run Run, w io.Writer) error {
 			}},
 			Invocations: []sarifInvocation{{ExecutionSuccessful: run.Outcome != ledger.OutcomeFailed}},
 			Results:     results,
+			Properties:  sarifRunProps{RunID: run.ID, ChainHead: chainHead(run)},
 		}},
 	})
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/mapper"
 	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/seed"
+	"github.com/TMHSDigital/spackle/internal/sshsig"
 	"github.com/TMHSDigital/spackle/internal/target"
 	"github.com/TMHSDigital/spackle/internal/textx"
 	"github.com/TMHSDigital/spackle/internal/walk"
@@ -46,6 +47,8 @@ type runner struct {
 	resume *resumeState
 	// ended is set once the ledger has its run.end event.
 	ended bool
+	// signer signs the reports and the ledger; nil when signing is off.
+	signer *sshsig.Signer
 	// recorded holds the ids of findings persist appended to the ledger
 	// before recordFindings runs. An event cannot be taken back, so the
 	// max-findings cap keeps them. Only persist writes it.

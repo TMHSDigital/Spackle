@@ -127,7 +127,7 @@ go test ./internal/report -update
 | `intel` | The exploitation data cache: downloads the CISA KEV catalog and the EPSS scores for `spackle intel update`, and looks up a run's CVEs in it |
 | `gitx` | Git through its command line with hooks disabled: commit lookup, clone, worktree, commit, archive, draft pull request |
 | `lang` | The table of languages with proof and fix support: the programs a proof may start, the default sandbox image, the compile check and the single-test command |
-| `ledger` | The append-only `ledger.jsonl` writer and reader, and the event payload types |
+| `ledger` | The append-only, hash-chained `ledger.jsonl` writer and reader, the check of the chain and the evidence hashes, and the event payload types |
 | `llm` | The provider interface and its implementations (`anthropic`, `openai`, `ollama`, `fake`), pricing, the redacting wrapper, the offline guard |
 | `mapper` | The target map, built with no model: languages, frameworks, entry points, trust boundaries, test command |
 | `mcp` | The stdio MCP server |
@@ -136,6 +136,7 @@ go test ./internal/report -update
 | `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report |
 | `sandbox` | Runs untrusted code in a locked-down container through the `docker` or `podman` command line |
 | `seed` | Lead producers: built-in rules for code, secrets, Dockerfile, Kubernetes, Terraform, and CI workflows, and external scanner adapters |
+| `sshsig` | Signs reports and the ledger in the SSH signature format with an OpenSSH ed25519 key, so `ssh-keygen -Y verify` checks them |
 | `target` | Classifies a target as a local path, git URL, or running URL |
 | `textx` | The one rune-safe helper that clips a string before it goes into a ledger event, a prompt or an error message |
 | `version` | Build metadata set by the linker |

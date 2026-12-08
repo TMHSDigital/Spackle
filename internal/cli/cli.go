@@ -45,7 +45,7 @@ func commands() []command {
 		{"debug", "[path] --test <name> | --issue <file|text>", "Reproduce a failure, find the root cause, fix and verify", runDebug},
 		{"verify", "[run-id]", "Re-run stored proofs against the current target", runVerify},
 		{"report", "[run-id]", "Render a stored run in any format", runReport},
-		{"runs", "[prune|compare]", "List stored runs, delete old ones, or compare two", runRuns},
+		{"runs", "[prune|compare|verify]", "List stored runs, delete old ones, compare two, or check one was not edited", runRuns},
 		{"baseline", "[run-id]", "Write a baseline file that accepts the findings of a stored run", runBaseline},
 		{"rules", "", "List the built-in rules that [scan] disable_rules can name", runRules},
 		{"intel", "[update|status]", "Download or show the CISA KEV and EPSS data that ranks CVE findings", runIntel},

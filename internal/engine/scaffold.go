@@ -14,6 +14,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/ledger"
 	"github.com/TMHSDigital/spackle/internal/llm"
 	"github.com/TMHSDigital/spackle/internal/mapper"
+	"github.com/TMHSDigital/spackle/internal/sshsig"
 	"github.com/TMHSDigital/spackle/internal/version"
 	"github.com/TMHSDigital/spackle/internal/walk"
 )
@@ -60,6 +61,10 @@ func runIDFor(given, stateDir string, clock func() time.Time) (string, error) {
 // that owns them. It is the point where a run starts to exist: everything
 // that can refuse a run comes before it. The caller defers r.done at once.
 func newRun(opts Options, cfg config.Config, runID string, clock func() time.Time, provs *providers) (*runner, error) {
+	signer, err := sshsig.FromEnv(cfg.Output.SigningKeyEnv)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrRefused, err)
+	}
 	runDir := filepath.Join(RunsDir(cfg.StateDir), runID)
 	led, err := ledger.Create(runDir, clock)
 	if err != nil {
@@ -69,7 +74,7 @@ func newRun(opts Options, cfg config.Config, runID string, clock func() time.Tim
 		_ = led.Close()
 		return nil, err
 	}
-	return &runner{opts: opts, cfg: cfg, led: led, runDir: runDir, runID: runID, progress: opts.Progress, clock: clock, provs: provs}, nil
+	return &runner{opts: opts, cfg: cfg, led: led, runDir: runDir, runID: runID, progress: opts.Progress, clock: clock, provs: provs, signer: signer}, nil
 }
 
 // done is deferred by every mode as soon as its run exists, with a pointer

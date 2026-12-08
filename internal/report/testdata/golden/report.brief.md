@@ -41,4 +41,4 @@ examples/demo-app, 22 November 2026
 - **Container:** A packaged copy of an application with everything it needs to run.
 - **Database:** The program that stores an application's records, such as accounts and orders.
 
-This page leaves out the technical details, such as where each problem is in the code and how to fix it. They are in the full report of the same run, report.md. Made by Spackle 0.1.0 from run 20261122T120000Z-demo.
+This page leaves out the technical details, such as where each problem is in the code and how to fix it. They are in the full report of the same run, report.md. Made by Spackle 0.1.0. Run 20261122T120000Z-demo, evidence chain head 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.

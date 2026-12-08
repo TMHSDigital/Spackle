@@ -63,6 +63,12 @@ type Run struct {
 	Rejected []ledger.Reject
 	Notes    []string
 	Usage    Usage
+	// ChainHead is the SHA-256 of the ledger's last line when the run was
+	// loaded, and Chained is false for a run from before the evidence
+	// chain. Reports print the head so a printed copy can be matched to
+	// its run.
+	ChainHead string
+	Chained   bool
 }
 
 // Usage totals the run's accounting.
@@ -177,14 +183,14 @@ func (r Run) Dismissed() []finding.Finding {
 
 // Load builds a Run from the ledger in runDir and nothing else.
 func Load(runDir string) (Run, error) {
-	events, err := ledger.Read(runDir)
+	events, chain, err := ledger.ReadChain(runDir)
 	if err != nil {
 		return Run{}, err
 	}
 	if len(events) == 0 {
 		return Run{}, fmt.Errorf("ledger in %s is empty: the run did not start; run the scan again", runDir)
 	}
-	run := Run{Usage: Usage{CostKnown: true}}
+	run := Run{Usage: Usage{CostKnown: true}, ChainHead: chain.Head, Chained: chain.Chained}
 	latest := map[string]finding.Finding{}
 	var order []string
 	sawStart := false

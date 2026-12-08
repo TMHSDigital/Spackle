@@ -438,3 +438,7 @@ Generate reset tokens from the operating system's random source.
 - **Stage investigator:** 31 calls, 160000 input and 18000 output tokens, cost unknown (local-coder-14b)
 - **Stage reviewer:** 9 calls, 22400 input and 3950 output tokens, \$1.2500 (claude-haiku-5-5)
 - **Sandbox runs:** 3
+
+---
+
+Run 20261122T120000Z-demo, evidence chain head 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.

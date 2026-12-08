@@ -141,7 +141,7 @@ footer { margin-top: 1.5rem; color: var(--muted); font-size: 0.85rem; }
 </dl>
 {{- end}}
 
-<footer>{{.FullReport}} Made by Spackle {{.Version}} from run {{.RunID}}.</footer>
+<footer>{{.FullReport}} Made by Spackle {{.Version}}. {{.Chain}}</footer>
 </body>
 </html>
 `

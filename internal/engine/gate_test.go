@@ -931,6 +931,32 @@ func TestVerifyMarksAPatchThatWasNotApplied(t *testing.T) {
 	if len(out) != 1 || !out[0].Reproduces || out[0].Inconclusive {
 		t.Fatalf("outcomes = %+v", out)
 	}
+	// verify appended through the chain and listed the proof output it
+	// wrote; the proof, its manifest and the scan's evidence were listed
+	// by the scan.
+	chain, err := ledger.Verify(res.RunDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !chain.Intact() || len(chain.Unlisted) != 0 {
+		t.Fatalf("after verify: %+v", chain)
+	}
+	events, err := ledger.Read(res.RunDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lastEvidence ledger.Evidence
+	for _, ev := range events {
+		if ev.Type == ledger.TypeEvidence {
+			lastEvidence = ledger.Evidence{}
+			if err := ev.Decode(&lastEvidence); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if len(lastEvidence.Files) != 1 || !strings.HasSuffix(lastEvidence.Files[0].Path, "-verify.txt") {
+		t.Fatalf("verify's evidence event lists %+v, want only its own output", lastEvidence.Files)
+	}
 	got := storedFinding(t, res.RunDir, f.ID)
 	if got.Status != finding.StatusOpen || !strings.HasPrefix(got.Remediation.Verification, "not applied: the proof still succeeds against the current code") {
 		t.Fatalf("status=%s verification=%q", got.Status, got.Remediation.Verification)

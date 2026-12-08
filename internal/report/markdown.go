@@ -70,6 +70,7 @@ func renderMarkdown(run Run, w io.Writer) error {
 
 	b.WriteString("\n## Usage\n\n")
 	mdKVList(&b, d.Usage)
+	b.WriteString("\n---\n\n" + mdInline(d.ChainLine) + "\n")
 
 	_, err := io.WriteString(w, b.String())
 	return err

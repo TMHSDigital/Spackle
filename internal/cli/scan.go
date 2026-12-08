@@ -19,6 +19,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/ledger"
 	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/seed"
+	"github.com/TMHSDigital/spackle/internal/sshsig"
 )
 
 func runScan(env Env, args []string) int {
@@ -56,6 +57,11 @@ func runScan(env Env, args []string) int {
 	if *ignoreEarlier {
 		cfg.Scan.IgnoreEarlierRuns = true
 	}
+	signer, err := sshsig.FromEnv(cfg.Output.SigningKeyEnv)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
+		return ExitUsage
+	}
 	if unknown := seed.UnknownBuiltinRules(cfg.Scan.DisableRules); len(unknown) > 0 {
 		fmt.Fprintf(env.Stderr, "Warning: [scan] disable_rules names %s, which is no built-in rule, so it disables nothing. `spackle rules` lists the built-in ids.\n", strings.Join(unknown, ", "))
 	}
@@ -84,7 +90,7 @@ func runScan(env Env, args []string) int {
 		}
 		return ExitOK
 	}
-	if err := emit(env, cfg, res.Run, res.RunDir); err != nil {
+	if err := emit(env, cfg, res.Run, res.RunDir, signer); err != nil {
 		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
 		return ExitError
 	}
@@ -155,8 +161,9 @@ var isTerminal = func(r io.Reader) bool {
 // emit writes the requested report formats. The terminal format goes to
 // stdout. Other formats go to --out when it is set, to stdout when exactly
 // one format was requested, and otherwise stay in the run directory, where
-// every format is always written.
-func emit(env Env, cfg config.Config, run report.Run, runDir string) error {
+// every format is always written. With a signer, every report file it
+// writes gets a .sig next to it.
+func emit(env Env, cfg config.Config, run report.Run, runDir string, signer *sshsig.Signer) error {
 	formats := cfg.Output.Formats
 	for _, format := range formats {
 		ext, _ := report.Ext(format)
@@ -181,6 +188,11 @@ func emit(env Env, cfg config.Config, run report.Run, runDir string) error {
 			if rerr != nil {
 				return fmt.Errorf("write %s: %w", path, rerr)
 			}
+			if signer != nil {
+				if err := signer.SignFile(path); err != nil {
+					return err
+				}
+			}
 			fmt.Fprintf(env.Stderr, "Wrote %s\n", path)
 		case len(formats) == 1:
 			if err := report.Render(format, run, env.Stdout); err != nil {
@@ -192,6 +204,11 @@ func emit(env Env, cfg config.Config, run report.Run, runDir string) error {
 			if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 				if err := writeStored(path, format, run); err != nil {
 					return err
+				}
+				if signer != nil {
+					if err := signer.SignFile(path); err != nil {
+						return err
+					}
 				}
 			}
 			fmt.Fprintf(env.Stderr, "Wrote %s\n", path)

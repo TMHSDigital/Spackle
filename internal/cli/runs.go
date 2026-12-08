@@ -42,7 +42,10 @@ func runRuns(env Env, args []string) int {
 	if len(args) > 0 && args[0] == "compare" {
 		return runRunsCompare(env, args[1:])
 	}
-	fs := newFlagSet(env, "runs", "[prune|compare]", "List the runs stored in the state directory, newest first.\n\"spackle runs prune\" deletes old runs with their clones and fix worktrees: see \"spackle runs prune --help\".\n\"spackle runs compare <older> <newer>\" lists the findings that are new, gone, or in both.")
+	if len(args) > 0 && args[0] == "verify" {
+		return runRunsVerify(env, args[1:])
+	}
+	fs := newFlagSet(env, "runs", "[prune|compare|verify]", "List the runs stored in the state directory, newest first.\n\"spackle runs prune\" deletes old runs with their clones and fix worktrees: see \"spackle runs prune --help\".\n\"spackle runs compare <older> <newer>\" lists the findings that are new, gone, or in both.\n\"spackle runs verify <run>\" checks that a run's ledger and evidence were not edited after they were written.")
 	var g globalFlags
 	g.registerGroups(fs, flagsConfig)
 	format := fs.String("format", "text", "output `format`: text or json")
@@ -51,7 +54,7 @@ func runRuns(env Env, args []string) int {
 		return flagExit(err)
 	}
 	if len(pos) > 0 {
-		fmt.Fprintf(env.Stderr, "spackle runs: unexpected argument %q. Use \"spackle runs\" to list, \"spackle runs compare\" to compare two runs or \"spackle runs prune\" to delete.\n", pos[0])
+		fmt.Fprintf(env.Stderr, "spackle runs: unexpected argument %q. Use \"spackle runs\" to list, \"spackle runs compare\" to compare two runs, \"spackle runs verify\" to check one was not edited or \"spackle runs prune\" to delete.\n", pos[0])
 		return ExitUsage
 	}
 	if *format != "text" && *format != "json" {

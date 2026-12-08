@@ -334,6 +334,10 @@ type Output struct {
 	// FailOnConfidence is the lowest confidence a finding needs to count
 	// toward FailOn: plausible (every finding), high or demonstrated.
 	FailOnConfidence string `toml:"fail_on_confidence"`
+	// SigningKeyEnv names the environment variable that holds the path of
+	// the OpenSSH ed25519 key that signs reports and the ledger. Empty
+	// means nothing is signed.
+	SigningKeyEnv string `toml:"signing_key_env"`
 }
 
 // Price is the cost of a model per million tokens, in USD.
@@ -543,6 +547,12 @@ func untrust(file *Config, md toml.MetaData) []string {
 		drop("output.dir")
 		file.Output.Dir = ""
 	}
+	// The variable it names would be read as a key path, so the scanned
+	// code does not get to choose it.
+	if file.Output.SigningKeyEnv != "" {
+		drop("output.signing_key_env")
+		file.Output.SigningKeyEnv = ""
+	}
 	// A rule path names rules inside the target, which is untrusted
 	// content: only the operator's own configuration may choose one.
 	// Registry packs are kept. With nothing kept, the default pack runs.
@@ -680,6 +690,9 @@ func (c *Config) merge(file Config) {
 	if file.Output.FailOnConfidence != "" {
 		c.Output.FailOnConfidence = file.Output.FailOnConfidence
 	}
+	if file.Output.SigningKeyEnv != "" {
+		c.Output.SigningKeyEnv = file.Output.SigningKeyEnv
+	}
 	if len(file.Pricing) > 0 {
 		c.Pricing = file.Pricing
 	}
@@ -813,6 +826,9 @@ func (c Config) Validate() error {
 		if m.MaxOutputTokens < 0 {
 			add("[stages.%s] max_output_tokens cannot be negative", name)
 		}
+	}
+	if k := c.Output.SigningKeyEnv; strings.ContainsAny(k, " =\t/\\") || looksLikeKey(k) {
+		add("[output] signing_key_env must be the NAME of an environment variable that holds the path of the key file, not the path or the key itself")
 	}
 	switch c.Output.FailOn {
 	case "critical", "high", "medium", "low", "kev", "never":

@@ -9,6 +9,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/engine"
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/report"
+	"github.com/TMHSDigital/spackle/internal/sshsig"
 )
 
 func runReport(env Env, args []string) int {
@@ -26,6 +27,11 @@ func runReport(env Env, args []string) int {
 		return ExitUsage
 	}
 	cfg, err := g.load(env.Stderr)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spackle report: %v\n", err)
+		return ExitUsage
+	}
+	signer, err := sshsig.FromEnv(cfg.Output.SigningKeyEnv)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle report: %v\n", err)
 		return ExitUsage
@@ -63,7 +69,7 @@ func runReport(env Env, args []string) int {
 			return ExitUsage
 		}
 	}
-	if err := emit(env, cfg, run, runDir); err != nil {
+	if err := emit(env, cfg, run, runDir, signer); err != nil {
 		fmt.Fprintf(env.Stderr, "spackle report: %v\n", err)
 		return ExitError
 	}

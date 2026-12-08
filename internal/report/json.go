@@ -17,7 +17,8 @@ const JSONSchema = "spackle.report/v1"
 // The JSON report is one object with these keys, always in this order:
 //
 //	schema     the string "spackle.report/v1"
-//	run        what was run: id, version, target, mode, scope, times, outcome
+//	run        what was run: id, version, target, mode, scope, times,
+//	           outcome, and the head of the run's evidence chain
 //	counts     finding totals by status, severity and proof
 //	findings   active (open or fixed) findings in rank order, each the
 //	           finding.Finding JSON exactly as the ledger holds it
@@ -63,6 +64,9 @@ type jsonRun struct {
 	StartedAt      string `json:"started_at"`
 	EndedAt        string `json:"ended_at"`
 	Outcome        string `json:"outcome"`
+	// ChainHead is the SHA-256 of the ledger's last line when the report
+	// was rendered, and empty for a run from before the evidence chain.
+	ChainHead string `json:"chain_head"`
 }
 
 type jsonCounts struct {
@@ -119,6 +123,7 @@ func renderJSON(run Run, w io.Writer) error {
 			Mode: run.Mode, Provider: run.Provider, Model: run.Model, Offline: run.Offline,
 			Scope: run.Scope, ScopeSource: run.ScopeSource, Isolation: run.Isolation,
 			StartedAt: jsonTime(run.StartedAt), EndedAt: jsonTime(run.EndedAt), Outcome: run.Outcome,
+			ChainHead: chainHead(run),
 		},
 		Counts: jsonCounts{
 			Total: len(run.Findings), Open: c.Open, PatchAvailable: c.PatchAvailable, Fixed: c.Fixed, Accepted: c.Accepted, Dismissed: c.Dismissed,
@@ -184,4 +189,12 @@ func nonNil[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+// chainHead is the run's chain head, or "" for a run from before the chain.
+func chainHead(run Run) string {
+	if !run.Chained {
+		return ""
+	}
+	return run.ChainHead
 }

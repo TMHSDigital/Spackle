@@ -264,6 +264,38 @@ It leaves out CWE ids, CVSS scores, locations and patches, and points at the ful
 - **What it changes.** The stored run. Each outcome is appended to the run's ledger and the run's reports are rewritten. A proof that no longer succeeds sets the finding to `fixed`. A proof that still succeeds sets it to `open`, and if the finding has a patch the report says the patch is not applied. A proof that times out or is killed changes nothing and is reported as not verified.
 - **Exit code.** 1 when at least one proof still succeeds or could not be verified, 0 when none does, 2 when the command is refused.
 
+## Checking that a run was not edited
+
+A run's ledger is hash-chained. Each line is one event, and each event's `prev` is the SHA-256 of the line before it exactly as written (the first event's is the SHA-256 of nothing), so editing, removing, inserting or reordering a line breaks the chain at the next event. Before `run.end`, the run appends an `evidence` event that lists every file of its folder with its SHA-256: the proofs of concept, the sandbox output, the recorded HTTP exchanges and the origin mark. `spackle verify` appends another for the files it writes, and the newest entry for a path counts. The ledger itself and the files rebuilt from it whenever the run is rendered (`reports/`, `summary.json`, and each finding's `finding.json`, `fix.patch` and `review.md`) are not listed; the ledger covers what they say, and signatures cover the reports.
+
+```shell
+spackle runs verify latest
+# chain intact: 214 events, 9 evidence files, head 5f0c...e1
+```
+
+On a break it exits 1 and names the first one: the event whose `prev` does not match and the edited event before it, a line that is not valid JSON, or an evidence file that was changed or is missing. Files in the folder that no evidence event lists, such as the output of a run that was interrupted, are named as not covered; that is not a break. The last line has no event after it to carry its hash, so `runs verify` also compares the head with the one `reports/report.json` was rendered from, and every report prints the head in its footer: a printed or emailed report can be matched to its run by that hash.
+
+This is not `spackle verify`, which re-runs the stored proofs against your code (see [Verifying a fix](#verifying-a-fix)). A run stored before the chain still renders, with a footer that says it predates the chain, and `runs verify` reports it as not chained with exit code 0.
+
+The chain shows that the ledger and evidence are consistent; someone who can rewrite the whole folder can rebuild a consistent chain. A signature closes that gap.
+
+## Checking a signed report
+
+With `[output] signing_key_env` set (see [config.md](config.md#signed-reports)), every report file gets an SSH signature next to it, such as `reports/report.md.sig`, and the run gets `ledger.sig`. They are standard SSHSIG signatures in the namespace `spackle-report`, so the reader needs only OpenSSH 8.1 or later. Put the public half of the key in an allowed signers file, one line per identity you trust:
+
+```text
+reports@example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI...
+```
+
+Then check a report, or the ledger:
+
+```shell
+ssh-keygen -Y verify -f allowed_signers -I reports@example.com -n spackle-report -s report.md.sig < report.md
+ssh-keygen -Y verify -f allowed_signers -I reports@example.com -n spackle-report -s ledger.sig < ledger.jsonl
+```
+
+`Good "spackle-report" signature for reports@example.com` means the file is exactly what the key signed. Any other answer means the file, the signature or the key differs. A signed ledger together with `spackle runs verify` covers every event and every listed evidence file. `spackle verify` appends to the ledger and rewrites the reports: with the key set it signs them again, and without it the old signatures no longer match.
+
 ## A worked example
 
 This finding comes from a deterministic scan of the demo application in this repository, with no model configured:

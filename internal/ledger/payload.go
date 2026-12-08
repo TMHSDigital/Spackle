@@ -173,6 +173,19 @@ type SandboxRun struct {
 	OutputRef string `json:"output_ref,omitempty"` // path relative to the run directory
 }
 
+// Evidence is the data of an evidence event: files of the run directory
+// with their SHA-256. When a path is listed more than once, the newest
+// entry is the one that counts.
+type Evidence struct {
+	Files []EvidenceFile `json:"files"`
+}
+
+// EvidenceFile is one listed file.
+type EvidenceFile struct {
+	Path   string `json:"path"`   // relative to the run directory, forward slashes
+	SHA256 string `json:"sha256"` // lowercase hex
+}
+
 // RunEnd is the data of a run.end event.
 type RunEnd struct {
 	Outcome string `json:"outcome"` // one of the Outcome constants
