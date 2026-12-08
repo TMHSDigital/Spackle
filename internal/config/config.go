@@ -231,6 +231,10 @@ type Scan struct {
 	// rules over the lines each commit of the range added, so a credential
 	// added and removed within it is reported (#212).
 	SecretsHistory bool `toml:"secrets_history"`
+	// IgnoreEarlierRuns stops an agentic scan from carrying the
+	// dismissals of earlier runs of the same directory (#236), so every
+	// lead is planned afresh.
+	IgnoreEarlierRuns bool `toml:"ignore_earlier_runs"`
 }
 
 // Semgrep is [scan.semgrep].
@@ -656,6 +660,7 @@ func (c *Config) merge(file Config) {
 		c.Scan.Baseline = file.Scan.Baseline
 	}
 	c.Scan.SecretsHistory = c.Scan.SecretsHistory || file.Scan.SecretsHistory
+	c.Scan.IgnoreEarlierRuns = c.Scan.IgnoreEarlierRuns || file.Scan.IgnoreEarlierRuns
 	if len(file.Test.Command) > 0 {
 		c.Test.Command = file.Test.Command
 	}

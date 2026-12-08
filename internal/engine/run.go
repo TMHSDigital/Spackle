@@ -328,7 +328,8 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	}
 	// Earlier dismissals of this directory rank the leads; a resumed run
 	// carries the findings of the run it continues instead.
-	if agentic && resume == nil && tgt.Kind == target.KindPath {
+	// [scan] ignore_earlier_runs turns this off.
+	if agentic && resume == nil && tgt.Kind == target.KindPath && !opts.Config.Scan.IgnoreEarlierRuns {
 		if note := r.carryEarlier(root, leads); note != "" {
 			scanNotes = append(scanNotes, note)
 		}

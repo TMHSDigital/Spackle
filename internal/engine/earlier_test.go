@@ -161,6 +161,29 @@ func TestEarlierRunsOfAnotherTargetAreNotUsed(t *testing.T) {
 	}
 }
 
+// [scan] ignore_earlier_runs plans every lead afresh.
+func TestIgnoreEarlierRunsPlansEveryLead(t *testing.T) {
+	seeder := fakeSeeder{name: "fake", leads: []seed.Lead{sqlLead()}}
+	noFinding := `{"verdict":"no_finding","reason":"` + constantReason + `"}`
+	first := agenticOpts(t, leadAwareProvider(noFinding, ""), seeder)
+	if _, err := Run(context.Background(), first); err != nil {
+		t.Fatal(err)
+	}
+	fake := leadAwareProvider(noFinding, "")
+	second := resumeOpts(first, fake)
+	second.Config.Scan.IgnoreEarlierRuns = true
+	res, err := Run(context.Background(), second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := countStage(fake, "investigator"); n != 1 {
+		t.Fatalf("with ignore_earlier_runs the lead got %d investigator calls, want 1", n)
+	}
+	if containsNote(res.Run.Notes, "dismissed in run") {
+		t.Fatalf("notes = %q", res.Run.Notes)
+	}
+}
+
 // An accepted baseline entry that matches the finding under review gives
 // the reviewer its reason, inside the envelope. An expired one does not.
 func TestReviewerSeesTheReasonOfAnUnexpiredBaselineEntry(t *testing.T) {
