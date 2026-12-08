@@ -122,6 +122,24 @@ jobs:
           test -n "${SECOND}" && test "${FIRST}" != "${SECOND}" || { echo "::error::both uses of the action wrote their SARIF report to '${FIRST}'"; exit 1; }
           test -f "${FIRST}" && test -f "${SECOND}" || { echo "::error::a SARIF report is missing: '${FIRST}', '${SECOND}'"; exit 1; }
           test "${CATEGORY}" = "second-scan" || { echo "::error::sarif-category is '${CATEGORY}', want the input value second-scan"; exit 1; }
+      # fail-on kev downloads the exploitation data before the scan.
+      - name: fail-on kev
+        id: kev
+        continue-on-error: true
+        uses: ./
+        with:
+          path: examples/demo-app
+          spackle-dir: ${{ runner.temp }}/spackle-bin
+          upload-sarif: 'false'
+          fail-on: kev
+          sarif-category: kev-scan
+      - name: Check that fail-on kev downloaded the data
+        shell: bash
+        env:
+          CODE: ${{ steps.kev.outputs.exit-code }}
+        run: |
+          case "${CODE}" in 0|1) ;; *) echo "::error::fail-on kev ended with exit code '${CODE}', want 0 or 1"; exit 1 ;; esac
+          ls .spackle/cache/intel/* > /dev/null 2>&1 || { echo "::error::no exploitation data under .spackle/cache/intel"; exit 1; }
       # An offline run demonstrates nothing, so with this gate the findings
       # that fail the default run do not count.
       - name: fail-on-confidence demonstrated

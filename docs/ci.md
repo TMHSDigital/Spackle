@@ -289,7 +289,7 @@ To avoid downloading on every job, keep `.spackle/cache/intel` in your CI system
       - run: spackle scan . --yes --format sarif --out spackle-report --fail-on kev --no-fix
 ```
 
-The Action does not run `spackle intel update`, so with the Action alone `fail-on: kev` finds no known exploited CVE. Use the steps above, with the release binary, until it does.
+With `fail-on: kev` the Action runs `spackle intel update` before the scan, in the default state directory (`.spackle` in the working directory). If the download fails, the step stops with exit code 3 rather than pass a gate it cannot check. With other `fail-on` values it does not download the data, so findings are not marked known exploited unless an earlier step of the job put the cache in place, as above.
 
 ### GitLab CI
 

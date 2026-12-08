@@ -17,7 +17,7 @@ inputs:
     required: false
     default: latest
   fail-on:
-    description: Lowest severity that fails the job (critical, high, medium, low or never), or kev to fail on any finding whose CVE is in the CISA KEV catalog. Always passed to the scan, so fail_on in a committed spackle.toml does not apply in the Action.
+    description: Lowest severity that fails the job (critical, high, medium, low or never), or kev to fail on any finding whose CVE is in the CISA KEV catalog (the Action then downloads the KEV and EPSS data first, and stops with exit code 3 when it cannot). Always passed to the scan, so fail_on in a committed spackle.toml does not apply in the Action.
     required: false
     default: high
   fail-on-confidence:
@@ -281,6 +281,16 @@ runs:
         # the line that names the stored run.
         mkdir -p "${out}"
         log="${out}/spackle.log"
+        # fail-on kev reads the exploitation data cache, which a scan never
+        # downloads. Without it no finding is known exploited and the gate
+        # could not fail, so a failed download stops the step instead.
+        if [ "${SPACKLE_FAIL_ON}" = "kev" ]; then
+          if ! spackle intel update; then
+            echo "::error::spackle intel update could not download the CISA KEV and EPSS data, so fail-on kev cannot be checked. Re-run the job, or see docs/ci.md for keeping the data in the Actions cache."
+            echo "exit-code=3" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+        fi
         code=0
         { spackle "${args[@]}" 2>&1 1>&3 3>&- | tee "${log}" >&2 3>&-; } 3>&1 || code=$?
         echo "exit-code=${code}" >> "${GITHUB_OUTPUT}"
