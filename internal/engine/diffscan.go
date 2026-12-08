@@ -11,6 +11,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/gitx"
 	"github.com/TMHSDigital/spackle/internal/mapper"
 	"github.com/TMHSDigital/spackle/internal/seed"
+	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
 // The values of Options.DiffScope.
@@ -263,4 +264,38 @@ func exportStaged(ctx context.Context, root, stateDir, runID string) (string, fu
 		return "", nil, fmt.Errorf("--staged: git could not export the staged files (%w)", err)
 	}
 	return src, cleanup, nil
+}
+
+// historySecrets is [scan] secrets_history: the built-in secret rules over
+// the lines each commit of a --since range added, for credentials added
+// and removed within the range, which the scan of the current tree cannot
+// see (#212). It returns the leads, the status of the scan (nil when it
+// did not run) and a note for the report when it did not run.
+func historySecrets(ctx context.Context, root string, d *diffScan) ([]seed.Lead, *seed.Status, string) {
+	if d == nil || d.rev == "" {
+		return nil, nil, "[scan] secrets_history (--secrets-history) applies to --since scans only, so no commit history was scanned."
+	}
+	st := seed.Status{Name: seed.HistorySource, Available: true}
+	hunks, truncated, err := gitx.AddedLinesSince(ctx, root, d.rev)
+	if err != nil {
+		st.Error = "git could not list the lines the commits added: " + err.Error()
+		return nil, &st, ""
+	}
+	current := func(rel string) (string, bool) {
+		p, err := walk.Resolve(root, rel)
+		if err != nil {
+			return "", false
+		}
+		text, err := walk.ReadText(p)
+		if err != nil {
+			return "", false
+		}
+		return text, true
+	}
+	leads := seed.HistorySecretLeads(hunks, current)
+	st.Leads = len(leads)
+	if truncated {
+		st.Note = fmt.Sprintf("Only the newest %d commits of the range, and at most %d MiB of their changes, were read: older commits were not scanned.", gitx.MaxHistoryCommits, gitx.MaxHistoryBytes>>20)
+	}
+	return leads, &st, ""
 }

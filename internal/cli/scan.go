@@ -33,6 +33,7 @@ func runScan(env Env, args []string) int {
 	staged := fs.Bool("staged", false, "report only on files whose staged version differs from the last commit: a pre-commit hook that judges what is being committed (the staged content is read from the index)")
 	diffScope := fs.String("diff-scope", "", "with --since, --changed or --staged: `file` reports every lead in a changed file (the default), lines only the leads on changed lines")
 	force := fs.Bool("force", false, "with --resume, continue although the target's commit changed since that run")
+	secretsHistory := fs.Bool("secrets-history", false, "with --since: also run the built-in secret rules over the lines each commit of the range added, to find a credential added and removed within it (same as [scan] secrets_history)")
 	routesFrom := fs.String("routes-from", "", "for a running target: `directory` with the application's source; the HTTP routes found in it are added to the crawl")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
@@ -46,6 +47,9 @@ func runScan(env Env, args []string) int {
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
 		return ExitUsage
+	}
+	if *secretsHistory {
+		cfg.Scan.SecretsHistory = true
 	}
 	if unknown := seed.UnknownBuiltinRules(cfg.Scan.DisableRules); len(unknown) > 0 {
 		fmt.Fprintf(env.Stderr, "Warning: [scan] disable_rules names %s, which is no built-in rule, so it disables nothing. `spackle rules` lists the built-in ids.\n", strings.Join(unknown, ", "))

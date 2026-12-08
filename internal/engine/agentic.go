@@ -253,13 +253,22 @@ func (r *runner) agentic(ctx context.Context, root string, m mapper.Map, leads [
 	if r.changed != nil {
 		planMap = changedMap(m, r.changed)
 	}
+	// A secret found only in the history of the range has no current
+	// code a model could read: an investigation would find nothing and
+	// dismiss it. It is reported as the rule found it.
+	planLeads := make([]seed.Lead, 0, len(leads))
+	for _, l := range leads {
+		if l.Source != seed.HistorySource {
+			planLeads = append(planLeads, l)
+		}
+	}
 	// A resumed run does not plan again: it continues with the
 	// investigations the earlier run did not reach.
 	var perr error
 	if r.resume != nil {
-		intents = agent.ResumePlan(r.resume.intents, planMap, leads, limit)
+		intents = agent.ResumePlan(r.resume.intents, planMap, planLeads, limit)
 	} else {
-		intents, perr = agent.Plan(ctx, planner, mapSeq, r.sealer, planMap, leads, limit)
+		intents, perr = agent.Plan(ctx, planner, mapSeq, r.sealer, planMap, planLeads, limit)
 	}
 	if r.resume == nil && (perr != nil || len(intents) == 0) {
 		switch {
@@ -276,7 +285,7 @@ func (r *runner) agentic(ctx context.Context, root string, m mapper.Map, leads [
 			if _, err := r.led.Append(mapSeq, ledger.TypeNote, note); err != nil {
 				return nil, nil, "", err
 			}
-			intents = agent.FallbackPlan(planMap, leads, limit)
+			intents = agent.FallbackPlan(planMap, planLeads, limit)
 		}
 	}
 	intentSeq := map[string]int64{}
@@ -525,7 +534,11 @@ func (r *runner) leftoverFindings(st *agenticState, leads []seed.Lead, leadSeq m
 		case fateIncomplete:
 			f = FromLead(l, "The investigation of this lead did not produce a usable result ("+textx.Clip(fate.reason, 200)+"), so it is reported as an unconfirmed lead.")
 		default:
-			f = FromLead(l, "This lead was not selected for investigation in this run, so it is reported as an unconfirmed lead.")
+			reason := "This lead was not selected for investigation in this run, so it is reported as an unconfirmed lead."
+			if l.Source == seed.HistorySource {
+				reason = "Found by the secret rules in a commit of the range, not in the current code, so there was nothing for a model to investigate."
+			}
+			f = FromLead(l, reason)
 			// This run did not look at the lead. When the earlier run
 			// did, or already reported it, what it found is carried over
 			// below and says more than a fresh unconfirmed lead.

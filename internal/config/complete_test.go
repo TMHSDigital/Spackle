@@ -72,6 +72,7 @@ include = ["build"]
 disable_rules = ["py-sql-fstring"]
 scanners = ["gitleaks"]
 baseline = "baseline.json"
+secrets_history = true
 
 [scan.semgrep]
 config = ["p/python"]
@@ -139,6 +140,7 @@ var foundFileTreatment = map[string]string{
 	"scan.scanners":              kept,
 	"scan.semgrep.config":        kept, // registry packs; a rule path inside the target is dropped
 	"scan.baseline":              kept,
+	"scan.secrets_history":       kept, // reads more, never less
 	"test.command":               kept,
 	"test.single":                kept,
 	"output.formats":             kept,

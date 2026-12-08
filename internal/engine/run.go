@@ -208,6 +208,17 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 		seed.RememberSecrets(ctx, m.Files)
 	}
 	leads, statuses, leftOut, outside := seed.RunAllScoped(ctx, seeders, scanRoot, m.Files, texts, changed, keep)
+	var historyNote string
+	if opts.Config.Scan.SecretsHistory {
+		say("Scanning the commits of the range for secrets")
+		var hl []seed.Lead
+		var hst *seed.Status
+		hl, hst, historyNote = historySecrets(ctx, scanRoot, diffBase(opts))
+		leads = append(leads, hl...)
+		if hst != nil {
+			statuses = append(statuses, *hst)
+		}
+	}
 	// Seeders run side by side, and a credential one of them found by
 	// structure is redacted everywhere only from then on. Redacting the
 	// snippets again once all are done makes them the same every run.
@@ -215,6 +226,9 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 		leads[i].Snippet, _ = redact.ApplyIn(leads[i].File, leads[i].Snippet)
 	}
 	leads, scanNotes := applyScanConfig(leads, opts.Config.Scan)
+	if historyNote != "" {
+		scanNotes = append(scanNotes, historyNote)
+	}
 	if changed != nil {
 		scanNotes = append(scanNotes, diffNote(diffBase(opts).label, len(changed), leftOut))
 		if opts.Staged {

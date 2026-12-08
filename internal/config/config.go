@@ -224,6 +224,10 @@ type Scan struct {
 	// baseline). A finding that matches one of its entries is accepted:
 	// still reported, but it does not fail the run.
 	Baseline string `toml:"baseline"`
+	// SecretsHistory makes a --since scan also run the built-in secret
+	// rules over the lines each commit of the range added, so a credential
+	// added and removed within it is reported (#212).
+	SecretsHistory bool `toml:"secrets_history"`
 }
 
 // Semgrep is [scan.semgrep].
@@ -643,6 +647,7 @@ func (c *Config) merge(file Config) {
 	if file.Scan.Baseline != "" {
 		c.Scan.Baseline = file.Scan.Baseline
 	}
+	c.Scan.SecretsHistory = c.Scan.SecretsHistory || file.Scan.SecretsHistory
 	if len(file.Test.Command) > 0 {
 		c.Test.Command = file.Test.Command
 	}
