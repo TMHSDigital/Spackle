@@ -84,6 +84,7 @@ While you work, two faster forms help. `make test-short` (`.\make.ps1 test-short
 CI checks more than the three commands above, so a change that passes them can still fail there:
 
 - The tests run with the race detector on all three systems. `make test` does not use it. Run `make test-race` (it needs cgo and a C compiler) before you push a change that touches goroutines or shared state.
+- The fuzz targets (`func Fuzz...` in `internal/authz`, `redact`, `diffx`, `agent` and `seed`) run on their seed inputs as ordinary tests. The weekly `fuzz` workflow fuzzes each for five minutes. To fuzz one yourself: `go test -run='^$' -fuzz='^FuzzApply$' -fuzztime=1m ./internal/redact`. A failing input is written under the package's `testdata/fuzz/`; commit it with the fix and it stays a regression test.
 - `go mod verify` and `go mod tidy -diff` must be clean. Run `make tidy` after you change imports.
 - `gofmt -s` must have nothing to change (`make fmt`), and the linters run on Linux only.
 - `go run ./tools/demoassets -check` (`make demo-check`) must pass: a change to what a scan or a report prints needs `make demo-assets`.
