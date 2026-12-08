@@ -93,13 +93,11 @@ func runVerify(env Env, args []string) int {
 	still, unknown := 0, 0
 	rows := make([]verifyOutcome, 0, len(outcomes))
 	for _, o := range outcomes {
-		row := verifyOutcome{FindingID: o.FindingID, Title: o.Title, State: "fixed", Note: o.Note}
-		switch {
-		case o.Inconclusive:
-			row.State = "not_verified"
+		row := verifyOutcome{FindingID: o.FindingID, Title: o.Title, State: o.State(), Note: o.Note}
+		switch row.State {
+		case engine.VerifyNotVerified:
 			unknown++
-		case o.Reproduces:
-			row.State = "still_reproduces"
+		case engine.VerifyStillReproduces:
 			still++
 		}
 		rows = append(rows, row)

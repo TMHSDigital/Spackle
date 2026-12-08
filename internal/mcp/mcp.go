@@ -25,6 +25,7 @@ import (
 
 	"github.com/TMHSDigital/spackle/internal/config"
 	"github.com/TMHSDigital/spackle/internal/engine"
+	"github.com/TMHSDigital/spackle/internal/sandbox"
 )
 
 // ProtocolVersion is the newest MCP revision the server speaks. It is also
@@ -69,8 +70,9 @@ type Check struct {
 // Options configure the server. Everything here comes from the operator's
 // command line and config file; nothing in it can be changed by a tool call.
 type Options struct {
-	// Roots are the only directories the scan tool may be pointed at. Empty
-	// means the working directory.
+	// Roots are the only directories the scan tool may be pointed at, and
+	// the only ones verify_run may run proofs against. Empty means the
+	// working directory.
 	Roots []string
 	// Config is the operator's configuration, with flags already applied.
 	Config config.Config
@@ -88,6 +90,10 @@ type Options struct {
 	Log io.Writer
 	// Scan runs a scan; nil means engine.Run. Tests inject a fake.
 	Scan func(ctx context.Context, opts engine.Options) (engine.Result, error)
+	// DetectRuntime finds the container runtime verify_run runs proofs in;
+	// nil means the runtime the config names, as spackle verify finds it.
+	// Tests inject a fake.
+	DetectRuntime func(ctx context.Context, preferred string) (sandbox.Runtime, error)
 }
 
 type request struct {

@@ -96,6 +96,27 @@ type VerifyOutcome struct {
 	Note         string
 }
 
+// The states of a verify outcome, as spackle verify and the MCP verify_run
+// tool report them.
+const (
+	VerifyFixed           = "fixed"
+	VerifyStillReproduces = "still_reproduces"
+	VerifyNotVerified     = "not_verified"
+)
+
+// State names the outcome: VerifyNotVerified when the proof could not be run
+// to an answer, VerifyStillReproduces when it still succeeds, VerifyFixed
+// otherwise.
+func (o VerifyOutcome) State() string {
+	switch {
+	case o.Inconclusive:
+		return VerifyNotVerified
+	case o.Reproduces:
+		return VerifyStillReproduces
+	}
+	return VerifyFixed
+}
+
 // Verify re-runs the stored proof of concept of every finding the scan
 // demonstrated against the target as it is now, appends the outcomes to the
 // run's ledger, and rewrites the reports. A proof that no longer succeeds

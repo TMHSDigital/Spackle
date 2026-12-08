@@ -31,14 +31,10 @@ Proofs and fixes:
 - Dependency installation inside the sandbox through an allowlisted proxy. Today a proof can use only the standard library and what is in the repository.
 - Parallel investigations. Today investigations run one at a time.
 
-Evidence and reports:
-
-- A tamper-evident, hash-chained ledger. Today the ledger is append-only by file mode and convention.
-
 Surfaces and interfaces:
 
 - An HTTP MCP transport on loopback with a per-session token. Today MCP is standard input and output only.
-- MCP tools for verifying and fixing a stored run.
+- An MCP tool that fixes one finding of a stored run. Today MCP clients can re-verify a run and read its stored fixes, which come from a scan with fixing on.
 - A local web UI bound to 127.0.0.1 with a per-session token, off by default.
 - Cloud account configuration review through read-only provider APIs. Today infrastructure coverage is files on disk.
 

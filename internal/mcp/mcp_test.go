@@ -415,14 +415,14 @@ func TestToolsListShape(t *testing.T) {
 		if tl.Annotations["openWorldHint"] {
 			t.Errorf("%s: openWorldHint must be false when no model is allowed", tl.Name)
 		}
-		if wantRO := tl.Name != "scan"; tl.Annotations["readOnlyHint"] != wantRO {
+		if wantRO := tl.Name != "scan" && tl.Name != "verify_run"; tl.Annotations["readOnlyHint"] != wantRO {
 			t.Errorf("%s: readOnlyHint = %v, want %v", tl.Name, !wantRO, wantRO)
 		}
 		if strings.ToLower(tl.Name) != tl.Name || strings.HasPrefix(tl.Name, "spackle") {
 			t.Errorf("%s: tool names are lowercase snake_case with no server prefix", tl.Name)
 		}
 	}
-	want := []string{"compare_runs", "doctor", "get_finding", "get_report", "list_runs", "scan"}
+	want := []string{"compare_runs", "doctor", "get_finding", "get_fix", "get_report", "list_runs", "scan", "verify_run"}
 	if !slices.Equal(names, want) {
 		t.Errorf("tools = %v, want %v", names, want)
 	}
