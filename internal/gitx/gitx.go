@@ -852,8 +852,13 @@ func Archive(ctx context.Context, dir, rev, dest string) error {
 }
 
 // mkdirAllReadable creates dir and any missing parents below root with mode
-// 0755, whatever the umask is.
-func mkdirAllReadable(root, dir string) error {
+// 0755, whatever the umask is. made holds the directories already created
+// or found during one export, so the files of one directory cost one
+// Mkdir per path segment in all, not one per file.
+func mkdirAllReadable(root, dir string, made map[string]bool) error {
+	if made[dir] {
+		return nil
+	}
 	rel, err := filepath.Rel(root, dir)
 	if err != nil {
 		return err
@@ -864,6 +869,10 @@ func mkdirAllReadable(root, dir string) error {
 			continue
 		}
 		cur = filepath.Join(cur, seg)
+		if made[cur] {
+			continue
+		}
+		made[cur] = true
 		err := os.Mkdir(cur, 0o755) //nolint:gosec // G301: readable by the unprivileged sandbox user by design
 		if err != nil && !errors.Is(err, os.ErrExist) {
 			return err
@@ -992,6 +1001,7 @@ func catBlobs(ctx context.Context, dir, root string, entries []indexEntry) error
 // writes each blob under root. A path that would leave root, or a blob over
 // maxExportFile, is read and dropped.
 func writeBlobs(r *bufio.Reader, root string, entries []indexEntry) error {
+	made := map[string]bool{}
 	for _, e := range entries {
 		header, err := r.ReadString('\n')
 		if err != nil {
@@ -1013,7 +1023,7 @@ func writeBlobs(r *bufio.Reader, root string, entries []indexEntry) error {
 			}
 			continue
 		}
-		if err := writeBlob(r, root, target, size, e.exec); err != nil {
+		if err := writeBlob(r, root, target, size, e.exec, made); err != nil {
 			return err
 		}
 		// Each blob is followed by a newline.
@@ -1026,8 +1036,8 @@ func writeBlobs(r *bufio.Reader, root string, entries []indexEntry) error {
 
 // writeBlob copies size bytes of r to target, a new file under root that
 // the sandbox user can read.
-func writeBlob(r io.Reader, root, target string, size int64, executable bool) error {
-	if err := mkdirAllReadable(root, filepath.Dir(target)); err != nil {
+func writeBlob(r io.Reader, root, target string, size int64, executable bool, made map[string]bool) error {
+	if err := mkdirAllReadable(root, filepath.Dir(target), made); err != nil {
 		return err
 	}
 	mode := os.FileMode(0o644)

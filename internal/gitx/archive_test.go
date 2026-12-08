@@ -194,3 +194,39 @@ func TestArchiveOfASubdirectory(t *testing.T) {
 	}
 	assertTree(t, dest, "README", "api/", "api/main.go")
 }
+
+// Within one export a directory is created once: a directory already in
+// made is not looked at again, so removing it from disk behind the
+// export's back shows that no Mkdir ran for it (#183).
+func TestMkdirAllReadableCreatesEachDirectoryOnce(t *testing.T) {
+	root := t.TempDir()
+	made := map[string]bool{}
+	deep := filepath.Join(root, "a", "b", "c")
+	if err := mkdirAllReadable(root, deep, made); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{filepath.Join(root, "a"), filepath.Join(root, "a", "b"), deep} {
+		if !made[d] {
+			t.Errorf("%s is not recorded as made", d)
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(root, "a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := mkdirAllReadable(root, deep, made); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "a")); !os.IsNotExist(err) {
+		t.Fatalf("a directory recorded as made was created again: %v", err)
+	}
+	// A sibling under a made parent creates only the new segment.
+	if err := os.MkdirAll(filepath.Join(root, "a", "b"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := mkdirAllReadable(root, filepath.Join(root, "a", "b", "d"), made); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "a", "b", "d")); err != nil {
+		t.Fatal(err)
+	}
+}
