@@ -122,7 +122,7 @@ func (g *globalFlags) registerGroups(fs *flag.FlagSet, groups flagGroup) {
 		fs.StringVar(&g.baseline, "baseline", "", "baseline `file` of accepted findings (written by spackle baseline); they are reported but do not fail the run")
 	}
 	if has(flagsFailOn) {
-		fs.StringVar(&g.failOn, "fail-on", "", "lowest `severity` that makes the command exit 1: critical, high, medium, low or never")
+		fs.StringVar(&g.failOn, "fail-on", "", "lowest `severity` that makes the command exit 1: critical, high, medium, low or never; or kev, any finding whose CVE is in the CISA KEV catalog")
 		fs.StringVar(&g.failOnConf, "fail-on-confidence", "", "lowest `confidence` a finding needs to count toward --fail-on: plausible (default, every finding), high or demonstrated")
 	}
 }

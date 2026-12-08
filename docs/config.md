@@ -26,7 +26,7 @@ Rules worth knowing:
 This file is valid as written and equals the built-in defaults. Commented lines show optional keys that have no default.
 
 ```toml
-# Where runs, the map cache, clones and fix worktrees are stored.
+# Where runs, the map cache, the exploitation data cache, clones and fix worktrees are stored.
 state_dir = ".spackle"
 
 # true is the same as passing --offline on every command.
@@ -104,7 +104,7 @@ config = ["p/default"]  # registry packs (p/..., r/...) or rule paths inside the
 [output]
 formats = ["terminal"]  # terminal, markdown, html, json, sarif, gitlab-sast, github, brief, brief-markdown
 dir = ""                # same as --out
-fail_on = "high"        # critical, high, medium, low or never
+fail_on = "high"        # critical, high, medium, low or never; or kev (see Exit codes)
 fail_on_confidence = "plausible"  # plausible, high or demonstrated: the confidence a finding needs to count toward fail_on
 
 # Prices in USD per million tokens, for models Spackle has no price for.
@@ -117,9 +117,9 @@ Flags that map onto these keys: `--provider`, `--model`, `--base-url`, `--budget
 
 Stored runs accumulate under `state_dir`. `spackle runs` lists them, newest first, with target, outcome, finding count and model spend (`--format json` for a program, where `cost_usd` is null when the spend is not known: a model without a price, or a run stored before spend was recorded). `spackle runs prune --keep <n>` deletes all but the newest `n`, and `--older-than <age>` (for example `30d` or `72h`) deletes runs started longer ago; with both, a run is deleted when either rule selects it. The runs are listed first, and nothing is deleted without `--yes` or a typed confirmation on a terminal. Pruning a run also removes its clone and its fix worktree from the state directory; a fix branch stays in your repository.
 
-`spackle runs compare <older-run-id> <newer-run-id>` joins two stored runs on finding id and content fingerprint and lists the findings that are new in the newer run, gone from it, and present in both (with any change of status or severity), as text or with `--format json`. Dismissed findings are left out. With `--fail-on <severity>` (and optionally `--fail-on-confidence`) it exits 1 when a new finding is at or above that severity and still unresolved; without it, it exits 0 whatever it found. A finding id includes the line, so findings left over after matching ids are matched by their fingerprint, which is made from the text of the flagged lines: a finding whose code only moved to another line is still present, marked "moved from" its old location. Runs stored before fingerprints existed are matched by id alone. There is no flag for `state_dir`, the sandbox settings, `wall_time`, `sandbox_runs` or `max_turns`: set those in the file.
+`spackle runs compare <older-run-id> <newer-run-id>` joins two stored runs on finding id and content fingerprint and lists the findings that are new in the newer run, gone from it, and present in both (with any change of status or severity), as text or with `--format json`. Dismissed findings are left out. With `--fail-on <severity>` (and optionally `--fail-on-confidence`) it exits 1 when a new finding is at or above that severity and still unresolved (with `--fail-on kev`, when a new finding is known exploited); without it, it exits 0 whatever it found. A finding id includes the line, so findings left over after matching ids are matched by their fingerprint, which is made from the text of the flagged lines: a finding whose code only moved to another line is still present, marked "moved from" its old location. Runs stored before fingerprints existed are matched by id alone. There is no flag for `state_dir`, the sandbox settings, `wall_time`, `sandbox_runs` or `max_turns`: set those in the file.
 
-Each command accepts only the flags it reads, and any other flag is a usage error (exit code 2). `scan` takes all of them. The scan-only flags are `--authorize`, `--pr`, `--fail-on`, `--fail-on-confidence`, `--baseline`, `--ref`, `--since`, `--changed`, `--staged`, `--diff-scope`, `--secrets-history`, `--resume` (with `--force` to continue although the commit changed), `--routes-from` and `--dry-run`. `bench` and `debug` take the shared ones: `--config`, the three model flags, `--budget-tokens`, `--budget-usd`, `--allow-unpriced`, `--max-findings`, `--offline`, `--fix`, `--no-fix`, `--exclude`, `--out` and `--yes`. `bench` adds its own `--corpus`, `--table` and `--force`, and its `--out` is the directory for the results file; `debug` adds `--format`, `--test`, `--issue` and `--good`. `baseline` takes `--config`, `--out` (a file, or `-` for standard output), `--reason`, `--expires` and `--finding` (repeatable: accept only that finding and keep the rest of the file). `report` takes `--config`, `--format`, `--out` and `--finding`. `verify` takes `--config`, `--offline`, `--format` (`text` or `json`) and `--finding` (repeatable: re-run only that finding's proofs; an id not in the run exits 2). `doctor` takes `--config`, `--offline`, `--format` and the three model flags. `runs` and `rules` take `--format` (`runs` also `--config`); `runs prune` takes `--config`, `--keep`, `--older-than` and `--yes`; `runs compare` takes `--config`, `--format`, `--fail-on` and `--fail-on-confidence`. `spackle <command> --help` lists them.
+Each command accepts only the flags it reads, and any other flag is a usage error (exit code 2). `scan` takes all of them. The scan-only flags are `--authorize`, `--pr`, `--fail-on`, `--fail-on-confidence`, `--baseline`, `--ref`, `--since`, `--changed`, `--staged`, `--diff-scope`, `--secrets-history`, `--resume` (with `--force` to continue although the commit changed), `--routes-from` and `--dry-run`. `bench` and `debug` take the shared ones: `--config`, the three model flags, `--budget-tokens`, `--budget-usd`, `--allow-unpriced`, `--max-findings`, `--offline`, `--fix`, `--no-fix`, `--exclude`, `--out` and `--yes`. `bench` adds its own `--corpus`, `--table` and `--force`, and its `--out` is the directory for the results file; `debug` adds `--format`, `--test`, `--issue` and `--good`. `baseline` takes `--config`, `--out` (a file, or `-` for standard output), `--reason`, `--expires` and `--finding` (repeatable: accept only that finding and keep the rest of the file). `report` takes `--config`, `--format`, `--out` and `--finding`. `verify` takes `--config`, `--offline`, `--format` (`text` or `json`) and `--finding` (repeatable: re-run only that finding's proofs; an id not in the run exits 2). `doctor` takes `--config`, `--offline`, `--format` and the three model flags. `runs` and `rules` take `--format` (`runs` also `--config`); `runs prune` takes `--config`, `--keep`, `--older-than` and `--yes`; `runs compare` takes `--config`, `--format`, `--fail-on` and `--fail-on-confidence`. `intel` takes `--config`; `intel update` takes `--config` and `--offline`. `spackle <command> --help` lists them.
 
 ## Providers
 
@@ -537,6 +537,19 @@ Every excluded path is listed in the report as "Not read", and the report notes 
 
 Two fixed limits keep one noisy file from burying a report: a rule reports at most 50 leads per file, and a seeder at most 5000 leads per run. When a limit drops leads, the seeder's line in the report says how many and names the rule and file with the most matches. Exclude the file, or disable the rule, to see the rest of the picture.
 
+## Exploitation data
+
+A finding about a known-vulnerable dependency or image names its advisories (the scanner's id and its aliases, such as `GHSA-35jh-r3h4-6jhm` and `CVE-2021-23337`). For the CVEs among them, Spackle looks up two public sources in a local cache:
+
+- CISA's [Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) (KEV): a CVE in it is one attackers are known to use. The finding gets `kev`, with the date CISA added the CVE and whether it is known to be used in ransomware campaigns.
+- [EPSS](https://www.first.org/epss/) scores: the estimated probability that a CVE is exploited in the next 30 days, and its percentile among all scored CVEs. The finding gets `epss`, the highest score among its CVEs.
+
+A known exploited finding is ranked before every other finding with the same status, whatever its severity, and among findings of equal severity a higher EPSS score comes first. Findings with neither keep their usual order. The planner is told which leads are known exploited and plans them first, and so does the fallback plan when the planner fails. `fail_on = "kev"` fails a run on any known exploited finding (see [Exit codes](#exit-codes)).
+
+`spackle intel update` downloads both sources into `<state_dir>/cache/intel/`: the full KEV catalog from `https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json` and the full EPSS file from `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz`, through the proxy named in `HTTPS_PROXY` when it is set. Whole files are downloaded, never a lookup by CVE, so no CVE id of a target leaves the machine. The download is checked before it replaces the cache: a failed download or a file that does not parse leaves the old cache in place. With `--offline` (or `offline = true`) it is refused.
+
+A scan never downloads the data. It reads the cache, also under `--offline`, and the report's notes say when the cache was fetched and how old it was at the time of the run, or that there is none and how to get it. That note appears only when a finding names a CVE. Without a cache, findings are ranked by severity alone. `spackle intel` (or `spackle intel status`) prints the fetch date and what the cache holds, and `spackle doctor` shows the same line, marked `warn` once the data is more than 7 days old. A cache whose files are tracked by git came with the repository, not from this machine, and is not read. To use the data on a machine with no network, run `spackle intel update` elsewhere and copy the `cache/intel` directory into its state directory.
+
 ## Fixes
 
 | Key | Flag | Default | Meaning |
@@ -608,7 +621,7 @@ Progress and status lines go to standard error, so standard output is safe to re
 
 ### Exit codes
 
-`fail_on` (or `--fail-on`) is the lowest severity that makes `scan` exit 1. Findings with status `open` or `patch-available` count: a checked patch that is not applied leaves the flaw in the scanned code. `never` always exits 0 when the run itself succeeds. `fail_on_confidence` (or `--fail-on-confidence`) is the lowest confidence a finding needs to count: `plausible` (the default, every finding), `high` or `demonstrated`.
+`fail_on` (or `--fail-on`) is the lowest severity that makes `scan` exit 1. Findings with status `open` or `patch-available` count: a checked patch that is not applied leaves the flaw in the scanned code. `never` always exits 0 when the run itself succeeds. `kev` is not a severity: the run exits 1 when any such finding is known exploited (in CISA's KEV catalog, see [Exploitation data](#exploitation-data)), whatever its severity, and no other finding counts. Without an exploitation data cache, no finding is known exploited, so `kev` exits 0; run `spackle intel update` before the scan. `fail_on_confidence` (or `--fail-on-confidence`) is the lowest confidence a finding needs to count: `plausible` (the default, every finding), `high` or `demonstrated`. It applies to `kev` too, so with `high`, a known exploited dependency reported by a scanner and not investigated does not count.
 
 | Code | Meaning |
 | :--- | :--- |

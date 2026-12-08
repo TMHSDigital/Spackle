@@ -465,6 +465,39 @@ func TestFallbackPlanGroupsLeads(t *testing.T) {
 	}
 }
 
+func TestFallbackPlanPutsKnownExploitedLeadsFirst(t *testing.T) {
+	f := setup(t, budget.Caps{})
+	m, _ := mapper.Build(context.Background(), f.root, mapper.Options{})
+	ls := []seed.Lead{
+		{ID: "a", Title: "SQL", Class: "sql-injection", Severity: "critical", File: "app.py", Line: 4},
+		{ID: "b", Title: "lodash", Class: "vulnerable-dependency", Severity: "low", File: "app.py", Line: 1,
+			KEV: &finding.KEV{CVE: "CVE-2021-23337", DateAdded: "2024-03-05"}},
+	}
+	intents := FallbackPlan(m, ls, 10)
+	if len(intents) != 2 || intents[0].Class != "vulnerable-dependency" || intents[0].Priority != 1 || intents[1].Class != "sql-injection" {
+		t.Fatalf("intents = %+v", intents)
+	}
+}
+
+func TestPlannerSeesTheKEVFlagAndEPSS(t *testing.T) {
+	f := setup(t, budget.Caps{}, llm.Say(`{"intents":[]}`))
+	m, _ := mapper.Build(context.Background(), f.root, mapper.Options{})
+	ls := []seed.Lead{
+		{ID: "L-1", Title: "SQL", Class: "sql-injection", Severity: "critical", File: "app.py", Line: 4},
+		{ID: "L-2", Title: "lodash", Class: "vulnerable-dependency", Severity: "low", File: "app.py", Line: 1,
+			KEV:  &finding.KEV{CVE: "CVE-2021-23337", DateAdded: "2024-03-05"},
+			EPSS: &finding.EPSS{CVE: "CVE-2021-23337", Score: 0.215, Percentile: 0.9561}},
+	}
+	if _, err := Plan(context.Background(), f.runner, 0, f.sealer, m, ls, 10); err != nil {
+		t.Fatal(err)
+	}
+	text := f.fake.Requests[0].Messages[0].Text
+	kev, sql := strings.Index(text, `"id": "L-2"`), strings.Index(text, `"id": "L-1"`)
+	if kev < 0 || sql < 0 || kev > sql || !strings.Contains(text, `"kev": true`) || !strings.Contains(text, `"epss": 0.215`) {
+		t.Fatalf("planner input does not lead with the KEV lead and its data:\n%s", text)
+	}
+}
+
 func TestCorrelateLinksOnlyKnownFindings(t *testing.T) {
 	a := baseFinding(t)
 	b := a

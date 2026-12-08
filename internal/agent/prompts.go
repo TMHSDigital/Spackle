@@ -47,7 +47,11 @@ by reading code, for example "Does the q parameter of GET /search reach the SQL 
 db.py without parameterization?". Group leads that are the same underlying issue. Add
 investigations with no lead where the map suggests risk: request handlers that touch the
 database, the filesystem, a subprocess, outbound HTTP, deserialization, or that return another
-user's data and show no ownership check. Put the highest expected severity first.
+user's data and show no ownership check. Put the highest expected severity first, except that
+a lead with "kev": true names a vulnerability attackers are known to exploit (CISA's Known
+Exploited Vulnerabilities catalog): plan those first. "epss" is the estimated probability, 0 to
+1, that a lead's vulnerability is exploited in the next 30 days; among leads of equal severity,
+plan the higher first.
 
 Reply with one JSON object and nothing else:
 {"intents":[{"title":"short name","class":"one of the classes below, or empty if unsure",

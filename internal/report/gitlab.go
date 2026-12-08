@@ -150,6 +150,12 @@ func gitlabVulnerability(f finding.Finding, prefix string) gitlabVuln {
 			URL:   fmt.Sprintf("https://cwe.mitre.org/data/definitions/%d.html", n),
 		})
 	}
+	// GitLab links an identifier of type cve to the advisory.
+	for _, c := range finding.CVEs(f.Advisories) {
+		v.Identifiers = append(v.Identifiers, gitlabIdentifier{
+			Type: "cve", Name: c, Value: c, URL: "https://www.cve.org/CVERecord?id=" + c,
+		})
+	}
 	if l := f.Location; l.File != "" {
 		v.Location.File = repoPath(l.File, prefix)
 		if l.StartLine > 0 {
@@ -165,6 +171,9 @@ func gitlabVulnerability(f finding.Finding, prefix string) gitlabVuln {
 // since a SAST location holds only a file.
 func gitlabDescription(f finding.Finding) string {
 	parts := []string{strings.TrimSpace(f.Title)}
+	if x := exploitText(f); x != "" {
+		parts = append(parts, x)
+	}
 	if d := strings.TrimSpace(f.Flaw.Description); d != "" {
 		parts = append(parts, d)
 	}

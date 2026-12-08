@@ -17,7 +17,7 @@ inputs:
     required: false
     default: latest
   fail-on:
-    description: Lowest severity that fails the job (critical, high, medium, low or never). Always passed to the scan, so fail_on in a committed spackle.toml does not apply in the Action.
+    description: Lowest severity that fails the job (critical, high, medium, low or never), or kev to fail on any finding whose CVE is in the CISA KEV catalog. Always passed to the scan, so fail_on in a committed spackle.toml does not apply in the Action.
     required: false
     default: high
   fail-on-confidence:

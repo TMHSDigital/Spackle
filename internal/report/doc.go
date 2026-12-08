@@ -338,9 +338,15 @@ func (b builder) finding(f finding.Finding) findingView {
 		Reason:     b.orNone(f.DismissReason),
 	}
 	v.Tag = strings.ToUpper(v.Label) + " " + v.Score
+	if f.KEV != nil {
+		// A known exploited finding says so wherever its severity is
+		// shown, so it stands out in the summary as well.
+		v.Tag += " KEV"
+		v.Label += ", known exploited"
+	}
 	v.Sections = []section{
 		{"Identity", b.identity(f)},
-		{"Severity", b.severity(f.Severity)},
+		{"Severity", b.severity(f)},
 		{"The flaw", b.flaw(f.Flaw)},
 		{"Exploitation scenario", b.exploitation(f.Exploitation)},
 		{"Proof of concept", b.proof(f.Proof)},
@@ -376,6 +382,9 @@ func (b builder) identity(f finding.Finding) []block {
 	if len(f.OWASP) > 0 {
 		out = append(out, b.kv("OWASP", strings.Join(f.OWASP, ", "), false))
 	}
+	if len(f.Advisories) > 0 {
+		out = append(out, b.kv("Advisories", strings.Join(f.Advisories, ", "), true))
+	}
 	out = append(out, b.kv("Status", f.Status, false))
 	if f.DismissReason != "" {
 		out = append(out, b.kv("Dismiss reason", f.DismissReason, false))
@@ -386,9 +395,22 @@ func (b builder) identity(f finding.Finding) []block {
 	return out
 }
 
-func (b builder) severity(s finding.Severity) []block {
+func (b builder) severity(f finding.Finding) []block {
+	s := f.Severity
 	out := []block{
 		{Kind: blockKV, Label: "Label", Text: b.orNone(s.Label)},
+	}
+	// Whether attackers use the flaw says more about what to fix first
+	// than its score, so it comes before the score.
+	if f.KEV != nil {
+		out = append(out, b.kv("Exploitation", f.KEV.CVE+": "+f.KEV.Text(), false))
+	}
+	if f.EPSS != nil {
+		text := f.EPSS.CVE + ": " + f.EPSS.Text() + ", the estimated probability of exploitation activity in the next 30 days"
+		if f.EPSS.Date != "" {
+			text += " (scores of " + f.EPSS.Date + ")"
+		}
+		out = append(out, b.kv("Exploit prediction", text, false))
 	}
 	if s.Unscored {
 		out = append(out, block{Kind: blockKV, Label: "Score", Text: scoreText(s) + ": no valid CVSS vector was available, so the label is carried over from a scanner or rule"})
@@ -572,6 +594,23 @@ func severityClass(label string) string {
 		return label
 	}
 	return "none"
+}
+
+// exploitText is the one line that says a finding is known exploited and
+// how likely exploitation is, for the formats that carry one message per
+// finding (SARIF, GitLab). It is empty when there is no such data.
+func exploitText(f finding.Finding) string {
+	var parts []string
+	if f.KEV != nil {
+		parts = append(parts, f.KEV.Text()+" for "+f.KEV.CVE)
+	}
+	if f.EPSS != nil {
+		parts = append(parts, f.EPSS.Text()+" for "+f.EPSS.CVE)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, ". ") + "."
 }
 
 func scoreText(s finding.Severity) string {

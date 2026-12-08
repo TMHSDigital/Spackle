@@ -319,7 +319,9 @@ func (f Fix) On() bool { return f.Enabled == nil || *f.Enabled }
 type Output struct {
 	Formats []string `toml:"formats"`
 	Dir     string   `toml:"dir"`
-	// FailOn is the lowest severity that makes scan exit 1.
+	// FailOn is the lowest severity that makes scan exit 1, or kev: any
+	// finding whose CVE is in CISA's Known Exploited Vulnerabilities
+	// catalog, whatever its severity.
 	FailOn string `toml:"fail_on"`
 	// FailOnConfidence is the lowest confidence a finding needs to count
 	// toward FailOn: plausible (every finding), high or demonstrated.
@@ -801,9 +803,9 @@ func (c Config) Validate() error {
 		}
 	}
 	switch c.Output.FailOn {
-	case "critical", "high", "medium", "low", "never":
+	case "critical", "high", "medium", "low", "kev", "never":
 	default:
-		add("[output] fail_on %q is not one of critical, high, medium, low, never", c.Output.FailOn)
+		add("[output] fail_on %q is not one of critical, high, medium, low, kev, never", c.Output.FailOn)
 	}
 	switch c.Output.FailOnConfidence {
 	case "plausible", "high", "demonstrated":

@@ -38,6 +38,11 @@ type planLead struct {
 	File    string `json:"file"`
 	Line    int    `json:"line"`
 	Snippet string `json:"snippet,omitempty"`
+	// KEV is true when the lead's CVE is in CISA's catalog of known
+	// exploited vulnerabilities, and EPSS is its exploitation probability.
+	// Both come from Spackle's cache, not from the target.
+	KEV  bool    `json:"kev,omitempty"`
+	EPSS float64 `json:"epss,omitempty"`
 }
 
 // Plan asks the model for a prioritized list of investigations. Whatever
@@ -52,8 +57,12 @@ func Plan(ctx context.Context, r *Runner, parent int64, sealer *envelope.Sealer,
 			in.Boundaries[b.Kind] = append(in.Boundaries[b.Kind], fmt.Sprintf("%s:%d", b.File, b.Line))
 		}
 	}
-	for _, l := range capSlice(leads, 150) {
-		in.Leads = append(in.Leads, planLead{ID: l.ID, Source: l.Source, Class: l.Class, Title: l.Title, File: l.File, Line: l.Line, Snippet: textx.Clip(l.Snippet, 160)})
+	for _, l := range capSlice(exploitedFirst(leads), 150) {
+		pl := planLead{ID: l.ID, Source: l.Source, Class: l.Class, Title: l.Title, File: l.File, Line: l.Line, Snippet: textx.Clip(l.Snippet, 160), KEV: l.KEV != nil}
+		if l.EPSS != nil {
+			pl.EPSS = l.EPSS.Score
+		}
+		in.Leads = append(in.Leads, pl)
 	}
 	raw, err := json.MarshalIndent(in, "", " ")
 	if err != nil {
@@ -127,15 +136,34 @@ func validateIntents(in []Intent, m mapper.Map, leads []seed.Lead, limit int, so
 	return out
 }
 
+// exploitedFirst returns the leads with the known exploited ones (CISA
+// KEV) first, keeping the order otherwise, so a cap on the leads never
+// leaves one of them out.
+func exploitedFirst(leads []seed.Lead) []seed.Lead {
+	out := make([]seed.Lead, 0, len(leads))
+	for _, l := range leads {
+		if l.KEV != nil {
+			out = append(out, l)
+		}
+	}
+	for _, l := range leads {
+		if l.KEV == nil {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 // FallbackPlan builds intents straight from leads, one per file and class,
-// worst severity first. It is used when the planner fails or returns
-// nothing usable, so a model problem degrades the run instead of ending it.
+// known exploited (CISA KEV) first, then worst severity first. It is used
+// when the planner fails or returns nothing usable, so a model problem
+// degrades the run instead of ending it.
 func FallbackPlan(m mapper.Map, leads []seed.Lead, limit int) []Intent {
 	type key struct{ file, class string }
 	groups := map[key]*Intent{}
 	var order []key
 	rank := map[string]int{"critical": 1, "high": 2, "medium": 3, "low": 4}
-	for _, l := range leads {
+	for _, l := range exploitedFirst(leads) {
 		if l.File == "" {
 			continue
 		}
@@ -145,6 +173,11 @@ func FallbackPlan(m mapper.Map, leads []seed.Lead, limit int) []Intent {
 			pr := rank[strings.ToLower(l.Severity)]
 			if pr == 0 {
 				pr = 3
+			}
+			if l.KEV != nil {
+				// Attackers are known to use it: investigate it first,
+				// whatever its severity.
+				pr = 1
 			}
 			g = &Intent{
 				Title: l.Title, Class: l.Class, Priority: pr, Files: []string{l.File},

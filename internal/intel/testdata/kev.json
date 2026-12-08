@@ -1,0 +1,39 @@
+{
+  "title": "CISA Catalog of Known Exploited Vulnerabilities",
+  "catalogVersion": "2026.12.01",
+  "dateReleased": "2026-12-01T17:00:00.0000Z",
+  "count": 3,
+  "vulnerabilities": [
+    {
+      "cveID": "CVE-2021-44228",
+      "vendorProject": "Apache",
+      "product": "Log4j2",
+      "vulnerabilityName": "Apache Log4j2 Remote Code Execution Vulnerability",
+      "dateAdded": "2021-12-10",
+      "shortDescription": "Apache Log4j2 contains a vulnerability where JNDI features do not protect against attacker-controlled JNDI-related endpoints.",
+      "requiredAction": "Apply updates per vendor instructions.",
+      "dueDate": "2021-12-24",
+      "knownRansomwareCampaignUse": "Known",
+      "notes": "",
+      "cwes": ["CWE-20", "CWE-400", "CWE-502"]
+    },
+    {
+      "cveID": "CVE-2021-23337",
+      "vendorProject": "Lodash",
+      "product": "Lodash",
+      "vulnerabilityName": "Lodash Command Injection Vulnerability",
+      "dateAdded": "2024-03-05",
+      "shortDescription": "A fixture entry for tests.",
+      "requiredAction": "Apply updates per vendor instructions.",
+      "dueDate": "2024-03-26",
+      "knownRansomwareCampaignUse": "Unknown",
+      "notes": "",
+      "cwes": ["CWE-94"]
+    },
+    {
+      "cveID": "not-a-cve",
+      "dateAdded": "2024-01-01",
+      "knownRansomwareCampaignUse": "Unknown"
+    }
+  ]
+}

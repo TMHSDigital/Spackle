@@ -124,6 +124,7 @@ go test ./internal/report -update
 | `engine` | The pipeline for one run: scan, running-target scan, prove and fix, verify, debug. Writes the ledger, the evidence folders and the reports |
 | `envelope` | Wraps untrusted content in nonce-delimited data blocks and neutralizes delimiter forgery |
 | `finding` | The finding schema, validation, CVSS 4.0 scoring, class defaults, dedup, and ranking |
+| `intel` | The exploitation data cache: downloads the CISA KEV catalog and the EPSS scores for `spackle intel update`, and looks up a run's CVEs in it |
 | `gitx` | Git through its command line with hooks disabled: commit lookup, clone, worktree, commit, archive, draft pull request |
 | `lang` | The table of languages with proof and fix support: the programs a proof may start, the default sandbox image, the compile check and the single-test command |
 | `ledger` | The append-only `ledger.jsonl` writer and reader, and the event payload types |

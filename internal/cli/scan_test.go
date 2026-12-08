@@ -350,7 +350,7 @@ func TestScanUsageErrors(t *testing.T) {
 		{"fix and no-fix", []string{"scan", target, "--config", cfg, "--fix", "--no-fix"}, []string{"--fix and --no-fix", "choose one"}},
 		{"unknown format", []string{"scan", target, "--config", cfg, "--format", "pdf"}, []string{`unknown report format "pdf"`, "terminal", "markdown", "html", "json", "sarif"}},
 		{"unknown format beside a good one", []string{"scan", target, "--config", cfg, "--format", "json,pdf"}, []string{`unknown report format "pdf"`}},
-		{"unknown fail-on", []string{"scan", target, "--config", cfg, "--fail-on", "sometimes"}, []string{"fail_on", "sometimes", "critical, high, medium, low, never"}},
+		{"unknown fail-on", []string{"scan", target, "--config", cfg, "--fail-on", "sometimes"}, []string{"fail_on", "sometimes", "critical, high, medium, low, kev, never"}},
 		{"config file that does not exist", []string{"scan", target, "--config", missingConfig}, []string{"read config", "--config"}},
 		{"unknown flag", []string{"scan", target, "--config", cfg, "--no-such-flag"}, []string{"no-such-flag"}},
 		{"flag value of the wrong type", []string{"scan", target, "--config", cfg, "--budget-tokens", "many"}, []string{"budget-tokens"}},

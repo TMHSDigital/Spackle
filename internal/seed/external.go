@@ -852,8 +852,9 @@ type osvReport struct {
 				Version string `json:"version"`
 			} `json:"package"`
 			Vulnerabilities []struct {
-				ID       string `json:"id"`
-				Summary  string `json:"summary"`
+				ID       string   `json:"id"`
+				Aliases  []string `json:"aliases"`
+				Summary  string   `json:"summary"`
 				Affected []struct {
 					Package struct {
 						Name string `json:"name"`
@@ -925,21 +926,48 @@ func osvLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 				leads = append(leads, Lead{
 					// The package is part of the rule id so the same
 					// advisory on two packages of one lockfile stays two leads.
-					RuleID:   id + ":" + name,
-					Title:    fmt.Sprintf("%s %s is affected by %s", name, version, id),
-					Class:    "vulnerable-dependency",
-					Surface:  finding.SurfaceCode,
-					CWE:      []string{"CWE-1395"},
-					OWASP:    []string{"A06:2021 Vulnerable and Outdated Components"},
-					Severity: cvssWord(scores[v.ID]),
-					File:     rel,
-					Detail:   fmt.Sprintf("%s %s: %s.", name, version, strings.TrimSuffix(summary, ".")),
-					Fix:      fix,
+					RuleID:     id + ":" + name,
+					Advisories: advisoryIDs(append([]string{v.ID}, v.Aliases...)),
+					Title:      fmt.Sprintf("%s %s is affected by %s", name, version, id),
+					Class:      "vulnerable-dependency",
+					Surface:    finding.SurfaceCode,
+					CWE:        []string{"CWE-1395"},
+					OWASP:      []string{"A06:2021 Vulnerable and Outdated Components"},
+					Severity:   cvssWord(scores[v.ID]),
+					File:       rel,
+					Detail:     fmt.Sprintf("%s %s: %s.", name, version, strings.TrimSuffix(summary, ".")),
+					Fix:        fix,
 				})
 			}
 		}
 	}
 	return leads, nil
+}
+
+// maxAdvisories bounds the advisory ids kept for one lead.
+const maxAdvisories = 20
+
+// advisoryIDs keeps the ids that look like advisory ids (letters, digits,
+// '-', '_', '.' and ':', at most 60 bytes), each once, in the order given.
+// They come from the scanner's report, which the target can influence.
+func advisoryIDs(ids []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" || len(id) > 60 || seen[id] || len(out) == maxAdvisories {
+			continue
+		}
+		plain := strings.IndexFunc(id, func(r rune) bool {
+			alnum := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
+			return !alnum && !strings.ContainsRune("-_.:", r)
+		}) < 0
+		if plain {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // cvssWord turns a CVSS base score into a severity word. A missing score
@@ -1019,16 +1047,17 @@ func trivyLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 				fix = fmt.Sprintf("Upgrade %s to %s or later, which fixes %s, and rebuild the lockfile.", name, fv, id)
 			}
 			leads = append(leads, Lead{
-				RuleID:   id + ":" + name,
-				Title:    fmt.Sprintf("%s %s is affected by %s", name, version, id),
-				Class:    "vulnerable-dependency",
-				Surface:  finding.SurfaceCode,
-				CWE:      []string{"CWE-1395"},
-				OWASP:    []string{"A06:2021 Vulnerable and Outdated Components"},
-				Severity: severityWord(v.Severity, "medium"),
-				File:     rel,
-				Detail:   fmt.Sprintf("%s %s: %s.", name, version, strings.TrimSuffix(title, ".")),
-				Fix:      fix,
+				RuleID:     id + ":" + name,
+				Advisories: advisoryIDs([]string{v.VulnerabilityID}),
+				Title:      fmt.Sprintf("%s %s is affected by %s", name, version, id),
+				Class:      "vulnerable-dependency",
+				Surface:    finding.SurfaceCode,
+				CWE:        []string{"CWE-1395"},
+				OWASP:      []string{"A06:2021 Vulnerable and Outdated Components"},
+				Severity:   severityWord(v.Severity, "medium"),
+				File:       rel,
+				Detail:     fmt.Sprintf("%s %s: %s.", name, version, strings.TrimSuffix(title, ".")),
+				Fix:        fix,
 			})
 		}
 		for _, m := range res.Misconfigurations {

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
@@ -44,6 +45,14 @@ type Lead struct {
 	Fix     string `json:"fix"`    // the concrete remediation, in one or two sentences
 	// Evidence names stored artifacts (for DAST, the exchange ids).
 	Evidence []string `json:"evidence,omitempty"`
+
+	// Advisories are the advisory ids of a known-vulnerable component:
+	// the scanner's id and its aliases (GHSA-..., CVE-...).
+	Advisories []string `json:"advisories,omitempty"`
+	// KEV and EPSS are what the exploitation data cache says about the
+	// CVEs among Advisories. The engine sets them after seeding.
+	KEV  *finding.KEV  `json:"kev,omitempty"`
+	EPSS *finding.EPSS `json:"epss,omitempty"`
 }
 
 // Finalize sets the stable ID from the lead's identity. Seeders call it on

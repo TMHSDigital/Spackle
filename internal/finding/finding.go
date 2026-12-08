@@ -63,9 +63,19 @@ type Finding struct {
 	Class       string   `json:"class"`
 	CWE         []string `json:"cwe,omitempty"`
 	OWASP       []string `json:"owasp,omitempty"`
+	// Advisories are the public advisory ids the flaw is known by (CVE,
+	// GHSA and the like), for a finding about a known-vulnerable
+	// component. A scanner's aliases of one advisory are all kept.
+	Advisories []string `json:"advisories,omitempty"`
 
 	Location Location `json:"location"`
 	Severity Severity `json:"severity"`
+	// KEV is set when one of the finding's CVEs is in CISA's Known
+	// Exploited Vulnerabilities catalog, and EPSS when one has an EPSS
+	// score. Both come from the local exploitation data cache, which
+	// "spackle intel update" fills; a scan never downloads it.
+	KEV  *KEV  `json:"kev,omitempty"`
+	EPSS *EPSS `json:"epss,omitempty"`
 
 	Flaw         Flaw         `json:"flaw"`
 	Exploitation Exploitation `json:"exploitation"`
@@ -325,6 +335,9 @@ func (f *Finding) Validate() error {
 	} else if !f.Severity.Unscored {
 		add("severity has no CVSS vector and is not marked unscored")
 	}
+	if e := f.EPSS; e != nil && (e.Score < 0 || e.Score > 1 || e.Percentile < 0 || e.Percentile > 1) {
+		add("epss score %v and percentile %v must both be between 0 and 1", e.Score, e.Percentile)
+	}
 	if strings.TrimSpace(f.Flaw.Description) == "" {
 		add("flaw description is empty")
 	}
@@ -425,8 +438,10 @@ func LabelRank(label string) int {
 }
 
 // Rank returns the findings ordered for a report: open before fixed before
-// dismissed, then by severity label, score, confidence, and finally id so
-// the order is total and stable.
+// dismissed, then known exploited (CISA KEV) before the rest, then by
+// severity label, score, EPSS score, confidence, and finally id so the
+// order is total and stable. Findings with no exploitation data keep the
+// order they would have without it.
 func Rank(fs []Finding) []Finding {
 	out := make([]Finding, len(fs))
 	copy(out, fs)
@@ -436,11 +451,17 @@ func Rank(fs []Finding) []Finding {
 		if statusOrder[a.Status] != statusOrder[b.Status] {
 			return statusOrder[a.Status] < statusOrder[b.Status]
 		}
+		if (a.KEV != nil) != (b.KEV != nil) {
+			return a.KEV != nil
+		}
 		if LabelRank(a.Severity.Label) != LabelRank(b.Severity.Label) {
 			return LabelRank(a.Severity.Label) > LabelRank(b.Severity.Label)
 		}
 		if a.Severity.Score != b.Severity.Score {
 			return a.Severity.Score > b.Severity.Score
+		}
+		if ea, eb := epssScore(a), epssScore(b); ea != eb {
+			return ea > eb
 		}
 		if confidenceOrder[a.Confidence.Level] != confidenceOrder[b.Confidence.Level] {
 			return confidenceOrder[a.Confidence.Level] > confidenceOrder[b.Confidence.Level]

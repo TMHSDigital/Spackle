@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -393,9 +394,9 @@ func FromLead(l seed.Lead, notRunReason string) finding.Finding {
 	}
 	f := finding.Finding{
 		ID: finding.MakeRuleID(l.Class, loc, l.RuleID), Title: l.Title, Surface: surface, Class: l.Class,
-		CWE: l.CWE, OWASP: owasp, Location: loc,
-		Severity: leadSeverity(l),
-		Flaw:     finding.Flaw{Description: l.Detail},
+		CWE: l.CWE, OWASP: owasp, Advisories: slices.Clone(l.Advisories), Location: loc,
+		Severity: leadSeverity(l), KEV: l.KEV, EPSS: l.EPSS,
+		Flaw: finding.Flaw{Description: l.Detail},
 		Exploitation: finding.Exploitation{
 			Preconditions: info.Preconditions,
 			Steps:         info.Steps,

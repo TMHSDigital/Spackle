@@ -36,8 +36,11 @@ Field names are the JSON names. Fields marked optional are left out when empty.
 | `class` | string | One of the classes listed below |
 | `cwe` | string list, optional | Entries of the form `CWE-89` |
 | `owasp` | string list, optional | OWASP Top 10 category, taken from the class |
+| `advisories` | string list, optional | For a known-vulnerable dependency or image: the scanner's advisory id and its aliases, such as `GHSA-35jh-r3h4-6jhm` and `CVE-2021-23337` |
 | `location` | object | Where the flaw is |
 | `severity` | object | The CVSS 4.0 assessment |
+| `kev` | object, optional | Set when one of the finding's CVEs is in CISA's Known Exploited Vulnerabilities catalog. See [`kev` and `epss`](#kev-and-epss) |
+| `epss` | object, optional | The EPSS score of the finding's CVE, the highest when it has several |
 | `flaw` | object | What is wrong and how data reaches the sink |
 | `exploitation` | object | The attacker's scenario |
 | `proof` | object | The demonstration, or why there is none |
@@ -71,6 +74,22 @@ A finding has a file, an endpoint, or both. At least one is required.
 | `label` | `critical`, `high`, `medium`, `low` or `none` |
 | `reasoning` | Why the vector has the values it has |
 | `unscored` | True when there is no valid vector and the label is an estimate |
+
+### `kev` and `epss`
+
+Both come from the exploitation data cache that `spackle intel update` fills (see [config.md](config.md#exploitation-data)). A scan only reads it, so without a cache neither is set.
+
+| Field | Meaning |
+| :--- | :--- |
+| `kev.cve` | The CVE in the catalog |
+| `kev.date_added` | The day CISA added it, `YYYY-MM-DD` |
+| `kev.known_ransomware_use` | True when CISA knows it to be used in ransomware campaigns |
+| `epss.cve` | The scored CVE |
+| `epss.score` | The estimated probability, 0 to 1, of exploitation activity in the next 30 days |
+| `epss.percentile` | The share of all scored CVEs with a lower or equal score, 0 to 1 |
+| `epss.date` | The day the scores were computed |
+
+The text reports show them as "Known exploited (CISA KEV, added 2024-03-05)" and "EPSS 0.94 (99th percentile)", mark a known exploited finding `KEV` in the summary, and SARIF carries them as the result properties `advisories`, `kev`, `kev_date_added`, `known_ransomware_use`, `epss` and `epss_percentile`. The GitLab SAST report adds an identifier of type `cve` for each CVE.
 
 ### `flaw`
 
@@ -193,7 +212,7 @@ Spackle computes the score. A model proposes a CVSS 4.0 vector and nothing else:
 
 The label is the CVSS 4.0 qualitative rating of the score, in lower case.
 
-Reports rank open findings first, then those with a patch available, then fixed, then accepted by a baseline, then dismissed. Within a group the order is severity label, score, confidence, then id.
+Reports rank open findings first, then those with a patch available, then fixed, then accepted by a baseline, then dismissed. Within a group, known exploited findings (`kev`) come first, then the order is severity label, score, EPSS score, confidence, then id.
 
 ## How a draft becomes a finding
 
@@ -228,8 +247,8 @@ Each class also has plain-language text for [the one-page brief](#the-one-page-b
 
 `--format brief` writes a summary for a reader who is not an engineer, such as a manager, a clerk or a board: `report.brief.html`, a self-contained page that prints to one page from a browser, and `report.brief.md`, the same text in Markdown. Every run keeps both under `reports/`, and the MCP `get_report` tool offers the Markdown form as `brief`. Like every report it is built from the ledger alone and uses no model, so it is the same on every rebuild. It holds:
 
-- An overall rating with one sentence on what it means. "Needs urgent attention" when an open or patch-available finding is critical, or high with confidence above `plausible`; "Needs attention" when one is high or medium; otherwise "No serious problems found". Fixed, accepted and dismissed findings do not count; the brief says how many there were.
-- Up to five actions, one per class, in the order of each class's highest-ranked finding. Each names how many places it was found in, why it matters, who usually does it and the rough effort, and says when the problem was demonstrated, is not confirmed yet, or has a patch waiting. A finding of a class with no plain-language text is named by its title. Classes past the fifth are counted.
+- An overall rating with one sentence on what it means. "Needs urgent attention" when an open or patch-available finding is critical, known exploited (`kev`), or high with confidence above `plausible`; "Needs attention" when one is high or medium; otherwise "No serious problems found". Fixed, accepted and dismissed findings do not count; the brief says how many there were.
+- Up to five actions, one per class, in the order of each class's highest-ranked finding. Each names how many places it was found in, why it matters, who usually does it and the rough effort, and says when attackers are known to be using the weakness (it is in CISA's KEV catalog, and whether ransomware uses it), when EPSS puts it in the top 10% most likely to be attacked, when the problem was demonstrated, is not confirmed yet, or has a patch waiting. A finding of a class with no plain-language text is named by its title. Classes past the fifth are counted.
 - What was checked and what was not, in words: the target, the date, whether a model was used, the scanning tools, files not read, work left out at a budget cap or not completed, scanners not installed, and how many of the problems are unconfirmed leads.
 - A glossary of only the terms the page uses.
 

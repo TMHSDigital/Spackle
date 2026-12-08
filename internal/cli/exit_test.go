@@ -147,6 +147,51 @@ func TestCommandsRefuseFlagsTheyDoNotRead(t *testing.T) {
 	}
 }
 
+// fail_on kev fails on a known exploited finding that is still in the code,
+// whatever its severity, and on nothing else.
+func TestExitForKEV(t *testing.T) {
+	kev := &finding.KEV{CVE: "CVE-2021-44228", DateAdded: "2021-12-10"}
+	mk := func(label, status string, listed *finding.KEV) finding.Finding {
+		return finding.Finding{Status: status, Severity: finding.Severity{Label: label}, KEV: listed,
+			Confidence: finding.Confidence{Level: finding.ConfidencePlausible}}
+	}
+	cases := []struct {
+		name string
+		fs   []finding.Finding
+		want int
+	}{
+		{"no findings", nil, ExitOK},
+		{"critical, not listed", []finding.Finding{mk("critical", finding.StatusOpen, nil)}, ExitOK},
+		{"low, listed, open", []finding.Finding{mk("low", finding.StatusOpen, kev)}, ExitFindings},
+		{"listed, patch available", []finding.Finding{mk("medium", finding.StatusPatchAvailable, kev)}, ExitFindings},
+		{"listed, fixed", []finding.Finding{mk("critical", finding.StatusFixed, kev)}, ExitOK},
+		{"listed, accepted", []finding.Finding{mk("critical", finding.StatusAccepted, kev)}, ExitOK},
+		{"listed, dismissed", []finding.Finding{mk("critical", finding.StatusDismissed, kev)}, ExitOK},
+	}
+	for _, c := range cases {
+		cfg := config.Default()
+		cfg.Output.FailOn = "kev"
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("fail_on kev is not a valid setting: %v", err)
+		}
+		if got := exitFor(cfg, report.Run{Findings: c.fs}); got != c.want {
+			t.Errorf("%s: exit %d, want %d", c.name, got, c.want)
+		}
+	}
+	// fail_on_confidence still applies: an unconfirmed listing does not
+	// count when only traced findings should.
+	cfg := config.Default()
+	cfg.Output.FailOn, cfg.Output.FailOnConfidence = "kev", "high"
+	if got := exitFor(cfg, report.Run{Findings: []finding.Finding{mk("low", finding.StatusOpen, kev)}}); got != ExitOK {
+		t.Errorf("fail_on_confidence high, plausible KEV finding: exit %d, want %d", got, ExitOK)
+	}
+	// The flag reaches the config.
+	g := globalFlags{failOn: "kev"}
+	if cfg, err := g.load(io.Discard); err != nil || cfg.Output.FailOn != "kev" {
+		t.Errorf("--fail-on kev: %q, %v", cfg.Output.FailOn, err)
+	}
+}
+
 // fail_on_confidence keeps findings below a confidence out of the gate:
 // unconfirmed leads can be reported without failing CI.
 func TestExitForHonoursTheConfidenceThreshold(t *testing.T) {

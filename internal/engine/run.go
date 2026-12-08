@@ -229,6 +229,9 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 		leads[i].Snippet, _ = redact.ApplyIn(leads[i].File, leads[i].Snippet)
 	}
 	leads, scanNotes := applyScanConfig(leads, opts.Config.Scan)
+	if note := applyIntel(ctx, stateDir, leads, clock()); note != "" {
+		scanNotes = append(scanNotes, note)
+	}
 	if historyNote != "" {
 		scanNotes = append(scanNotes, historyNote)
 	}
@@ -339,6 +342,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 		}
 	}
 
+	annotateFindings(findings, leads)
 	findings = finding.Rank(finding.Dedup(findings))
 	if err := r.recordFindings(mapSeq, findings, parent); err != nil {
 		return Result{}, err

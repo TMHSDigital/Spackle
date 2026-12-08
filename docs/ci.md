@@ -53,7 +53,7 @@ Release archives exist for Linux, macOS and Windows runners on x64 and arm64.
 | :--- | :--- | :--- |
 | `path` | `.` | Directory to scan, relative to the workspace |
 | `version` | `latest` | Spackle release to install, for example `v0.2.2`. `latest` resolves the newest release |
-| `fail-on` | `high` | Lowest severity that fails the job: `critical`, `high`, `medium`, `low` or `never`. It is always passed to the scan, so `fail_on` in a committed `spackle.toml` does not apply in the Action |
+| `fail-on` | `high` | Lowest severity that fails the job: `critical`, `high`, `medium`, `low` or `never`, or `kev` (see [Fail on known exploited vulnerabilities](#fail-on-known-exploited-vulnerabilities)). It is always passed to the scan, so `fail_on` in a committed `spackle.toml` does not apply in the Action |
 | `fail-on-confidence` | empty | Lowest confidence a finding needs to count toward `fail-on`: `plausible` (every finding), `high` or `demonstrated`. Empty uses `fail_on_confidence` from a committed `spackle.toml`, whose default is `plausible` |
 | `upload-sarif` | `true` | Upload the SARIF report to code scanning. Needs `security-events: write`. With `false`, the findings are printed as annotations instead (up to ten of each level), which need no permission |
 | `sarif-category` | empty | Category the SARIF report is uploaded under. Code scanning keeps one analysis per category for a commit, so two uses of the action for one commit (two values of `path`, a matrix over services) need different categories, or the second upload replaces the first and its alerts are closed. Empty uses `spackle` when `path` is `.`, and otherwise `spackle-` followed by the path, with every character other than a letter, a digit, `.`, `_` and `-` turned into `-`. On `main`, not in v0.2.2 yet |
@@ -238,6 +238,8 @@ If either check fails, the step fails and Spackle is never run. Action inputs re
 | 2 | Refused before running: bad arguments, bad configuration, or missing authorization | The job fails |
 | 3 | The run itself failed | The job fails |
 
+`fail-on: kev` (`--fail-on kev`) uses the same codes, with "at or above `fail-on`" read as "known exploited".
+
 A finding is unresolved when its status is `open` or `patch-available`. A patch that Spackle wrote and checked is not applied to the code that was scanned, so such a finding still fails the job until the patch is merged and a later scan or `spackle verify` no longer reproduces it. Fixed and dismissed findings do not count toward the threshold. The SARIF report agrees with this rule: unresolved findings keep the level of their severity, and a fixed finding is listed at level `note`. `fail-on: never` makes a successful scan exit 0 whatever it found.
 
 `fail-on-confidence` (`--fail-on-confidence`, `[output] fail_on_confidence`) narrows the gate further: with `high`, only findings a model traced end to end or proved count, and unconfirmed leads are reported without failing the job; with `demonstrated`, only findings whose proof of concept ran. Without a model every finding is `plausible`, so `high` or `demonstrated` never fails a deterministic scan. SARIF levels still follow severity.
@@ -259,6 +261,33 @@ spackle scan . --yes --format sarif,markdown --out spackle-report --fail-on high
 The reports land in `spackle-report/report.sarif` and `spackle-report/report.md`. Status lines go to standard error. Use the exit code to pass or fail the job. All nine formats are also kept under `.spackle/runs/<run-id>/reports/`.
 
 To add a model, export the key variable from your CI system's secret store and pass `--provider`, `--model` and `--budget-usd`, or commit a `spackle.toml`. To report only on what a change touched, pass `--since <base revision>` after fetching that revision.
+
+### Fail on known exploited vulnerabilities
+
+`--fail-on kev` fails the job when a finding that is still open is in CISA's Known Exploited Vulnerabilities catalog, whatever its CVSS severity, and on nothing else. It needs the exploitation data cache, which a scan only reads: download it first with `spackle intel update`, in the same state directory.
+
+```shell
+spackle intel update
+spackle scan . --yes --format sarif,markdown --out spackle-report --fail-on kev --no-fix
+```
+
+`spackle intel update` downloads the full KEV catalog (a few megabytes) and the full EPSS file (about 10 MB) and exits 3 when a download fails, leaving any earlier cache as it was. A scan with no cache still runs, but no finding is known exploited, so `--fail-on kev` passes; the report's notes say the data is missing. The findings it checks come from osv-scanner and Trivy, so install at least one of them (the Action's `scanners` input does).
+
+To avoid downloading on every job, keep `.spackle/cache/intel` in your CI system's cache with a key that changes once a day, and run `spackle intel update` only when the restored cache is from an earlier day. If the update fails because the network is down, the scan uses the restored cache, and its notes say how old it is. On GitHub Actions:
+
+```yaml
+      - id: day
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .spackle/cache/intel
+          key: spackle-intel-${{ steps.day.outputs.day }}
+          restore-keys: spackle-intel-
+      - run: spackle intel update || echo "Using the cached exploitation data."
+      - run: spackle scan . --yes --format sarif --out spackle-report --fail-on kev --no-fix
+```
+
+The Action does not run `spackle intel update`, so with the Action alone `fail-on: kev` finds no known exploited CVE. Use the steps above, with the release binary, until it does.
 
 ### GitLab CI
 

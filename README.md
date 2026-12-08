@@ -360,7 +360,7 @@ wall_time = "30m"
 | Local model | Requests go to localhost only. |
 | `--offline` | Any non-loopback connection by Spackle is refused, and a remote provider is rejected before the run starts. |
 
-There is no telemetry and no update check. [docs/PRIVACY.md](docs/PRIVACY.md) has the full account.
+There is no telemetry and no update check. `spackle intel update`, which you run yourself, downloads the full CISA KEV catalog and EPSS scores that rank CVE findings; it sends nothing about a target. [docs/PRIVACY.md](docs/PRIVACY.md) has the full account.
 
 ## Benchmark
 

@@ -16,6 +16,8 @@ Two points apply to every row:
 - Redaction runs before every provider call, including calls to a local model.
 - `--offline` governs connections made by the Spackle process. See "External tools" below for programs Spackle starts.
 
+`spackle intel update` is the one command that downloads data for Spackle itself, and only when you run it: the full CISA Known Exploited Vulnerabilities catalog from `www.cisa.gov` and the full EPSS file from `epss.empiricalsecurity.com`. Whole files are fetched, so nothing about a target, not even a CVE id, is sent. A scan reads the downloaded copy and never makes these requests. With `--offline` the command is refused.
+
 ## What is sent to a model
 
 When a model is configured, a provider receives these and nothing else:
@@ -68,6 +70,7 @@ Each run writes to the state directory, `.spackle/` in the working directory unl
 | Reports | `runs/<run-id>/reports/` | Terminal, Markdown, HTML, JSON, SARIF and GitLab SAST |
 | Run summary | `runs/<run-id>/summary.json` | The target, start time, outcome and finding counts of the run, for listings |
 | Map cache | `cache/` | The target map, keyed by commit |
+| Exploitation data | `cache/intel/` | The CISA KEV catalog (reduced to CVE id, date added and ransomware use), the EPSS scores, and when they were fetched. Written only by `spackle intel update` |
 | Clones | `clones/<run-id>/` | The shallow clone of a git URL target |
 | Fix worktrees | `worktrees/<run-id>/` | The checkout that holds the fix branch |
 | Staged exports | `staged/<run-id>/` | The staged files a `--staged` scan reads, removed when the scan ends |

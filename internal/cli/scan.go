@@ -217,17 +217,24 @@ func writeStored(path, format string, run report.Run) error {
 // exitFor returns ExitFindings when a finding that is still in the scanned
 // code is at or above the configured threshold. That is an open finding, and
 // also one with a patch available: the patch sits on a branch or in a patch
-// file, and the code that was scanned is unchanged.
+// file, and the code that was scanned is unchanged. With fail_on kev, the
+// threshold is not a severity: any such finding whose CVE is in CISA's KEV
+// catalog counts, and no other does. fail_on_confidence applies either way.
 func exitFor(cfg config.Config, run report.Run) int {
 	if cfg.Output.FailOn == "never" {
 		return ExitOK
 	}
+	kev := cfg.Output.FailOn == "kev"
 	threshold := finding.LabelRank(cfg.Output.FailOn)
 	minConfidence := finding.ConfidenceRank(cfg.Output.FailOnConfidence)
 	for _, f := range run.Findings {
 		unresolved := f.Status == finding.StatusOpen || f.Status == finding.StatusPatchAvailable
 		confident := finding.ConfidenceRank(f.Confidence.Level) >= minConfidence
-		if unresolved && confident && finding.LabelRank(f.Severity.Label) >= threshold {
+		over := finding.LabelRank(f.Severity.Label) >= threshold
+		if kev {
+			over = f.KEV != nil
+		}
+		if unresolved && confident && over {
 			return ExitFindings
 		}
 	}

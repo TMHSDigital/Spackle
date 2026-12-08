@@ -142,6 +142,15 @@ type sarifResultProps struct {
 	// Verification and FixBranch are set when the finding has a patch.
 	Verification string `json:"verification,omitempty"`
 	FixBranch    string `json:"fix_branch,omitempty"`
+	// Advisories, and the exploitation data of a finding about a
+	// known-vulnerable component: kev is true when one of its CVEs is in
+	// CISA's Known Exploited Vulnerabilities catalog.
+	Advisories         []string `json:"advisories,omitempty"`
+	KEV                bool     `json:"kev,omitempty"`
+	KEVDateAdded       string   `json:"kev_date_added,omitempty"`
+	KnownRansomwareUse bool     `json:"known_ransomware_use,omitempty"`
+	EPSS               *float64 `json:"epss,omitempty"`
+	EPSSPercentile     *float64 `json:"epss_percentile,omitempty"`
 }
 
 func renderSARIF(run Run, w io.Writer) error {
@@ -179,6 +188,14 @@ func renderSARIF(run Run, w io.Writer) error {
 		}
 		if !f.Severity.Unscored {
 			res.Properties.SecuritySeverity = fmt.Sprintf("%.1f", f.Severity.Score)
+		}
+		res.Properties.Advisories = f.Advisories
+		if f.KEV != nil {
+			res.Properties.KEV, res.Properties.KEVDateAdded, res.Properties.KnownRansomwareUse = true, f.KEV.DateAdded, f.KEV.Ransomware
+		}
+		if f.EPSS != nil {
+			score, pct := f.EPSS.Score, f.EPSS.Percentile
+			res.Properties.EPSS, res.Properties.EPSSPercentile = &score, &pct
 		}
 		results = append(results, res)
 	}
@@ -304,6 +321,9 @@ func sarifLevel(label string) string {
 
 func sarifMessage(f finding.Finding) string {
 	parts := []string{strings.TrimSpace(f.Title)}
+	if x := exploitText(f); x != "" {
+		parts = append(parts, x)
+	}
 	if d := strings.TrimSpace(f.Flaw.Description); d != "" {
 		parts = append(parts, d)
 	}

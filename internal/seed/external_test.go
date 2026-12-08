@@ -185,6 +185,10 @@ func TestParseOSV(t *testing.T) {
 		a.Detail != "lodash 4.17.15: Command Injection in lodash." || !strings.Contains(a.Fix, "4.17.21") {
 		t.Errorf("first lead: %+v", a)
 	}
+	// The aliases are kept, so a GHSA advisory can be matched by its CVE.
+	if fmt.Sprint(a.Advisories) != "[GHSA-35jh-r3h4-6jhm CVE-2021-23337]" || fmt.Sprint(leads[2].Advisories) != "[GHSA-xvch-5gv4-984h]" {
+		t.Errorf("advisories = %v and %v", a.Advisories, leads[2].Advisories)
+	}
 	if leads[1].Severity != "medium" || !strings.Contains(leads[1].Detail, "No summary was published") {
 		t.Errorf("second lead: %+v", leads[1])
 	}
@@ -196,6 +200,13 @@ func TestParseOSV(t *testing.T) {
 	}
 	if _, err := parseOSV([]byte("no package sources found"), root); err == nil {
 		t.Error("want an error for non-JSON output")
+	}
+}
+
+func TestAdvisoryIDsKeepsOnlyPlainIDs(t *testing.T) {
+	got := advisoryIDs([]string{" CVE-2021-1 ", "GHSA-x", "CVE-2021-1", "bad id", "x\x1b[31m", "", strings.Repeat("A", 61), "PYSEC-2021:1.2_3"})
+	if fmt.Sprint(got) != "[CVE-2021-1 GHSA-x PYSEC-2021:1.2_3]" {
+		t.Fatalf("advisoryIDs = %v", got)
 	}
 }
 
@@ -257,6 +268,9 @@ func TestParseTrivy(t *testing.T) {
 		if l.RuleID != w.rule || l.Class != w.class || l.File != w.file || l.Severity != w.sev {
 			t.Errorf("lead %d = %s %s %s %s, want %+v", i, l.RuleID, l.Class, l.File, l.Severity, w)
 		}
+	}
+	if fmt.Sprint(leads[0].Advisories) != "[CVE-2021-23337]" || leads[2].Advisories != nil {
+		t.Errorf("advisories = %v and %v", leads[0].Advisories, leads[2].Advisories)
 	}
 	if !strings.Contains(leads[0].Fix, "4.17.21") || leads[0].Surface != finding.SurfaceCode {
 		t.Errorf("vulnerability lead: %+v", leads[0])

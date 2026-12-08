@@ -12,6 +12,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/config"
 	"github.com/TMHSDigital/spackle/internal/engine"
 	"github.com/TMHSDigital/spackle/internal/gitx"
+	"github.com/TMHSDigital/spackle/internal/intel"
 	"github.com/TMHSDigital/spackle/internal/lang"
 	"github.com/TMHSDigital/spackle/internal/mcp"
 	"github.com/TMHSDigital/spackle/internal/sandbox"
@@ -139,8 +140,27 @@ func doctorChecks(ctx context.Context, cfg config.Config) []check {
 		out = append(out, check{"Seeders", s.Name(), st, note})
 	}
 
+	out = append(out, intelCheck(cfg))
 	out = append(out, modelChecks(ctx, cfg)...)
 	return out
+}
+
+// intelCheck reports the exploitation data cache. It is optional: without
+// it, CVE findings are ranked by severity alone.
+func intelCheck(cfg config.Config) check {
+	meta, err := intel.ReadMeta(intel.Dir(cfg.StateDir))
+	switch {
+	case errors.Is(err, intel.ErrMissing):
+		return check{"Data", "exploitation data", "missing", fmt.Sprintf("not downloaded: run %q to rank CVE findings by the CISA KEV catalog and EPSS scores", intel.UpdateCommand)}
+	case err != nil:
+		return check{"Data", "exploitation data", "warn", err.Error()}
+	}
+	now := intelNow()
+	note := intel.Describe(meta, now)
+	if now.Sub(meta.FetchedAt) > intel.StaleAfter {
+		return check{"Data", "exploitation data", "warn", note + fmt.Sprintf(". Out of date: run %q", intel.UpdateCommand)}
+	}
+	return check{"Data", "exploitation data", "ok", note}
 }
 
 // detectRuntime finds the container runtime. It is the sandbox package's

@@ -20,6 +20,10 @@ import (
 // maxBriefActions caps the ranked actions so the brief fits on one page.
 const maxBriefActions = 5
 
+// briefLikelyPercentile is the EPSS percentile from which the brief says a
+// weakness is likely to be attacked soon.
+const briefLikelyPercentile = 90
+
 // The overall ratings, most serious first.
 const (
 	ratingUrgent    = "Needs urgent attention"
@@ -111,12 +115,15 @@ func briefDate(run Run) string {
 }
 
 // briefRating rates the outstanding findings. Accepted, fixed and dismissed
-// findings never count. Any critical finding, or a high one that was traced
-// or demonstrated, is urgent; any other high or medium finding needs
-// attention.
+// findings never count. Any critical finding, any known exploited one
+// (CISA KEV), or a high one that was traced or demonstrated, is urgent; any
+// other high or medium finding needs attention.
 func briefRating(open []finding.Finding) (rating, level, meaning string) {
 	urgent, attention, minor := false, false, false
 	for _, f := range open {
+		if f.KEV != nil {
+			urgent = true
+		}
 		switch f.Severity.Label {
 		case "critical":
 			urgent = true
@@ -221,10 +228,25 @@ func (b builder) briefAction(fs []finding.Finding) briefAction {
 		a.Why = "The full report describes this problem and how to fix it."
 	}
 	patched, demonstrated, unconfirmed := false, false, true
+	exploited, ransomware, likely := false, false, 0
 	for _, f := range fs {
 		patched = patched || f.Status == finding.StatusPatchAvailable
 		demonstrated = demonstrated || f.Confidence.Level == finding.ConfidenceDemonstrated
 		unconfirmed = unconfirmed && f.Confidence.Level == finding.ConfidencePlausible
+		if f.KEV != nil {
+			exploited, ransomware = true, ransomware || f.KEV.Ransomware
+		}
+		if f.EPSS != nil {
+			likely = max(likely, f.EPSS.PercentileRank())
+		}
+	}
+	switch {
+	case exploited && ransomware:
+		a.Notes = append(a.Notes, "Attackers are known to be using this weakness, including in ransomware attacks: it is on the US government's list of known exploited vulnerabilities.")
+	case exploited:
+		a.Notes = append(a.Notes, "Attackers are known to be using this weakness: it is on the US government's list of known exploited vulnerabilities.")
+	case likely >= briefLikelyPercentile:
+		a.Notes = append(a.Notes, fmt.Sprintf("Public data (EPSS) rates this weakness as more likely to be attacked soon than %d%% of all published weaknesses.", likely))
 	}
 	switch {
 	case demonstrated:
@@ -444,8 +466,10 @@ var briefTerms = []struct {
 	{briefTerm{"Database", "The program that stores an application's records, such as accounts and orders."}, []string{"database", "databases"}},
 	{briefTerm{"Dependency", "A piece of software written by someone else that the application is built on."}, []string{"dependency", "dependencies"}},
 	{briefTerm{"Encryption", "Scrambling data so that only someone with the right key can read it."}, []string{"encryption"}},
+	{briefTerm{"EPSS", "A public estimate, updated every day, of how likely a published weakness is to be attacked in the next 30 days."}, []string{"epss"}},
 	{briefTerm{"Firewall", "A filter that decides which network connections may reach a computer."}, []string{"firewall"}},
 	{briefTerm{"IT vendor", "An outside company that looks after your computers, network or cloud accounts."}, []string{"it vendor"}},
+	{briefTerm{"Known exploited vulnerabilities", "A list kept by CISA, the US government's cybersecurity agency, of weaknesses that attackers are known to be using."}, []string{"known exploited vulnerabilities"}},
 	{briefTerm{"Port", "A numbered door through which a computer accepts network connections for one service."}, []string{"port", "ports"}},
 	{briefTerm{"Pull request", "A proposed change to the code, waiting for review."}, []string{"pull request"}},
 	{briefTerm{"Token", "A secret string a program uses in place of a password, for example to keep someone logged in."}, []string{"token", "tokens"}},
