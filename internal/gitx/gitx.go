@@ -17,10 +17,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/TMHSDigital/spackle/internal/textx"
@@ -144,7 +146,10 @@ func localCommandKey(key string, network bool) bool {
 // Listing the configuration runs nothing. Outside a repository it returns
 // nil and leaves the error to the command itself.
 func checkLocalConfig(ctx context.Context, dir string, network bool) error {
-	cmd := exec.CommandContext(ctx, "git", "config", "--list", "--show-scope", "--name-only") //nolint:gosec // fixed program and arguments
+	// One listing gives the keys and, with their origins, the include
+	// directives: each entry is scope, origin and "key\nvalue", NUL
+	// separated.
+	cmd := exec.CommandContext(ctx, "git", "config", "--list", "--show-scope", "--show-origin", "-z") //nolint:gosec // fixed program and arguments
 	cmd.Dir = dir
 	cmd.Env = baseEnv()
 	out, err := cmd.Output()
@@ -152,13 +157,20 @@ func checkLocalConfig(ctx context.Context, dir string, network bool) error {
 		// Not a repository, or no git: the command that follows reports it.
 		return nil //nolint:nilerr // the listing failing is not the caller's error
 	}
-	var keys []string
-	for _, line := range strings.Split(string(out), "\n") {
-		scope, key, ok := strings.Cut(strings.TrimSpace(line), "\t")
-		if !ok || (scope != "local" && scope != "worktree") {
+	var keys, incs []string
+	parts := strings.Split(string(out), "\x00")
+	for i := 0; i+2 < len(parts); i += 3 {
+		scope, origin := parts[i], parts[i+1]
+		key, value, _ := strings.Cut(parts[i+2], "\n")
+		if scope != "local" && scope != "worktree" {
 			continue
 		}
 		keys = append(keys, key)
+		if includeKey.MatchString(key) {
+			if f, ok := includeFile(dir, origin, value); ok && !slices.Contains(incs, f) {
+				incs = append(incs, f)
+			}
+		}
 		// In a partial clone a local command can fetch from the promisor
 		// remote, so the remote's programs matter to every command.
 		k := strings.ToLower(key)
@@ -181,14 +193,42 @@ func checkLocalConfig(ctx context.Context, dir string, network bool) error {
 	// here and now. One that holds elsewhere (on a branch Spackle creates,
 	// in a fix worktree) is read directly: every file the repository's own
 	// config includes, under any condition, is checked like the config.
-	for _, scope := range []string{"--local", "--worktree"} {
-		for _, inc := range includes(ctx, dir, scope, "") {
-			if err := checkIncluded(ctx, dir, inc, network, 0); err != nil {
-				return err
-			}
+	// The listing names every include directive of the local and worktree
+	// files, whatever its condition, and also those of the files it did
+	// expand; checkIncluded follows the includes of each file it reads.
+	for _, inc := range incs {
+		if err := checkIncluded(ctx, dir, inc, network, 0); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// includeKey matches the key of an include directive, plain or
+// conditional, in the lower case git lists keys in.
+var includeKey = regexp.MustCompile(`^include(if\..*)?\.path$`)
+
+// includeFile resolves the value of an include directive found in the
+// config file origin (as --show-origin prints it) as git resolves it.
+func includeFile(dir, origin, value string) (string, bool) {
+	if value == "" {
+		return "", false
+	}
+	origin = strings.TrimPrefix(origin, "file:")
+	if !filepath.IsAbs(origin) {
+		origin = filepath.Join(dir, origin)
+	}
+	switch {
+	case strings.HasPrefix(value, "~/"):
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", false
+		}
+		return filepath.Join(home, value[2:]), true
+	case !filepath.IsAbs(value):
+		return filepath.Join(filepath.Dir(origin), value), true
+	}
+	return value, true
 }
 
 // maxIncludeDepth is how deep includes are followed; git itself stops at 10.
@@ -213,25 +253,10 @@ func includes(ctx context.Context, dir, scope, file string) []string {
 	parts := strings.Split(string(out), "\x00")
 	var files []string
 	for i := 0; i+1 < len(parts); i += 2 {
-		origin := strings.TrimPrefix(parts[i], "file:")
 		_, value, _ := strings.Cut(parts[i+1], "\n")
-		if value == "" {
-			continue
+		if f, ok := includeFile(dir, parts[i], value); ok {
+			files = append(files, f)
 		}
-		if !filepath.IsAbs(origin) {
-			origin = filepath.Join(dir, origin)
-		}
-		switch {
-		case strings.HasPrefix(value, "~/"):
-			home, herr := os.UserHomeDir()
-			if herr != nil {
-				continue
-			}
-			value = filepath.Join(home, value[2:])
-		case !filepath.IsAbs(value):
-			value = filepath.Join(filepath.Dir(origin), value)
-		}
-		files = append(files, value)
 	}
 	return files
 }
@@ -344,7 +369,7 @@ func indexEnv(ctx context.Context, dir string) []string {
 	if err != nil {
 		return env
 	}
-	gitDir, err := run(ctx, dir, "rev-parse", "--absolute-git-dir")
+	gitDir, err := absoluteGitDir(ctx, dir)
 	if err != nil {
 		return env
 	}
@@ -357,6 +382,25 @@ func indexEnv(ctx context.Context, dir string) []string {
 		return env
 	}
 	return append(env, "GIT_INDEX_FILE="+abs)
+}
+
+// gitDirs remembers the git directory of each directory indexEnv was asked
+// about. A staged scan reads the index several times for one directory,
+// and its git directory does not change during the run. Only an answer is
+// kept: a directory that is not (yet) a repository is asked again.
+var gitDirs sync.Map // dir -> absolute git directory
+
+// absoluteGitDir returns the git directory of the repository at dir.
+func absoluteGitDir(ctx context.Context, dir string) (string, error) {
+	if d, ok := gitDirs.Load(dir); ok {
+		return d.(string), nil
+	}
+	d, err := run(ctx, dir, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return "", err
+	}
+	gitDirs.Store(dir, d)
+	return d, nil
 }
 
 func runEnv(ctx context.Context, dir string, env []string, args ...string) (string, error) {

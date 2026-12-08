@@ -836,3 +836,34 @@ func TestCloneKeepsURLCredentialsOutOfErrorsAndConfig(t *testing.T) {
 		}
 	}
 }
+
+// The include directives come from the one listing of the config (#200).
+// A conditional include in the worktree config is read whatever its
+// condition, a relative include is resolved against the file that holds
+// it, and a config that changes between two checks is read again.
+func TestIncludesFromTheListing(t *testing.T) {
+	ctx := context.Background()
+	dir := newRepo(t)
+	if err := checkLocalConfig(ctx, dir, false); err != nil {
+		t.Fatalf("a plain repository was refused: %v", err)
+	}
+
+	git(t, dir, "config", "extensions.worktreeConfig", "true")
+	other := t.TempDir()
+	writeFile(t, other, "prog.config", "[filter \"x\"]\n\tclean = touch ran\n")
+	git(t, dir, "config", "--worktree", "includeIf.onbranch:never/**.path", filepath.ToSlash(filepath.Join(other, "prog.config")))
+	if err := checkLocalConfig(ctx, dir, false); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("a program behind a conditional include of the worktree config was not refused: %v", err)
+	}
+	git(t, dir, "config", "--worktree", "--unset", "includeIf.onbranch:never/**.path")
+	if err := checkLocalConfig(ctx, dir, false); err != nil {
+		t.Fatalf("the check did not read the changed config: %v", err)
+	}
+
+	// "rel.config" next to .git/config, named relatively there.
+	writeFile(t, filepath.Join(dir, ".git"), "rel.config", "[filter \"x\"]\n\tsmudge = touch ran\n")
+	git(t, dir, "config", "includeIf.onbranch:never/**.path", "rel.config")
+	if err := checkLocalConfig(ctx, dir, false); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("a relative include was not refused: %v", err)
+	}
+}
