@@ -48,3 +48,49 @@ func TestHistorySecretLeads(t *testing.T) {
 	}
 	assertNoSecret(t, leads)
 }
+
+// A value added by several commits is one lead at the oldest of them,
+// dated, that counts the others; a value some file still holds at HEAD,
+// even one other than where it was first added, is left to the tree scan
+// (#229).
+func TestHistorySecretLeadsCountsTheCommitsThatAddedAValue(t *testing.T) {
+	const c1, c2, c3 = "1111111111111111111111111111111111111111", "2222222222222222222222222222222222222222", "3333333333333333333333333333333333333333"
+	hunks := []gitx.AddedHunk{ // newest first
+		{Commit: c3, Date: "2026-03-03", Path: "moved/.env", Start: 1, Lines: []string{"AWS=" + testAWSKeyID}},
+		{Commit: c3, Date: "2026-03-03", Path: "deploy.env", Start: 1, Lines: []string{"GITHUB_TOKEN=" + testGitHub}},
+		{Commit: c2, Date: "2026-02-02", Path: "deploy.env", Start: 2, Lines: []string{"GITHUB_TOKEN=" + testGitHub}},
+		{Commit: c1, Date: "2026-01-01", Path: "old.env", Start: 1, Lines: []string{"AWS=" + testAWSKeyID}},
+		{Commit: c1, Date: "2026-01-01", Path: "deploy.env", Start: 4, Lines: []string{"GITHUB_TOKEN=" + testGitHub}},
+	}
+	current := map[string]string{"deploy.env": "", "moved/.env": "AWS=" + testAWSKeyID + "\n"}
+	leads := HistorySecretLeads(hunks, func(rel string) (string, bool) {
+		s, ok := current[rel]
+		return s, ok
+	})
+	if len(leads) != 1 {
+		t.Fatalf("leads = %+v", leads)
+	}
+	l := leads[0]
+	if l.File != "deploy.env" || l.Line != 4 {
+		t.Fatalf("lead at %s:%d, want deploy.env:4", l.File, l.Line)
+	}
+	for _, want := range []string{"Commit " + c1[:12] + " (2026-01-01)", "2 other commits added it", "deploy.env:4"} {
+		if !strings.Contains(l.Detail, want) {
+			t.Errorf("detail %q does not say %q", l.Detail, want)
+		}
+	}
+	if !strings.Contains(l.Fix, "otate") || !strings.Contains(l.Fix, "optional") {
+		t.Errorf("fix %q", l.Fix)
+	}
+	assertNoSecret(t, leads)
+
+	// One commit that adds it in two files is one commit.
+	twice := []gitx.AddedHunk{
+		{Commit: c1, Date: "2026-01-01", Path: "b.env", Start: 1, Lines: []string{"GITHUB_TOKEN=" + testGitHub}},
+		{Commit: c1, Date: "2026-01-01", Path: "a.env", Start: 1, Lines: []string{"GITHUB_TOKEN=" + testGitHub}},
+	}
+	leads = HistorySecretLeads(twice, func(string) (string, bool) { return "", false })
+	if len(leads) != 1 || strings.Contains(leads[0].Detail, "other commit") {
+		t.Fatalf("leads = %+v", leads)
+	}
+}

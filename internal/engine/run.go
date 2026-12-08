@@ -222,10 +222,14 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	leads, statuses, leftOut, outside := seed.RunAllScoped(ctx, seeders, scanRoot, m.Files, texts, changed, keep)
 	var historyNote string
 	if opts.Config.Scan.SecretsHistory {
-		say("Scanning the commits of the range for secrets")
+		if diffBase(opts) == nil {
+			say("Scanning the commit history for secrets")
+		} else {
+			say("Scanning the commits of the range for secrets")
+		}
 		var hl []seed.Lead
 		var hst *seed.Status
-		hl, hst, historyNote = historySecrets(ctx, scanRoot, diffBase(opts))
+		hl, hst, historyNote = historySecrets(ctx, scanRoot, diffBase(opts), tree.clone != "")
 		leads = append(leads, hl...)
 		if hst != nil {
 			statuses = append(statuses, *hst)

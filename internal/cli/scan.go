@@ -33,7 +33,7 @@ func runScan(env Env, args []string) int {
 	staged := fs.Bool("staged", false, "report only on files whose staged version differs from the last commit: a pre-commit hook that judges what is being committed (the staged content is read from the index)")
 	diffScope := fs.String("diff-scope", "", "with --since, --changed or --staged: `file` reports every lead in a changed file (the default), lines only the leads on changed lines")
 	force := fs.Bool("force", false, "with --resume, continue although the target's commit changed since that run")
-	secretsHistory := fs.Bool("secrets-history", false, "with --since: also run the built-in secret rules over the lines each commit of the range added, to find a credential added and removed within it (same as [scan] secrets_history)")
+	secretsHistory := fs.Bool("secrets-history", false, "also run the built-in secret rules over the lines each commit added (the --since range, or the whole history on a full scan), to find a credential that was committed and later removed (same as [scan] secrets_history)")
 	ignoreEarlier := fs.Bool("ignore-earlier-runs", false, "plan every lead afresh: do not carry the dismissals of earlier agentic scans of the same directory (same as [scan] ignore_earlier_runs)")
 	routesFrom := fs.String("routes-from", "", "for a running target: `directory` with the application's source; the HTTP routes found in it are added to the crawl")
 	apiSpec := fs.String("api-spec", "", "for a running target: OpenAPI 3, Swagger 2.0 or Postman collection `file` on this machine; its operations are added to the crawl within the scope")

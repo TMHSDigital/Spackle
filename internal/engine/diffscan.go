@@ -271,19 +271,59 @@ func exportStaged(ctx context.Context, root, stateDir, runID string) (string, fu
 }
 
 // historySecrets is [scan] secrets_history: the built-in secret rules over
-// the lines each commit of a --since range added, for credentials added
-// and removed within the range, which the scan of the current tree cannot
-// see (#212). It returns the leads, the status of the scan (nil when it
-// did not run) and a note for the report when it did not run.
-func historySecrets(ctx context.Context, root string, d *diffScan) ([]seed.Lead, *seed.Status, string) {
-	if d == nil || d.rev == "" {
-		return nil, nil, "[scan] secrets_history (--secrets-history) applies to --since scans only, so no commit history was scanned."
+// the lines each commit added, for credentials that were committed and
+// later removed, which the scan of the current tree cannot see. A --since
+// scan reads the commits of its range (#212), a full scan every commit
+// reachable from HEAD (#229). clone is true when root is the clone of a
+// git URL target. It returns the leads, the status of the scan (nil when
+// it did not run) and a note for the report when it did not run.
+func historySecrets(ctx context.Context, root string, d *diffScan, clone bool) ([]seed.Lead, *seed.Status, string) {
+	const opt = "[scan] secrets_history (--secrets-history)"
+	if d != nil && d.rev == "" {
+		return nil, nil, opt + " applies to --since scans and full scans, so no commit history was scanned for this " + d.flag + " scan."
+	}
+	if !gitx.Available() {
+		return nil, nil, opt + ": commit history was not scanned because git is not installed."
 	}
 	st := seed.Status{Name: seed.HistorySource, Available: true}
-	hunks, truncated, err := gitx.AddedLinesSince(ctx, root, d.rev)
-	if err != nil {
-		st.Error = "git could not list the lines the commits added: " + err.Error()
-		return nil, &st, ""
+	var hunks []gitx.AddedHunk
+	var truncated bool
+	var notes []string
+	if d != nil {
+		var err error
+		if hunks, truncated, err = gitx.AddedLinesSince(ctx, root, d.rev); err != nil {
+			st.Error = "git could not list the lines the commits added: " + err.Error()
+			return nil, &st, ""
+		}
+		if truncated {
+			notes = append(notes, fmt.Sprintf("Only the newest %d commits of the range, and at most %d MiB of their changes, were read: older commits were not scanned.", gitx.MaxHistoryCommits, gitx.MaxHistoryBytes>>20))
+		}
+	} else {
+		if _, err := gitx.TopLevel(ctx, root); err != nil {
+			if errors.Is(err, gitx.ErrNotRepo) {
+				return nil, nil, opt + ": commit history was not scanned because the target is not a git repository."
+			}
+			st.Error = "git could not open the repository: " + err.Error()
+			return nil, &st, ""
+		}
+		if _, err := gitx.HeadSHA(ctx, root); err != nil {
+			return nil, nil, opt + ": commit history was not scanned because the repository has no commits yet."
+		}
+		var err error
+		if hunks, truncated, err = gitx.AddedLinesAll(ctx, root); err != nil {
+			st.Error = "git could not list the lines the commits added: " + err.Error()
+			return nil, &st, ""
+		}
+		if truncated {
+			notes = append(notes, fmt.Sprintf("Only the newest %d commits reachable from HEAD, and at most %d MiB of their changes, were read: older commits were not scanned.", gitx.MaxFullHistoryCommits, gitx.MaxFullHistoryBytes>>20))
+		}
+		if shallow, err := gitx.IsShallow(ctx, root); err == nil && shallow {
+			n := "The repository is a shallow clone, so only the history it fetched was read."
+			if clone {
+				n = "A git URL target is cloned with its newest commit only (a shallow clone), so only the history it fetched was read. To scan the whole history, clone the repository yourself and scan the directory."
+			}
+			notes = append(notes, n)
+		}
 	}
 	current := func(rel string) (string, bool) {
 		p, err := walk.Resolve(root, rel)
@@ -298,8 +338,6 @@ func historySecrets(ctx context.Context, root string, d *diffScan) ([]seed.Lead,
 	}
 	leads := seed.HistorySecretLeads(hunks, current)
 	st.Leads = len(leads)
-	if truncated {
-		st.Note = fmt.Sprintf("Only the newest %d commits of the range, and at most %d MiB of their changes, were read: older commits were not scanned.", gitx.MaxHistoryCommits, gitx.MaxHistoryBytes>>20)
-	}
+	st.Note = strings.Join(notes, " ")
 	return leads, &st, ""
 }

@@ -227,9 +227,10 @@ type Scan struct {
 	// baseline). A finding that matches one of its entries is accepted:
 	// still reported, but it does not fail the run.
 	Baseline string `toml:"baseline"`
-	// SecretsHistory makes a --since scan also run the built-in secret
-	// rules over the lines each commit of the range added, so a credential
-	// added and removed within it is reported (#212).
+	// SecretsHistory makes a scan also run the built-in secret rules over
+	// the lines each commit added: the commits of a --since range (#212),
+	// or every commit reachable from HEAD on a full scan (#229), so a
+	// credential that was committed and later removed is reported.
 	SecretsHistory bool `toml:"secrets_history"`
 	// IgnoreEarlierRuns stops an agentic scan from carrying the
 	// dismissals of earlier runs of the same directory (#236), so every

@@ -61,6 +61,9 @@ func TestCloneIsShallowAndLeavesSubmodulesOut(t *testing.T) {
 	if got := git(t, dest, "rev-parse", "--is-shallow-repository"); got != "true" {
 		t.Fatalf("is-shallow-repository = %s, want true", got)
 	}
+	if shallow, err := IsShallow(ctx, dest); err != nil || !shallow {
+		t.Fatalf("IsShallow = %v, %v; want true", shallow, err)
+	}
 	// Clone checks out with the machine's own git configuration, so with
 	// core.autocrlf on (the default on Windows runners) the file has CRLF.
 	cloned, rerr := os.ReadFile(filepath.Join(dest, "a.txt"))

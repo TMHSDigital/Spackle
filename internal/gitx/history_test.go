@@ -75,9 +75,53 @@ func TestAddedLinesSinceLineNumbers(t *testing.T) {
 }
 
 func TestParseAddedLinesKeepsACutHunk(t *testing.T) {
-	out := "\x00abc\ndiff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -0,0 +1,3 @@\n+one\n+two"
+	out := "\x00abc 2026-01-02\ndiff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -0,0 +1,3 @@\n+one\n+two"
 	h := parseAddedLines(out)
-	if len(h) != 1 || h[0].Commit != "abc" || strings.Join(h[0].Lines, "|") != "one|two" {
+	if len(h) != 1 || h[0].Commit != "abc" || h[0].Date != "2026-01-02" || strings.Join(h[0].Lines, "|") != "one|two" {
 		t.Fatalf("hunks = %+v", h)
+	}
+}
+
+// AddedLinesAll lists the lines every commit reachable from HEAD added,
+// the first commit included even when log.showRoot is off, with the
+// author date of each commit. A rename is listed as the lines the new
+// file holds, so a value that moved is seen where it is now (#229).
+func TestAddedLinesAll(t *testing.T) {
+	dir := newRepo(t) // a.txt holds "one"
+	ctx := context.Background()
+	git(t, dir, "config", "log.showRoot", "false")
+	git(t, dir, "config", "diff.renames", "true")
+	first := git(t, dir, "rev-parse", "HEAD")
+	writeFile(t, dir, "conf/app.env", "TOKEN=first-secret\n")
+	added := commit(t, dir, "add the token")
+	writeFile(t, dir, "conf/app.env", "")
+	commit(t, dir, "remove the token")
+	git(t, dir, "mv", "a.txt", "b.txt")
+	moved := commit(t, dir, "rename")
+
+	hunks, truncated, err := AddedLinesAll(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if truncated {
+		t.Error("four commits were reported as truncated")
+	}
+	var got []string
+	for _, h := range hunks {
+		got = append(got, h.Commit[:7]+" "+h.Path+":"+strconv.Itoa(h.Start)+" "+strings.Join(h.Lines, "|"))
+		if len(h.Date) != len("2006-01-02") || h.Date[4] != '-' || h.Date[7] != '-' {
+			t.Errorf("date %q is not YYYY-MM-DD", h.Date)
+		}
+	}
+	want := []string{
+		moved[:7] + " b.txt:1 one",
+		added[:7] + " conf/app.env:1 TOKEN=first-secret",
+		first[:7] + " a.txt:1 one",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("hunks:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if shallow, err := IsShallow(ctx, dir); err != nil || shallow {
+		t.Errorf("IsShallow = %v, %v; want false", shallow, err)
 	}
 }
