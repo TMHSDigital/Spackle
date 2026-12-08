@@ -2,6 +2,7 @@ package gitx
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -228,5 +229,131 @@ func TestMkdirAllReadableCreatesEachDirectoryOnce(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "a", "b", "d")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestArchiveExportsACommitWithoutTouchingTheIndex(t *testing.T) {
+	dir := newRepo(t)
+	ctx := context.Background()
+	first, _ := HeadSHA(ctx, dir)
+	writeFile(t, dir, "a.txt", "two\n")
+	commit(t, dir, "second")
+	writeFile(t, dir, "staged.txt", "staged\n")
+	git(t, dir, "add", "staged.txt")
+	before, _ := Status(ctx, dir)
+
+	dest := t.TempDir()
+	if err := Archive(ctx, dir, first, dest); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dest, "a.txt")); string(got) != "one\n" {
+		t.Fatalf("exported a.txt = %q, want the first commit's content", got)
+	}
+	if after, _ := Status(ctx, dir); after != before {
+		t.Fatalf("Archive changed the operator's index:\nbefore %q\nafter  %q", before, after)
+	}
+}
+
+// The export is bind-mounted into a container whose user is neither the
+// owner nor in the group, so it must be readable and traversable by others.
+func TestArchiveExportIsWorldReadable(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("permission bits are not meaningful on Windows")
+	}
+	dir := newRepo(t)
+	ctx := context.Background()
+	writeFile(t, dir, "pkg/sub/b.txt", "b\n")
+	writeFile(t, dir, "run.sh", "#!/bin/sh\n")
+	if err := os.Chmod(filepath.Join(dir, "run.sh"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	head := commit(t, dir, "more")
+	parent, err := os.MkdirTemp("", "spackle-export-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(parent) }()
+	src, err := ExportDir(parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Archive(ctx, dir, head, src); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]os.FileMode{".": 0o755, "pkg": 0o755, "pkg/sub": 0o755, "pkg/sub/b.txt": 0o644, "a.txt": 0o644, "run.sh": 0o755}
+	for rel, mode := range want {
+		st, err := os.Stat(filepath.Join(src, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := st.Mode().Perm(); got != mode {
+			t.Errorf("%s has mode %o, want %o", rel, got, mode)
+		}
+	}
+}
+
+// ExportIndex writes the staged version of every file under the directory,
+// as git stores it: an unstaged edit, an untracked file and the excluded
+// state directory stay out, and the repository's attributes do not convert
+// the content. The export is a repository of its own, so tools that look
+// for the enclosing one do not apply the outer repository's ignore rules.
+func TestExportIndex(t *testing.T) {
+	ctx := context.Background()
+	dir := newRepo(t)
+	writeFile(t, dir, ".gitattributes", "*.txt text eol=crlf\n")
+	writeFile(t, dir, "both.txt", "one\n")
+	writeFile(t, dir, "sub/deep.txt", "deep\n")
+	writeFile(t, dir, "run.sh", "#!/bin/sh\n")
+	commit(t, dir, "base")
+
+	writeFile(t, dir, "a.txt", "unstaged\n") // unstaged edit only
+	writeFile(t, dir, "both.txt", "staged\n")
+	git(t, dir, "add", "both.txt")
+	writeFile(t, dir, "both.txt", "working\n") // staged, then edited again
+	writeFile(t, dir, "new.txt", "new\n")
+	git(t, dir, "add", "new.txt")
+	writeFile(t, dir, "scratch.txt", "x\n") // untracked
+	writeFile(t, dir, ".spackle/runs/r1/ledger.jsonl", "{}\n")
+	git(t, dir, "add", "-f", ".spackle")
+
+	dest := filepath.Join(t.TempDir(), "export")
+	if err := ExportIndex(ctx, dir, dest, ".spackle"); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"a.txt": "one\n", "both.txt": "staged\n", "new.txt": "new\n",
+		"sub/deep.txt": "deep\n", "run.sh": "#!/bin/sh\n", ".gitattributes": "*.txt text eol=crlf\n",
+	}
+	for rel, content := range want {
+		b, err := os.ReadFile(filepath.Join(dest, filepath.FromSlash(rel)))
+		if err != nil || string(b) != content {
+			t.Errorf("%s = %q, err = %v, want %q", rel, b, err, content)
+		}
+	}
+	for _, rel := range []string{"scratch.txt", ".spackle"} {
+		if _, err := os.Stat(filepath.Join(dest, rel)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s was exported (err = %v)", rel, err)
+		}
+	}
+	if top, err := TopLevel(ctx, dest); err != nil || !sameDir(t, top, dest) {
+		t.Errorf("export top level = %q, err = %v, want the export itself", top, err)
+	}
+
+	// A subdirectory exports only its own files, relative to it.
+	sub := filepath.Join(t.TempDir(), "sub")
+	if err := ExportIndex(ctx, filepath.Join(dir, "sub"), sub); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(sub, "deep.txt")); err != nil || string(b) != "deep\n" {
+		t.Errorf("sub/deep.txt = %q, err = %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(sub, "a.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a file outside the subdirectory was exported (err = %v)", err)
+	}
+
+	outside := t.TempDir()
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(outside))
+	if err := ExportIndex(ctx, outside, filepath.Join(t.TempDir(), "x")); err == nil {
+		t.Error("exporting a directory outside any repository succeeded")
 	}
 }
