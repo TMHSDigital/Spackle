@@ -357,7 +357,7 @@ func TestRenderIsDeterministic(t *testing.T) {
 
 func TestProseIsPlainASCII(t *testing.T) {
 	run := fixtureRun()
-	for _, format := range []string{"terminal", "markdown"} {
+	for _, format := range []string{"terminal", "markdown", "brief-markdown"} {
 		for i, c := range render(t, format, run) {
 			if c > 0x7e || (c < 0x20 && c != '\n' && c != '\t') {
 				t.Fatalf("%s output has byte 0x%02x at offset %d", format, c, i)
@@ -500,7 +500,7 @@ func TestUnknownFormat(t *testing.T) {
 			t.Errorf("error %q does not name the format %s", err, f)
 		}
 	}
-	for alias, want := range map[string]string{"md": "md", "TXT": "txt", "html": "html"} {
+	for alias, want := range map[string]string{"md": "md", "TXT": "txt", "html": "html", "brief": "brief.html", "brief-md": "brief.md"} {
 		if ext, ok := Ext(alias); !ok || ext != want {
 			t.Errorf("Ext(%q) = %q, %v; want %q", alias, ext, ok, want)
 		}
@@ -1151,6 +1151,9 @@ func TestRejectedWorkIsListedInEveryFormat(t *testing.T) {
 	for _, format := range Formats() {
 		if format == "sarif" || format == "gitlab-sast" || format == "github" {
 			continue // SARIF, the GitLab report and the annotations carry results only
+		}
+		if format == "brief" || format == "brief-markdown" {
+			continue // the brief counts rejected work in words; TestBriefCoverage checks it
 		}
 		var buf bytes.Buffer
 		if err := Render(format, run, &buf); err != nil {

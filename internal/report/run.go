@@ -301,11 +301,38 @@ var renderers = map[string]renderer{
 	// github is GitHub Actions workflow commands that annotate the lines
 	// of a pull request.
 	"github": {"github.txt", renderGitHub},
+	// brief is the plain-language one-page summary as a printable page,
+	// and brief-markdown the same summary as markdown.
+	"brief":          {"brief.html", renderBriefHTML},
+	"brief-markdown": {"brief.md", renderBriefMarkdown},
 }
 
 // Formats lists the supported format names in a fixed order.
 func Formats() []string {
-	return []string{"terminal", "markdown", "html", "json", "sarif", "gitlab-sast", "github"}
+	return []string{"terminal", "markdown", "html", "json", "sarif", "gitlab-sast", "github", "brief", "brief-markdown"}
+}
+
+// Expand returns formats with each format's companions added after it, and
+// with repeats dropped: asking for the brief writes its markdown form too.
+// The names are kept as given otherwise, so an unknown one is still
+// reported by name.
+func Expand(formats []string) []string {
+	var out []string
+	add := func(f string) {
+		for _, have := range out {
+			if normalize(have) == normalize(f) {
+				return
+			}
+		}
+		out = append(out, f)
+	}
+	for _, f := range formats {
+		add(f)
+		if normalize(f) == "brief" {
+			add("brief-markdown")
+		}
+	}
+	return out
 }
 
 // Ext returns the file extension for a format, without the dot.
@@ -321,6 +348,8 @@ func normalize(format string) string {
 		return "markdown"
 	case "text", "txt", "term":
 		return "terminal"
+	case "brief-md":
+		return "brief-markdown"
 	}
 	return f
 }

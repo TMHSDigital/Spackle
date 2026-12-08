@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Security check summary</title>
+<style>
+:root {
+  --bg: #FFFFFF;
+  --fg: #1F1A16;
+  --muted: #5C5046;
+  --border: #DDD2C4;
+  --raised: #FBF8F4;
+  --urgent: #B3261E;
+  --attention: #8A5A00;
+  --clear: #237A3B;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.45; }
+body { margin: 0 auto; padding: 2rem 1.25rem 3rem; max-width: 46rem; }
+h1 { font-size: 1.6rem; margin: 0; }
+h2 { font-size: 1.1rem; margin: 1.4rem 0 0.5rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--border); }
+h3 { font-size: 1rem; margin: 0 0 0.2rem; }
+p { margin: 0.3rem 0; overflow-wrap: anywhere; }
+ul, ol { margin: 0.3rem 0; padding-left: 1.3rem; }
+li { margin: 0.15rem 0; overflow-wrap: anywhere; }
+.meta { color: var(--muted); }
+.rating { margin: 1rem 0 0.5rem; padding: 0.75rem 1rem; border-left: 6px solid; background: var(--raised); }
+.rating p.level { font-size: 1.25rem; font-weight: 700; margin: 0 0 0.2rem; }
+.rating.urgent { border-color: var(--urgent); }
+.rating.urgent p.level { color: var(--urgent); }
+.rating.attention { border-color: var(--attention); }
+.rating.attention p.level { color: var(--attention); }
+.rating.clear { border-color: var(--clear); }
+.rating.clear p.level { color: var(--clear); }
+ol.actions { padding-left: 1.5rem; }
+ol.actions > li { margin: 0 0 0.7rem; break-inside: avoid; }
+.facts { color: var(--muted); font-size: 0.9rem; }
+.seriousness { font-weight: 400; color: var(--muted); }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; }
+dl.glossary { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 1rem; margin: 0.3rem 0; font-size: 0.9rem; }
+dl.glossary dt { font-weight: 600; }
+dl.glossary dd { margin: 0; }
+footer { margin-top: 1.5rem; color: var(--muted); font-size: 0.85rem; }
+@media (max-width: 40rem) { .cols { grid-template-columns: 1fr; } }
+@media print {
+  @page { size: auto; margin: 1.2cm; }
+  html { font-size: 10pt; line-height: 1.35; }
+  body { padding: 0; max-width: none; }
+  h2 { margin-top: 0.9rem; break-after: avoid; }
+  .rating { background: none; }
+  section, dl.glossary { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Security check summary</h1>
+<p class="meta">examples/demo-app &middot; 22 November 2026</p>
+</header>
+
+<div class="rating urgent">
+<p class="level">Needs urgent attention</p>
+<p>This check found at least one serious problem that someone outside your organization could use against you. Start on the first action below this week.</p>
+<p>3 problems need action. 1 was already fixed. 1 possible problem was checked and ruled out.</p>
+</div>
+
+<h2>What to do</h2>
+<ol class="actions">
+<li>
+<h3>Stop website forms from passing raw text to the database <span class="seriousness">(very serious)</span></h3>
+<p>Someone could type specially crafted text into the site and read or change the records it keeps, such as customer details and passwords. Confirmed: a safe test copy showed the problem is real.</p>
+<p class="facts">Found in 1 place. Usually done by your developer. Rough effort: a few hours.</p>
+</li>
+<li>
+<h3>Reflected cross-site scripting in the search page <span class="seriousness">(serious)</span></h3>
+<p>The full report describes this problem and how to fix it.</p>
+<p class="facts">Found in 1 place. Usually done by your developer. Rough effort: not estimated.</p>
+</li>
+<li>
+<h3>The application container runs as root <span class="seriousness">(moderate)</span></h3>
+<p>The full report describes this problem and how to fix it. Not confirmed yet: have it checked before fixing it.</p>
+<p class="facts">Found in 1 place. Usually done by your developer. Rough effort: not estimated.</p>
+</li>
+</ol>
+
+<div class="cols">
+<section>
+<h2>What was checked</h2>
+<ul>
+<li>The code in examples/demo-app, and the running application at http://127.0.0.1:8080.</li>
+<li>Checked on 22 November 2026.</li>
+<li>An AI model (local-coder-14b) looked into each possible problem.</li>
+<li>48 files were looked at.</li>
+<li>Scanning tools used: semgrep, trivy.</li>
+</ul>
+</section>
+<section>
+<h2>What was not checked</h2>
+<ul>
+<li>The check stopped early at its time or cost limit.</li>
+<li>3 files were not read.</li>
+<li>Because of a time or cost limit, 2 parts were left unexamined.</li>
+<li>2 planned checks could not be completed.</li>
+<li>Not installed, so not used: gitleaks.</li>
+<li>1 of the problems that need action is not confirmed: a pattern matched, and nobody has checked yet that the problem is real.</li>
+</ul>
+</section>
+</div>
+
+<h2>Words used on this page</h2>
+<dl class="glossary">
+<dt>AI model</dt><dd>A program that reads and writes text. When one is used, it looks into each possible problem in more depth than the built-in checks.</dd>
+<dt>Container</dt><dd>A packaged copy of an application with everything it needs to run.</dd>
+<dt>Database</dt><dd>The program that stores an application&#39;s records, such as accounts and orders.</dd>
+</dl>
+
+<footer>This page leaves out the technical details, such as where each problem is in the code and how to fix it. They are in the full report of the same run, report.html. Made by Spackle 0.1.0 from run 20261122T120000Z-demo.</footer>
+</body>
+</html>

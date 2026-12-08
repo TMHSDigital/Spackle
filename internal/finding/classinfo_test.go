@@ -71,6 +71,54 @@ func TestInfoHasNoOrphanClasses(t *testing.T) {
 			t.Errorf("classInfo has %q, which is not a key of classVectors", class)
 		}
 	}
+	for class := range plainInfo {
+		if _, ok := classVectors[class]; !ok {
+			t.Errorf("plainInfo has %q, which is not a key of classVectors", class)
+		}
+	}
+}
+
+// jargon is what the plain-language text must not say: the one-page brief
+// is for readers who are not engineers.
+var jargon = regexp.MustCompile(`(?i)\b(cwe|cvss|owasp|sql|xss|csrf|ssrf|xxe|jwt|tls|ssl|cors|http|api|payload|exploit|injection|deserializ\w*|vulnerab\w*|attack vector)\b`)
+
+// Every class has plain-language text for the brief: an action, why it
+// matters, who usually does it and the rough effort, with no jargon.
+func TestPlainCoversEveryClass(t *testing.T) {
+	for _, class := range Classes() {
+		p := Info(class).Plain
+		if p.Action == "" || p.Why == "" || p.Who == "" || p.Effort == "" {
+			t.Errorf("%s: plain-language text is incomplete: %+v", class, p)
+			continue
+		}
+		for field, s := range map[string]string{"Action": p.Action, "Why": p.Why} {
+			if !isASCII(s) {
+				t.Errorf("%s: %s %q is not ASCII", class, field, s)
+			}
+			if m := jargon.FindString(s); m != "" {
+				t.Errorf("%s: %s %q uses the jargon %q", class, field, s, m)
+			}
+		}
+		if strings.HasSuffix(p.Action, ".") || len(p.Action) > 70 {
+			t.Errorf("%s: Action %q must be a short title with no period", class, p.Action)
+		}
+		if !strings.HasSuffix(p.Why, ".") || strings.Count(p.Why, ". ") > 1 {
+			t.Errorf("%s: Why %q must be one or two sentences ending with a period", class, p.Why)
+		}
+		switch p.Who {
+		case WhoStaff, WhoITVendor, WhoWebHost, WhoDeveloper:
+		default:
+			t.Errorf("%s: Who %q is not one of the known roles", class, p.Who)
+		}
+		switch p.Effort {
+		case EffortMinutes, EffortHours, EffortDays:
+		default:
+			t.Errorf("%s: Effort %q is not minutes, hours or days", class, p.Effort)
+		}
+	}
+	if p := Info("made-up").Plain; p != (Plain{}) {
+		t.Errorf("an unknown class has plain-language text: %+v", p)
+	}
 }
 
 func TestInfoUnknownClass(t *testing.T) {

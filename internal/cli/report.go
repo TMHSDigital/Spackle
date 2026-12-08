@@ -55,7 +55,7 @@ func runReport(env Env, args []string) int {
 			cfg.Output.Formats = []string{"terminal"}
 		}
 		if cfg.Output.Dir != "" && !writesFile(cfg.Output.Formats) {
-			fmt.Fprintln(env.Stderr, "spackle report: --out writes report files, and the formats asked for are only printed. Add --format with a file format: markdown, json, sarif, gitlab-sast, github or html.")
+			fmt.Fprintln(env.Stderr, "spackle report: --out writes report files, and the formats asked for are only printed. Add --format with a file format: markdown, json, sarif, gitlab-sast, github, html, brief or brief-markdown.")
 			return ExitUsage
 		}
 		if len(cfg.Output.Formats) > 1 && cfg.Output.Dir == "" {

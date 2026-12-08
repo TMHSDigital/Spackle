@@ -787,6 +787,15 @@ func TestGetReportAndGetFinding(t *testing.T) {
 			t.Errorf("get_report %q is not valid JSON", format)
 		}
 	}
+	// The brief is the plain-language summary in markdown, with no finding ids.
+	tr = c.tool("get_report", map[string]any{"run_id": sum.RunID, "format": "brief"})
+	var brief reportResult
+	if tr.IsError || json.Unmarshal(tr.Structured, &brief) != nil {
+		t.Fatalf("get_report brief: %s", tr.text())
+	}
+	if brief.Format != "brief" || !strings.HasPrefix(brief.Report, "# Security check summary\n") || strings.Contains(brief.Report, fid) {
+		t.Errorf("get_report brief: %+v", brief)
+	}
 	// "latest" and a unique prefix resolve to the same run.
 	for _, id := range []string{"latest", sum.RunID[:12]} {
 		if tr := c.tool("get_report", map[string]any{"run_id": id}); tr.IsError {

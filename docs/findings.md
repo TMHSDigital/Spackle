@@ -18,7 +18,7 @@ Each run directory, `<state_dir>/runs/<run-id>/`, holds:
 | `findings/<id>/review.md` | The reason, when the finding was dismissed |
 | `evidence/` | Output of sandbox runs that belong to no single finding |
 | `evidence/exchanges/` | Recorded requests and responses, for a running target |
-| `reports/report.<ext>` | The report in all seven formats |
+| `reports/report.<ext>` | The report in all nine formats, the one-page brief included |
 | `summary.json` | The few fields a listing of runs shows (target, start, outcome, counts). It is derived from the ledger and ignored when the ledger has changed since it was written |
 
 ## The schema
@@ -221,6 +221,19 @@ Each class has a default CVSS 4.0 vector. Standard text for the class (OWASP cat
 `auth-bypass`, `broken-access-control`, `ci-injection`, `ci-permissions`, `code-injection`, `command-injection`, `container-hardening`, `container-privilege`, `cors-misconfiguration`, `debug-enabled`, `denial-of-service`, `directory-listing`, `exposed-file`, `hardcoded-secret`, `information-disclosure`, `insecure-cookie`, `insecure-random`, `jwt-verification`, `mass-assignment`, `missing-security-header`, `network-exposure`, `open-redirect`, `path-traversal`, `prototype-pollution`, `public-storage`, `race-condition`, `sql-injection`, `ssrf`, `supply-chain`, `template-injection`, `tls-verification`, `unencrypted-storage`, `unsafe-deserialization`, `vulnerable-dependency`, `weak-crypto`, `weak-hash`, `xss`, `xxe`.
 
 Debug mode uses one more class, `bug`, for a functional failure.
+
+Each class also has plain-language text for [the one-page brief](#the-one-page-brief): the action to take, why it matters, who usually does it (staff, an IT vendor, a web host or a developer) and the rough effort (minutes, hours or days).
+
+## The one-page brief
+
+`--format brief` writes a summary for a reader who is not an engineer, such as a manager, a clerk or a board: `report.brief.html`, a self-contained page that prints to one page from a browser, and `report.brief.md`, the same text in Markdown. Every run keeps both under `reports/`, and the MCP `get_report` tool offers the Markdown form as `brief`. Like every report it is built from the ledger alone and uses no model, so it is the same on every rebuild. It holds:
+
+- An overall rating with one sentence on what it means. "Needs urgent attention" when an open or patch-available finding is critical, or high with confidence above `plausible`; "Needs attention" when one is high or medium; otherwise "No serious problems found". Fixed, accepted and dismissed findings do not count; the brief says how many there were.
+- Up to five actions, one per class, in the order of each class's highest-ranked finding. Each names how many places it was found in, why it matters, who usually does it and the rough effort, and says when the problem was demonstrated, is not confirmed yet, or has a patch waiting. A finding of a class with no plain-language text is named by its title. Classes past the fifth are counted.
+- What was checked and what was not, in words: the target, the date, whether a model was used, the scanning tools, files not read, work left out at a budget cap or not completed, scanners not installed, and how many of the problems are unconfirmed leads.
+- A glossary of only the terms the page uses.
+
+It leaves out CWE ids, CVSS scores, locations and patches, and points at the full report of the same run for them.
 
 ## Verifying a fix
 

@@ -22,7 +22,7 @@ Arguments a tool does not define are refused, not ignored. A call that passes `m
 
 **`list_runs`** lists the runs in the state directory, newest first, at most 50. Each row has the run id, the target, the start time, the outcome, the finding counts and `cost_usd`, the model spend (absent when it is not known). A run that cannot be read is listed with an `error` string instead of being left out.
 
-**`get_report`** renders the report of one stored run. `run_id` is a run id, a unique prefix of one, or `latest`. `format` is `markdown` (the default), `json`, `sarif` or `gitlab-sast`. A report larger than 200 KiB is cut short, with a note that says so and how to get the rest.
+**`get_report`** renders the report of one stored run. `run_id` is a run id, a unique prefix of one, or `latest`. `format` is `markdown` (the default), `json`, `sarif`, `gitlab-sast` or `brief` (the plain-language one-page summary, in Markdown). A report larger than 200 KiB is cut short, with a note that says so and how to get the rest.
 
 **`get_finding`** returns one finding of a stored run in full, as JSON: the flaw and its data flow, how it would be exploited, the proof status, the blast radius, the fix and the confidence. It takes a `run_id` and a `finding_id` such as `SPK-1A2B3C4D`.
 

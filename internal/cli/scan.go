@@ -182,8 +182,34 @@ func emit(env Env, cfg config.Config, run report.Run, runDir string) error {
 				return err
 			}
 		default:
-			fmt.Fprintf(env.Stderr, "Wrote %s\n", report.OutputFile(runDir, ext))
+			path := report.OutputFile(runDir, ext)
+			// A run stored by an older Spackle may not have every format.
+			if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+				if err := writeStored(path, format, run); err != nil {
+					return err
+				}
+			}
+			fmt.Fprintf(env.Stderr, "Wrote %s\n", path)
 		}
+	}
+	return nil
+}
+
+// writeStored renders one format into the run's reports directory.
+func writeStored(path, format string, run report.Run) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // path is inside the run directory
+	if err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	rerr := report.Render(format, run, f)
+	if cerr := f.Close(); rerr == nil {
+		rerr = cerr
+	}
+	if rerr != nil {
+		return fmt.Errorf("write %s: %w", path, rerr)
 	}
 	return nil
 }

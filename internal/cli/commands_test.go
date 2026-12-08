@@ -44,7 +44,7 @@ func TestReportReproducesTheStoredReport(t *testing.T) {
 
 	for format, file := range map[string]string{
 		"markdown": "report.md", "json": "report.json", "sarif": "report.sarif", "html": "report.html", "terminal": "report.txt",
-		"gitlab-sast": "report.gl-sast.json", "github": "report.github.txt",
+		"gitlab-sast": "report.gl-sast.json", "github": "report.github.txt", "brief-markdown": "report.brief.md",
 	} {
 		code, stdout, stderr := run("report", "latest", "--config", cfg, "--format", format)
 		// A report is a rendering, not a gate: it exits 0 whatever the run found.
@@ -69,6 +69,50 @@ func TestReportReproducesTheStoredReport(t *testing.T) {
 		if code, stdout, stderr := run(args...); code != ExitOK || stdout != want {
 			t.Errorf("%s: code=%d, same bytes=%v\nstderr: %s", name, code, stdout == want, stderr)
 		}
+	}
+}
+
+// --format brief writes the one-page brief in both forms, with no model:
+// into the run directory, where a scan keeps them, or under --out. A run
+// stored before the brief existed gets it written from its ledger.
+func TestReportBriefWritesBothForms(t *testing.T) {
+	cfg, runDir := scanOnce(t, "none")
+	reports := filepath.Join(runDir, "reports")
+	html := mustRead(t, filepath.Join(reports, "report.brief.html"))
+	md := mustRead(t, filepath.Join(reports, "report.brief.md"))
+	if !strings.Contains(string(html), "Security check summary") || !strings.Contains(string(md), "No AI model was used") {
+		t.Fatalf("the scan did not keep the brief:\n%s", md)
+	}
+
+	code, stdout, stderr := run("report", "latest", "--config", cfg, "--format", "brief")
+	if code != ExitOK || stdout != "" {
+		t.Fatalf("report --format brief: code=%d\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+	for _, file := range []string{"report.brief.html", "report.brief.md"} {
+		if !strings.Contains(stderr, "Wrote "+filepath.Join(reports, file)) {
+			t.Errorf("report --format brief did not name %s:\n%s", file, stderr)
+		}
+	}
+
+	// A run stored before the brief existed has no brief files.
+	for _, file := range []string{"report.brief.html", "report.brief.md"} {
+		if err := os.Remove(filepath.Join(reports, file)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, _, stderr := run("report", "latest", "--config", cfg, "--format", "brief"); code != ExitOK {
+		t.Fatalf("report --format brief of an older run: code=%d\nstderr: %s", code, stderr)
+	}
+	if !bytes.Equal(mustRead(t, filepath.Join(reports, "report.brief.html")), html) || !bytes.Equal(mustRead(t, filepath.Join(reports, "report.brief.md")), md) {
+		t.Error("the brief written for an older run differs from the one the scan kept")
+	}
+
+	out := filepath.Join(t.TempDir(), "out")
+	if code, _, stderr := run("report", "latest", "--config", cfg, "--format", "brief", "--out", out); code != ExitOK {
+		t.Fatalf("report --format brief --out: code=%d\nstderr: %s", code, stderr)
+	}
+	if !bytes.Equal(mustRead(t, filepath.Join(out, "report.brief.html")), html) || !bytes.Equal(mustRead(t, filepath.Join(out, "report.brief.md")), md) {
+		t.Error("--out did not get the same brief as the run directory")
 	}
 }
 

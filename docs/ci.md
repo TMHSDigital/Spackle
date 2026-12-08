@@ -256,7 +256,7 @@ gh attestation verify spackle_<version>_linux_amd64.tar.gz --repo TMHSDigital/Sp
 spackle scan . --yes --format sarif,markdown --out spackle-report --fail-on high --no-fix
 ```
 
-The reports land in `spackle-report/report.sarif` and `spackle-report/report.md`. Status lines go to standard error. Use the exit code to pass or fail the job. All seven formats are also kept under `.spackle/runs/<run-id>/reports/`.
+The reports land in `spackle-report/report.sarif` and `spackle-report/report.md`. Status lines go to standard error. Use the exit code to pass or fail the job. All nine formats are also kept under `.spackle/runs/<run-id>/reports/`.
 
 To add a model, export the key variable from your CI system's secret store and pass `--provider`, `--model` and `--budget-usd`, or commit a `spackle.toml`. To report only on what a change touched, pass `--since <base revision>` after fetching that revision.
 

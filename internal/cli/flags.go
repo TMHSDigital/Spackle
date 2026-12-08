@@ -109,7 +109,7 @@ func (g *globalFlags) registerGroups(fs *flag.FlagSet, groups flagGroup) {
 		fs.StringVar(&g.authorize, "authorize", "", "scope `file` that authorizes a live target")
 	}
 	if has(flagsOutput) {
-		fs.StringVar(&g.format, "format", "", "report `formats`, comma separated: terminal, markdown, html, json, sarif, gitlab-sast, github")
+		fs.StringVar(&g.format, "format", "", "report `formats`, comma separated: terminal, markdown, html, json, sarif, gitlab-sast, github, brief, brief-markdown")
 		fs.StringVar(&g.out, "out", "", "`directory` to write reports into")
 	}
 	if has(flagsYes) {
@@ -196,6 +196,7 @@ func (g *globalFlags) load(w io.Writer) (config.Config, error) {
 	if g.failOnConf != "" {
 		cfg.Output.FailOnConfidence = g.failOnConf
 	}
+	cfg.Output.Formats = report.Expand(cfg.Output.Formats)
 	for _, f := range cfg.Output.Formats {
 		if _, ok := report.Ext(f); !ok {
 			return config.Config{}, fmt.Errorf("unknown report format %q: choose from %s", f, strings.Join(report.Formats(), ", "))

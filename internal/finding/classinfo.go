@@ -11,7 +11,34 @@ type ClassInfo struct {
 	ChainsInto    []string // 1 to 2 items: what it commonly leads to
 	Gains         []string // 1 to 3 items: what the attacker gets
 	Fix           string   // one or two sentences: the specific, standard remediation
+	// Plain describes the class for a reader who is not an engineer. The
+	// one-page brief report is built from it, with no model.
+	Plain Plain
 }
+
+// Plain is a class in plain language: what to do about it, why, who usually
+// does it and roughly how long it takes. It uses no jargon, no CWE or CVSS.
+type Plain struct {
+	Action string // a short imperative title with no period, e.g. "Stop storing passwords and keys in the code"
+	Why    string // one or two sentences, ending with a period
+	Who    string // who usually does it: WhoStaff, WhoITVendor, WhoWebHost or WhoDeveloper
+	Effort string // rough effort: EffortMinutes, EffortHours or EffortDays
+}
+
+// Who usually does the work of a Plain action.
+const (
+	WhoStaff     = "staff"
+	WhoITVendor  = "IT vendor"
+	WhoWebHost   = "web host"
+	WhoDeveloper = "developer"
+)
+
+// The rough effort of a Plain action.
+const (
+	EffortMinutes = "minutes"
+	EffortHours   = "hours"
+	EffortDays    = "days"
+)
 
 // OWASP Top 10 2021 category names.
 const (
@@ -31,9 +58,204 @@ const (
 // slices are shared and must not be modified.
 func Info(class string) ClassInfo {
 	if ci, ok := classInfo[class]; ok {
+		ci.Plain = plainInfo[class]
 		return ci
 	}
 	return ClassInfo{Name: class}
+}
+
+// plainInfo has one entry for every key of classVectors.
+var plainInfo = map[string]Plain{
+	"sql-injection": {
+		Action: "Stop website forms from passing raw text to the database",
+		Why:    "Someone could type specially crafted text into the site and read or change the records it keeps, such as customer details and passwords.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"command-injection": {
+		Action: "Stop visitor input from running commands on the server",
+		Why:    "Text sent to the application can make the server run commands of the sender's choosing, which could hand over the whole machine.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"code-injection": {
+		Action: "Stop the application from running text it receives as code",
+		Why:    "The application treats some input as program code, so a sender could make it do anything it is able to do, including reading every stored secret.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"unsafe-deserialization": {
+		Action: "Stop loading saved data from outsiders in a way that can run code",
+		Why:    "The application rebuilds data sent from outside in a way that can be abused to run code on the server.",
+		Who:    WhoDeveloper, Effort: EffortDays,
+	},
+	"template-injection": {
+		Action: "Keep visitor input out of the site's page templates",
+		Why:    "Text a visitor sends is built into the code that lays out the page, which can let them run code on the server.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"path-traversal": {
+		Action: "Stop visitors from reaching files outside the intended folder",
+		Why:    "A visitor can ask for file names that lead outside the folder the application meant to share, and read files such as settings and passwords.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"ssrf": {
+		Action: "Stop the server from fetching any address a visitor names",
+		Why:    "The application fetches web addresses on a visitor's behalf, so an outsider could use it to reach internal systems that are not meant to be public.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"xss": {
+		Action: "Stop pages from showing visitor input as live code",
+		Why:    "Text one person submits can run in another person's browser, where it can act as that person on your site while they are logged in.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"open-redirect": {
+		Action: "Stop links on your site from forwarding to any address",
+		Why:    "Your site can be made to send visitors on to another website, which makes a fake login page look as if it came from you.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"hardcoded-secret": {
+		Action: "Stop storing passwords and keys in the code",
+		Why:    "A password or key is written into the code, so anyone who sees the code or a copy of it can use it. Change the password or key first, then move it out of the code.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"weak-crypto": {
+		Action: "Replace outdated encryption",
+		Why:    "Data is protected with encryption methods that are no longer considered safe, so someone who gets a copy could read it.",
+		Who:    WhoDeveloper, Effort: EffortDays,
+	},
+	"weak-hash": {
+		Action: "Replace an outdated way of scrambling passwords and codes",
+		Why:    "Passwords or security codes are scrambled with a method computers can now crack quickly, so stolen copies could be turned back into the originals.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"insecure-random": {
+		Action: "Make security codes unpredictable",
+		Why:    "Security codes such as password reset links or login tokens are made in a way that can be predicted, so an outsider could guess one.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"tls-verification": {
+		Action: "Turn certificate checking back on for outgoing connections",
+		Why:    "The application does not check that it is talking to the real server when it connects out, so someone on the network could read or change the traffic.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"jwt-verification": {
+		Action: "Check login tokens properly before trusting them",
+		Why:    "The application accepts login tokens without fully checking them, so someone could forge one and sign in as another user.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"auth-bypass": {
+		Action: "Close a way around the login",
+		Why:    "Part of the application can be reached without logging in, so an outsider could use features or data meant for signed-in users.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"broken-access-control": {
+		Action: "Check that each user may see what they ask for",
+		Why:    "A signed-in user can reach records or actions that belong to someone else, for example by changing a number in the address.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"cors-misconfiguration": {
+		Action: "Limit which other websites may read your site's data",
+		Why:    "Your site lets other websites read its answers, so a page elsewhere could quietly fetch a visitor's data from your site while they are logged in.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"debug-enabled": {
+		Action: "Turn off debugging mode on the live site",
+		Why:    "The live site runs in a mode meant for development, which can show internal details and sometimes lets visitors run code.",
+		Who:    WhoDeveloper, Effort: EffortMinutes,
+	},
+	"information-disclosure": {
+		Action: "Stop the site from revealing internal details",
+		Why:    "The site shows internal details such as error messages, software versions or file locations that help an attacker plan their next step.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"missing-security-header": {
+		Action: "Turn on the standard browser protection settings",
+		Why:    "The site does not send the settings that tell browsers to block common tricks, such as showing your pages inside someone else's site.",
+		Who:    WhoWebHost, Effort: EffortMinutes,
+	},
+	"insecure-cookie": {
+		Action: "Mark login cookies so browsers protect them",
+		Why:    "The site's cookies are missing settings that keep them off unencrypted connections and away from page scripts, which makes a login easier to steal.",
+		Who:    WhoDeveloper, Effort: EffortMinutes,
+	},
+	"race-condition": {
+		Action: "Fix actions that misbehave when done twice at once",
+		Why:    "Two requests arriving at the same moment can get around a check, for example spending the same balance or coupon twice.",
+		Who:    WhoDeveloper, Effort: EffortDays,
+	},
+	"vulnerable-dependency": {
+		Action: "Update outdated software components",
+		Why:    "The application uses a dependency with a publicly known security flaw. Updating to a fixed version usually closes it.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"container-privilege": {
+		Action: "Run the application's container with fewer powers",
+		Why:    "The application's container has more control over the host machine than it needs, so a break-in could spread from the application to the server.",
+		Who:    WhoITVendor, Effort: EffortHours,
+	},
+	"container-hardening": {
+		Action: "Tighten the application's container settings",
+		Why:    "The container skips common safety settings, such as running as an ordinary user, that would limit the damage of a break-in.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"supply-chain": {
+		Action: "Pin the outside software your builds download",
+		Why:    "Your build pulls in outside software that is not fixed to a known version, so a change made elsewhere could slip harmful code into your application.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"ci-injection": {
+		Action: "Stop outsiders' text from running in your build pipeline",
+		Why:    "Your build pipeline puts text that outsiders control, such as a pull request title, into commands, which could let them run code with the pipeline's access.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"ci-permissions": {
+		Action: "Reduce what your build pipeline is allowed to do",
+		Why:    "Your build pipeline has more access than it needs, so a problem in any one step could change your code or your releases.",
+		Who:    WhoDeveloper, Effort: EffortMinutes,
+	},
+	"network-exposure": {
+		Action: "Close network ports that should not be public",
+		Why:    "A service such as a database or an admin panel is open to the internet, where anyone can try to get in. A firewall rule usually closes it.",
+		Who:    WhoITVendor, Effort: EffortHours,
+	},
+	"public-storage": {
+		Action: "Make public cloud storage private",
+		Why:    "Files in a cloud storage area can be read, and sometimes changed, by anyone on the internet.",
+		Who:    WhoITVendor, Effort: EffortMinutes,
+	},
+	"unencrypted-storage": {
+		Action: "Turn on encryption for stored data",
+		Why:    "Disks, databases or backups are stored without encryption, so a copy that leaks can be read by anyone who has it.",
+		Who:    WhoITVendor, Effort: EffortHours,
+	},
+	"denial-of-service": {
+		Action: "Stop single requests from overloading the application",
+		Why:    "A specially shaped request can tie up the application or the server and take the site down for everyone.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"xxe": {
+		Action: "Stop uploaded documents from reaching files on the server",
+		Why:    "Some documents sent to the application can tell the server to read its own files or contact internal systems.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"prototype-pollution": {
+		Action: "Stop visitor input from changing how the application behaves",
+		Why:    "Input can change settings shared by the whole application, which can get around checks or crash it.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"mass-assignment": {
+		Action: "Stop visitors from setting fields they should not",
+		Why:    "When it saves a form, the application accepts extra fields, so a user could, for example, make themselves an administrator.",
+		Who:    WhoDeveloper, Effort: EffortHours,
+	},
+	"directory-listing": {
+		Action: "Turn off folder listings on the web server",
+		Why:    "The web server shows the list of files in some folders, which can reveal files nobody meant to publish.",
+		Who:    WhoWebHost, Effort: EffortMinutes,
+	},
+	"exposed-file": {
+		Action: "Remove private files from the public website",
+		Why:    "A file that should not be public, such as a backup or a settings file, can be downloaded from the site. Change any password it held.",
+		Who:    WhoWebHost, Effort: EffortMinutes,
+	},
 }
 
 // classInfo has one entry for every key of classVectors.
