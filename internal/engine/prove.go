@@ -22,6 +22,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/ledger"
 	"github.com/TMHSDigital/spackle/internal/mapper"
 	"github.com/TMHSDigital/spackle/internal/redact"
+	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/sandbox"
 	"github.com/TMHSDigital/spackle/internal/textx"
 	"github.com/TMHSDigital/spackle/internal/walk"
@@ -169,9 +170,9 @@ func evidenceRecorder(runDir string, led *ledger.Writer, findingID string, paren
 // evidence folder when findingID is "".
 func evidenceDir(runDir, findingID string) string {
 	if findingID == "" {
-		return filepath.Join(runDir, "evidence")
+		return report.EvidenceDir(runDir)
 	}
-	return filepath.Join(runDir, "findings", findingID, "evidence")
+	return report.FindingEvidenceDir(runDir, findingID)
 }
 
 // recordSandboxRun writes the redacted output of one sandbox run as the
@@ -303,7 +304,7 @@ func (l *lab) proveAndFix(ctx context.Context, f finding.Finding, parent int64, 
 			Command: strings.Join(proof.PoC.Command, " "), Result: proof.Output, Isolation: l.runtime.Name() + ": " + proof.Isolation,
 		}
 		for _, name := range proof.PoC.SortedFiles() {
-			f.Proof.Artifacts = append(f.Proof.Artifacts, "findings/"+f.ID+"/poc/"+name)
+			f.Proof.Artifacts = append(f.Proof.Artifacts, report.PoCRef(f.ID, name))
 		}
 		f.Confidence = finding.Confidence{
 			Level:  finding.ConfidenceDemonstrated,
@@ -402,7 +403,7 @@ type pocManifest struct {
 }
 
 func (l *lab) writePoC(id string, poc *agent.PoC) error {
-	dir := filepath.Join(l.r.runDir, "findings", id, "poc")
+	dir := report.PoCDir(l.r.runDir, id)
 	for name, content := range poc.Files {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
@@ -420,7 +421,7 @@ func (l *lab) writePoC(id string, poc *agent.PoC) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("write proof: %w", err)
 	}
-	return os.WriteFile(filepath.Join(dir, "poc.json"), append(b, '\n'), 0o600)
+	return os.WriteFile(report.PoCManifest(l.r.runDir, id), append(b, '\n'), 0o600)
 }
 
 // branchFixes commits the accepted patches to a new branch in a new git

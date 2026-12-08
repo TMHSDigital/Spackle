@@ -166,7 +166,7 @@ func emit(env Env, cfg config.Config, run report.Run, runDir string) error {
 				return err
 			}
 		default:
-			fmt.Fprintf(env.Stderr, "Wrote %s\n", filepath.Join(runDir, "reports", "report."+ext))
+			fmt.Fprintf(env.Stderr, "Wrote %s\n", report.OutputFile(runDir, ext))
 		}
 	}
 	return nil

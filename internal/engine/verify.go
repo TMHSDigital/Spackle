@@ -155,7 +155,7 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 		if !finding.SafeID(f.ID) {
 			return nil, fmt.Errorf("%w: finding id %q in run %s cannot name a folder, so the run was not written by Spackle", ErrRefused, f.ID, run.ID)
 		}
-		raw, rerr := os.ReadFile(filepath.Join(opts.RunDir, "findings", f.ID, "poc", "poc.json")) //nolint:gosec // inside the run directory
+		raw, rerr := os.ReadFile(report.PoCManifest(opts.RunDir, f.ID)) //nolint:gosec // inside the run directory
 		if rerr != nil {
 			continue // no stored proof for this finding
 		}
@@ -220,7 +220,7 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 		}
 		files := map[string]string{}
 		for _, name := range j.man.Files {
-			b, rerr := os.ReadFile(filepath.Join(opts.RunDir, "findings", j.f.ID, "poc", filepath.FromSlash(name))) //nolint:gosec // name comes from Spackle's own manifest in the run directory
+			b, rerr := os.ReadFile(filepath.Join(report.PoCDir(opts.RunDir, j.f.ID), filepath.FromSlash(name))) //nolint:gosec // name comes from Spackle's own manifest in the run directory
 			if rerr != nil {
 				return outcomes, fmt.Errorf("the stored proof for %s is missing %s: re-run the scan", j.f.ID, name)
 			}

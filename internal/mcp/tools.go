@@ -666,7 +666,7 @@ func storedFinding(runDir, id string) (f finding.Finding, runID string, ok bool)
 	if !current {
 		return finding.Finding{}, "", false
 	}
-	b, err := os.ReadFile(filepath.Join(runDir, "findings", id, "finding.json")) //nolint:gosec // the id is checked against the finding id pattern above
+	b, err := os.ReadFile(report.FindingFile(runDir, id)) //nolint:gosec // the id is checked against the finding id pattern above
 	if err != nil || json.Unmarshal(b, &f) != nil || f.ID != id {
 		return finding.Finding{}, "", false
 	}

@@ -310,7 +310,7 @@ func WriteArtifacts(runDir string, run report.Run) error {
 		if !finding.SafeID(f.ID) {
 			return fmt.Errorf("finding id %q cannot name a folder: the run's ledger is not one Spackle wrote", f.ID)
 		}
-		dir := filepath.Join(runDir, "findings", f.ID)
+		dir := report.FindingDir(runDir, f.ID)
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return fmt.Errorf("write finding folder: %w", err)
 		}
@@ -318,7 +318,7 @@ func WriteArtifacts(runDir string, run report.Run) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dir, "finding.json"), append(b, '\n'), 0o600); err != nil {
+		if err := os.WriteFile(report.FindingFile(runDir, f.ID), append(b, '\n'), 0o600); err != nil {
 			return fmt.Errorf("write finding: %w", err)
 		}
 		if f.Remediation.Patch != "" {
@@ -337,13 +337,13 @@ func WriteArtifacts(runDir string, run report.Run) error {
 			}
 		}
 	}
-	repDir := filepath.Join(runDir, "reports")
+	repDir := report.OutputDir(runDir)
 	if err := os.MkdirAll(repDir, 0o700); err != nil {
 		return fmt.Errorf("write reports: %w", err)
 	}
 	for _, format := range report.Formats() {
 		ext, _ := report.Ext(format)
-		if err := renderFile(filepath.Join(repDir, "report."+ext), format, run); err != nil {
+		if err := renderFile(report.OutputFile(runDir, ext), format, run); err != nil {
 			return err
 		}
 	}

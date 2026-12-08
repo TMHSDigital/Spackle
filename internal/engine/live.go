@@ -21,6 +21,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/llm"
 	"github.com/TMHSDigital/spackle/internal/mapper"
 	"github.com/TMHSDigital/spackle/internal/redact"
+	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/seed"
 	"github.com/TMHSDigital/spackle/internal/target"
 	"github.com/TMHSDigital/spackle/internal/textx"
@@ -207,7 +208,7 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 
 	// Every exchange is stored as evidence the moment it happens, so a run
 	// that is interrupted still shows exactly what was sent.
-	exDir := filepath.Join(runDir, "evidence", "exchanges")
+	exDir := report.ExchangesDir(runDir)
 	if err := os.MkdirAll(exDir, 0o700); err != nil {
 		return Result{}, fmt.Errorf("write evidence: %w", err)
 	}
@@ -222,7 +223,7 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 			}
 			if merr == nil {
 				_, merr = led.Append(startSeq, ledger.TypeHTTPExchange, ledger.HTTPExchange{
-					ID: ex.ID, Method: ex.Method, URL: ex.URL, Status: ex.Status, Note: ex.Note, Ref: "evidence/exchanges/" + ex.ID + ".json",
+					ID: ex.ID, Method: ex.Method, URL: ex.URL, Status: ex.Status, Note: ex.Note, Ref: report.ExchangeRef(ex.ID),
 				})
 			}
 			if merr != nil && recordErr == nil {
@@ -307,7 +308,7 @@ func liveFinding(l seed.Lead) finding.Finding {
 	f := FromLead(l, "")
 	var refs []string
 	for _, id := range l.Evidence {
-		refs = append(refs, "evidence/exchanges/"+id+".json")
+		refs = append(refs, report.ExchangeRef(id))
 	}
 	f.Flaw.Flow = nil // a probe lead has no source line; the exchange is the evidence
 	ids := strings.Join(l.Evidence, ", ")

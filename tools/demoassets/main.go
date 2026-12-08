@@ -162,7 +162,7 @@ func deterministic(ctx context.Context, work string, check bool) ([]string, erro
 	if !ok {
 		return nil, fmt.Errorf("the scan of %s reported no %s finding to show in docs/findings.md", demoDir, jsonClass)
 	}
-	raw, err := os.ReadFile(filepath.Join(runDir, "findings", f.ID, "finding.json")) //nolint:gosec // a file of the run this tool just stored
+	raw, err := os.ReadFile(report.FindingFile(runDir, f.ID)) //nolint:gosec // a file of the run this tool just stored
 	if err != nil {
 		return nil, err
 	}

@@ -23,6 +23,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/llm"
 	"github.com/TMHSDigital/spackle/internal/mapper"
 	"github.com/TMHSDigital/spackle/internal/redact"
+	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/sandbox"
 	"github.com/TMHSDigital/spackle/internal/seed"
 	"github.com/TMHSDigital/spackle/internal/target"
@@ -507,7 +508,7 @@ func (d *debugRun) investigate(ctx context.Context, reproCmd []string, prover, f
 			return "", nil, err
 		}
 		for _, name := range rep.poc.SortedFiles() {
-			f.Proof.Artifacts = append(f.Proof.Artifacts, "findings/"+f.ID+"/poc/"+name)
+			f.Proof.Artifacts = append(f.Proof.Artifacts, report.PoCRef(f.ID, name))
 		}
 	}
 	if diag.Patch != "" {

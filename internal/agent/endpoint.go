@@ -9,6 +9,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/agent/tools"
 	"github.com/TMHSDigital/spackle/internal/envelope"
 	"github.com/TMHSDigital/spackle/internal/finding"
+	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/textx"
 )
 
@@ -143,7 +144,7 @@ func InvestigateEndpoint(ctx context.Context, r *Runner, parent int64, sealer *e
 	// Keep only evidence that was really recorded.
 	for _, id := range reply.Evidence {
 		id = strings.TrimSpace(id)
-		ref := "evidence/exchanges/" + id + ".json"
+		ref := report.ExchangeRef(id)
 		if known(id) && !containsStr(g.Proof.Artifacts, ref) {
 			g.Proof.Artifacts = append(g.Proof.Artifacts, ref)
 		}
