@@ -1,0 +1,272 @@
+// The check that refuses a repository whose own configuration names a
+// program for git to run.
+
+package gitx
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// ErrUnsafeConfig is returned, instead of running git, for a repository
+// whose own configuration names a program for git to run. It also matches
+// ErrNotRepo, so callers treat such a directory as one that is not in git.
+var ErrUnsafeConfig = errors.New("the repository's own git configuration names a program for git to run")
+
+type unsafeConfigError struct{ key string }
+
+func (e unsafeConfigError) Error() string {
+	return fmt.Sprintf("%s (%s), so Spackle does not run git on it. Remove that setting from .git/config to scan it as a repository", ErrUnsafeConfig, e.key)
+}
+
+func (e unsafeConfigError) Is(target error) bool {
+	return target == ErrUnsafeConfig || target == ErrNotRepo
+}
+
+// localCommandKey reports whether a repository-level configuration key
+// names a program that git runs. Overrides on the command line cannot
+// cover them all (a filter or diff driver has a name the repository
+// chooses), so a repository that sets one is not given to git at all.
+// The network keys matter only to commands that reach a remote.
+func localCommandKey(key string, network bool) bool {
+	k := strings.ToLower(key)
+	sub, last := "", k
+	if i := strings.LastIndexByte(k, '.'); i >= 0 {
+		last = k[i+1:]
+	}
+	if i := strings.IndexByte(k, '.'); i >= 0 {
+		sub = k[:i]
+	}
+	switch {
+	case sub == "filter" && (last == "clean" || last == "smudge" || last == "process"):
+		return true
+	case sub == "diff" && (k == "diff.external" || last == "textconv" || last == "command"):
+		return true
+	case sub == "merge" && last == "driver":
+		return true
+	case k == "core.alternaterefscommand", k == "uploadpack.packobjectshook":
+		return true
+	}
+	if !network {
+		return false
+	}
+	switch {
+	case k == "core.sshcommand", k == "core.gitproxy", k == "core.askpass":
+		return true
+	case k == "core.fsmonitor":
+		// The GitHub CLI runs git itself, without Spackle's overrides,
+		// after the push of --pr.
+		return true
+	case sub == "credential" && last == "helper":
+		return true
+	case sub == "remote" && (last == "receivepack" || last == "uploadpack" || last == "proxy"):
+		return true
+	}
+	return false
+}
+
+// checkLocalConfig refuses a repository whose own configuration (local or
+// worktree scope, includes resolved) sets a key localCommandKey names.
+// Listing the configuration runs nothing. Outside a repository it returns
+// nil and leaves the error to the command itself.
+func checkLocalConfig(ctx context.Context, dir string, network bool) error {
+	// One listing gives the keys and, with their origins, the include
+	// directives: each entry is scope, origin and "key\nvalue", NUL
+	// separated.
+	cmd := exec.CommandContext(ctx, "git", "config", "--list", "--show-scope", "--show-origin", "-z") //nolint:gosec // fixed program and arguments
+	cmd.Dir = dir
+	cmd.Env = baseEnv()
+	out, err := cmd.Output()
+	if err != nil {
+		// Not a repository, or no git: the command that follows reports it.
+		return nil //nolint:nilerr // the listing failing is not the caller's error
+	}
+	var keys, incs []string
+	parts := strings.Split(string(out), "\x00")
+	for i := 0; i+2 < len(parts); i += 3 {
+		scope, origin := parts[i], parts[i+1]
+		key, value, _ := strings.Cut(parts[i+2], "\n")
+		if scope != "local" && scope != "worktree" {
+			continue
+		}
+		keys = append(keys, key)
+		if includeKey.MatchString(key) {
+			if f, ok := includeFile(dir, origin, value); ok && !slices.Contains(incs, f) {
+				incs = append(incs, f)
+			}
+		}
+		// In a partial clone a local command can fetch from the promisor
+		// remote, so the remote's programs matter to every command.
+		k := strings.ToLower(key)
+		if k == "extensions.partialclone" || strings.HasPrefix(k, "remote.") && strings.HasSuffix(k, ".promisor") {
+			network = true
+		}
+	}
+	for _, key := range keys {
+		if !localCommandKey(key, network) {
+			continue
+		}
+		// core.fsmonitor names a program unless it is a boolean, which
+		// turns git's own built-in monitor on or off (Scalar sets it).
+		if strings.EqualFold(key, "core.fsmonitor") && boolConfig(ctx, dir, key) {
+			continue
+		}
+		return unsafeConfigError{key: key}
+	}
+	// The listing only expands a conditional include whose condition holds
+	// here and now. One that holds elsewhere (on a branch Spackle creates,
+	// in a fix worktree) is read directly: every file the repository's own
+	// config includes, under any condition, is checked like the config.
+	// The listing names every include directive of the local and worktree
+	// files, whatever its condition, and also those of the files it did
+	// expand; checkIncluded follows the includes of each file it reads.
+	for _, inc := range incs {
+		if err := checkIncluded(ctx, dir, inc, network, 0); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// includeKey matches the key of an include directive, plain or
+// conditional, in the lower case git lists keys in.
+var includeKey = regexp.MustCompile(`^include(if\..*)?\.path$`)
+
+// includeFile resolves the value of an include directive found in the
+// config file origin (as --show-origin prints it) as git resolves it.
+func includeFile(dir, origin, value string) (string, bool) {
+	if value == "" {
+		return "", false
+	}
+	origin = strings.TrimPrefix(origin, "file:")
+	if !filepath.IsAbs(origin) {
+		origin = filepath.Join(dir, origin)
+	}
+	switch {
+	case strings.HasPrefix(value, "~/"):
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", false
+		}
+		return filepath.Join(home, value[2:]), true
+	case !filepath.IsAbs(value):
+		return filepath.Join(filepath.Dir(origin), value), true
+	}
+	return value, true
+}
+
+// maxIncludeDepth is how deep includes are followed; git itself stops at 10.
+const maxIncludeDepth = 10
+
+// includes returns the files that the config read with scope (a scope
+// flag, or "--file" with file) includes, plainly or under a condition,
+// with relative paths resolved as git resolves them.
+func includes(ctx context.Context, dir, scope, file string) []string {
+	args := []string{"config", scope}
+	if file != "" {
+		args = append(args, file)
+	}
+	args = append(args, "-z", "--show-origin", "--get-regexp", `^include(if\..*)?\.path$`)
+	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // fixed program, the path is an argument
+	cmd.Dir = dir
+	cmd.Env = baseEnv()
+	out, err := cmd.Output()
+	if err != nil {
+		return nil // no includes (exit 1), or no config
+	}
+	parts := strings.Split(string(out), "\x00")
+	var files []string
+	for i := 0; i+1 < len(parts); i += 2 {
+		_, value, _ := strings.Cut(parts[i+1], "\n")
+		if f, ok := includeFile(dir, parts[i], value); ok {
+			files = append(files, f)
+		}
+	}
+	return files
+}
+
+// checkIncluded refuses an included config file that sets a key naming a
+// program, and follows its own includes. A missing file is skipped, as git
+// skips it.
+func checkIncluded(ctx context.Context, dir, file string, network bool, depth int) error {
+	if depth >= maxIncludeDepth {
+		return unsafeConfigError{key: "include.path"}
+	}
+	if st, err := os.Stat(file); err != nil || st.IsDir() {
+		return nil //nolint:nilerr // git skips an include it cannot read
+	}
+	cmd := exec.CommandContext(ctx, "git", "config", "--file", file, "--list", "--name-only") //nolint:gosec // fixed program, the path is an argument
+	cmd.Dir = dir
+	cmd.Env = baseEnv()
+	out, err := cmd.Output()
+	if err != nil {
+		// git cannot parse it, so neither can the check: refuse.
+		return unsafeConfigError{key: "include.path"}
+	}
+	for _, key := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if key == "" || !localCommandKey(key, network) {
+			continue
+		}
+		if strings.EqualFold(key, "core.fsmonitor") && fileBoolConfig(ctx, dir, file, key) {
+			continue
+		}
+		return unsafeConfigError{key: key}
+	}
+	for _, inc := range includes(ctx, dir, "--file", file) {
+		if err := checkIncluded(ctx, dir, inc, network, depth+1); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// fileBoolConfig reports whether every value of key in file is a boolean.
+func fileBoolConfig(ctx context.Context, dir, file, key string) bool {
+	cmd := exec.CommandContext(ctx, "git", "config", "--file", file, "--get-all", key) //nolint:gosec // fixed program, the path is an argument
+	cmd.Dir = dir
+	cmd.Env = baseEnv()
+	out, err := cmd.Output()
+	return err == nil && allBooleans(string(out))
+}
+
+// allBooleans reports whether every line of out is a git boolean.
+func allBooleans(out string) bool {
+	for _, v := range strings.Split(strings.TrimSpace(out), "\n") {
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "true", "false", "yes", "no", "on", "off", "1", "0", "":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// boolConfig reports whether every value of key that git would read in dir
+// is a git boolean: every scope, the worktree config, and included files.
+// A scope flag would skip includes and the worktree config. Reading a
+// value runs nothing.
+func boolConfig(ctx context.Context, dir, key string) bool {
+	cmd := exec.CommandContext(ctx, "git", "config", "--includes", "--get-all", key) //nolint:gosec // fixed program and arguments
+	cmd.Dir = dir
+	cmd.Env = baseEnv()
+	out, err := cmd.Output()
+	return err == nil && allBooleans(string(out))
+}
+
+func networkCommand(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	switch args[0] {
+	case "push", "fetch", "pull", "ls-remote":
+		return true
+	}
+	return false
+}
