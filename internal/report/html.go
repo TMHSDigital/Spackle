@@ -8,8 +8,10 @@ import (
 
 // renderHTML writes one self-contained page: inline CSS, no script, no
 // external request of any kind. Every value from the target reaches the page
-// through html/template's contextual escaping and nothing is ever marked as
-// trusted HTML, so target content cannot add markup.
+// through html/template's contextual escaping, except model-written prose,
+// which proseHTML and inlineHTML escape first and then format with a small
+// Markdown subset made only of tags they write themselves. Target content
+// therefore cannot add markup.
 func renderHTML(run Run, w io.Writer) error {
 	var buf bytes.Buffer
 	if err := htmlTemplate.Execute(&buf, buildDoc(run, cleanControl)); err != nil {
@@ -19,7 +21,10 @@ func renderHTML(run Run, w io.Writer) error {
 	return err
 }
 
-var htmlTemplate = template.Must(template.New("report").Parse(htmlSource))
+var htmlTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
+	"prose":  proseHTML,
+	"inline": inlineHTML,
+}).Parse(htmlSource))
 
 const htmlSource = `<!DOCTYPE html>
 <html lang="en">
@@ -90,7 +95,6 @@ th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: u
 .grid dd { margin: 0; overflow-wrap: anywhere; }
 .k { color: var(--muted); font-weight: 600; margin-top: 0.7rem; }
 .kv .k { margin-right: 0.4rem; }
-.prose { white-space: pre-wrap; }
 .notice { border-left: 3px solid var(--medium); padding: 0.75rem 1rem; background: var(--raised); border-radius: 0 6px 6px 0; }
 .finding { margin: 1.5rem 0; border-left-width: 4px; }
 .finding.sev-critical { border-left-color: var(--critical); }
@@ -150,25 +154,25 @@ footer { margin-top: 3rem; color: var(--dim); font-size: 0.85rem; }
 <h4>{{.Title}}</h4>
 {{- range .Blocks}}
 {{- if eq .Kind "kv"}}
-<p class="kv"><span class="k">{{.Label}}:</span> {{if .Mono}}<code>{{.Text}}</code>{{else}}{{.Text}}{{end}}</p>
+<p class="kv"><span class="k">{{.Label}}:</span> {{if .Mono}}<code>{{.Text}}</code>{{else}}{{inline .Text}}{{end}}</p>
 {{- else if eq .Kind "para"}}
 {{- if .Label}}
 <p class="k">{{.Label}}</p>
 {{- end}}
-<p class="prose">{{.Text}}</p>
+<div class="prose">{{prose .Text}}</div>
 {{- else if eq .Kind "list"}}
 <p class="k">{{.Label}}</p>
 <ul>
 {{- $mono := .Mono}}
 {{- range .Items}}
-<li>{{if $mono}}<code>{{.}}</code>{{else}}{{.}}{{end}}</li>
+<li>{{if $mono}}<code>{{.}}</code>{{else}}{{inline .}}{{end}}</li>
 {{- end}}
 </ul>
 {{- else if eq .Kind "steps"}}
 <p class="k">{{.Label}}</p>
 <ol>
 {{- range .Items}}
-<li>{{.}}</li>
+<li>{{inline .}}</li>
 {{- end}}
 </ol>
 {{- else if eq .Kind "code"}}

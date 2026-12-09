@@ -108,7 +108,11 @@ def run(sql):
 
 **Summary**
 
-The script sends the UNION payload and checks that a seeded user's email comes back.
+The script sends the \*\*UNION payload\*\* and checks that a seeded user's email comes back.
+
+\*\*Controls:\*\*
+\- A numeric id returns exactly one row.
+\- The id \`1 OR 1=1\` returns 400.
 
 **Command**
 

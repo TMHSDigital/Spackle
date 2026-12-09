@@ -86,7 +86,7 @@ func fixtureFindings() []finding.Finding {
 		Proof: finding.Proof{
 			Status:    finding.ProofDemonstrated,
 			Kind:      "script",
-			Summary:   "The script sends the UNION payload and checks that a seeded user's email comes back.",
+			Summary:   "The script sends the **UNION payload** and checks that a seeded user's email comes back.\n\n**Controls:**\n- A numeric id returns exactly one row.\n- The id `1 OR 1=1` returns 400.",
 			Artifacts: []string{"poc/" + sqlID + "/poc.py", "poc/" + sqlID + "/output.txt"},
 			Command:   "python poc.py --base http://app:8080",
 			Result:    "HTTP/1.1 200 OK\n[{\"id\": \"alice@example.test\", \"total\": \"5f4dcc3b5aa765d61d8327deb882cf99\"}]\nPOC OK: leaked 1 seeded credential row",

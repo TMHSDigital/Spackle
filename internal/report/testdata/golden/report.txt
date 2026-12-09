@@ -89,7 +89,11 @@ Proof of concept
     a recorded exchange shows it)
   Kind: script
   Summary:
-    The script sends the UNION payload and checks that a seeded user's email comes back.
+    The script sends the **UNION payload** and checks that a seeded user's email comes back.
+
+    **Controls:**
+    - A numeric id returns exactly one row.
+    - The id `1 OR 1=1` returns 400.
   Command:
       python poc.py --base http://app:8080
   Captured result:

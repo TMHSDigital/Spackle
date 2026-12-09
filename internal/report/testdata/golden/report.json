@@ -99,7 +99,7 @@
       "proof": {
         "status": "demonstrated",
         "kind": "script",
-        "summary": "The script sends the UNION payload and checks that a seeded user's email comes back.",
+        "summary": "The script sends the **UNION payload** and checks that a seeded user's email comes back.\n\n**Controls:**\n- A numeric id returns exactly one row.\n- The id `1 OR 1=1` returns 400.",
         "artifacts": [
           "poc/SPK-D1927AC6/poc.py",
           "poc/SPK-D1927AC6/output.txt"

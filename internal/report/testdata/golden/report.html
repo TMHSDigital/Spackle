@@ -67,7 +67,6 @@ th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: u
 .grid dd { margin: 0; overflow-wrap: anywhere; }
 .k { color: var(--muted); font-weight: 600; margin-top: 0.7rem; }
 .kv .k { margin-right: 0.4rem; }
-.prose { white-space: pre-wrap; }
 .notice { border-left: 3px solid var(--medium); padding: 0.75rem 1rem; background: var(--raised); border-radius: 0 6px 6px 0; }
 .finding { margin: 1.5rem 0; border-left-width: 4px; }
 .finding.sev-critical { border-left-color: var(--critical); }
@@ -148,9 +147,9 @@ footer { margin-top: 3rem; color: var(--dim); font-size: 0.85rem; }
 <p class="kv"><span class="k">Score:</span> 9.3 (CVSS 4.0)</p>
 <p class="kv"><span class="k">Vector:</span> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N</code></p>
 <p class="k">Reasoning</p>
-<p class="prose">Reachable over the network with no login, and it exposes and can alter every table the application account can reach.</p>
+<div class="prose"><p>Reachable over the network with no login, and it exposes and can alter every table the application account can reach.</p></div>
 <h4>The flaw</h4>
-<p class="prose">The order id from the URL is formatted straight into a SQL string. Nothing between the route and the query parses or binds it, so the caller controls the statement.</p>
+<div class="prose"><p>The order id from the URL is formatted straight into a SQL string. Nothing between the route and the query parses or binds it, so the caller controls the statement.</p></div>
 <p class="kv"><span class="k">Flow step 1, source:</span> <code>app/routes/orders.py:40</code></p>
 <p class="kv"><span class="k">Note:</span> Attacker-controlled query parameter.</p>
 <pre><code>order_id = request.args.get(&#34;id&#34;)</code></pre>
@@ -181,7 +180,7 @@ footer { margin-top: 3rem; color: var(--dim); font-size: 0.85rem; }
 <p class="kv"><span class="k">Status:</span> demonstrated (the flaw&#39;s effect was observed: a proof of concept ran in the sandbox, or a recorded exchange shows it)</p>
 <p class="kv"><span class="k">Kind:</span> script</p>
 <p class="k">Summary</p>
-<p class="prose">The script sends the UNION payload and checks that a seeded user&#39;s email comes back.</p>
+<div class="prose"><p>The script sends the <strong>UNION payload</strong> and checks that a seeded user&#39;s email comes back.</p><p><strong>Controls:</strong></p><ul><li>A numeric id returns exactly one row.</li><li>The id <code>1 OR 1=1</code> returns 400.</li></ul></div>
 <p class="k">Command</p>
 <pre><code>python poc.py --base http://app:8080</code></pre>
 <p class="k">Captured result</p>
@@ -207,10 +206,10 @@ POC OK: leaked 1 seeded credential row</code></pre>
 <li>orders</li>
 </ul>
 <p class="k">Kill chain</p>
-<p class="prose">Unauthenticated request, then database read, then credential cracking, then login as any user.</p>
+<div class="prose"><p>Unauthenticated request, then database read, then credential cracking, then login as any user.</p></div>
 <p class="kv"><span class="k">Related findings:</span> <code>SPK-EDF9331B</code></p>
 <h4>Remediation</h4>
-<p class="prose">Bind the order id as a query parameter and reject non-numeric ids at the route.</p>
+<div class="prose"><p>Bind the order id as a query parameter and reject non-numeric ids at the route.</p></div>
 <p class="k">Patch</p>
 <pre class="diff"><code>--- a/app/routes/orders.py
 &#43;&#43;&#43; b/app/routes/orders.py
@@ -222,7 +221,7 @@ POC OK: leaked 1 seeded credential row</code></pre>
      return jsonify(rows)
 </code></pre>
 <p class="k">Why this fixes it</p>
-<p class="prose">A bound parameter is sent as data, so the database never parses it as SQL.</p>
+<div class="prose"><p>A bound parameter is sent as data, so the database never parses it as SQL.</p></div>
 <p class="k">Defense in depth</p>
 <ul>
 <li>Give the application a database account that cannot read the users table.</li>
@@ -253,9 +252,9 @@ POC OK: leaked 1 seeded credential row</code></pre>
 <p class="kv"><span class="k">Score:</span> 7.1 (CVSS 4.0)</p>
 <p class="kv"><span class="k">Vector:</span> <code>CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N</code></p>
 <p class="k">Reasoning</p>
-<p class="prose">Needs a logged-in victim&#39;s session to be worth anything, and then reads what that session can read.</p>
+<div class="prose"><p>Needs a logged-in victim&#39;s session to be worth anything, and then reads what that session can read.</p></div>
 <h4>The flaw</h4>
-<p class="prose">The q parameter is echoed into the results heading without encoding.</p>
+<div class="prose"><p>The q parameter is echoed into the results heading without encoding.</p></div>
 <p class="kv"><span class="k">Flow step 1, source:</span> no file location recorded</p>
 <p class="kv"><span class="k">Note:</span> Marker sent in the query string.</p>
 <pre><code>GET /search?q=spackle7391&lt;i&gt;</code></pre>
@@ -277,7 +276,7 @@ POC OK: leaked 1 seeded credential row</code></pre>
 <p class="kv"><span class="k">Reason:</span> The scope file allows passive checks only, so no script payload was sent.</p>
 <p class="kv"><span class="k">Kind:</span> http-sequence</p>
 <p class="k">Summary</p>
-<p class="prose">A harmless marker with angle brackets was reflected unencoded.</p>
+<div class="prose"><p>A harmless marker with angle brackets was reflected unencoded.</p></div>
 <h4>Blast radius</h4>
 <p class="k">What the attacker gains</p>
 <ul>
@@ -285,7 +284,7 @@ POC OK: leaked 1 seeded credential row</code></pre>
 </ul>
 <p class="kv"><span class="k">Related findings:</span> <code>SPK-D1927AC6</code></p>
 <h4>Remediation</h4>
-<p class="prose">HTML-encode q where the template writes it, and send a Content-Security-Policy that forbids inline script.</p>
+<div class="prose"><p>HTML-encode q where the template writes it, and send a Content-Security-Policy that forbids inline script.</p></div>
 <h4>Confidence</h4>
 <p class="kv"><span class="k">Level:</span> high (traced end to end, not run)</p>
 <p class="kv"><span class="k">Reason:</span> The reflection was observed in a live response; script execution was not tested.</p>
@@ -307,20 +306,20 @@ POC OK: leaked 1 seeded credential row</code></pre>
 <p class="kv"><span class="k">Label:</span> medium</p>
 <p class="kv"><span class="k">Score:</span> unscored (estimate): no valid CVSS vector was available, so the label is carried over from a scanner or rule</p>
 <p class="k">Reasoning</p>
-<p class="prose">Label carried over from the scanner rule; it matters only after another flaw gives code execution.</p>
+<div class="prose"><p>Label carried over from the scanner rule; it matters only after another flaw gives code execution.</p></div>
 <h4>The flaw</h4>
-<p class="prose">The Dockerfile never sets USER, so the process runs as uid 0 inside the container.</p>
+<div class="prose"><p>The Dockerfile never sets USER, so the process runs as uid 0 inside the container.</p></div>
 <p class="kv"><span class="k">Flow step 1, sink:</span> <code>deploy/Dockerfile:1</code></p>
 <pre><code>FROM python:3.12-slim</code></pre>
 <h4>Exploitation scenario</h4>
-<p class="prose">No exploitation scenario was recorded.</p>
+<div class="prose"><p>No exploitation scenario was recorded.</p></div>
 <h4>Proof of concept</h4>
 <p class="kv"><span class="k">Status:</span> not-run (no proof of concept was run)</p>
 <p class="kv"><span class="k">Reason:</span> A configuration weakness with no direct trigger; there is nothing to run.</p>
 <h4>Blast radius</h4>
-<p class="prose">No blast radius was recorded.</p>
+<div class="prose"><p>No blast radius was recorded.</p></div>
 <h4>Remediation</h4>
-<p class="prose">Create an unprivileged user in the image and switch to it with USER.</p>
+<div class="prose"><p>Create an unprivileged user in the image and switch to it with USER.</p></div>
 <h4>Confidence</h4>
 <p class="kv"><span class="k">Level:</span> plausible (a lead that was not confirmed)</p>
 <p class="kv"><span class="k">Reason:</span> Reported by one scanner rule and not checked against the deployed runtime settings.</p>
@@ -343,18 +342,18 @@ POC OK: leaked 1 seeded credential row</code></pre>
 <p class="kv"><span class="k">Score:</span> 1.0 (CVSS 4.0)</p>
 <p class="kv"><span class="k">Vector:</span> <code>CVSS:4.0/AV:L/AC:H/AT:P/PR:H/UI:A/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N</code></p>
 <p class="k">Reasoning</p>
-<p class="prose">Needs local access and a privileged position to observe tokens.</p>
+<div class="prose"><p>Needs local access and a privileged position to observe tokens.</p></div>
 <h4>The flaw</h4>
-<p class="prose">Reset tokens are the MD5 of the user id and a timestamp, which is guessable.</p>
+<div class="prose"><p>Reset tokens are the MD5 of the user id and a timestamp, which is guessable.</p></div>
 <h4>Exploitation scenario</h4>
-<p class="prose">No exploitation scenario was recorded.</p>
+<div class="prose"><p>No exploitation scenario was recorded.</p></div>
 <h4>Proof of concept</h4>
 <p class="kv"><span class="k">Status:</span> reasoned (the exploit path was argued from code or traffic and was not run)</p>
 <p class="kv"><span class="k">Reason:</span> The token recipe is visible in the code; no token was forged.</p>
 <h4>Blast radius</h4>
-<p class="prose">No blast radius was recorded.</p>
+<div class="prose"><p>No blast radius was recorded.</p></div>
 <h4>Remediation</h4>
-<p class="prose">Generate reset tokens from the operating system&#39;s random source.</p>
+<div class="prose"><p>Generate reset tokens from the operating system&#39;s random source.</p></div>
 <p class="k">Patch</p>
 <pre class="diff"><code>--- a/app/auth/tokens.py
 &#43;&#43;&#43; b/app/auth/tokens.py

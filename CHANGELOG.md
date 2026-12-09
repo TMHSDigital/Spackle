@@ -45,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The HTML report renders Markdown in model-written text (paragraphs, bold, inline code and lists) instead of showing raw asterisks and dashes. The text is escaped first, so a model or a target still cannot add markup. (#258)
 - The markdown report no longer writes a backslash before the `@` of an email address. GitHub turns an address into a `mailto:` link whether the `@` is escaped or not, so the backslash only made the source misleading. An `@` that starts a word is still escaped, so a name from the target does not mention a GitHub user.
 - The bisect of `spackle debug --good` exports each commit with every committed file. It used `git archive`, which leaves out paths marked `export-ignore` and rewrites `export-subst` files, so in a repository that marks its tests `export-ignore` every probe said the test did not exist. A committed file over 64 MiB is now left out of the export instead of being cut at that size.
 - A seeder whose results share a rule, file and line (two installed versions of one package with the same advisory, two credentials of one rule on one line) now says in its status how many were listed as one lead, and its lead count no longer includes them. The lead they were merged into names each of them in its detail (the other version, or the other credential's fingerprint), up to ten, so the finding lists every instance; its id is unchanged, so baselines still match. They used to be merged with nothing to show for it.
