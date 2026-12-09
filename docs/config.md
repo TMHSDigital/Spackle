@@ -497,7 +497,7 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 
 ### Authenticated scans
 
-`[[auth]]` entries are on `main` and not in v0.2.2 yet: the v0.2.2 binary refuses the key as unknown.
+`[[auth]]` entries are new in v0.3.0; an earlier binary refuses the key as unknown.
 
 By default every request goes out without credentials, and the report says that pages and endpoints behind a login were not examined. To scan as a signed-in user, give each host that needs it an `[[auth]]` entry (`[[scope.auth]]` in `spackle.toml`) that names a header and the environment variable holding its value:
 
@@ -530,7 +530,7 @@ spackle scan http://localhost:8081 --authorize scope.toml --routes-from .
 
 ### API descriptions
 
-An API usually has a machine-readable description that lists every endpoint, method and parameter. `--api-spec <file>` (or `api_spec` in the scope file or the `[scope]` table) adds the operations of such a file to the crawl. The file is read from this machine only; it is never fetched from the target or anywhere else. `--api-spec` wins over `api_spec`, and both are refused for a directory or git URL target. Like every `[scope]` key, `api_spec` in a `spackle.toml` found in the working directory is not applied. `api_spec` was added on `main` after v0.2.2.
+An API usually has a machine-readable description that lists every endpoint, method and parameter. `--api-spec <file>` (or `api_spec` in the scope file or the `[scope]` table) adds the operations of such a file to the crawl. The file is read from this machine only; it is never fetched from the target or anywhere else. `--api-spec` wins over `api_spec`, and both are refused for a directory or git URL target. Like every `[scope]` key, `api_spec` in a `spackle.toml` found in the working directory is not applied. `api_spec` is new in v0.3.0.
 
 ```sh
 spackle scan http://localhost:8081 --authorize scope.toml --api-spec openapi.yaml
@@ -599,7 +599,7 @@ A rule id is the part after the colon in a finding's origin (`builtin-code:py-sq
 
 `scanners` chooses which external scanners run, before any of them starts, so a scanner you leave out costs no time and downloads nothing. Without the key every installed scanner runs; `scanners = []` runs none, and the built-in rules always run. A scanner left out is listed in the report and in `spackle doctor` as not run, with the reason. A name that is not one of the five is refused when the configuration is loaded.
 
-`[scan.semgrep] config` is on `main` and not in v0.2.2 yet (the v0.2.2 binary refuses the key as unknown). It chooses the rules Semgrep runs; each entry becomes one `--config`, in order. An entry that starts with `p/` or `r/` is a Semgrep registry pack or rule (`p/python`, `r/python.lang.security.audit.eval-detected`), downloaded by Semgrep. Any other entry is the path of a rule file or directory relative to the target root (`.semgrep`, `tools/semgrep/rules.yml`; write `./p/rules.yml` for a directory that happens to be named `p`). A path is resolved inside the target when the scan runs and cannot leave it, through `..` or a symlink: an absolute path or one that climbs out with `..` is refused when the configuration is loaded, and a path that is missing or leads out through a symlink stops Semgrep with an error on its seeder line. An empty list is refused: leave `semgrep` out of `scanners` to not run it.
+`[scan.semgrep] config` is new in v0.3.0 (an earlier binary refuses the key as unknown). It chooses the rules Semgrep runs; each entry becomes one `--config`, in order. An entry that starts with `p/` or `r/` is a Semgrep registry pack or rule (`p/python`, `r/python.lang.security.audit.eval-detected`), downloaded by Semgrep. Any other entry is the path of a rule file or directory relative to the target root (`.semgrep`, `tools/semgrep/rules.yml`; write `./p/rules.yml` for a directory that happens to be named `p`). A path is resolved inside the target when the scan runs and cannot leave it, through `..` or a symlink: an absolute path or one that climbs out with `..` is refused when the configuration is loaded, and a path that is missing or leads out through a symlink stops Semgrep with an error on its seeder line. An empty list is refused: leave `semgrep` out of `scanners` to not run it.
 
 Rule paths are an operator's choice, because the rules come from the target, which Spackle treats as untrusted: they are used only from a file you name with `--config`. In a `spackle.toml` found in the working directory, which is often the code being scanned, rule paths are dropped (the packs in the same list are kept, and the default pack runs when none is left); Spackle says so on standard error and in the report's notes. With only rule paths, Semgrep needs no network: Spackle passes `--disable-version-check`, and `--offline` runs Semgrep instead of skipping it. When the rules are not the default pack, the report's seeder line, the dry-run plan and `spackle doctor` name them.
 

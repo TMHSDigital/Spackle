@@ -143,7 +143,7 @@ A gate cannot stop an operator who lies about authorization. The gate makes auth
 
 ## Residual risks
 
-These are known and accepted for v0.2.2.
+These are known and accepted for v0.3.0.
 
 - **"Demonstrated" means the proof ran, not that the proof is right.** A proof of concept is model-written. A finding is `demonstrated` when its proof ran in the sandbox, exited 0 and printed an unguessable marker. A careless proof could do that without truly exercising the flaw. Three things stand against it: the proof is stored in the run folder for you to read, the fixer must make the same proof fail before a fix is accepted, and the review of the finding stays independent of the proof. Read the proof before you rely on it.
 - **DNS rebinding of a scoped hostname.** Scope is matched by host name and port, without DNS, and every redirect hop is re-checked. Resolved addresses are not pinned. Whoever controls DNS for a scoped name can point it at an address you did not intend, including an internal one. Use an IP address in the scope where that matters.

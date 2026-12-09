@@ -25,15 +25,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: TMHSDigital/Spackle@v0.2.2
+      - uses: TMHSDigital/Spackle@v0.3.0
         with:
-          version: v0.2.2
+          version: v0.3.0
           fail-on: high
 ```
 
 `contents: read` lets the job check out the code. `security-events: write` lets it upload the SARIF report to code scanning. Nothing else is needed.
 
-`uses: TMHSDigital/Spackle@v0.2.2` pins the action's own steps. The `version` input chooses which Spackle release those steps install, and its default is `latest`. Set both to the same tag when you want the run to be repeatable.
+`uses: TMHSDigital/Spackle@v0.3.0` pins the action's own steps. The `version` input chooses which Spackle release those steps install, and its default is `latest`. Set both to the same tag when you want the run to be repeatable.
 
 What the action does, in order:
 
@@ -41,7 +41,7 @@ What the action does, in order:
 2. With `scanners` set, installs those scanners at their pinned versions, checking each download's SHA-256.
 3. Runs `spackle scan <path> --yes --format sarif,markdown,json --out <temp dir> --fail-on <fail-on>`, with `--no-fix` unless you set `fix: true`.
 4. Appends the Markdown report to the job summary.
-5. Uploads the SARIF report to code scanning, under the category `spackle`, or `spackle-<path>` for a scan of a subdirectory (see `sarif-category`). With `upload-sarif: false` it prints the findings as workflow annotations instead (the `github` report format), so a repository without code scanning still sees them on the changed lines of a pull request. Annotations are on `main`, not in v0.2.2 yet: with v0.2.2 nothing is printed.
+5. Uploads the SARIF report to code scanning, under the category `spackle`, or `spackle-<path>` for a scan of a subdirectory (see `sarif-category`). With `upload-sarif: false` it prints the findings as workflow annotations instead (the `github` report format), so a repository without code scanning still sees them on the changed lines of a pull request. Annotations are new in v0.3.0.
 6. With `upload-run: true`, uploads the run directory as a workflow artifact.
 7. Fails the job with the scan's exit code. The uploads run first, so a failing scan still shows its alerts.
 
@@ -52,11 +52,11 @@ Release archives exist for Linux, macOS and Windows runners on x64 and arm64.
 | Input | Default | Meaning |
 | :--- | :--- | :--- |
 | `path` | `.` | Directory to scan, relative to the workspace |
-| `version` | `latest` | Spackle release to install, for example `v0.2.2`. `latest` resolves the newest release |
+| `version` | `latest` | Spackle release to install, for example `v0.3.0`. `latest` resolves the newest release |
 | `fail-on` | `high` | Lowest severity that fails the job: `critical`, `high`, `medium`, `low` or `never`, or `kev` (see [Fail on known exploited vulnerabilities](#fail-on-known-exploited-vulnerabilities)). It is always passed to the scan, so `fail_on` in a committed `spackle.toml` does not apply in the Action |
 | `fail-on-confidence` | empty | Lowest confidence a finding needs to count toward `fail-on`: `plausible` (every finding), `high` or `demonstrated`. Empty uses `fail_on_confidence` from a committed `spackle.toml`, whose default is `plausible` |
 | `upload-sarif` | `true` | Upload the SARIF report to code scanning. Needs `security-events: write`. With `false`, the findings are printed as annotations instead (up to ten of each level), which need no permission |
-| `sarif-category` | empty | Category the SARIF report is uploaded under. Code scanning keeps one analysis per category for a commit, so two uses of the action for one commit (two values of `path`, a matrix over services) need different categories, or the second upload replaces the first and its alerts are closed. Empty uses `spackle` when `path` is `.`, and otherwise `spackle-` followed by the path, with every character other than a letter, a digit, `.`, `_` and `-` turned into `-`. On `main`, not in v0.2.2 yet |
+| `sarif-category` | empty | Category the SARIF report is uploaded under. Code scanning keeps one analysis per category for a commit, so two uses of the action for one commit (two values of `path`, a matrix over services) need different categories, or the second upload replaces the first and its alerts are closed. Empty uses `spackle` when `path` is `.`, and otherwise `spackle-` followed by the path, with every character other than a letter, a digit, `.`, `_` and `-` turned into `-`. New in v0.3.0. |
 | `upload-run` | `false` | Upload the run directory (ledger, reports, proofs, patches) as the artifact `spackle-run-<run id>`, so you can download it and run `spackle report` or `spackle verify` on it later. It holds code excerpts and proof output, so treat it as sensitive |
 | `provider` | empty | Model provider: `anthropic`, `openai`, `openai-compatible` or `ollama`. Empty runs the deterministic stages only, unless a committed `spackle.toml` has a `[model]` table (see below) |
 | `model` | empty | Model name for the provider |
@@ -85,7 +85,7 @@ Give the step an `id` to read them:
 
 ```yaml
       - id: spackle
-        uses: TMHSDigital/Spackle@v0.2.2
+        uses: TMHSDigital/Spackle@v0.3.0
         with:
           fail-on: never
       - run: echo "Spackle exited ${{ steps.spackle.outputs.exit-code }}"
@@ -96,9 +96,9 @@ Give the step an `id` to read them:
 Set `provider` and `model`, and pass the key through `env` from a repository secret. The action never takes a key as an input: Spackle reads keys only from environment variables.
 
 ```yaml
-      - uses: TMHSDigital/Spackle@v0.2.2
+      - uses: TMHSDigital/Spackle@v0.3.0
         with:
-          version: v0.2.2
+          version: v0.3.0
           provider: anthropic
           model: claude-opus-5-5
           budget-usd: '2'
@@ -128,9 +128,9 @@ By default a scan reports on the whole path, so the first pull request on an exi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: TMHSDigital/Spackle@v0.2.2
+      - uses: TMHSDigital/Spackle@v0.3.0
         with:
-          version: v0.2.2
+          version: v0.3.0
           fail-on: high
           diff-base: ${{ github.event.pull_request.base.sha }}
 ```
@@ -164,12 +164,12 @@ With the [pre-commit](https://pre-commit.com) framework, add the hook from this 
 ```yaml
 repos:
   - repo: https://github.com/TMHSDigital/Spackle
-    rev: v0.2.2
+    rev: v0.3.0
     hooks:
       - id: spackle
 ```
 
-`--staged` and the hooks file are new in v0.2.0. Reading the staged content from the index is on `main` and not in v0.2.2 yet: the v0.2.2 binary, and the hook at `rev: v0.2.2`, read the working-tree version of the staged files, and can act on the wrong repository when git starts the hook with `GIT_DIR` set. Both are fixed in the next release.
+`--staged` and the hooks file are new in v0.2.0. Since v0.3.0 the staged content is read from the index, and a hook started with `GIT_DIR` set acts on the right repository; earlier versions read the working-tree version of the staged files.
 
 Pull requests from forks do not receive repository secrets, so a model step has no key there. Keep the deterministic default for those runs.
 
@@ -201,7 +201,7 @@ A baseline file lets a team adopt the gate on an existing codebase without `fail
 2. Commit the file and point scans at it, with `baseline = ".spackle-baseline.json"` under `[scan]` in a committed `spackle.toml`, or `--baseline .spackle-baseline.json` (in the Action, `args: --baseline .spackle-baseline.json`). The path is relative to the working directory, like `state_dir`.
 3. Edit the reasons as you like. An entry may have `"expires": "YYYY-MM-DD"`: from that day on it accepts nothing, so the finding fails the gate again. The date is a day in UTC on every machine, so the entry stops at 00:00 UTC of that day: in a time zone west of UTC that is the evening before, and east of UTC a few hours into the day. `--expires 2027-03-01` writes that date on the entries the command adds.
 
-To accept one finding of a later scan, a false positive for example, name it: `spackle baseline latest --finding SPK-1A2B3C4D --reason "false positive: the value is a constant" --expires 2027-03-01`. That adds an entry for the finding, or updates the one it already has (a reason or date you give replaces the old one), and leaves every other entry of the file as it is. `--finding` may be repeated. Without it the command rewrites the whole file from the run, which also accepts every other open finding of that run. `--finding` and `--expires` are on `main` and not in v0.2.2 yet.
+To accept one finding of a later scan, a false positive for example, name it: `spackle baseline latest --finding SPK-1A2B3C4D --reason "false positive: the value is a constant" --expires 2027-03-01`. That adds an entry for the finding, or updates the one it already has (a reason or date you give replaces the old one), and leaves every other entry of the file as it is. `--finding` may be repeated. Without it the command rewrites the whole file from the run, which also accepts every other open finding of that run. `--finding` and `--expires` are new in v0.3.0.
 
 Entries match by the finding's fingerprint, which is made from the flagged code and not its line number, so a finding that only moved stays accepted. Editing the flagged code changes the fingerprint, and the finding fails the gate again. Entries without a fingerprint match by finding id. A run lists the entries that matched no finding (the finding is gone or its code changed) and those that have expired, so the file can be kept current. Running `spackle baseline` again with the same `--out` rewrites the file from the newer run and keeps the reason and expiry of each entry that still matches. Entries that match nothing in that run are dropped, so the rewrite is refused when the run was a diff scan (`--since`, `--changed` or `--staged`) and entries would be lost: such a run holds only the findings of the changed files. Use `--finding` there. A baseline that cannot be read refuses the scan with exit code 2.
 
@@ -225,13 +225,13 @@ Set `upload-sarif: false` to skip the upload and handle the file yourself throug
 Spackle runs Semgrep, gitleaks, osv-scanner, Trivy and hadolint when it finds them on `PATH`, and GitHub's hosted runners have none of them. The `scanners` input installs the ones you name, at the releases Spackle's adapters are tested against:
 
 ```yaml
-      - uses: TMHSDigital/Spackle@v0.2.2
+      - uses: TMHSDigital/Spackle@v0.3.0
         with:
-          version: v0.2.2
+          version: v0.3.0
           scanners: gitleaks,hadolint,osv-scanner
 ```
 
-The `scanners` input is on `main` and not in v0.2.2 yet. The action at `@v0.2.2` does not have it, so with that tag no scanner is installed and the scan runs the built-in rules alone. The example above works from the next release on.
+The `scanners` input is new in v0.3.0. The action at an earlier tag does not have it, so with such a tag no scanner is installed and the scan runs the built-in rules alone.
 
 The versions and SHA-256 hashes are pinned in [`.github/scanners/pins.env`](../.github/scanners/pins.env) of the action, the same file the repository's own scanner tests install from, so `uses: TMHSDigital/Spackle@<tag>` pins the scanners too. gitleaks, hadolint, osv-scanner and Trivy are release files: each is downloaded with the GitHub CLI and checked against its pinned hash before it is extracted, and a file that does not match fails the job before anything runs. Semgrep is installed from PyPI with `pipx` at its pinned version; pip checks no hash for it or for its dependencies. The scanners go into the runner's temporary directory and are on `PATH` for the scan step only.
 
@@ -318,7 +318,7 @@ spackle:
   stage: test
   image: debian:bookworm-slim
   variables:
-    SPACKLE_VERSION: "0.2.2"
+    SPACKLE_VERSION: "0.3.0"
   script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git >/dev/null
     - base="https://github.com/TMHSDigital/Spackle/releases/download/v${SPACKLE_VERSION}"
@@ -335,7 +335,7 @@ spackle:
       sast: spackle-report/report.gl-sast.json
 ```
 
-`--format gitlab-sast` is on `main` and not in v0.2.2 yet. The v0.2.2 binary refuses it as an unknown report format and exits with code 2, so this job works from the next release on; set `SPACKLE_VERSION` to that release.
+`--format gitlab-sast` is new in v0.3.0. An earlier binary refuses it as an unknown report format and exits with code 2.
 
 `when: always` keeps the report when the scan fails the job. The merge request widget compares the report with the one from the target branch, so run the job on the default branch too.
 

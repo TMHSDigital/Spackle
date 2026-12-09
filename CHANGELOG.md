@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
 ### Added
 
 - `--provider claude-code` runs the model through the local `claude` CLI with your Claude Code login, so a Claude subscription works with no API key; Spackle now runs with an API key, with Claude Code, or with a local model. Spackle keeps its own agent loop, tools, redaction and budgets: each call runs `claude -p` in an empty temporary directory with every built-in tool, MCP server, settings file and customization turned off, and the model answers with the text and tool calls Spackle then carries out itself. The dollar cap uses the cost the CLI reports for each call, which for a subscription login is the list price of the tokens. `spackle doctor` shows the CLI version and whether a login exists without spending tokens. `--offline` refuses the provider, a `spackle.toml` found in the working directory cannot select it, and `SPACKLE_CLAUDE_BIN` points at another `claude` executable.
@@ -282,7 +284,8 @@ The first release.
 - A target directory that sits inside an unrelated git repository is no longer treated as part of it: fix branches are created only when the fixed files are tracked, and the recorded commit only when the target has tracked files.
 - `git show` is called with text conversion and external diff disabled, so a repository's own git configuration cannot run a program when history is read.
 
-[Unreleased]: https://github.com/TMHSDigital/Spackle/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/TMHSDigital/Spackle/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/TMHSDigital/Spackle/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/TMHSDigital/Spackle/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/TMHSDigital/Spackle/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/TMHSDigital/Spackle/compare/v0.1.0...v0.2.0
