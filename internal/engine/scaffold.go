@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/TMHSDigital/spackle/internal/agent"
@@ -31,12 +32,40 @@ func progressf(w io.Writer, format string, a ...any) {
 	}
 }
 
-// clockOr returns clock, or the wall clock when a caller gave none.
+// clockOr returns clock, or the wall clock when a caller gave none. The
+// investigations of a scan read the clock at once, and a clock a caller
+// gives need not be safe for that, so it is read under a lock.
 func clockOr(clock func() time.Time) func() time.Time {
 	if clock == nil {
 		return time.Now
 	}
-	return clock
+	var mu sync.Mutex
+	return func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return clock()
+	}
+}
+
+// lockedWriter writes each status line whole when several investigations
+// report at once.
+type lockedWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
+}
+
+// lockWriter returns w made safe for concurrent writes, or nil for nil.
+func lockWriter(w io.Writer) io.Writer {
+	if w == nil {
+		return nil
+	}
+	return &lockedWriter{w: w}
 }
 
 // preflightModel builds the provider of every stage, so a missing key or an
@@ -74,7 +103,7 @@ func newRun(opts Options, cfg config.Config, runID string, clock func() time.Tim
 		_ = led.Close()
 		return nil, err
 	}
-	return &runner{opts: opts, cfg: cfg, led: led, runDir: runDir, runID: runID, progress: opts.Progress, clock: clock, provs: provs, signer: signer}, nil
+	return &runner{opts: opts, cfg: cfg, led: led, runDir: runDir, runID: runID, progress: lockWriter(opts.Progress), clock: clock, provs: provs, signer: signer}, nil
 }
 
 // done is deferred by every mode as soon as its run exists, with a pointer

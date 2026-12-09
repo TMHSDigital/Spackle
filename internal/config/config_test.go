@@ -276,6 +276,8 @@ func TestValidationProblems(t *testing.T) {
 		"[scope]\npath_prefixes = [\"api\"]\n":                                                              "must start with /",
 		"[budget]\nwall_time = \"soon\"\n":                                                                  "not a duration",
 		"[budget]\nusd = -1\n":                                                                              "cannot be negative",
+		"[budget]\nparallel = 17\n":                                                                         "parallel must be from 1 to 16",
+		"[budget]\nparallel = -2\n":                                                                         "parallel must be from 1 to 16",
 		"[scan]\nexclude = [\"../other/**\"]\n":                                                             ".. segment",
 		"[scan]\ninclude = [\"/abs\"]\n":                                                                    "relative to the target root",
 		"[scan]\ndisable_rules = [\"\"]\n":                                                                  "empty rule id",

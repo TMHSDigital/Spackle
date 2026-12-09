@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/TMHSDigital/spackle/internal/agent"
@@ -204,12 +203,26 @@ func (st *agenticState) settle(leadIDs []string, kind fateKind, reason string) {
 }
 
 // agenticStages is what one investigation needs besides its intent: the
-// target, the leads, the runner of each stage, and the tool registry maker.
+// target, the leads, the runner of each stage, the tool registry maker, and
+// the ledger the investigation writes to.
 type agenticStages struct {
 	root                                  string
 	leads                                 []seed.Lead
 	investigator, reviewer, prover, fixer *agent.Runner
 	newRegistry                           func() *tools.Registry
+	led                                   *ledger.Writer
+}
+
+// writingTo returns the stages with every runner writing to led.
+func (sg agenticStages) writingTo(led *ledger.Writer) agenticStages {
+	to := func(r *agent.Runner) *agent.Runner {
+		c := *r
+		c.Ledger = led
+		return &c
+	}
+	sg.investigator, sg.reviewer, sg.prover, sg.fixer = to(sg.investigator), to(sg.reviewer), to(sg.prover), to(sg.fixer)
+	sg.led = led
+	return sg
 }
 
 // nextStep says how the investigation loop goes on after one investigation.
@@ -218,11 +231,12 @@ type nextStep int
 const (
 	// goOn: take the next investigation.
 	goOn nextStep = iota
-	// stopBefore: this investigation did not finish. It and the ones after
-	// it are listed as not investigated.
+	// stopBefore: this investigation did not finish. It is listed as not
+	// investigated, no further one starts, and the ones still running are
+	// stopped.
 	stopBefore
-	// stopAfter: this investigation is finished, and the ones after it are
-	// listed as not investigated.
+	// stopAfter: this investigation is finished; no further one starts, and
+	// the ones still running are stopped.
 	stopAfter
 )
 
@@ -316,34 +330,12 @@ func (r *runner) agentic(ctx context.Context, root string, m mapper.Map, leads [
 	invProv := sg.investigator.Provider
 	estUSD, _ := r.pricer.EstimateCost(llm.PriceModel(invProv.Name(), invProv.Model()), invProv.Local(), estInputPerIntent/2, estOutputPerIntent/2)
 
-	// notInvestigated records the intents from i on as skipped.
-	notInvestigated := func(i int) {
-		for _, rest := range intents[i:] {
-			st.skipped = append(st.skipped, fmt.Sprintf(notInvestigatedPrefix+"%s (%s)", rest.Title, strings.Join(rest.Files, ", ")))
-			st.notReached = append(st.notReached, rest.ID)
-		}
-	}
+	planned := make([]*investigation, len(intents))
 	for i, it := range intents {
-		var step nextStep
-		if ctx.Err() != nil {
-			st.interrupted, step = true, stopBefore
-		} else if berr := r.budget.CanAfford(estInputPerIntent/2, estUSD); berr != nil {
-			st.exhaust(berr.Error())
-			step = stopBefore
-		} else {
-			r.say("Investigating %d/%d: %s", i+1, len(intents), it.Title)
-			if step, err = r.investigateOne(ctx, st, sg, it, intentSeq[it.ID]); err != nil {
-				return nil, nil, "", err
-			}
-		}
-		if step == stopBefore {
-			notInvestigated(i)
-			break
-		}
-		if step == stopAfter {
-			notInvestigated(i + 1)
-			break
-		}
+		planned[i] = &investigation{n: i + 1, of: len(intents), it: it, seq: intentSeq[it.ID]}
+	}
+	if err := r.investigateAll(ctx, st, sg, planned, estUSD); err != nil {
+		return nil, nil, "", err
 	}
 	if st.interrupted {
 		st.interrupt(r.say)
@@ -394,13 +386,14 @@ func (r *runner) agentic(ctx context.Context, root string, m mapper.Map, leads [
 }
 
 // investigateOne runs one planned investigation: the investigator, then for
-// a finding the reviewer, the proof and the fix. seq is the ledger event of
-// the intent. It records in st what became of the intent's leads and any
-// finding, and returns how the loop goes on. A cap that is reached or an
-// interrupt is not an error: it is recorded in st. The error is for a
-// ledger that cannot be written.
-func (r *runner) investigateOne(ctx context.Context, st *agenticState, sg agenticStages, it agent.Intent, seq int64) (nextStep, error) {
-	inv, ierr := agent.Investigate(ctx, sg.investigator, seq, sg.root, r.sealer, sg.newRegistry(), it, sg.leads)
+// a finding the reviewer, the proof and the fix. It records in inv, and in
+// the ledger of sg, what became of the intent's leads and any finding, and
+// returns how the run goes on. A cap that is reached or an interrupt is not
+// an error: it is recorded in inv. The error is for a ledger that cannot be
+// written.
+func (r *runner) investigateOne(ctx context.Context, inv *investigation, sg agenticStages) (nextStep, error) {
+	st, it, seq := inv.st, inv.it, inv.seq
+	res, ierr := agent.Investigate(ctx, sg.investigator, seq, sg.root, r.sealer, sg.newRegistry(), it, sg.leads)
 	if ierr != nil {
 		if errors.Is(ierr, budget.ErrExhausted) {
 			st.exhaust(ierr.Error())
@@ -413,38 +406,27 @@ func (r *runner) investigateOne(ctx context.Context, st *agenticState, sg agenti
 		// A provider failure on one investigation should not discard
 		// the rest of the run. Record it and move on.
 		reason := "the investigation failed: " + textx.Clip(ierr.Error(), 300)
-		if _, err := r.led.Append(seq, ledger.TypeReject, ledger.Reject{Stage: config.StageInvestigator, Intent: it.ID + " " + it.Title, Reason: reason}); err != nil {
+		if _, err := sg.led.Append(seq, ledger.TypeReject, ledger.Reject{Stage: config.StageInvestigator, Intent: it.ID + " " + it.Title, Reason: reason}); err != nil {
 			return goOn, err
 		}
 		st.settle(it.LeadIDs, fateIncomplete, reason)
-		if !llm.IsProviderFailure(ierr) {
-			st.failStreak = 0
-			return goOn, nil
-		}
-		// The provider, not the investigation, failed: scan --resume can
-		// retry it. Several in a row mean the rest would fail too.
-		st.failed = append(st.failed, it.ID)
-		st.failedLines = append(st.failedLines, fmt.Sprintf(failedPrefix+"%s (%s)", it.Title, strings.Join(it.Files, ", ")))
-		st.failStreak++
-		if st.failStreak >= maxProviderFailures {
-			st.capNote = fmt.Sprintf("provider: %d investigations in a row failed on a provider error, the last with: %s", st.failStreak, textx.Clip(ierr.Error(), 200))
-			st.outcome = ledger.OutcomeProviderFailed
-			r.say("The model provider failed on %d investigations in a row: stopping", st.failStreak)
-			return stopAfter, nil
+		if llm.IsProviderFailure(ierr) {
+			// The provider, not the investigation, failed: scan --resume
+			// can retry it. commit counts such failures in a row.
+			inv.providerErr = ierr
 		}
 		return goOn, nil
 	}
-	st.failStreak = 0
-	if inv.Finding == nil {
-		if inv.NoFinding != "" {
-			st.settle(it.LeadIDs, fateDismissed, inv.NoFinding)
+	if res.Finding == nil {
+		if res.NoFinding != "" {
+			st.settle(it.LeadIDs, fateDismissed, res.NoFinding)
 		} else {
-			st.settle(it.LeadIDs, fateIncomplete, inv.Rejected)
+			st.settle(it.LeadIDs, fateIncomplete, res.Rejected)
 		}
 		return goOn, nil
 	}
 
-	f := *inv.Finding
+	f := *res.Finding
 	step := goOn
 	rev, rerr := agent.ReviewFinding(ctx, sg.reviewer, seq, r.sealer, sg.newRegistry(), f, r.earlierFor(f))
 	switch {
@@ -454,7 +436,7 @@ func (r *runner) investigateOne(ctx context.Context, st *agenticState, sg agenti
 		if rev.Verdict == agent.ReviewRefuted {
 			outcomeName = ledger.VerdictDismissed
 		}
-		if _, err := r.led.Append(seq, ledger.TypeVerdict, ledger.Verdict{FindingID: f.ID, Stage: config.StageReviewer, Outcome: outcomeName, Reason: rev.Reason}); err != nil {
+		if _, err := sg.led.Append(seq, ledger.TypeVerdict, ledger.Verdict{FindingID: f.ID, Stage: config.StageReviewer, Outcome: outcomeName, Reason: rev.Reason}); err != nil {
 			return goOn, err
 		}
 	case errors.Is(rerr, budget.ErrExhausted):
@@ -467,7 +449,7 @@ func (r *runner) investigateOne(ctx context.Context, st *agenticState, sg agenti
 	}
 	if f.Status == finding.StatusOpen {
 		var perr error
-		f, perr = r.lab.proveAndFix(ctx, f, seq, sg.prover, sg.fixer, sg.newRegistry)
+		f, inv.fix, perr = r.lab.proveAndFix(ctx, sg.led, f, seq, sg.prover, sg.fixer, sg.newRegistry)
 		switch {
 		case perr == nil:
 		case errors.Is(perr, budget.ErrExhausted):
@@ -480,19 +462,17 @@ func (r *runner) investigateOne(ctx context.Context, st *agenticState, sg agenti
 		default:
 			// One failed proof or fix step must not end the run. The
 			// finding stays as it was traced.
-			if _, err := r.led.Append(seq, ledger.TypeReject, ledger.Reject{Stage: config.StageProver, Intent: f.ID + " " + f.Title, Reason: "the proof or fix step failed: " + textx.Clip(perr.Error(), 300)}); err != nil {
+			if _, err := sg.led.Append(seq, ledger.TypeReject, ledger.Reject{Stage: config.StageProver, Intent: f.ID + " " + f.Title, Reason: "the proof or fix step failed: " + textx.Clip(perr.Error(), 300)}); err != nil {
 				return goOn, err
 			}
 		}
 	}
 	st.parent[f.ID] = seq
 	st.findings = append(st.findings, f)
-	// The finished finding goes into the ledger at once. The ranked findings
-	// are appended again at the end of the run; the ledger keeps the latest
-	// event per id.
-	if err := r.persist(seq, f); err != nil {
-		return goOn, err
-	}
+	// The finished finding goes into the ledger when the investigation is
+	// committed. The ranked findings are appended again at the end of the
+	// run; the ledger keeps the latest event per id.
+	inv.found = &st.findings[len(st.findings)-1]
 	st.settle(it.LeadIDs, fateFound, "")
 	return step, nil
 }

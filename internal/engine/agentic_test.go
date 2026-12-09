@@ -547,6 +547,9 @@ func TestInterruptKeepsFinishedFindings(t *testing.T) {
 		return resp, nil
 	}
 	o := agenticOpts(t, fake, fakeSeeder{name: "fake", leads: []seed.Lead{sqlLead(), other}})
+	// One at a time, so the interrupt falls in the second investigation.
+	// TestInterruptStopsEveryWorkerAndResumeContinues covers several.
+	o.Config.Budget.Parallel = 1
 	res, err := Run(ctx, o)
 	if err != nil {
 		t.Fatalf("an interrupted run must still produce a result: %v", err)

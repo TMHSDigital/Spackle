@@ -14,10 +14,11 @@ import (
 	"github.com/TMHSDigital/spackle/internal/seed"
 )
 
-// investigation gives what investigateOne needs to run one investigation by
-// itself: a runner with an open ledger and started model stages, the stages,
-// the intent for the one lead, and the ledger event to hang it on.
-func investigation(t *testing.T, fake *llm.Fake) (*runner, agenticStages, agent.Intent, int64) {
+// oneInvestigation gives what investigateOne needs to run one investigation
+// by itself: a runner with an open ledger and started model stages, the
+// stages writing to that ledger, the intent for the one lead, and the
+// ledger event to hang it on.
+func oneInvestigation(t *testing.T, fake *llm.Fake) (*runner, agenticStages, agent.Intent, int64) {
 	t.Helper()
 	o := agenticOpts(t, fake)
 	r, seq := openRun(t)
@@ -28,7 +29,7 @@ func investigation(t *testing.T, fake *llm.Fake) (*runner, agenticStages, agent.
 	lead := sqlLead()
 	lead.Source = "fake"
 	lead.Finalize()
-	sg := agenticStages{root: o.Target, leads: []seed.Lead{lead}, newRegistry: r.registries(o.Target, nil)}
+	sg := agenticStages{root: o.Target, leads: []seed.Lead{lead}, newRegistry: r.registries(o.Target, nil), led: r.led}
 	for stage, into := range map[string]**agent.Runner{"investigator": &sg.investigator, "reviewer": &sg.reviewer, "prover": &sg.prover, "fixer": &sg.fixer} {
 		run, err := r.runnerFor(stage)
 		if err != nil {
@@ -68,9 +69,10 @@ func TestInvestigateOneRecordsAFailedInvestigationAndGoesOn(t *testing.T) {
 	fake.Handler = func(llm.Request, int) (llm.Response, error) {
 		return llm.Response{}, errors.New("the provider answered 500")
 	}
-	r, sg, it, seq := investigation(t, fake)
-	st := newAgenticState()
-	step, err := r.investigateOne(context.Background(), st, sg, it, seq)
+	r, sg, it, seq := oneInvestigation(t, fake)
+	inv := &investigation{it: it, seq: seq, st: newAgenticState()}
+	step, err := r.investigateOne(context.Background(), inv, sg)
+	st := inv.st
 	if err != nil || step != goOn {
 		t.Fatalf("step = %d, err = %v, want goOn and no error", step, err)
 	}
@@ -90,9 +92,10 @@ func TestInvestigateOneRecordsAFailedInvestigationAndGoesOn(t *testing.T) {
 func TestInvestigateOneSettlesTheLeadsOfEachResult(t *testing.T) {
 	t.Run("no finding dismisses the leads", func(t *testing.T) {
 		fake := script{investigate: `{"verdict":"no_finding","reason":"q is bound as a parameter"}`}.provider()
-		r, sg, it, seq := investigation(t, fake)
-		st := newAgenticState()
-		step, err := r.investigateOne(context.Background(), st, sg, it, seq)
+		r, sg, it, seq := oneInvestigation(t, fake)
+		inv := &investigation{it: it, seq: seq, st: newAgenticState()}
+		step, err := r.investigateOne(context.Background(), inv, sg)
+		st := inv.st
 		if err != nil || step != goOn {
 			t.Fatalf("step = %d, err = %v", step, err)
 		}
@@ -105,10 +108,11 @@ func TestInvestigateOneSettlesTheLeadsOfEachResult(t *testing.T) {
 	})
 	t.Run("a finding is reviewed, recorded and stands for the leads", func(t *testing.T) {
 		fake := script{investigate: goodDraft(), review: `{"verdict":"confirmed","reason":"q is interpolated on line 4"}`}.provider()
-		r, sg, it, seq := investigation(t, fake)
+		r, sg, it, seq := oneInvestigation(t, fake)
 		r.lab = r.newLab(sg.root, mapper.Harness{}, nil, "disabled in tests")
-		st := newAgenticState()
-		step, err := r.investigateOne(context.Background(), st, sg, it, seq)
+		inv := &investigation{it: it, seq: seq, st: newAgenticState()}
+		step, err := r.investigateOne(context.Background(), inv, sg)
+		st := inv.st
 		if err != nil || step != goOn {
 			t.Fatalf("step = %d, err = %v", step, err)
 		}
@@ -118,7 +122,11 @@ func TestInvestigateOneSettlesTheLeadsOfEachResult(t *testing.T) {
 		if len(st.findings) != 1 || st.findings[0].Class != "sql-injection" || st.parent[st.findings[0].ID] != seq {
 			t.Fatalf("findings = %+v, parent = %v", st.findings, st.parent)
 		}
-		// The finding is in the ledger before the run ends.
+		// The finding is in the ledger, once committed, before the run ends.
+		inv.started = true
+		if _, err := r.commit(newAgenticState(), inv); err != nil {
+			t.Fatal(err)
+		}
 		events, err := ledger.Read(r.runDir)
 		if err != nil {
 			t.Fatal(err)
@@ -135,7 +143,7 @@ func TestInvestigateOneSettlesTheLeadsOfEachResult(t *testing.T) {
 	})
 	t.Run("a reached cap stops the loop before this investigation", func(t *testing.T) {
 		fake := script{investigate: `{"verdict":"no_finding","reason":"x"}`}.provider()
-		r, sg, it, seq := investigation(t, fake)
+		r, sg, it, seq := oneInvestigation(t, fake)
 		r.cfg.Budget.Tokens = 1
 		if err := r.startAgents(); err != nil {
 			t.Fatal(err)
@@ -146,12 +154,12 @@ func TestInvestigateOneSettlesTheLeadsOfEachResult(t *testing.T) {
 		}
 		sg.investigator = run
 		// The first call spends past the cap, so the second is refused.
-		st := newAgenticState()
-		if _, err := r.investigateOne(context.Background(), st, sg, it, seq); err != nil {
+		if _, err := r.investigateOne(context.Background(), &investigation{it: it, seq: seq, st: newAgenticState()}, sg); err != nil {
 			t.Fatal(err)
 		}
-		st = newAgenticState()
-		step, err := r.investigateOne(context.Background(), st, sg, it, seq)
+		inv := &investigation{it: it, seq: seq, st: newAgenticState()}
+		step, err := r.investigateOne(context.Background(), inv, sg)
+		st := inv.st
 		if err != nil || step != stopBefore {
 			t.Fatalf("step = %d, err = %v, want stopBefore", step, err)
 		}

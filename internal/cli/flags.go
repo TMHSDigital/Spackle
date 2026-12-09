@@ -22,6 +22,7 @@ type globalFlags struct {
 	budgetUSD     float64
 	allowUnpriced bool
 	maxFindings   int
+	parallel      int
 	offline       bool
 	fix           bool
 	noFix         bool
@@ -70,13 +71,16 @@ const (
 	flagsFailOn                         // --fail-on
 	flagsExclude                        // --exclude
 	flagsBaseline                       // --baseline, for scan only
+	flagsParallel                       // --parallel, for scan only
 
 	flagsAll = flagsConfig | flagsModel | flagsBudget | flagsOffline | flagsFix | flagsPR |
 		flagsScope | flagsOutput | flagsYes | flagsFailOn | flagsExclude
 )
 
 // register adds every shared flag. It is for commands that run a scan.
-func (g *globalFlags) register(fs *flag.FlagSet) { g.registerGroups(fs, flagsAll|flagsBaseline) }
+func (g *globalFlags) register(fs *flag.FlagSet) {
+	g.registerGroups(fs, flagsAll|flagsBaseline|flagsParallel)
+}
 
 // registerGroups adds the flags of the given groups.
 func (g *globalFlags) registerGroups(fs *flag.FlagSet, groups flagGroup) {
@@ -94,6 +98,9 @@ func (g *globalFlags) registerGroups(fs *flag.FlagSet, groups flagGroup) {
 		fs.Float64Var(&g.budgetUSD, "budget-usd", 0, "hard cap on model spend in `USD` for the run")
 		fs.BoolVar(&g.allowUnpriced, "allow-unpriced", false, "with --yes, run a model that has no known price although a dollar cap is set; the dollar cap is then not enforced")
 		fs.IntVar(&g.maxFindings, "max-findings", 0, "report at most `n` findings, highest severity first")
+	}
+	if has(flagsParallel) {
+		fs.IntVar(&g.parallel, "parallel", 0, fmt.Sprintf("run up to `n` investigations of a code scan at once, 1 to %d (default 4)", config.MaxParallel))
 	}
 	if has(flagsOffline) {
 		fs.BoolVar(&g.offline, "offline", false, "refuse any connection that would leave this machine")
@@ -165,6 +172,9 @@ func (g *globalFlags) load(w io.Writer) (config.Config, error) {
 	}
 	if g.maxFindings != 0 {
 		cfg.Budget.MaxFindings = g.maxFindings
+	}
+	if g.parallel != 0 {
+		cfg.Budget.Parallel = g.parallel
 	}
 	if g.offline {
 		cfg.Offline = true

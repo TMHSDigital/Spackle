@@ -260,7 +260,7 @@ func Debug(ctx context.Context, opts DebugOptions) (_ Result, err error) {
 	}
 	// One box for the whole run. Its evidence files are listed in the order
 	// the sandbox runs happened.
-	d.box = r.lab.box("", mapSeq, func(rel string) { d.evidence = append(d.evidence, rel) })
+	d.box = r.lab.box(r.led, "", mapSeq, func(rel string) { d.evidence = append(d.evidence, rel) })
 	if d.image, err = r.lab.image(ctx, lang); err != nil {
 		return Result{}, fmt.Errorf("debug cannot start: %w. Set [sandbox.images] %s in spackle.toml to an image you can pull, or pull it by hand, and run again", err, lang)
 	}

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // A run folder can reach the working directory from somewhere else: a
@@ -39,11 +40,31 @@ func originKey() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if b, rerr := os.ReadFile(p); rerr == nil { //nolint:gosec // fixed path under the user's config directory
-		if k, derr := hex.DecodeString(strings.TrimSpace(string(b))); derr == nil && len(k) == 32 {
-			return k, nil
+	return loadOrCreateKey(p)
+}
+
+// keyWait is how long a reader waits for a key file another process has
+// created but not yet finished writing. It is a variable so a test can
+// shorten it.
+var keyWait = 2 * time.Second
+
+// loadOrCreateKey reads the key at p, or makes it when there is none. Two
+// processes can make it at once (two scans, or bench jobs, on first use):
+// the key is written whole to a file of its own and then linked to p,
+// which fails when p exists, so a reader never sees a part-written key and
+// every process ends up with the one that was linked first.
+func loadOrCreateKey(p string) ([]byte, error) {
+	deadline := time.Now().Add(keyWait)
+	for {
+		k, err := readKey(p)
+		if !errors.Is(err, errKeyIncomplete) || time.Now().After(deadline) {
+			if err == nil || !errors.Is(err, os.ErrNotExist) {
+				return k, keyError(p, err)
+			}
+			break
 		}
-		return nil, fmt.Errorf("the run key %s is not 64 hex digits; delete it and Spackle makes a new one (runs made with the old key can then no longer be verified)", p)
+		// A file made by O_EXCL before this version, being written now.
+		time.Sleep(20 * time.Millisecond)
 	}
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("create the run key: %w", err)
@@ -52,21 +73,60 @@ func originKey() ([]byte, error) {
 	if _, err := rand.Read(k); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // fixed path under the user's config directory
+	tmp, err := os.CreateTemp(filepath.Dir(p), "run-key-*.tmp")
 	if err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return originKey() // another process made it first
-		}
 		return nil, fmt.Errorf("create the run key: %w", err)
 	}
-	_, werr := f.WriteString(hex.EncodeToString(k) + "\n")
-	if cerr := f.Close(); werr == nil {
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	_, werr := tmp.WriteString(hex.EncodeToString(k) + "\n")
+	if cerr := tmp.Close(); werr == nil {
 		werr = cerr
 	}
 	if werr != nil {
 		return nil, fmt.Errorf("write the run key: %w", werr)
 	}
+	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
+		return nil, fmt.Errorf("write the run key: %w", err)
+	}
+	if err := os.Link(tmp.Name(), p); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return loadOrCreateKey(p) // another process made it first
+		}
+		return nil, fmt.Errorf("create the run key: %w", err)
+	}
 	return k, nil
+}
+
+// errKeyIncomplete is a key file that is empty or does not end its line
+// yet: it is still being written.
+var errKeyIncomplete = errors.New("the run key is incomplete")
+
+func readKey(p string) ([]byte, error) {
+	b, err := os.ReadFile(p) //nolint:gosec // fixed path under the user's config directory
+	if err != nil {
+		return nil, err
+	}
+	if len(b) == 0 || (len(b) < 64 && !strings.ContainsAny(string(b), "\r\n")) {
+		return nil, errKeyIncomplete
+	}
+	k, err := hex.DecodeString(strings.TrimSpace(string(b)))
+	if err != nil || len(k) != 32 {
+		return nil, errKeyBad
+	}
+	return k, nil
+}
+
+var errKeyBad = errors.New("not a key")
+
+// keyError says what is wrong with the key file at p, or nil.
+func keyError(p string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, errKeyBad) || errors.Is(err, errKeyIncomplete) {
+		return fmt.Errorf("the run key %s is not 64 hex digits; delete it and Spackle makes a new one (runs made with the old key can then no longer be verified)", p)
+	}
+	return fmt.Errorf("read the run key: %w", err)
 }
 
 func originMAC(key []byte, runID string) string {

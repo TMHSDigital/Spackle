@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/TMHSDigital/spackle/internal/agent"
@@ -28,7 +29,9 @@ import (
 	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
-// lab holds what the proof and fix stages share for one run.
+// lab holds what the proof and fix stages share for one run. Several
+// investigations use it at once: mu guards baseline and images. The fix
+// branch is built from fixes after the investigations have ended.
 type lab struct {
 	r        *runner
 	root     string
@@ -36,9 +39,11 @@ type lab struct {
 	why      string          // why runtime is nil
 	profile  sandbox.Profile
 	tests    mapper.Harness
+	mu       sync.Mutex
 	baseline *bool // nil until the unmodified test suite has been run
 	images   map[string]bool
-	// fixes collects accepted patches for the fix branch, in order.
+	// fixes collects accepted patches for the fix branch, in the order of
+	// the investigations that wrote them.
 	fixes []acceptedFix
 	// worktree is where the fix branch is checked out, once created.
 	worktree string
@@ -127,11 +132,14 @@ func (l *lab) isolation() string {
 }
 
 // image returns the sandbox image for a language, pulling it on first use.
+// An investigation that needs an image another one is pulling waits for it.
 func (l *lab) image(ctx context.Context, lang string) (string, error) {
 	img := l.r.cfg.Sandbox.Images[lang]
 	if img == "" {
 		return "", fmt.Errorf("no sandbox image is configured for %s", lang)
 	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	if l.images[img] {
 		return img, nil
 	}
@@ -143,12 +151,12 @@ func (l *lab) image(ctx context.Context, lang string) (string, error) {
 }
 
 // box builds the sandbox handle for one finding (the run itself when
-// findingID is ""). Every run it makes is written to the ledger and to the
+// findingID is ""). Every run it makes is written to led and to the
 // evidence folder; onFile, when not nil, gets each evidence file's path.
-func (l *lab) box(findingID string, parent int64, onFile func(rel string)) *agent.Box {
+func (l *lab) box(led *ledger.Writer, findingID string, parent int64, onFile func(rel string)) *agent.Box {
 	return &agent.Box{
 		Runtime: l.runtime, Profile: l.profile, Budget: l.r.budget, Root: l.root,
-		Record: evidenceRecorder(l.r.runDir, l.r.led, findingID, parent, onFile),
+		Record: evidenceRecorder(l.r.runDir, led, findingID, parent, onFile),
 	}
 }
 
@@ -181,19 +189,15 @@ func evidenceDir(runDir, findingID string) string {
 // event's sequence number and the file's path relative to the run
 // directory.
 func recordSandboxRun(runDir string, led *ledger.Writer, findingID string, parent int64, purpose string, spec sandbox.Spec, res sandbox.Result) (int64, string, error) {
-	dir := evidenceDir(runDir, findingID)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return 0, "", fmt.Errorf("write evidence: %w", err)
-	}
-	name := fmt.Sprintf("%02d-%s.txt", nextEvidence(runDir, findingID), purpose)
 	out := hideFileSecrets(spec.Files, res.Stdout)
 	errOut := hideFileSecrets(spec.Files, res.Stderr)
 	body := fmt.Sprintf("purpose: %s\nimage: %s\ncommand: %s\nisolation: %s\nexit code: %d\ntimed out: %v\n\n--- stdout ---\n%s\n--- stderr ---\n%s\n",
 		purpose, spec.Image, strings.Join(spec.Cmd, " "), res.Isolation, res.ExitCode, res.TimedOut, out, errOut)
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
-		return 0, "", fmt.Errorf("write evidence: %w", err)
+	name, err := writeEvidence(runDir, findingID, purpose, body)
+	if err != nil {
+		return 0, "", err
 	}
-	rel, err := filepath.Rel(runDir, filepath.Join(dir, name))
+	rel, err := filepath.Rel(runDir, filepath.Join(evidenceDir(runDir, findingID), name))
 	if err != nil {
 		return 0, "", fmt.Errorf("write evidence: %w", err)
 	}
@@ -203,6 +207,27 @@ func recordSandboxRun(runDir string, led *ledger.Writer, findingID string, paren
 		ExitCode: res.ExitCode, TimedOut: res.TimedOut, Isolation: res.Isolation, OutputRef: rel,
 	})
 	return seq, rel, err
+}
+
+// evidenceMu makes choosing an evidence file's number and writing the file
+// one step, so two investigations that record a run of the same finding at
+// once cannot take the same number.
+var evidenceMu sync.Mutex
+
+// writeEvidence writes body as the next evidence file of findingID and
+// returns its name.
+func writeEvidence(runDir, findingID, purpose, body string) (string, error) {
+	evidenceMu.Lock()
+	defer evidenceMu.Unlock()
+	dir := evidenceDir(runDir, findingID)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", fmt.Errorf("write evidence: %w", err)
+	}
+	name := fmt.Sprintf("%02d-%s.txt", nextEvidence(runDir, findingID), purpose)
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+		return "", fmt.Errorf("write evidence: %w", err)
+	}
+	return name, nil
 }
 
 // nextEvidence returns the number for the next evidence file of findingID:
@@ -244,17 +269,21 @@ func testConfigNote(key string, cmd []string) string {
 }
 
 // baselineTests runs the project's own test suite once on the unmodified
-// code, so the fixer knows whether a later failure is a regression.
-func (l *lab) baselineTests(ctx context.Context, parent int64, lang, image string) (cmd []string, pass bool, err error) {
+// code, so the fixer knows whether a later failure is a regression. The
+// first investigation to need it runs it, recorded in led, and the others
+// wait for its result.
+func (l *lab) baselineTests(ctx context.Context, led *ledger.Writer, parent int64, lang, image string) (cmd []string, pass bool, err error) {
 	cmd = suiteCommand(l.r.cfg.Test, l.tests)
 	if len(cmd) == 0 || l.tests.Language != lang {
 		return nil, false, nil
 	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	if l.baseline != nil {
 		return cmd, *l.baseline, nil
 	}
 	l.r.say("Running the project's tests once as a baseline")
-	res, err := l.box("", parent, nil).Exec(ctx, "tests-baseline", image, cmd, nil, "")
+	res, err := l.box(led, "", parent, nil).Exec(ctx, "tests-baseline", image, cmd, nil, "")
 	if err != nil {
 		return cmd, false, err
 	}
@@ -263,38 +292,39 @@ func (l *lab) baselineTests(ctx context.Context, parent int64, lang, image strin
 	return cmd, ok, nil
 }
 
-// proveAndFix tries to demonstrate one finding and then to fix it. It
-// returns the updated finding. Budget exhaustion is returned as an error
-// wrapping budget.ErrExhausted with the finding as far as it got.
-func (l *lab) proveAndFix(ctx context.Context, f finding.Finding, parent int64, prover, fixer *agent.Runner, newRegistry func() *tools.Registry) (finding.Finding, error) {
+// proveAndFix tries to demonstrate one finding and then to fix it, and
+// records what it does in led. It returns the updated finding, and the
+// accepted fix for the fix branch or nil. Budget exhaustion is returned as
+// an error wrapping budget.ErrExhausted with the finding as far as it got.
+func (l *lab) proveAndFix(ctx context.Context, led *ledger.Writer, f finding.Finding, parent int64, prover, fixer *agent.Runner, newRegistry func() *tools.Registry) (finding.Finding, *acceptedFix, error) {
 	lang := walk.LangOf(f.Location.File)
 	if l.runtime == nil {
 		f.Proof.Reason = "Traced by reading the code. No container runtime was available, so no proof of concept was run and no fix was verified."
-		return f, nil
+		return f, nil, nil
 	}
 	if !proglang.Supported(lang) {
 		f.Proof.Reason = "Traced by reading the code. Proofs are run automatically for " + proglang.DisplayList() + " only in this version."
-		return f, nil
+		return f, nil, nil
 	}
 	image, err := l.image(ctx, lang)
 	if err != nil {
 		f.Proof.Reason = "Traced by reading the code. The proof was not run: " + err.Error() + "."
-		return f, nil
+		return f, nil, nil
 	}
 
 	l.r.say("  Demonstrating %s", f.ID)
-	box := l.box(f.ID, parent, nil)
+	box := l.box(led, f.ID, parent, nil)
 	proof, perr := agent.Prove(ctx, prover, parent, l.r.sealer, newRegistry(), box, lang, image, f)
 	if perr != nil && !errors.Is(perr, budget.ErrExhausted) {
 		if ctx.Err() != nil {
-			return f, ctx.Err()
+			return f, nil, ctx.Err()
 		}
 		f.Proof.Reason = "Traced by reading the code. The proof step failed: " + textx.Clip(perr.Error(), 200)
 		perr = nil
 	}
 	if proof.PoC != nil {
 		if err := l.writePoC(f.ID, proof.PoC); err != nil {
-			return f, err
+			return f, nil, err
 		}
 	}
 	switch {
@@ -310,8 +340,8 @@ func (l *lab) proveAndFix(ctx context.Context, f finding.Finding, parent int64, 
 			Level:  finding.ConfidenceDemonstrated,
 			Reason: "A proof of concept ran in the sandbox and showed the flaw's effect. Read the proof to see exactly what it asserts.",
 		}
-		if _, err := l.r.led.Append(parent, ledger.TypeVerdict, ledger.Verdict{FindingID: f.ID, Stage: config.StageProver, Outcome: ledger.VerdictDemonstrated}); err != nil {
-			return f, err
+		if _, err := led.Append(parent, ledger.TypeVerdict, ledger.Verdict{FindingID: f.ID, Stage: config.StageProver, Outcome: ledger.VerdictDemonstrated}); err != nil {
+			return f, nil, err
 		}
 	case proof.PoC != nil:
 		// A proof ran and did not show the flaw. That is information, and
@@ -320,23 +350,23 @@ func (l *lab) proveAndFix(ctx context.Context, f finding.Finding, parent int64, 
 		f.Proof.Reason = proof.Reason + " The finding stands on the code reading alone."
 		f.Proof.Result = proof.Output
 		f.Proof.Isolation = l.runtime.Name() + ": " + proof.Isolation
-		if _, err := l.r.led.Append(parent, ledger.TypeVerdict, ledger.Verdict{FindingID: f.ID, Stage: config.StageProver, Outcome: ledger.VerdictNotReproduced, Reason: proof.Reason}); err != nil {
-			return f, err
+		if _, err := led.Append(parent, ledger.TypeVerdict, ledger.Verdict{FindingID: f.ID, Stage: config.StageProver, Outcome: ledger.VerdictNotReproduced, Reason: proof.Reason}); err != nil {
+			return f, nil, err
 		}
 	case proof.Reason != "":
 		f.Proof.Reason = "Traced by reading the code. " + proof.Reason
 	}
 	if perr != nil {
-		return f, perr
+		return f, nil, perr
 	}
 
 	if !l.r.cfg.Fix.On() {
-		return f, nil
+		return f, nil, nil
 	}
-	testCmd, basePass, terr := l.baselineTests(ctx, parent, lang, image)
+	testCmd, basePass, terr := l.baselineTests(ctx, led, parent, lang, image)
 	if terr != nil {
 		if errors.Is(terr, budget.ErrExhausted) {
-			return f, terr
+			return f, nil, terr
 		}
 		testCmd, basePass = nil, false
 	}
@@ -348,11 +378,12 @@ func (l *lab) proveAndFix(ctx context.Context, f finding.Finding, parent int64, 
 	fix, ferr := agent.Fix(ctx, fixer, parent, l.r.sealer, newRegistry(), box, in, f)
 	if ferr != nil && !errors.Is(ferr, budget.ErrExhausted) {
 		if ctx.Err() != nil {
-			return f, ctx.Err()
+			return f, nil, ctx.Err()
 		}
 		f.Remediation.Verification = "no patch: the fix step failed (" + textx.Clip(ferr.Error(), 200) + ")"
-		return f, nil
+		return f, nil, nil
 	}
+	var accepted *acceptedFix
 	switch {
 	case fix.Patch != "":
 		f.Remediation.Patch = fix.Patch
@@ -367,17 +398,17 @@ func (l *lab) proveAndFix(ctx context.Context, f finding.Finding, parent int64, 
 			f.Status = finding.StatusPatchAvailable
 			outcome = ledger.VerdictFixed
 		}
-		l.fixes = append(l.fixes, acceptedFix{id: f.ID, title: f.Title, files: fix.Files})
-		if _, err := l.r.led.Append(parent, ledger.TypeVerdict, ledger.Verdict{FindingID: f.ID, Stage: config.StageFixer, Outcome: outcome, Reason: fix.Verification}); err != nil {
-			return f, err
+		accepted = &acceptedFix{id: f.ID, title: f.Title, files: fix.Files}
+		if _, err := led.Append(parent, ledger.TypeVerdict, ledger.Verdict{FindingID: f.ID, Stage: config.StageFixer, Outcome: outcome, Reason: fix.Verification}); err != nil {
+			return f, accepted, err
 		}
 	case fix.Reason != "":
 		f.Remediation.Verification = "no patch: " + fix.Reason
-		if _, err := l.r.led.Append(parent, ledger.TypeVerdict, ledger.Verdict{FindingID: f.ID, Stage: config.StageFixer, Outcome: ledger.VerdictFixRejected, Reason: fix.Reason}); err != nil {
-			return f, err
+		if _, err := led.Append(parent, ledger.TypeVerdict, ledger.Verdict{FindingID: f.ID, Stage: config.StageFixer, Outcome: ledger.VerdictFixRejected, Reason: fix.Reason}); err != nil {
+			return f, accepted, err
 		}
 	}
-	return f, ferr
+	return f, accepted, ferr
 }
 
 // hideFileSecrets redacts sandbox output and also hides every secret value

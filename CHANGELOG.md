@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Investigations of a code scan run in parallel: `[budget] parallel` (or `--parallel`, 1 to 16, default 4) sets how many run at once. The ledger and the reports are written in plan order and match a serial run. Each investigation reserves its estimate in the budget before it starts, so the workers cannot all start on the same remaining budget; a cap can be passed by at most one in-flight model call per worker. A `spackle.toml` found in the working directory may lower `parallel` but not raise it. Ctrl-C stops every worker, and `scan --resume` continues the investigations that did not finish. A scan of the bundled demo app ran its 30 investigations one at a time in 66 minutes. (#221)
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

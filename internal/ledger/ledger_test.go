@@ -176,3 +176,97 @@ func TestAppendAfterCloseFails(t *testing.T) {
 		t.Fatal("Append after Close must fail")
 	}
 }
+
+// Work that runs alongside other work writes to a buffer, and the buffers
+// are committed in a fixed order. The ledger then reads as if the work had
+// run one piece after another: each buffer's events are contiguous, every
+// provisional parent points at its event's real number, and the chain holds.
+func TestBuffersCommitInOrderWithRealParents(t *testing.T) {
+	dir := t.TempDir()
+	w, err := Create(dir, fixedClock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := w.Append(0, TypeRunStart, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := w.Buffer(), w.Buffer()
+	// b is written first, as a worker that finished first would.
+	bCall, _ := b.Append(root, TypeModelCall, map[string]string{"who": "b"})
+	if _, err := b.Append(bCall, TypeToolCall, map[string]string{"who": "b"}); err != nil {
+		t.Fatal(err)
+	}
+	aCall, _ := a.Append(root, TypeModelCall, map[string]string{"who": "a"})
+	if aCall >= 0 {
+		t.Fatalf("a buffered event got the real-looking sequence %d", aCall)
+	}
+	if _, err := a.Append(aCall, TypeToolCall, map[string]string{"who": "a"}); err != nil {
+		t.Fatal(err)
+	}
+	if seq, err := a.RecordEvidence(); seq != 0 || err != nil {
+		t.Fatalf("a buffer recorded evidence: %d %v", seq, err)
+	}
+	for _, buf := range []*Writer{a, b} {
+		if err := w.Commit(buf); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Commit(a); err != nil {
+		t.Fatalf("committing an emptied buffer: %v", err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	events, err := Read(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, ev := range events[1:] {
+		var d map[string]string
+		_ = ev.Decode(&d)
+		got = append(got, d["who"]+" "+ev.Type)
+	}
+	if want := "a model.call|a tool.call|b model.call|b tool.call"; strings.Join(got, "|") != want {
+		t.Fatalf("order = %q, want %q", strings.Join(got, "|"), want)
+	}
+	if events[1].Parent != root || events[2].Parent != events[1].Seq || events[3].Parent != root || events[4].Parent != events[3].Seq {
+		t.Fatalf("parents = %d %d %d %d", events[1].Parent, events[2].Parent, events[3].Parent, events[4].Parent)
+	}
+	if rep, err := Verify(dir); err != nil || !rep.Intact() {
+		t.Fatalf("the chain does not hold: %+v %v", rep, err)
+	}
+}
+
+func TestBufferIsSafeForConcurrentUse(t *testing.T) {
+	dir := t.TempDir()
+	w, err := Create(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = w.Close() }()
+	bufs := make([]*Writer, 8)
+	var wg sync.WaitGroup
+	for i := range bufs {
+		bufs[i] = w.Buffer()
+		wg.Add(1)
+		go func(buf *Writer) {
+			defer wg.Done()
+			parent := int64(0)
+			for range 20 {
+				parent, _ = buf.Append(parent, TypeNote, "x")
+			}
+		}(bufs[i])
+	}
+	wg.Wait()
+	for _, buf := range bufs {
+		if err := w.Commit(buf); err != nil {
+			t.Fatal(err)
+		}
+	}
+	events, err := Read(dir)
+	if err != nil || len(events) != 160 {
+		t.Fatalf("%d events, %v", len(events), err)
+	}
+}

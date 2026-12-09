@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"slices"
@@ -66,6 +67,9 @@ func TestConsecutiveProviderFailuresStopTheRunAndResumeRetriesThem(t *testing.T)
 	leads, plan := providerLeads(5)
 	fake := failingProvider(plan, rateLimited)
 	o := agenticOpts(t, fake, fakeSeeder{name: "fake", leads: leads})
+	// One at a time, so exactly three are tried. With more workers the ones
+	// already running when the run stops are recorded as well.
+	o.Config.Budget.Parallel = 1
 	res, err := Run(context.Background(), o)
 	if err != nil {
 		t.Fatal(err)
@@ -163,5 +167,36 @@ func TestAnIsolatedProviderFailureIsRetriedByResume(t *testing.T) {
 	}
 	if investigations != 1 {
 		t.Fatalf("%d investigations ran on resume, want only the one that failed on the provider", investigations)
+	}
+}
+
+// With several workers the stop is decided in plan order, at the third
+// failure in a row. Investigations already running then are recorded as
+// they ended, failed or not reached, so every intent is either failed or
+// not reached, and the stop is announced once.
+func TestConsecutiveProviderFailuresStopAParallelRunOnce(t *testing.T) {
+	leads, plan := providerLeads(8)
+	fake := failingProvider(plan, rateLimited)
+	o := agenticOpts(t, fake, fakeSeeder{name: "fake", leads: leads})
+	o.Config.Budget.Parallel = 4
+	var progress bytes.Buffer
+	o.Progress = &progress
+	res, err := Run(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := res.Run
+	if run.Outcome != ledger.OutcomeProviderFailed || len(run.Skipped) != 1 {
+		t.Fatalf("outcome = %s, skipped = %+v", run.Outcome, run.Skipped)
+	}
+	skip := run.Skipped[0]
+	if !strings.HasPrefix(skip.Cap, "provider: 3 investigations in a row failed") {
+		t.Fatalf("cap = %q", skip.Cap)
+	}
+	if len(skip.Failed) < 3 || len(skip.Failed)+len(skip.Intents) != 8 {
+		t.Fatalf("failed %d and not reached %d, want every intent in one of them", len(skip.Failed), len(skip.Intents))
+	}
+	if n := strings.Count(progress.String(), "failed on 3 investigations in a row"); n != 1 {
+		t.Fatalf("the stop was announced %d times:\n%s", n, progress.String())
 	}
 }

@@ -29,7 +29,6 @@ Proofs and fixes:
 
 - Auto-run proofs for more languages: Java, C#, Rust, Ruby, PHP. Today proofs run for Go, Python, JavaScript and TypeScript.
 - Dependency installation inside the sandbox through an allowlisted proxy. Today a proof can use only the standard library and what is in the repository.
-- Parallel investigations. Today investigations run one at a time.
 
 Surfaces and interfaces:
 

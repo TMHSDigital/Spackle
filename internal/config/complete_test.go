@@ -35,6 +35,7 @@ wall_time = "45m"
 sandbox_runs = 41
 max_findings = 51
 max_turns = 25
+parallel = 5
 allow_unpriced = true
 
 [scope]
@@ -119,6 +120,7 @@ var foundFileTreatment = map[string]string{
 	"budget.sandbox_runs":        capped,
 	"budget.max_findings":        capped,
 	"budget.max_turns":           capped,
+	"budget.parallel":            capped, // more workers can pass a cap by more (one model call each)
 	"budget.allow_unpriced":      dropped,
 	"scope.hosts":                dropped,
 	"scope.path_prefixes":        dropped,

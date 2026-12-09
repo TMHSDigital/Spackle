@@ -104,6 +104,18 @@ type Writer struct {
 	chained bool
 	// listed holds the evidence files the ledger lists, newest hash per path.
 	listed map[string]string
+	// buffered marks a writer made by Buffer: its events wait in pending
+	// until Commit writes them to the ledger.
+	buffered bool
+	pending  []pendingEvent
+}
+
+// pendingEvent is an event a buffer holds. Its parent may be provisional.
+type pendingEvent struct {
+	ts     time.Time
+	parent int64
+	typ    string
+	data   json.RawMessage
 }
 
 // Create starts a new ledger in dir, which must not already contain one.
@@ -173,10 +185,19 @@ func (w *Writer) Append(parent int64, typ string, data any) (int64, error) {
 }
 
 func (w *Writer) appendLocked(parent int64, typ string, raw json.RawMessage) (int64, error) {
+	if w.buffered {
+		w.pending = append(w.pending, pendingEvent{ts: w.clock().UTC(), parent: parent, typ: typ, data: raw})
+		return -int64(len(w.pending)), nil
+	}
+	return w.writeLocked(w.clock().UTC(), parent, typ, raw)
+}
+
+// writeLocked writes one event at the end of the ledger file.
+func (w *Writer) writeLocked(ts time.Time, parent int64, typ string, raw json.RawMessage) (int64, error) {
 	if w.f == nil {
 		return 0, errors.New("ledger is closed")
 	}
-	ev := Event{Seq: w.seq + 1, TS: w.clock().UTC(), Parent: parent, Type: typ, Data: raw}
+	ev := Event{Seq: w.seq + 1, TS: ts, Parent: parent, Type: typ, Data: raw}
 	if w.chained {
 		ev.Prev = w.prev
 	}
@@ -192,12 +213,54 @@ func (w *Writer) appendLocked(parent int64, typ string, raw json.RawMessage) (in
 	return ev.Seq, nil
 }
 
+// Buffer returns a writer for work that runs alongside other work: its
+// events wait in memory, stamped with the time they happened, until Commit
+// writes them to w. Pieces of work committed in a fixed order then leave
+// the same ledger whatever order they finished in. The sequence numbers a
+// buffer returns are provisional (negative): they are only for use as the
+// parent of a later event in the same buffer, and Commit replaces them.
+func (w *Writer) Buffer() *Writer {
+	return &Writer{clock: w.clock, buffered: true}
+}
+
+// Commit appends the events held by buf to the end of w, in the order they
+// were written, and empties buf. A provisional parent becomes the sequence
+// number its event received.
+func (w *Writer) Commit(buf *Writer) error {
+	buf.mu.Lock()
+	pending := buf.pending
+	buf.pending = nil
+	buf.mu.Unlock()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	written := make([]int64, 0, len(pending))
+	for _, ev := range pending {
+		parent := ev.parent
+		if parent < 0 {
+			i := -parent - 1
+			if i >= int64(len(written)) {
+				return fmt.Errorf("commit %s event: its parent %d is not an earlier event of the same buffer", ev.typ, parent)
+			}
+			parent = written[i]
+		}
+		seq, err := w.writeLocked(ev.ts, parent, ev.typ, ev.data)
+		if err != nil {
+			return err
+		}
+		written = append(written, seq)
+	}
+	return nil
+}
+
 // RecordEvidence appends an evidence event listing every evidence file in
 // the run directory that the ledger does not list yet, or lists with
 // another hash. It appends nothing when there is no such file, and nothing
-// to a ledger from before the chain. It returns the event's sequence
-// number, or 0.
+// to a ledger from before the chain, or to a buffer. It returns the
+// event's sequence number, or 0.
 func (w *Writer) RecordEvidence() (int64, error) {
+	if w.buffered {
+		return 0, nil
+	}
 	current, err := HashEvidence(w.dir)
 	if err != nil {
 		return 0, err

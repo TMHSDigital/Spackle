@@ -47,6 +47,10 @@ type Budget struct {
 	spent Spent
 	start time.Time
 	clock func() time.Time
+	// heldTokens and heldUSD are what open reservations hold; held counts them.
+	heldTokens int
+	heldUSD    float64
+	held       int
 }
 
 // New starts a budget. clock may be nil for time.Now.
@@ -98,20 +102,69 @@ func (b *Budget) checkLocked() error {
 
 // CanAfford reports whether a call estimated at the given size fits in what
 // is left. It lets the engine skip a task it could not finish instead of
-// starting it and cutting it off.
+// starting it and cutting it off. What reservations hold counts as used.
 func (b *Budget) CanAfford(estTokens int, estUSD float64) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.affordLocked(estTokens, estUSD)
+}
+
+func (b *Budget) affordLocked(estTokens int, estUSD float64) error {
 	if err := b.checkLocked(); err != nil {
 		return err
 	}
-	if b.spent.Tokens()+estTokens > b.caps.Tokens {
-		return fmt.Errorf("%w: about %d tokens are needed and %d remain", ErrExhausted, estTokens, b.caps.Tokens-b.spent.Tokens())
+	if used := b.spent.Tokens() + b.heldTokens; used+estTokens > b.caps.Tokens {
+		return fmt.Errorf("%w: about %d tokens are needed and %d remain", ErrExhausted, estTokens, b.caps.Tokens-used)
 	}
-	if b.spent.USD+estUSD > b.caps.USD {
-		return fmt.Errorf("%w: about $%.2f is needed and $%.2f remains", ErrExhausted, estUSD, b.caps.USD-b.spent.USD)
+	if used := b.spent.USD + b.heldUSD; used+estUSD > b.caps.USD {
+		return fmt.Errorf("%w: about $%.2f is needed and $%.2f remains", ErrExhausted, estUSD, b.caps.USD-used)
 	}
 	return nil
+}
+
+// Reservation is an estimate held for one task in flight. The task's model
+// calls are charged as they are made; Release gives the estimate back when
+// the task ends.
+type Reservation struct {
+	b      *Budget
+	tokens int
+	usd    float64
+	once   sync.Once
+}
+
+// Reserve is CanAfford for a task that runs alongside others: the estimate
+// must fit in what is left after every reservation still held, and it is
+// held until Release. Several workers then cannot all start on the same
+// remaining budget. Reservations do not change Check: a task that has
+// started stops at the caps themselves, like any other.
+func (b *Budget) Reserve(estTokens int, estUSD float64) (*Reservation, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.affordLocked(estTokens, estUSD); err != nil {
+		return nil, err
+	}
+	b.heldTokens += estTokens
+	b.heldUSD += estUSD
+	b.held++
+	return &Reservation{b: b, tokens: estTokens, usd: estUSD}, nil
+}
+
+// Release gives the estimate back. Releasing twice, or a nil reservation,
+// does nothing.
+func (r *Reservation) Release() {
+	if r == nil {
+		return
+	}
+	r.once.Do(func() {
+		r.b.mu.Lock()
+		defer r.b.mu.Unlock()
+		r.b.heldTokens -= r.tokens
+		r.b.heldUSD -= r.usd
+		if r.b.held--; r.b.held == 0 {
+			// No rounding is left behind once nothing is held.
+			r.b.heldTokens, r.b.heldUSD = 0, 0
+		}
+	})
 }
 
 // UseSandbox reserves one sandbox run, or reports that the cap is reached.

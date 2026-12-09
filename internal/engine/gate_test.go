@@ -420,6 +420,9 @@ func TestScanContinuesWhenTheBaselineCannotBeRun(t *testing.T) {
 func TestBaselineRunsOnceForTwoFindings(t *testing.T) {
 	rt := &gateRuntime{}
 	o := withSecondFinding(t, withSuite(t, gateOpts(t, rt)))
+	// One at a time, so the baseline is recorded under the first finding.
+	// With more workers it is recorded under whichever needs it first.
+	o.Config.Budget.Parallel = 1
 	res, err := Run(context.Background(), o)
 	if err != nil {
 		t.Fatal(err)

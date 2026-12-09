@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/TMHSDigital/spackle/internal/budget"
@@ -57,6 +58,7 @@ type runner struct {
 	// flagged lines from; empty for a running target. sources caches the
 	// redacted lines of each file read (nil when it could not be read).
 	root    string
+	srcMu   sync.Mutex
 	sources map[string][]string
 	// earlier holds the dismissals of earlier runs of the same target, by
 	// fingerprint, and carried the leads among them this run left out of
@@ -78,6 +80,8 @@ func (r *runner) fingerprint(f *finding.Finding) {
 	}
 	var lines []string
 	if file := f.Location.File; file != "" && r.root != "" {
+		r.srcMu.Lock()
+		defer r.srcMu.Unlock()
 		var ok bool
 		if lines, ok = r.sources[file]; !ok {
 			lines = readSourceLines(r.root, file)

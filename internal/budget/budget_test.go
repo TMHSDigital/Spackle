@@ -118,3 +118,36 @@ func TestStagnation(t *testing.T) {
 		t.Fatal("three repeats should trip")
 	}
 }
+
+// Work that runs alongside other work holds its estimate until it ends, so
+// several workers cannot all pass the check on the same remaining budget.
+func TestReservationsHoldTheirEstimate(t *testing.T) {
+	b, _ := newBudget(t, caps)
+	first, err := b.Reserve(400, 0.4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := b.Reserve(400, 0.4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Reserve(400, 0.1); !errors.Is(err, ErrExhausted) || !strings.Contains(err.Error(), "200 remain") {
+		t.Fatalf("a third reservation fit in what the first two hold: %v", err)
+	}
+	if err := b.CanAfford(0, 0.3); !errors.Is(err, ErrExhausted) {
+		t.Fatalf("CanAfford ignored the reservations: %v", err)
+	}
+	first.Release()
+	first.Release() // a second release returns nothing more
+	if _, err := b.Reserve(400, 0.4); err != nil {
+		t.Fatalf("a released reservation still holds its estimate: %v", err)
+	}
+	second.Release()
+	// Reservations hold nothing of what Check measures: the work they hold
+	// for is charged as it runs.
+	if err := b.Check(); err != nil {
+		t.Fatal(err)
+	}
+	var none *Reservation
+	none.Release()
+}

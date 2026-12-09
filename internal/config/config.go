@@ -99,6 +99,9 @@ type Budget struct {
 	MaxFindings int      `toml:"max_findings"`
 	// MaxTurns caps tool-use turns for one agent task.
 	MaxTurns int `toml:"max_turns"`
+	// Parallel is how many investigations of a code scan run at once, from
+	// 1 (one after another) to MaxParallel.
+	Parallel int `toml:"parallel"`
 	// AllowUnpriced lets an unattended run start with a model that has no
 	// known price although a dollar cap was set. The dollar cap cannot hold
 	// for such a model, so only the other caps limit the run.
@@ -371,6 +374,9 @@ func (d *Duration) UnmarshalText(text []byte) error {
 	return nil
 }
 
+// MaxParallel is the most investigations a code scan runs at once.
+const MaxParallel = 16
+
 // Default returns the built-in configuration.
 func Default() Config {
 	return Config{
@@ -381,6 +387,7 @@ func Default() Config {
 			SandboxRuns: 40,
 			MaxFindings: 50,
 			MaxTurns:    24,
+			Parallel:    4,
 		},
 		Scope: Scope{PathPrefixes: []string{"/"}, MaxRequests: 400, RequestsPerSecond: 5},
 		Sandbox: Sandbox{
@@ -519,6 +526,9 @@ func untrust(file *Config, md toml.MetaData) []string {
 	if above("max_turns", b.MaxTurns != 0, b.MaxTurns > def.Budget.MaxTurns) {
 		b.MaxTurns = 0
 	}
+	if above("parallel", b.Parallel != 0, b.Parallel > def.Budget.Parallel) {
+		b.Parallel = 0
+	}
 	if b.AllowUnpriced {
 		drop("budget.allow_unpriced")
 		b.AllowUnpriced = false
@@ -612,6 +622,9 @@ func (c *Config) merge(file Config) {
 	}
 	if b.MaxTurns != 0 {
 		c.Budget.MaxTurns = b.MaxTurns
+	}
+	if b.Parallel != 0 {
+		c.Budget.Parallel = b.Parallel
 	}
 	s := file.Scope
 	if len(s.Hosts) > 0 {
@@ -810,6 +823,9 @@ func (c Config) Validate() error {
 
 	if c.Budget.Tokens < 0 || c.Budget.USD < 0 || c.Budget.WallTime.Duration < 0 || c.Budget.SandboxRuns < 0 || c.Budget.MaxFindings < 0 || c.Budget.MaxTurns < 0 {
 		add("[budget] values cannot be negative")
+	}
+	if c.Budget.Parallel < 0 || c.Budget.Parallel > MaxParallel {
+		add("[budget] parallel must be from 1 to %d, not %d", MaxParallel, c.Budget.Parallel)
 	}
 	switch c.Sandbox.Runtime {
 	case "auto", "docker", "podman", "none":
