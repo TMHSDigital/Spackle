@@ -27,7 +27,10 @@ dangerous API involved, and check-then-act races. Each hard fixture explains
 why in its README.
 
 The bundled demo target in `examples/demo-app/` uses the same `truth.json`
-format and can be scored the same way.
+format and can be scored the same way. It holds Python, Go and TypeScript
+services in one fixture, so its `language` is `mixed`. Its README also lists
+decoy lines; since a decoy here is part of a vulnerable fixture, a finding on
+one counts as a false positive.
 
 ## Fixture naming
 

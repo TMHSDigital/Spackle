@@ -16,7 +16,7 @@
 
 <img src="docs/assets/demo-scan.webp" alt="A terminal recording: spackle scan of the bundled demo app prints 20 findings with severity and confidence and a one-line summary, then spackle report --finding SPK-6826EB1F shows one command injection finding in full: the flaw, an exploitation scenario, the blast radius and the remediation." width="872"/>
 
-<sub>Real output, no model, key or container runtime (gitleaks installed): <code>spackle scan .\examples\demo-app</code>, then <code>spackle report latest --finding SPK-6826EB1F</code>.</sub>
+<sub>Real output from an earlier, single-service version of the demo app, with no model, key or container runtime (gitleaks installed): <code>spackle scan .\examples\demo-app</code>, then <code>spackle report latest --finding SPK-6826EB1F</code>.</sub>
 
 </div>
 
@@ -32,7 +32,7 @@ This is `SPK-8253B6AF`, real output from a running-target scan of the bundled de
 | Step | What Spackle reported |
 | :--- | :--- |
 | **Find it** | `[HIGH 8.7]` Path traversal in parameter name of /file. `GET /file (parameter name)`, CWE-22. |
-| **Prove it** | Confidence `demonstrated`. GET /file with name set to `..\..\..\..\..\..\windows\win.ini` returned status 200 with the content of a system file. The exchange is stored in `evidence/exchanges/X-0020.json`. |
+| **Prove it** | Confidence `demonstrated`. GET /file with name set to `..\..\..\..\..\..\windows\win.ini` returned status 200 with the content of a system file. The exchange is stored in `evidence/exchanges/X-0021.json`. |
 | **Explain it** | The parameter is used as a file path without being confined to the intended directory, so any file the server process can read can be downloaded. Chains into credential theft from configuration files and key material. |
 | **Fix it** | Resolve the requested name against a fixed base directory and refuse any result outside it. Verification: unverified, because this run had no model and wrote no patch. With a model and a container runtime, this row is a patch that was checked in the sandbox. |
 
@@ -194,7 +194,7 @@ GET /file with name set to ..\\..\\..\\..\\..\\..\\windows\\win.ini returned sta
 
 **Summary**
 
-The behavior was observed in the recorded exchange(s) X-0020.
+The behavior was observed in the recorded exchange(s) X-0021.
 
 **Captured result**
 
@@ -204,7 +204,7 @@ The behavior was observed in the recorded exchange(s) X-0020.
 
 **Artifacts**
 
-- `evidence/exchanges/X-0020.json`
+- `evidence/exchanges/X-0021.json`
 
 ##### Blast radius
 

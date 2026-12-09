@@ -304,13 +304,13 @@ This finding comes from a deterministic scan of the demo application in this rep
 spackle scan examples/demo-app
 ```
 
-It is `findings/SPK-790860CA/finding.json` from that run, verbatim. The block is pasted in by `tools/readme` from the scan's output, not typed by hand:
+It is `findings/SPK-AD1F944E/finding.json` from that run, verbatim. The block is pasted in by `tools/readme` from the scan's output, not typed by hand:
 
 <!-- finding-json:start -->
 ```json
 {
-  "id": "SPK-790860CA",
-  "fingerprint": "6c1303b5c7dffc29",
+  "id": "SPK-AD1F944E",
+  "fingerprint": "18a0347e1d5a89fd",
   "title": "SQL statement built with an f-string",
   "surface": "code",
   "class": "sql-injection",
@@ -321,8 +321,8 @@ It is `findings/SPK-790860CA/finding.json` from that run, verbatim. The block is
     "A03:2021 Injection"
   ],
   "location": {
-    "file": "db.py",
-    "start_line": 50
+    "file": "api/db.py",
+    "start_line": 54
   },
   "severity": {
     "cvss_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N",
@@ -335,8 +335,8 @@ It is `findings/SPK-790860CA/finding.json` from that run, verbatim. The block is
     "flow": [
       {
         "role": "sink",
-        "file": "db.py",
-        "line": 50,
+        "file": "api/db.py",
+        "line": 54,
         "quote": "sql = f\"SELECT id, title FROM notes WHERE shared = 1 AND title LIKE '%{q}%'\""
       }
     ]

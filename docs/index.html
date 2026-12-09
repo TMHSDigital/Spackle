@@ -379,7 +379,7 @@ spackle scan ./examples/demo-app</code></pre>
       <img src="assets/demo.svg" width="860" height="516" alt="spackle in a terminal: a scan of the bundled demo app lists findings with their severity and confidence, then prints a one-line summary.">
     </figure>
 
-    <p>The same scan as a recording, on a machine that also has gitleaks installed (so two more findings), followed by one of its findings in full with <code>spackle report latest --finding SPK-6826EB1F</code>:</p>
+    <p>A recording of the same kind of scan, made on an earlier, single-service version of the demo app and a machine that also has gitleaks installed, followed by one of its findings in full with <code>spackle report latest --finding SPK-6826EB1F</code>:</p>
 
     <figure>
       <img class="rec" src="assets/demo-scan.webp" width="872" height="572" loading="lazy" alt="A terminal recording: spackle scan of the bundled demo app prints 20 findings with severity and confidence and a one-line summary, then spackle report shows one command injection finding in full: the flaw, an exploitation scenario, the blast radius and the remediation.">
@@ -462,7 +462,7 @@ spackle scan .\examples\demo-app --provider anthropic --model claude-opus-5-5</c
     <li>
       <p class="verb">Prove it.</p>
       <div class="ev">
-        <p>Confidence: <span class="conf">demonstrated</span> <span class="k">·</span> evidence/exchanges/X-0020.json</p>
+        <p>Confidence: <span class="conf">demonstrated</span> <span class="k">·</span> evidence/exchanges/X-0021.json</p>
         <p>GET /file with name set to ..\..\..\..\..\..\windows\win.ini returned status 200 with the content of a system file:</p>
         <code class="out">; for 16-bit app support [fonts] [extensions] [mci extensions] [files] [Mail] MAPI=1</code>
       </div>

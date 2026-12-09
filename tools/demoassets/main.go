@@ -19,8 +19,10 @@
 // adds findings and the result is the same on every machine. The
 // running-target finding is not: the path traversal probe reads a system
 // file, and which one depends on the operating system. It is therefore not
-// checked in CI. -live needs Python, and it starts examples/demo-app, which
-// is vulnerable on purpose, on 127.0.0.1 for the length of the scan.
+// checked in CI. -live needs Python, and it starts the api service of
+// examples/demo-app (examples/demo-app/api), which is vulnerable on purpose,
+// on 127.0.0.1 for the length of the scan. The other two services of the
+// demo are not started: the running-target finding comes from the api.
 package main
 
 import (
@@ -46,6 +48,7 @@ import (
 
 const (
 	demoDir   = "./examples/demo-app"
+	apiDir    = demoDir + "/api"
 	svgTitle  = "spackle · deterministic scan of the bundled demo app, no model"
 	liveHost  = "localhost:8081"
 	liveClass = "path-traversal"
@@ -61,8 +64,8 @@ func run() int {
 	live := flag.Bool("live", false, "also start the demo application and handle the running-target finding in README.md and docs/index.html")
 	python := flag.String("python", "", "Python interpreter for -live (default: python3, then python)")
 	flag.Parse()
-	if _, err := os.Stat(filepath.FromSlash(demoDir + "/app.py")); err != nil {
-		fmt.Fprintln(os.Stderr, "demoassets: run this from the repository root (examples/demo-app/app.py was not found)")
+	if _, err := os.Stat(filepath.FromSlash(apiDir + "/app.py")); err != nil {
+		fmt.Fprintln(os.Stderr, "demoassets: run this from the repository root (examples/demo-app/api/app.py was not found)")
 		return 2
 	}
 	work, err := os.MkdirTemp("", "spackle-demoassets-")
@@ -398,8 +401,8 @@ func uniq(in []string) []string {
 	return out
 }
 
-// startDemo starts the demo application and waits until it answers. The
-// returned function stops it.
+// startDemo starts the demo application's api service and waits until it
+// answers. The returned function stops it.
 func startDemo(ctx context.Context, python string) (stop func(), err error) {
 	candidates := []string{python}
 	if python == "" {
@@ -419,7 +422,7 @@ func startDemo(ctx context.Context, python string) (stop func(), err error) {
 		return nil, fmt.Errorf("something already listens on %s: stop it first, so the scan talks to the demo application this tool starts", liveHost)
 	}
 	cmd := exec.CommandContext(ctx, bin, "app.py") //nolint:gosec // the repository's own demo application
-	cmd.Dir = filepath.FromSlash(demoDir)
+	cmd.Dir = filepath.FromSlash(apiDir)
 	// No bytecode cache: the run must leave nothing behind in the fixture.
 	cmd.Env = append(os.Environ(), "PORT=8081", "PYTHONDONTWRITEBYTECODE=1")
 	if err := cmd.Start(); err != nil {

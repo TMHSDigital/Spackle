@@ -45,7 +45,7 @@ bench: build
 	./$(BINARY)$(EXE) bench --corpus bench/corpus --out bench/results
 
 # Regenerate every place that shows real output of a scan of the demo
-# application. It starts examples/demo-app on 127.0.0.1 for one scan and
+# application. It starts the api of examples/demo-app on 127.0.0.1 for one scan and
 # needs Python. Read the diff afterwards.
 demo-assets:
 	go run ./tools/demoassets -live

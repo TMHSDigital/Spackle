@@ -1,0 +1,29 @@
+services:
+  api:
+    build: ./api
+    environment:
+      PORT: "8081"
+    expose:
+      - "8081"
+
+  files:
+    build: ./files
+    ports:
+      - "8082:8082"
+    environment:
+      PORT: "8082"
+      FILES_WEBHOOK_URL: https://hooks.example.com/lathboard
+    volumes:
+      - uploads:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  web:
+    build: ./web
+    ports:
+      - "8083:8083"
+    environment:
+      PORT: "8083"
+      API_URL: http://api:8081
+
+volumes:
+  uploads:

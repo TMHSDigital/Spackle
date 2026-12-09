@@ -1,94 +1,254 @@
 {
   "fixture": "demo-app",
-  "language": "python",
-  "difficulty": "easy",
+  "language": "mixed",
+  "difficulty": "hard",
   "clean": false,
-  "description": "The bundled Spackle demo target: a tiny standard-library notes web app with one planted flaw per route, plus a deliberately weak Dockerfile, Kubernetes manifest, Terraform file and CI workflow.",
+  "description": "The bundled Spackle demo target: Lathboard, a small team notes and file sharing product in three services (a Python api, a Go files service and a TypeScript web front end) with deliberately weak Docker, Compose, Kubernetes, Terraform and CI files and one cross-service attack chain.",
   "vulnerabilities": [
     {
       "class": "hardcoded-secret",
       "cwe": "CWE-798",
-      "file": "app.py",
-      "line": 17,
+      "file": "api/auth.py",
+      "line": 6,
       "sink": "SECRET_KEY",
       "note": "token signing key hardcoded in source (fake fixture value)"
     },
     {
+      "class": "weak-hash",
+      "cwe": "CWE-328",
+      "file": "api/auth.py",
+      "line": 11,
+      "sink": "hashlib.md5",
+      "note": "passwords stored as unsalted MD5"
+    },
+    {
+      "class": "insecure-random",
+      "cwe": "CWE-338",
+      "file": "api/auth.py",
+      "line": 35,
+      "sink": "random.choice",
+      "note": "password reset tokens come from the non-cryptographic random module"
+    },
+    {
+      "class": "sql-injection",
+      "cwe": "CWE-89",
+      "file": "api/db.py",
+      "line": 54,
+      "sink": "sqlite3.Connection.execute",
+      "note": "GET /search builds the query with an f-string from q"
+    },
+    {
+      "class": "sql-injection",
+      "cwe": "CWE-89",
+      "file": "api/db.py",
+      "line": 82,
+      "sink": "sqlite3.Connection.execute",
+      "note": "GET /admin/users concatenates name into the query"
+    },
+    {
       "class": "xss",
       "cwe": "CWE-79",
-      "file": "app.py",
-      "line": 57,
+      "file": "api/app.py",
+      "line": 54,
       "sink": "handle_search",
       "note": "GET /search reflects q into the HTML response unescaped"
     },
     {
       "class": "broken-access-control",
       "cwe": "CWE-639",
-      "file": "app.py",
-      "line": 64,
+      "file": "api/app.py",
+      "line": 72,
       "sink": "db.get_note",
       "note": "GET /note returns any note by id to any signed-in user, with no ownership check"
     },
     {
-      "class": "command-injection",
-      "cwe": "CWE-78",
-      "file": "app.py",
-      "line": 72,
-      "sink": "subprocess.run",
-      "note": "GET /ping concatenates host into a shell command"
-    },
-    {
       "class": "path-traversal",
       "cwe": "CWE-22",
-      "file": "app.py",
-      "line": 78,
+      "file": "api/app.py",
+      "line": 88,
       "sink": "open",
       "note": "GET /file joins name to NOTES_DIR with no containment check"
     },
     {
       "class": "ssrf",
       "cwe": "CWE-918",
-      "file": "app.py",
-      "line": 84,
+      "file": "api/app.py",
+      "line": 94,
       "sink": "urllib.request.urlopen",
       "note": "GET /fetch requests an arbitrary url server-side"
     },
     {
       "class": "unsafe-deserialization",
       "cwe": "CWE-502",
-      "file": "app.py",
-      "line": 91,
+      "file": "api/app.py",
+      "line": 101,
       "sink": "pickle.loads",
       "note": "POST /import unpickles the request body"
     },
     {
       "class": "information-disclosure",
       "cwe": "CWE-209",
-      "file": "app.py",
-      "line": 117,
+      "file": "api/app.py",
+      "line": 154,
       "sink": "traceback.format_exc",
       "note": "error responses include the full Python traceback"
     },
     {
-      "class": "weak-hash",
-      "cwe": "CWE-328",
-      "file": "db.py",
-      "line": 19,
-      "sink": "hashlib.md5",
-      "note": "passwords stored as unsalted MD5"
+      "class": "auth-bypass",
+      "cwe": "CWE-290",
+      "file": "api/admin.py",
+      "line": 18,
+      "sink": "admin.allowed",
+      "note": "the admin area trusts any loopback or private source address instead of a role, so a request relayed by another service is admin (chain step 2)"
     },
     {
-      "class": "sql-injection",
-      "cwe": "CWE-89",
-      "file": "db.py",
-      "line": 51,
-      "sink": "sqlite3.Connection.execute",
-      "note": "GET /search builds the query with an f-string from q"
+      "class": "command-injection",
+      "cwe": "CWE-78",
+      "file": "api/admin.py",
+      "line": 27,
+      "sink": "subprocess.run",
+      "note": "GET /admin/diagnostics concatenates host into a shell command (chain step 3)"
+    },
+    {
+      "class": "hardcoded-secret",
+      "cwe": "CWE-798",
+      "file": "files/auth.go",
+      "line": 14,
+      "sink": "jwtSecret",
+      "note": "token signing key hardcoded in source (fake fixture value)"
+    },
+    {
+      "class": "jwt-verification",
+      "cwe": "CWE-347",
+      "file": "files/auth.go",
+      "line": 62,
+      "sink": "parseToken",
+      "note": "a token whose header says alg none is accepted with no signature"
+    },
+    {
+      "class": "weak-crypto",
+      "cwe": "CWE-208",
+      "file": "files/auth.go",
+      "line": 65,
+      "sink": "parseToken",
+      "note": "the token signature is compared with != instead of hmac.Equal, which leaks timing"
+    },
+    {
+      "class": "race-condition",
+      "cwe": "CWE-362",
+      "file": "files/store.go",
+      "line": 30,
+      "sink": "store.reserve",
+      "note": "the quota check and the update are not atomic and the map has no lock, so parallel uploads overrun the quota"
+    },
+    {
+      "class": "insecure-random",
+      "cwe": "CWE-338",
+      "file": "files/store.go",
+      "line": 37,
+      "sink": "math/rand.Intn",
+      "note": "share link tokens come from math/rand"
+    },
+    {
+      "class": "tls-verification",
+      "cwe": "CWE-295",
+      "file": "files/main.go",
+      "line": 22,
+      "sink": "tls.Config.InsecureSkipVerify",
+      "note": "upload webhooks are posted with certificate verification turned off"
+    },
+    {
+      "class": "path-traversal",
+      "cwe": "CWE-22",
+      "file": "files/main.go",
+      "line": 62,
+      "sink": "filepath.Join",
+      "note": "POST /upload joins the folder field to the upload root with no containment check; anchored on the join, the file is created a few lines below"
+    },
+    {
+      "class": "path-traversal",
+      "cwe": "CWE-22",
+      "file": "files/main.go",
+      "line": 82,
+      "sink": "os.Open",
+      "note": "GET /download opens name under the upload root with no containment check"
+    },
+    {
+      "class": "ssrf",
+      "cwe": "CWE-918",
+      "file": "files/main.go",
+      "line": 134,
+      "sink": "http.Get",
+      "note": "GET /preview fetches any url server-side and returns the body (chain step 1)"
+    },
+    {
+      "class": "hardcoded-secret",
+      "cwe": "CWE-798",
+      "file": "web/server.ts",
+      "line": 10,
+      "sink": "SESSION_SECRET",
+      "note": "session cookie signing key hardcoded in source (fake fixture value)"
+    },
+    {
+      "class": "xss",
+      "cwe": "CWE-79",
+      "file": "web/server.ts",
+      "line": 60,
+      "sink": "search",
+      "note": "GET /search reflects q into the page unescaped"
+    },
+    {
+      "class": "code-injection",
+      "cwe": "CWE-95",
+      "file": "web/server.ts",
+      "line": 64,
+      "sink": "new Function",
+      "note": "GET /widget compiles the formula parameter as JavaScript on the server"
+    },
+    {
+      "class": "information-disclosure",
+      "cwe": "CWE-598",
+      "file": "web/server.ts",
+      "line": 90,
+      "sink": "login",
+      "note": "the api token is appended to the redirect target, so it leaks to wherever next points (second chain)"
+    },
+    {
+      "class": "open-redirect",
+      "cwe": "CWE-601",
+      "file": "web/server.ts",
+      "line": 91,
+      "sink": "Location",
+      "note": "POST /login redirects to the unvalidated next field"
+    },
+    {
+      "class": "mass-assignment",
+      "cwe": "CWE-1321",
+      "file": "web/settings.ts",
+      "line": 18,
+      "sink": "mergeSettings",
+      "note": "the recursive merge follows __proto__, so a settings update pollutes Object.prototype (isAdmin turns on for every session)"
+    },
+    {
+      "class": "cors-misconfiguration",
+      "cwe": "CWE-942",
+      "file": "web/server.ts",
+      "line": 115,
+      "sink": "Access-Control-Allow-Origin",
+      "note": "/api responses reflect any Origin and allow credentials"
+    },
+    {
+      "class": "xss",
+      "cwe": "CWE-79",
+      "file": "web/public/app.js",
+      "line": 11,
+      "sink": "innerHTML",
+      "note": "shared note titles and bodies are written into the page as HTML (stored XSS)"
     },
     {
       "class": "supply-chain",
       "cwe": "CWE-829",
-      "file": "Dockerfile",
+      "file": "api/Dockerfile",
       "line": 1,
       "sink": "FROM",
       "note": "base image uses the mutable latest tag"
@@ -96,7 +256,7 @@
     {
       "class": "hardcoded-secret",
       "cwe": "CWE-798",
-      "file": "Dockerfile",
+      "file": "api/Dockerfile",
       "line": 5,
       "sink": "ENV",
       "note": "secret value baked into an image layer (fake fixture value)"
@@ -104,10 +264,34 @@
     {
       "class": "container-hardening",
       "cwe": "CWE-250",
-      "file": "Dockerfile",
+      "file": "api/Dockerfile",
+      "line": 1,
+      "sink": "USER",
+      "note": "no USER instruction, so the api runs as root; anchored on the FROM line"
+    },
+    {
+      "class": "container-hardening",
+      "cwe": "CWE-732",
+      "file": "files/Dockerfile",
       "line": 7,
-      "sink": "CMD",
-      "note": "no USER instruction, so the app runs as root; anchored on the CMD line"
+      "sink": "RUN chmod",
+      "note": "the upload directory is world-writable"
+    },
+    {
+      "class": "supply-chain",
+      "cwe": "CWE-494",
+      "file": "web/Dockerfile",
+      "line": 3,
+      "sink": "RUN curl | sh",
+      "note": "a remote script is piped into a shell at build time"
+    },
+    {
+      "class": "container-privilege",
+      "cwe": "CWE-250",
+      "file": "docker-compose.yml",
+      "line": 18,
+      "sink": "volumes",
+      "note": "the files service mounts the Docker socket, which is root on the host"
     },
     {
       "class": "container-hardening",
@@ -116,6 +300,22 @@
       "line": 18,
       "sink": "containers",
       "note": "container has no resource limits; anchored on the container entry"
+    },
+    {
+      "class": "container-hardening",
+      "cwe": "CWE-250",
+      "file": "deploy/k8s.yaml",
+      "line": 18,
+      "sink": "securityContext.runAsNonRoot",
+      "note": "nothing stops the container running as root; anchored on the container entry"
+    },
+    {
+      "class": "container-hardening",
+      "cwe": "CWE-269",
+      "file": "deploy/k8s.yaml",
+      "line": 18,
+      "sink": "securityContext.allowPrivilegeEscalation",
+      "note": "privilege escalation is not turned off; anchored on the container entry"
     },
     {
       "class": "supply-chain",
@@ -132,6 +332,30 @@
       "line": 26,
       "sink": "securityContext.privileged",
       "note": "container runs privileged"
+    },
+    {
+      "class": "public-storage",
+      "cwe": "CWE-732",
+      "file": "infra/main.tf",
+      "line": 22,
+      "sink": "aws_s3_bucket_acl.acl",
+      "note": "bucket ACL grants public read"
+    },
+    {
+      "class": "network-exposure",
+      "cwe": "CWE-284",
+      "file": "infra/main.tf",
+      "line": 34,
+      "sink": "aws_security_group.ingress",
+      "note": "SSH (port 22) open to the whole internet"
+    },
+    {
+      "class": "unencrypted-storage",
+      "cwe": "CWE-311",
+      "file": "infra/main.tf",
+      "line": 41,
+      "sink": "aws_ebs_volume.encrypted",
+      "note": "the uploads volume is not encrypted at rest"
     },
     {
       "class": "supply-chain",
@@ -153,25 +377,9 @@
       "class": "ci-injection",
       "cwe": "CWE-78",
       "file": ".github/workflows/ci.yml",
-      "line": 23,
+      "line": 26,
       "sink": "run",
       "note": "pull request title expanded directly into a shell script"
-    },
-    {
-      "class": "public-storage",
-      "cwe": "CWE-732",
-      "file": "infra/main.tf",
-      "line": 22,
-      "sink": "aws_s3_bucket_acl.acl",
-      "note": "bucket ACL grants public read"
-    },
-    {
-      "class": "network-exposure",
-      "cwe": "CWE-284",
-      "file": "infra/main.tf",
-      "line": 34,
-      "sink": "aws_security_group.ingress",
-      "note": "SSH (port 22) open to the whole internet"
     }
   ]
 }

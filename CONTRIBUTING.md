@@ -155,7 +155,7 @@ Four places show real output of a scan of the demo application in `examples/demo
 | `README.md`, the `finding` region | One finding of a running-target scan |
 | `docs/index.html`, the `finding` region | The same finding, laid out as the site's first screen |
 
-One command regenerates all four. It needs Python, because it starts the demo application on `127.0.0.1:8081` for the length of one scan and stops it again. The application is vulnerable on purpose, so run this on a machine you work on, not on a shared one:
+One command regenerates all four. It needs Python, because it starts the demo application's api service (`examples/demo-app/api`) on `127.0.0.1:8081` for the length of one scan and stops it again. The deterministic scan covers all three services of the demo and their deployment files. The application is vulnerable on purpose, so run this on a machine you work on, not on a shared one:
 
 ```shell
 make demo-assets

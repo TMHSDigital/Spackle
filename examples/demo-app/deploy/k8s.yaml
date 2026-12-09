@@ -1,26 +1,26 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: notes
+  name: lathboard-files
   labels:
-    app: notes
+    app: lathboard-files
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: notes
+      app: lathboard-files
   template:
     metadata:
       labels:
-        app: notes
+        app: lathboard-files
     spec:
       containers:
-        - name: notes
-          image: registry.example.com/notes:latest
+        - name: files
+          image: registry.example.com/lathboard-files:latest
           ports:
-            - containerPort: 8081
+            - containerPort: 8082
           env:
             - name: PORT
-              value: "8081"
+              value: "8082"
           securityContext:
             privileged: true
