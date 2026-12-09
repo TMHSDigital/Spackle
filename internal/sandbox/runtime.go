@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -69,6 +70,9 @@ func Detect(ctx context.Context, preferred string) (Runtime, error) {
 			reasons = append(reasons, err.Error())
 			continue
 		}
+		if n := engineCPUs(ctx, name, cli); n > 0 {
+			hostSlots.resize(n)
+		}
 		return newCLIRuntime(name, cli), nil
 	}
 	return nil, fmt.Errorf("%w: %s, so proofs and fix verification are not run. Install Docker or Podman, or start the engine, and run again", ErrNoRuntime, strings.Join(reasons, "; "))
@@ -91,6 +95,26 @@ func probe(ctx context.Context, name, cli string) error {
 		err = errors.New("it reported no server version")
 	}
 	return fmt.Errorf("%s is installed but its engine did not answer (%w)", name, err)
+}
+
+// engineCPUs returns how many CPUs the engine runs containers on, or 0 when
+// it does not say. Docker Desktop and podman machine run containers in a
+// virtual machine that often has fewer CPUs than the host, and that is the
+// number sandbox runs share.
+func engineCPUs(ctx context.Context, name, cli string) int {
+	format := "{{.NCPU}}"
+	if name == "podman" {
+		format = "{{.Host.CPUs}}"
+	}
+	out, err := runCLI(ctx, probeTimeout, cli, "info", "--format", format)
+	if err != nil {
+		return 0
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil || n < 1 {
+		return 0
+	}
+	return n
 }
 
 // runCLI runs a short management command and returns its stdout. On failure the error carries
@@ -196,6 +220,14 @@ func (r *cliRuntime) Run(ctx context.Context, spec Spec) (Result, error) {
 		Isolation: r.name + ", " + v.profile.Summary(),
 		Argv:      append([]string{r.cli}, args...),
 	}
+	// Wait for a share of the host's CPUs before the timeout starts: with
+	// many runs in parallel, a run that started anyway would spend its
+	// timeout competing for the cores.
+	weight, err := hostSlots.acquire(ctx, v.profile.CPUs)
+	if err != nil {
+		return Result{}, err
+	}
+	defer hostSlots.release(weight)
 	runCtx, cancel := context.WithTimeout(ctx, v.profile.Timeout)
 	defer cancel()
 	stdout := &capWriter{limit: outputCap}

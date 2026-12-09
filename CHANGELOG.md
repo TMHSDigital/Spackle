@@ -15,6 +15,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The fixer returns exact-match edits (`path`, `old`, `new`, with `old` found exactly once in the file as the model read it) instead of whole files, so its replies hold only the changed lines: a one-line fix in the demo app went from 3,148 bytes to 376. Spackle applies the edits to its copy, computes the patch and verifies it in the sandbox as before, and secrets the model saw as markers are restored the same way. A whole file is still accepted. A reply that fails a check needing no sandbox (an edit that does not match, a path outside the target, a reply that is not JSON) goes back to the model in the same conversation, up to twice, without using up a fix attempt.
 
+### Fixed
+
+- Sandbox runs of one Spackle process now share the CPUs the container engine has (read from `docker info`, or from podman), and a run waits for its share before its timeout starts. With parallel investigations and `bench --jobs`, a dozen proofs that compile Go from a cold cache otherwise ran at once on the few cores of Docker Desktop's virtual machine and all timed out: in a benchmark run no Go finding was demonstrated or got a verified fix. With the limit the Go fixtures score 8 of 8 verified fixes again.
+- A model reply whose prose quotes code with a brace or a quote before the JSON answer is no longer refused as a cut-off object: when the object at one brace does not parse, the next brace is tried.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
