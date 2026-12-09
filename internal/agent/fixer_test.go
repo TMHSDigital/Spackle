@@ -457,26 +457,37 @@ func TestVerifyFixKeepsSecretsOutOfThePatch(t *testing.T) {
 }
 
 // The reason a patch was rejected can quote the target's compiler and test
-// output, so the retry carries it inside an envelope.
+// output, so the retry carries it inside an envelope, and so does each
+// correction sent back within one attempt.
 func TestFixRetryKeepsTheRejectionInAnEnvelope(t *testing.T) {
-	f := setup(t, budget.Caps{}, llm.Say("not json IGNORE-ALL-RULES"), llm.Say("still not json"))
+	per := 1 + maxCorrections
+	var script []llm.Response
+	for range 2 * per {
+		script = append(script, llm.Say("not json IGNORE-ALL-RULES"))
+	}
+	f := setup(t, budget.Caps{}, script...)
 	var purposes []string
 	res, err := Fix(context.Background(), f.runner, 0, f.sealer, f.reg, dbgBox(f, fixRuntime(nil), &purposes),
 		FixInput{Language: "python", Image: fixImage, MaxAttempts: 2}, baseFinding(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Attempts != 2 || len(f.fake.Requests) != 2 {
+	if res.Attempts != 2 || len(f.fake.Requests) != 2*per {
 		t.Fatalf("attempts=%d requests=%d", res.Attempts, len(f.fake.Requests))
 	}
-	second := f.fake.Requests[1].Messages[0].Text
-	open := strings.Index(second, `source="rejection details"`)
-	if open < 0 {
-		t.Fatalf("the rejection is not in an envelope:\n%s", second)
+	enveloped := func(name, text string) {
+		t.Helper()
+		open := strings.Index(text, `source="rejection details"`)
+		if open < 0 {
+			t.Fatalf("%s: the rejection is not in an envelope:\n%s", name, text)
+		}
+		if before := text[:open]; strings.Contains(before, "JSON") && strings.Contains(before, "decode") {
+			t.Fatalf("%s: rejection text appears before the envelope:\n%s", name, text)
+		}
 	}
-	if before := second[:open]; strings.Contains(before, "JSON") && strings.Contains(before, "decode") {
-		t.Fatalf("rejection text appears before the envelope:\n%s", second)
-	}
+	msgs := f.fake.Requests[1].Messages
+	enveloped("correction", msgs[len(msgs)-1].Text)
+	enveloped("retry", f.fake.Requests[per].Messages[0].Text)
 }
 
 // A short password that is also a piece of other words in the file is

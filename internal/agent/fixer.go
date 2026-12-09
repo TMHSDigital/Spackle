@@ -64,14 +64,20 @@ tests must still pass when it has a passing suite, and when a proof of concept d
 flaw, that same proof must stop working.
 
 Reply with one JSON object and nothing else:
-{"files":{"relative/path.py":"the COMPLETE new content of that file"},
+{"edits":[{"path":"relative/path.py","old":"the exact text to replace","new":"the text to put in its place"}],
  "why":"why this change closes the flaw, in one or two sentences"}
-Give the whole file for each file you change, not a diff and not an excerpt. Change at most three
-files, and only files that already exist. Secret values were replaced by [REDACTED:...] markers
-before you read the files: copy each marker exactly where it was, and the real value is put back.`
+Each old is copied exactly from the file as read_file shows it, without the line numbers and with the
+same indentation, and must occur exactly once in the file: include a few surrounding lines when a
+shorter piece would match more than once. Edits to one file are applied in order, each to the
+result of the ones before it. Send only the lines you change and their context, never the whole
+file in an edit. To rewrite a whole file instead, send "files":{"relative/path.py":"the COMPLETE new
+content"} for it and no edits for that file. Change at most three files, and only files that
+already exist. Secret values were replaced by [REDACTED:...] markers before you read the files:
+copy each marker exactly where it was, in old and in new, and the real value is put back.`
 }
 
 type fixerReply struct {
+	Edits []FileEdit        `json:"edits"`
 	Files map[string]string `json:"files"`
 	Why   string            `json:"why"`
 }
@@ -87,29 +93,13 @@ func loadOriginals(root string, files map[string]string) (clean, originals map[s
 	}
 	clean, originals = map[string]string{}, map[string]string{}
 	for name, content := range files {
-		rel := path.Clean(strings.ReplaceAll(strings.TrimSpace(name), `\`, "/"))
-		abs, rerr := walk.Resolve(root, rel)
-		if rerr != nil {
-			return nil, nil, fmt.Errorf("file %q: %w. A fix may only change files that exist in the target", name, rerr)
-		}
-		if strings.HasPrefix(rel, pocPrefix) || walk.IsTestPath(rel) {
-			return nil, nil, fmt.Errorf("file %q is a test or proof file; fix the code, not the check", name)
-		}
 		if len(content) > walk.MaxFileSize {
 			return nil, nil, fmt.Errorf("file %q is larger than the %d byte limit", name, walk.MaxFileSize)
 		}
-		// The original is diffed line by line, so it gets the same bound
-		// as every other source file Spackle reads.
-		if st, serr := os.Stat(abs); serr != nil || !st.Mode().IsRegular() {
-			return nil, nil, fmt.Errorf("file %q is not a regular file", name)
-		} else if st.Size() > walk.MaxFileSize {
-			return nil, nil, fmt.Errorf("file %q is larger than the %d byte limit, so it cannot be patched here", name, walk.MaxFileSize)
+		rel, orig, terr := targetFile(root, name)
+		if terr != nil {
+			return nil, nil, terr
 		}
-		raw, oerr := os.ReadFile(abs) //nolint:gosec // abs comes from walk.Resolve
-		if oerr != nil {
-			return nil, nil, fmt.Errorf("file %q cannot be read", name)
-		}
-		orig := string(raw)
 		// Keep the file's own line endings so the patch touches only what
 		// the fix changes.
 		content = strings.ReplaceAll(content, "\r\n", "\n")
@@ -122,7 +112,7 @@ func loadOriginals(root string, files map[string]string) (clean, originals map[s
 				content = strings.TrimSuffix(content, "\n") + "\r\n"
 			}
 		}
-		content, rerr = restoreSecrets(rel, orig, content)
+		content, rerr := restoreSecrets(rel, orig, content)
 		if rerr != nil {
 			return nil, nil, fmt.Errorf("file %q: %w", name, rerr)
 		}
@@ -137,6 +127,37 @@ func loadOriginals(root string, files map[string]string) (clean, originals map[s
 		clean[rel], originals[rel] = content, orig
 	}
 	return clean, originals, nil
+}
+
+// fixPath is the target-relative form of a path the model wrote.
+func fixPath(name string) string {
+	return path.Clean(strings.ReplaceAll(strings.TrimSpace(name), `\`, "/"))
+}
+
+// targetFile checks that name is a file a fix may change and returns its
+// clean relative path and its content, read as raw bytes so line endings
+// are preserved.
+func targetFile(root, name string) (rel, orig string, err error) {
+	rel = fixPath(name)
+	abs, rerr := walk.Resolve(root, rel)
+	if rerr != nil {
+		return "", "", fmt.Errorf("file %q: %w. A fix may only change files that exist in the target", name, rerr)
+	}
+	if strings.HasPrefix(rel, pocPrefix) || walk.IsTestPath(rel) {
+		return "", "", fmt.Errorf("file %q is a test or proof file; fix the code, not the check", name)
+	}
+	// The original is diffed line by line, so it gets the same bound as
+	// every other source file Spackle reads.
+	if st, serr := os.Stat(abs); serr != nil || !st.Mode().IsRegular() {
+		return "", "", fmt.Errorf("file %q is not a regular file", name)
+	} else if st.Size() > walk.MaxFileSize {
+		return "", "", fmt.Errorf("file %q is larger than the %d byte limit, so it cannot be patched here", name, walk.MaxFileSize)
+	}
+	raw, oerr := os.ReadFile(abs) //nolint:gosec // abs comes from walk.Resolve
+	if oerr != nil {
+		return "", "", fmt.Errorf("file %q cannot be read", name)
+	}
+	return rel, string(raw), nil
 }
 
 // restoreSecrets puts the original values back where the model's content
@@ -226,10 +247,21 @@ func Fix(ctx context.Context, r *Runner, parent int64, sealer *envelope.Sealer, 
 	system := fixerSystem(sealer)
 	base := "Fix this finding.\n\n" + sealer.Wrap("finding to fix", string(raw))
 	user := base
+	// A reply that fails the checks needing no sandbox (an edit whose old
+	// text does not match, a path outside the target) goes back in the same
+	// conversation, so the model fixes it with what it has already read.
+	// The reason can quote the model's own JSON error, so it is enveloped.
+	static := func(answer string) string {
+		if _, problem := fixCandidate(box.Root, answer); problem != "" {
+			return "Your patch was rejected before it was run, for the reason below.\n" + sealer.Wrap("rejection details", textx.Clip(problem, 1500)) +
+				"\n\nCorrect it and reply again in the same JSON format."
+		}
+		return ""
+	}
 
 	for attempt := 1; attempt <= attempts; attempt++ {
 		res.Attempts = attempt
-		out, err := r.Run(ctx, parent, system, user, reg)
+		out, err := r.RunChecked(ctx, parent, system, user, reg, static)
 		if err != nil {
 			return res, err
 		}
@@ -260,14 +292,7 @@ func Fix(ctx context.Context, r *Runner, parent int64, sealer *envelope.Sealer, 
 // verifyFix parses a fixer reply and checks it in the sandbox with the
 // shared FixCheck. A non-empty problem means the patch is rejected and why.
 func verifyFix(ctx context.Context, box *Box, in FixInput, replyText string) (problem string, files map[string]string, patch, verification string, verified bool, err error) {
-	var reply fixerReply
-	if derr := decodeReply(replyText, &reply); derr != nil {
-		return derr.Error(), nil, "", "", false, nil
-	}
-	c, lines, problem := buildCandidate(box.Root, reply.Files)
-	if problem == "" {
-		problem = patchTooLarge(lines, "finding", "flaw")
-	}
+	c, problem := fixCandidate(box.Root, replyText)
 	if problem != "" {
 		return problem, nil, "", "", false, nil
 	}
@@ -277,4 +302,26 @@ func verifyFix(ctx context.Context, box *Box, in FixInput, replyText string) (pr
 		return problem, nil, "", "", false, err
 	}
 	return "", c.Files, c.Patch, verification, verified, nil
+}
+
+// fixCandidate parses a fixer reply and runs the checks that need no
+// sandbox: the reply's shape, its paths, its edits, its redaction markers
+// and the size of the patch. A non-empty problem rejects the reply.
+func fixCandidate(root, replyText string) (Candidate, string) {
+	var reply fixerReply
+	if derr := decodeReply(replyText, &reply); derr != nil {
+		return Candidate{}, derr.Error()
+	}
+	files, err := replyFiles(root, reply)
+	if err != nil {
+		return Candidate{}, err.Error()
+	}
+	c, lines, problem := buildCandidate(root, files)
+	if problem == "" {
+		problem = patchTooLarge(lines, "finding", "flaw")
+	}
+	if problem != "" {
+		return Candidate{}, problem
+	}
+	return c, ""
 }

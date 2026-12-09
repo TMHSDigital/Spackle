@@ -130,7 +130,7 @@ flowchart LR
 - **Investigators** answer one question each with read-only tools confined to the target. Every draft is checked before it counts: quoted lines must exist in the file they cite, and the CVSS 4.0 score is computed by Spackle from the vector.
 - **Reviewer** sees only the claim, not the reasoning, and tries to refute it.
 - **Prover** writes a small proof of concept and runs it in a container with no network, no capabilities, a read-only root and a read-only copy of your source.
-- **Fixer** returns whole files; Spackle computes the patch, checks it in the sandbox, and commits accepted fixes to `spackle/<run-id>` in a separate worktree. Your working tree is never touched.
+- **Fixer** returns exact-match edits; Spackle applies them, computes the patch, checks it in the sandbox, and commits accepted fixes to `spackle/<run-id>` in a separate worktree. Your working tree is never touched.
 
 Scope, budgets and tool permissions are enforced in code. Nothing in a target can change them, because no tool exists whose effect is to change them. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the detail.
 

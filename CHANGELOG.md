@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Investigations of a code scan run in parallel: `[budget] parallel` (or `--parallel`, 1 to 16, default 4) sets how many run at once. The ledger and the reports are written in plan order and match a serial run. Each investigation reserves its estimate in the budget before it starts, so the workers cannot all start on the same remaining budget; a cap can be passed by at most one in-flight model call per worker. A `spackle.toml` found in the working directory may lower `parallel` but not raise it. Ctrl-C stops every worker, and `scan --resume` continues the investigations that did not finish. A scan of the bundled demo app ran its 30 investigations one at a time in 66 minutes. (#221)
 - `spackle bench --jobs N` scans up to N fixtures at once (default 4, 1 to 16; 1 keeps the serial run). The results file is the same whatever N is. The benchmark-wide dollar cap holds through per-fixture reservations and is exceeded by at most $0.01 per job beyond what one fixture can overrun its own budget by. Each fixture gets its own run id, so fix branches never collide. An agentic run of the corpus took about 3.5 hours one fixture at a time.
 
+### Changed
+
+- The fixer returns exact-match edits (`path`, `old`, `new`, with `old` found exactly once in the file as the model read it) instead of whole files, so its replies hold only the changed lines: a one-line fix in the demo app went from 3,148 bytes to 376. Spackle applies the edits to its copy, computes the patch and verifies it in the sandbox as before, and secrets the model saw as markers are restored the same way. A whole file is still accepted. A reply that fails a check needing no sandbox (an edit that does not match, a path outside the target, a reply that is not JSON) goes back to the model in the same conversation, up to twice, without using up a fix attempt.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

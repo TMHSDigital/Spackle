@@ -60,6 +60,21 @@ const finalAnswerNudge = "Stop using tools now. Using only what you have already
 // a conversation with no tools. A budget error is returned as an error
 // wrapping budget.ErrExhausted, with whatever was produced so far.
 func (r *Runner) Run(ctx context.Context, parent int64, system, user string, reg *tools.Registry) (Outcome, error) {
+	return r.RunChecked(ctx, parent, system, user, reg, nil)
+}
+
+// maxCorrections caps how many times one conversation sends a final answer
+// back to the model for correction.
+const maxCorrections = 2
+
+// RunChecked is Run with a check of the model's final answer. When check
+// returns a message, the answer is refused: the message is sent back in the
+// same conversation, so the model can correct the answer with what it has
+// already read, and the round counts as a turn. After maxCorrections rounds,
+// or at the turn limit, the last answer is returned as it is. check may be
+// nil. The message is sent as written, so a caller that quotes target
+// content in it must wrap that content in an envelope.
+func (r *Runner) RunChecked(ctx context.Context, parent int64, system, user string, reg *tools.Registry, check func(answer string) string) (Outcome, error) {
 	maxTurns := r.MaxTurns
 	if maxTurns <= 0 {
 		maxTurns = 24
@@ -71,6 +86,22 @@ func (r *Runner) Run(ctx context.Context, parent int64, system, user string, reg
 	msgs := []llm.Message{{Role: llm.RoleUser, Text: user}}
 	stag := budget.NewStagnation(4)
 	out := Outcome{}
+	corrections := 0
+	// correct reports whether a final answer goes back to the model, and
+	// if it does, adds the reason to the conversation.
+	correct := func(answer string) bool {
+		if check == nil || corrections >= maxCorrections || out.Turns >= maxTurns {
+			return false
+		}
+		msg := check(answer)
+		if msg == "" {
+			return false
+		}
+		corrections++
+		out.Turns++
+		msgs = append(msgs, llm.Message{Role: llm.RoleUser, Text: msg})
+		return true
+	}
 
 	for {
 		req := llm.Request{System: system, Messages: msgs, Tools: defs, MaxTokens: r.MaxTokens}
@@ -90,10 +121,16 @@ func (r *Runner) Run(ctx context.Context, parent int64, system, user string, reg
 		case llm.StopToolUse:
 			// handled below
 		default:
+			if correct(resp.Text) {
+				continue
+			}
 			out.Text = resp.Text
 			return out, nil
 		}
 		if reg == nil || len(resp.ToolCalls) == 0 {
+			if correct(resp.Text) {
+				continue
+			}
 			out.Text = resp.Text
 			return out, nil
 		}

@@ -636,7 +636,7 @@ A scan never downloads the data. It reads the cache, also under `--offline`, and
 | `max_attempts` | none | 3 | Patch attempts per finding |
 | `pr` | `--pr` | `false` | Push the fix branch and open a draft pull request |
 
-Fixing needs a model and a container runtime. The fixer returns whole files, at most three per finding, and only files that already exist. Spackle computes the unified diff. A patch is rejected when the changed files no longer compile or parse, when the project's tests passed before and fail after, when it changes more than 400 lines, when it touches a test or proof file, or when the proof of concept still succeeds against the patched code.
+Fixing needs a model and a container runtime. The fixer returns exact-match edits (or, for a file it rewrites, the whole file), at most three files per finding, and only files that already exist. Spackle applies the edits and computes the unified diff. A patch is rejected when the changed files no longer compile or parse, when the project's tests passed before and fail after, when it changes more than 400 lines, when it touches a test or proof file, or when the proof of concept still succeeds against the patched code.
 
 A finding is marked `patch-available` only when a proof of concept that demonstrated it stops working against the patched code. The patch is not applied to your code, so the finding still counts toward `fail_on` until you merge it; `spackle verify` marks it `fixed` once the proof no longer succeeds against the code itself. When there was no proof to re-run, a patch that passes the other checks is still offered, labelled `unverified`, and the finding stays `open`.
 

@@ -429,7 +429,7 @@ spackle scan .\examples\demo-app --provider anthropic --model claude-opus-5-5</c
           <tr><th scope="row">Investigators</th><td>Answer one question each with read-only tools confined to the target. Every draft is checked before it counts: quoted lines must exist in the file they cite, and the CVSS 4.0 score is computed by Spackle from the vector.</td><td class="w">model</td></tr>
           <tr><th scope="row">Reviewer</th><td>Sees only the claim, not the reasoning, and tries to refute it.</td><td class="w">model</td></tr>
           <tr><th scope="row">Prover</th><td>Writes a small proof of concept and runs it in a container with no network, no capabilities, a read-only root and a read-only copy of your source.</td><td class="w">model, sandbox</td></tr>
-          <tr><th scope="row">Fixer</th><td>Returns whole files; Spackle computes the patch, checks it in the sandbox, and commits accepted fixes to <code>spackle/&lt;run-id&gt;</code> in a separate worktree. Your working tree is never touched.</td><td class="w">model, sandbox</td></tr>
+          <tr><th scope="row">Fixer</th><td>Returns exact-match edits; Spackle applies them, computes the patch, checks it in the sandbox, and commits accepted fixes to <code>spackle/&lt;run-id&gt;</code> in a separate worktree. Your working tree is never touched.</td><td class="w">model, sandbox</td></tr>
         </tbody>
       </table>
     </div>
