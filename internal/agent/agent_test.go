@@ -548,6 +548,10 @@ func TestExtractJSON(t *testing.T) {
 		"text before {\"a\":{\"b\":2}} after":   `{"a":{"b":2}}`,
 		"```json\n{\"a\":\"}{\"}\n```":          `{"a":"}{"}`,
 		`{"a":"quote \" and brace }"} trailing`: `{"a":"quote \" and brace }"}`,
+		// Prose that quotes code before the answer: its brace and quote
+		// must not hide the object that follows.
+		"The handler calls `driver{` with \"x\" first.\n{\"demonstrated\":true}": `{"demonstrated":true}`,
+		"map[string]struct{ ok bool } is used.\n```json\n{\"a\":1}\n```":         `{"a":1}`,
 	}
 	for in, want := range good {
 		got, err := extractJSON(in)
