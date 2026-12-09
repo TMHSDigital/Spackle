@@ -185,7 +185,7 @@ func New(m config.Model, opts Options) (Provider, error) {
 	switch m.Provider {
 	case config.ProviderAnthropic:
 		if key == "" {
-			return nil, fmt.Errorf("environment variable %s is not set: the Anthropic provider needs an API key from the Anthropic console. A claude.ai subscription is not API access", keyEnv)
+			return nil, fmt.Errorf("environment variable %s is not set: the Anthropic provider needs an API key from the Anthropic console. To use a Claude subscription instead, log in to Claude Code and pass --provider claude-code", keyEnv)
 		}
 		p = NewAnthropic(m.Model, m.BaseURL, key, client)
 	case config.ProviderOpenAI:
@@ -205,14 +205,34 @@ func New(m config.Model, opts Options) (Provider, error) {
 		p = NewOpenAI("openai-compatible", m.Model, m.BaseURL, key, client)
 	case config.ProviderOllama:
 		p = NewOllama(m.Model, m.BaseURL, client)
+	case config.ProviderClaudeCode:
+		// The CLI always talks to Anthropic. Checked before the binary is
+		// looked up, so --offline names the real reason even where Claude
+		// Code is not installed.
+		if opts.Offline {
+			return nil, offlineRefusal(m.Provider)
+		}
+		bin, err := FindClaude(getenv)
+		if err != nil {
+			return nil, err
+		}
+		if p, err = NewClaudeCode(m.Model, bin); err != nil {
+			return nil, err
+		}
 	default:
-		return nil, fmt.Errorf("unknown provider %q: use anthropic, openai, openai-compatible or ollama", m.Provider)
+		return nil, fmt.Errorf("unknown provider %q: use anthropic, openai, openai-compatible, ollama or claude-code", m.Provider)
 	}
 
 	if opts.Offline && !p.Local() {
-		return nil, fmt.Errorf("%w: provider %s would send requests to another machine. Use ollama or an openai-compatible server on localhost, or drop --offline", ErrOffline, m.Provider)
+		return nil, offlineRefusal(m.Provider)
 	}
 	return NewRedacting(p), nil
+}
+
+// offlineRefusal is the error for a provider that would leave the machine
+// in offline mode.
+func offlineRefusal(provider string) error {
+	return fmt.Errorf("%w: provider %s would send requests to another machine. Use ollama or an openai-compatible server on localhost, or drop --offline", ErrOffline, provider)
 }
 
 // PricesFromConfig converts config pricing into llm prices.

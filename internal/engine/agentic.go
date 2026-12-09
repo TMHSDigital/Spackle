@@ -119,7 +119,7 @@ func confirmEstimate(cfg config.Config, m config.Model, est Estimate, confirm fu
 // price. It returns "" when the run may go ahead. A dry run asks the same
 // question to say what the real run would do.
 func unpricedRefusal(cfg config.Config, m config.Model, est Estimate) string {
-	if est.Local || est.CostKnown || !cfg.Budget.USDSet || cfg.Budget.AllowUnpriced || llm.ReportsCost(m.BaseURL) {
+	if est.Local || est.CostKnown || !cfg.Budget.USDSet || cfg.Budget.AllowUnpriced || llm.ReportsCost(m.BaseURL) || m.Provider == config.ProviderClaudeCode {
 		return ""
 	}
 	return fmt.Sprintf("the dollar cap of $%.2f cannot be enforced, because Spackle has no price for %s. Add its price in USD per million tokens to spackle.toml:\n\n[pricing.%q]\ninput_per_mtok = <price>\noutput_per_mtok = <price>\n\nOr pass --allow-unpriced (or set allow_unpriced = true under [budget]) to run with the token cap of %d and no dollar cap",
@@ -135,7 +135,7 @@ func estimate(cfg config.Config, prov llm.Provider, pricer llm.Pricer, leads int
 // estimateN is the estimate of n investigations, with the cost capped at
 // the dollar budget.
 func estimateN(cfg config.Config, prov llm.Provider, pricer llm.Pricer, n int) Estimate {
-	usd, known := pricer.EstimateCost(prov.Model(), prov.Local(), n*estInputPerIntent, n*estOutputPerIntent)
+	usd, known := pricer.EstimateCost(llm.PriceModel(prov.Name(), prov.Model()), prov.Local(), n*estInputPerIntent, n*estOutputPerIntent)
 	if usd > cfg.Budget.USD {
 		usd = cfg.Budget.USD
 	}
@@ -314,7 +314,7 @@ func (r *runner) agentic(ctx context.Context, root string, m mapper.Map, leads [
 		}
 	}
 	invProv := sg.investigator.Provider
-	estUSD, _ := r.pricer.EstimateCost(invProv.Model(), invProv.Local(), estInputPerIntent/2, estOutputPerIntent/2)
+	estUSD, _ := r.pricer.EstimateCost(llm.PriceModel(invProv.Name(), invProv.Model()), invProv.Local(), estInputPerIntent/2, estOutputPerIntent/2)
 
 	// notInvestigated records the intents from i on as skipped.
 	notInvestigated := func(i int) {

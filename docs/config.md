@@ -13,7 +13,7 @@ Three layers, strongest first:
 Rules worth knowing:
 
 - A missing `./spackle.toml` is fine: the defaults apply. A missing file named with `--config` is an error.
-- A `spackle.toml` that is found in the working directory, not named with `--config`, is not trusted, because the working directory is usually the code being scanned. These settings in it are not applied: `base_url` and `api_key_env` (of `[model]` and of every stage), a model or stage with the `openai-compatible` provider, `[pricing]`, `[scope]`, `[sandbox] images`, a `[sandbox] network` other than `none`, sandbox limits above the defaults, `pr` under `[fix]`, `state_dir`, `[output] dir`, `[output] signing_key_env`, `allow_unpriced`, rule paths in `[scan.semgrep] config` (registry packs are kept), and any `[budget]` cap above its default (a lower cap is kept). Spackle names the settings it left out on standard error. Pass `--config spackle.toml` to apply the file in full.
+- A `spackle.toml` that is found in the working directory, not named with `--config`, is not trusted, because the working directory is usually the code being scanned. These settings in it are not applied: `base_url` and `api_key_env` (of `[model]` and of every stage), a model or stage with the `openai-compatible` or `claude-code` provider, `[pricing]`, `[scope]`, `[sandbox] images`, a `[sandbox] network` other than `none`, sandbox limits above the defaults, `pr` under `[fix]`, `state_dir`, `[output] dir`, `[output] signing_key_env`, `allow_unpriced`, rule paths in `[scan.semgrep] config` (registry packs are kept), and any `[budget]` cap above its default (a lower cap is kept). Spackle names the settings it left out on standard error. Pass `--config spackle.toml` to apply the file in full.
 - An unknown key in the file is an error, so a typo cannot silently do nothing.
 - Every problem in the file is reported at once, with the table it is in.
 - A flag overrides one value. The exception is `--provider`: naming a provider that differs from the one in `[model]` replaces the whole `[model]` table, so a stale model name or base URL is never sent to the new provider. Pass `--model` (and `--base-url` where needed) along with it.
@@ -34,7 +34,7 @@ offline = false
 
 # [model] is absent by default: no model, deterministic stages only.
 # [model]
-# provider = "anthropic"          # anthropic, openai, openai-compatible or ollama
+# provider = "anthropic"          # anthropic, openai, openai-compatible, ollama or claude-code
 # model = "claude-opus-5-5"       # required once a provider is set
 # base_url = ""                   # required for openai-compatible; optional elsewhere
 # api_key_env = ""                # NAME of the environment variable that holds the key
@@ -130,9 +130,9 @@ Each command accepts only the flags it reads, and any other flag is a usage erro
 
 ## Providers
 
-Spackle talks to each provider over plain HTTPS with no vendor SDK. Pick one provider for the run, and optionally a different one per stage.
+Spackle talks to each provider over plain HTTPS with no vendor SDK, except `claude-code`, which runs the local `claude` program. Pick one provider for the run, and optionally a different one per stage.
 
-Only Ollama, running locally, was exercised against a live endpoint during development. The wire format of every other provider on this page is covered by tests against recorded request and response shapes, not by live calls. Run `spackle doctor` after you configure one: it validates the key and the model name with a request that costs nothing.
+Only Ollama, running locally, and `claude-code`, through the real `claude` CLI, were exercised against a live endpoint during development. The wire format of every other provider on this page is covered by tests against recorded request and response shapes, not by live calls. Run `spackle doctor` after you configure one: it validates the key and the model name with a request that costs nothing.
 
 ### Anthropic
 
@@ -149,9 +149,43 @@ export ANTHROPIC_API_KEY=...        # PowerShell: $env:ANTHROPIC_API_KEY = "..."
 spackle scan . --provider anthropic --model claude-opus-5-5
 ```
 
-This needs API credits from the Anthropic console. A claude.ai Pro or Max subscription is not API access and cannot be used here.
+This needs API credits from the Anthropic console. To use a Claude Pro or Max subscription instead, see [Claude Code](#claude-code).
 
 Requests go to `https://api.anthropic.com/v1/messages`. Set `base_url` only if you route through a gateway that speaks the same API.
+
+### Claude Code
+
+`provider = "claude-code"` does the model work through the `claude` command of Claude Code, with your Claude Code login: a Claude subscription or whatever account Claude Code is logged in to. No API key is read or needed.
+
+```shell
+claude                              # once, to log in; or: claude auth login
+spackle doctor --provider claude-code --model opus
+spackle scan . --provider claude-code --model opus
+```
+
+```toml
+[model]
+provider = "claude-code"
+model = "opus"                      # an alias (opus, sonnet, haiku, fable) or a full model name
+```
+
+`model` is required, as for every provider. `base_url` and `api_key_env` are not accepted. Spackle looks for `claude` on `PATH` (`claude.exe` or `claude.cmd` on Windows); set `SPACKLE_CLAUDE_BIN` to the path of the executable to use another one.
+
+Spackle keeps its own agent loop, tools, scope checks, redaction and budgets, and uses the CLI only to complete one turn at a time. Each model call runs `claude -p` once, in a new empty temporary directory that is removed afterwards, with the system prompt in a file and the conversation so far as a plain transcript on standard input. The tool definitions are written into the system prompt, and the reply is one JSON object (text and tool calls) that the CLI checks against a JSON Schema. What is sent is the same redacted, enveloped content a hosted provider receives, and it goes to Anthropic through the CLI.
+
+The CLI runs with these flags, so the content it is given (which comes from the target and is untrusted) cannot make Claude Code run a command, read or write a file, or load anything of yours:
+
+- `--tools ""`: no built-in tools at all (no shell, no file access, no web fetch). Spackle's own tools are the only ones, and Spackle runs them under its own checks.
+- `--safe-mode`: CLAUDE.md, skills, plugins, hooks, custom commands and agents are off.
+- `--strict-mcp-config`, with no `--mcp-config`: no MCP server.
+- `--setting-sources ""`: no settings file is read.
+- `--disable-slash-commands` and `--no-session-persistence`: no commands, and no session is saved.
+
+Cost: the CLI reports the tokens and the cost of every call, and Spackle charges that figure against the dollar cap, so the cap holds for any model name. With a subscription login that figure is the list price of the tokens (what an API key would have paid), used for the budget; it is not a bill. The estimate before a run prices the aliases `opus`, `sonnet`, `haiku` and `fable` as the current models they select (see [Pricing](#pricing)); a full model name not in the price table shows no estimate, but the cap still applies to each call.
+
+`spackle doctor` runs `claude --version` and `claude auth status`, which cost nothing, and warns when there is no login. It cannot check the model name without spending tokens, so a wrong name fails on the first call.
+
+Limits: `--offline` refuses this provider, because every call goes to Anthropic. A `spackle.toml` found in the working directory cannot choose it, because it runs a program on your machine; name the file with `--config` or pass `--provider claude-code`. `max_output_tokens` is not passed to the CLI, which has no flag for it. Every call starts a new `claude` process, which adds a few seconds per turn. Usage counts against your Claude Code plan limits like any other Claude Code use.
 
 ### OpenAI
 
@@ -340,6 +374,8 @@ Spackle needs a price to turn tokens into dollars. The built-in table covers Ant
 | `claude-haiku-4-5` | 1 | 5 | 10% of input |
 
 Cache writes are priced at 125% of input. Prices change; check the provider's current table and override an entry when it has moved.
+
+For the `claude-code` provider the estimate before a run prices the aliases `opus`, `sonnet`, `haiku` and `fable` as `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` and `claude-fable-5-2`. The dollar cap itself uses the cost the CLI reports for each call, so it needs no entry here.
 
 Everything else needs one of two things:
 

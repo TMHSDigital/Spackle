@@ -124,6 +124,35 @@ fail_on = "medium"
 	}
 }
 
+// claude-code runs the local claude CLI. A file named with --config may
+// choose it; a spackle.toml found in the working directory may not, for
+// [model] or for a stage, because it would run a program on this machine.
+func TestClaudeCodeProvider(t *testing.T) {
+	body := "[model]\nprovider = \"claude-code\"\nmodel = \"opus\"\n\n[stages.fixer]\nprovider = \"claude-code\"\nmodel = \"sonnet\"\n"
+	p := writeConfig(t, body)
+	cfg, _, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Model.Provider != ProviderClaudeCode || cfg.Model.Model != "opus" || cfg.ForStage(StageFixer).Model != "sonnet" {
+		t.Fatalf("model = %+v, stages = %+v", cfg.Model, cfg.Stages)
+	}
+
+	t.Chdir(filepath.Dir(p))
+	cfg, used, err := Load("")
+	if err != nil || used != DefaultFile {
+		t.Fatalf("used=%q err=%v", used, err)
+	}
+	if cfg.Model.Configured() || len(cfg.Stages) != 0 {
+		t.Fatalf("a found file chose claude-code: model = %+v, stages = %+v", cfg.Model, cfg.Stages)
+	}
+	for _, key := range []string{"model", "stages.fixer"} {
+		if !slices.Contains(cfg.Ignored, key) {
+			t.Errorf("Ignored = %v, missing %s", cfg.Ignored, key)
+		}
+	}
+}
+
 func TestLoadMissingExplicitFileIsAnError(t *testing.T) {
 	_, _, err := Load(filepath.Join(t.TempDir(), "nope.toml"))
 	if err == nil || !strings.Contains(err.Error(), "--config") {
@@ -236,6 +265,9 @@ func TestValidationProblems(t *testing.T) {
 		"[model]\nprovider = \"openai-compatible\"\nmodel = \"x\"\nbase_url = \"https://h/v1?a=b c&k=1\"\n": "not an absolute http or https URL",
 		"[model]\nprovider = \"openai-compatible\"\nmodel = \"x\"\nbase_url = 'http://h/v1?x=\"&k=1'\n":     "not an absolute http or https URL",
 		"[model]\nprovider = \"openai-compatible\"\nmodel = \"x\"\nbase_url = \"http://h/v1#f?k=1\"\n":      "not an absolute http or https URL",
+		"[model]\nprovider = \"claude-code\"\nmodel = \"opus\"\nbase_url = \"https://h/v1\"\n":              "takes no base_url",
+		"[model]\nprovider = \"claude-code\"\nmodel = \"opus\"\napi_key_env = \"MY_KEY\"\n":                 "takes no api_key_env",
+		"[model]\nprovider = \"claude-code\"\n":                                                             "no model name",
 		"[sandbox]\nruntime = \"lxc\"\n":                                                                    "runtime",
 		"[sandbox]\nnetwork = \"host\"\n":                                                                   "network",
 		"[output]\nfail_on = \"info\"\n":                                                                    "fail_on",

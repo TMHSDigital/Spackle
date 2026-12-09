@@ -462,7 +462,7 @@ func TestOfflineDialerRefusesNonLoopback(t *testing.T) {
 func TestNewKeyHandling(t *testing.T) {
 	none := env(nil)
 	_, err := New(config.Model{Provider: "anthropic", Model: "m"}, Options{Getenv: none})
-	if err == nil || !strings.Contains(err.Error(), "ANTHROPIC_API_KEY") || !strings.Contains(err.Error(), "subscription is not API access") {
+	if err == nil || !strings.Contains(err.Error(), "ANTHROPIC_API_KEY") || !strings.Contains(err.Error(), "--provider claude-code") {
 		t.Fatalf("got %v", err)
 	}
 	_, err = New(config.Model{Provider: "openai-compatible", Model: "m", BaseURL: "https://openrouter.ai/api/v1", APIKeyEnv: "OPENROUTER_API_KEY"}, Options{Getenv: none})
@@ -497,6 +497,27 @@ func TestPricer(t *testing.T) {
 	}
 	if u := p.Cost("mystery-model", true, Usage{InputTokens: 1000}); !u.CostKnown || u.CostUSD != 0 {
 		t.Fatalf("a local model costs nothing and that is known, got %+v", u)
+	}
+}
+
+// A claude-code alias is priced as the model it selects, for the estimate
+// before a run. The alias means nothing for another provider.
+func TestPriceModel(t *testing.T) {
+	for _, c := range []struct{ provider, model, want string }{
+		{"claude-code", "opus", "claude-opus-5-5"},
+		{"claude-code", "Sonnet", "claude-sonnet-5-5"},
+		{"claude-code", "haiku", "claude-haiku-5-5"},
+		{"claude-code", "fable", "claude-fable-5-2"},
+		{"claude-code", "claude-opus-4-8", "claude-opus-4-8"},
+		{"anthropic", "opus", "opus"},
+		{"openai-compatible", "sonnet", "sonnet"},
+	} {
+		if got := PriceModel(c.provider, c.model); got != c.want {
+			t.Errorf("PriceModel(%s, %s) = %s, want %s", c.provider, c.model, got, c.want)
+		}
+		if _, ok := NewPricer(nil).Lookup(PriceModel(c.provider, c.model)); c.provider == "claude-code" && !ok {
+			t.Errorf("%s has no built-in price", c.model)
+		}
 	}
 }
 

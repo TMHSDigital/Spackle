@@ -344,7 +344,8 @@ wall_time = "30m"
 
 | Setting | How |
 | :--- | :--- |
-| **Anthropic** | `--provider anthropic`, key in `ANTHROPIC_API_KEY` from the Anthropic console. A claude.ai subscription is not API access. |
+| **Anthropic** | `--provider anthropic`, key in `ANTHROPIC_API_KEY` from the Anthropic console. |
+| **Claude Code** | `--provider claude-code --model opus`: no key, uses your Claude Code login (a Claude subscription works). Claude Code runs with every built-in tool turned off. |
 | **OpenAI** | `--provider openai`, key in `OPENAI_API_KEY`. |
 | **OpenAI-compatible** | `--provider openai-compatible --base-url <url>`, key in `SPACKLE_API_KEY`: OpenRouter, Azure OpenAI, Together, Groq, Fireworks. |
 | **Local** | `--provider ollama`, or a localhost `--base-url` for llama.cpp, LM Studio and vLLM. Add `--offline` to guarantee nothing leaves the machine. |

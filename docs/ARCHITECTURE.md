@@ -192,7 +192,7 @@ Every directory under `internal/`:
 | `gitx` | Git through its command line, with hooks and other code-running features disabled: commit lookup, clone, worktree, commit, archive, draft pull request |
 | `lang` | The table of languages with proof and fix support: the programs a proof may start, the default sandbox image, the compile check and the single-test command |
 | `ledger` | The append-only, hash-chained `ledger.jsonl` writer and reader, the check of the chain and the evidence hashes, and the event payload types |
-| `llm` | The provider interface and its implementations (Anthropic, OpenAI-compatible, Ollama, a scripted fake), pricing, the redacting wrapper and the offline guard |
+| `llm` | The provider interface and its implementations (Anthropic, OpenAI-compatible, Ollama, Claude Code through the local `claude` CLI, a scripted fake), pricing, the redacting wrapper and the offline guard |
 | `mapper` | The target map, built with no model: languages, frameworks, entry points, trust boundaries, test command. Cached by commit |
 | `mcp` | The MCP server over standard input and output |
 | `policy` | Tests only. Enforces repository-wide invariants, such as no listener anywhere in the module |
@@ -282,11 +282,11 @@ With no runtime, nothing model-written is executed.
 Complete(ctx context.Context, req Request) (Response, error)
 ```
 
-Tool calling, stop reasons and usage are normalized across three wire shapes: Anthropic Messages, OpenAI Chat Completions and Ollama chat. A scripted `fake` provider lets every model stage be tested with no key and no network.
+Tool calling, stop reasons and usage are normalized across three wire shapes: Anthropic Messages, OpenAI Chat Completions and Ollama chat. The `claude-code` provider runs the local `claude` CLI once per call, with all of its tools off, and gets tool calls back as a JSON object the CLI checks against a schema; the CLI's usage and cost are mapped to the same fields. A scripted `fake` provider lets every model stage be tested with no key and no network.
 
 - **Per-stage selection.** `planner`, `investigator`, `prover`, `reviewer`, `fixer` and `mechanical` each resolve to a model, defaulting to `[model]`.
 - **Keys.** API keys are read only from environment variables. Config names the variable.
-- **Cost.** A built-in table prices Anthropic first-party models. `[pricing]` overrides and extends it. A cost the provider reports itself (OpenRouter) is used as is. A local model costs nothing. An unpriced remote model is recorded as cost unknown, and the dollar cap cannot be enforced for it. An unattended run with a dollar cap the operator set is refused for such a model unless `allow_unpriced` is on.
+- **Cost.** A built-in table prices Anthropic first-party models. `[pricing]` overrides and extends it. A cost the provider reports itself (OpenRouter, the Claude Code CLI) is used as is. A local model costs nothing. An unpriced remote model is recorded as cost unknown, and the dollar cap cannot be enforced for it. An unattended run with a dollar cap the operator set is refused for such a model unless `allow_unpriced` is on.
 - **Estimated usage.** When a provider reports no usage, tokens are estimated at four bytes per token and marked as estimated.
 - **Retries.** A request is tried up to three times on a transient failure, 2 and then 4 seconds apart. When the provider names a longer wait in `Retry-After` (seconds or an HTTP date), that wait is used, up to 60 seconds; a wait that would outlast the run's deadline is not taken, and the provider's error is reported at once. Redirects from a provider are never followed, so a key is never replayed to another host.
 - **Offline.** `--offline` refuses a provider whose endpoint is not loopback before any request, and installs a dialer that refuses every non-loopback address. A private LAN address is not local.

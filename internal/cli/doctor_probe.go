@@ -43,7 +43,9 @@ func doctorProbe(ctx context.Context, cfg config.Config, stage string, m config.
 	for _, w := range warnings {
 		out = append(out, check{"Model", name, "warn", w})
 	}
-	if _, priced := llm.NewPricer(llm.PricesFromConfig(cfg.Pricing)).Lookup(m.Model); !priced && !prov.Local() {
+	// claude-code reports the cost of every call, so its dollar cap holds
+	// for any model name.
+	if _, priced := llm.NewPricer(llm.PricesFromConfig(cfg.Pricing)).Lookup(llm.PriceModel(m.Provider, m.Model)); !priced && !prov.Local() && m.Provider != config.ProviderClaudeCode {
 		out = append(out, check{"Model", name, "warn", "no price is known for this model, so spend cannot be capped in dollars; the token cap still applies. Add [pricing.\"" + m.Model + "\"] to spackle.toml"})
 	}
 	return out

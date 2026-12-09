@@ -40,6 +40,29 @@ var builtinPrices = map[string]Price{
 	"claude-haiku-4-5": {Input: 1, Output: 5},
 }
 
+// claudeCodeAliases maps the model aliases the claude CLI accepts to the
+// model each one selects, as of the date of builtinPrices. The claude-code
+// provider reports the cost of every call, so this table is only used for
+// the estimate shown before a run; if an alias moves to a newer model, the
+// estimate is off but the dollar cap still counts the real cost.
+var claudeCodeAliases = map[string]string{
+	"opus":   "claude-opus-5-5",
+	"sonnet": "claude-sonnet-5-5",
+	"haiku":  "claude-haiku-5-5",
+	"fable":  "claude-fable-5-2",
+}
+
+// PriceModel returns the name a provider's model is priced under: the full
+// model name for a claude-code alias, the model itself otherwise.
+func PriceModel(provider, model string) string {
+	if provider == claudeCodeName {
+		if full, ok := claudeCodeAliases[strings.ToLower(model)]; ok {
+			return full
+		}
+	}
+	return model
+}
+
 // Pricer looks up model prices.
 type Pricer struct {
 	overrides map[string]Price

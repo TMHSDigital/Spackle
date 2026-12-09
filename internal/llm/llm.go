@@ -1,9 +1,10 @@
 // Package llm is Spackle's model provider layer: one small interface, three
 // wire implementations (Anthropic Messages, OpenAI-compatible Chat
-// Completions, Ollama), a scripted fake for tests, and the wrappers that
-// enforce redaction and the offline guarantee.
+// Completions, Ollama), a provider that runs the local claude CLI, a
+// scripted fake for tests, and the wrappers that enforce redaction and the
+// offline guarantee.
 //
-// The providers speak HTTP directly through net/http. No vendor SDK is
+// The wire providers speak HTTP directly through net/http. No vendor SDK is
 // linked: Spackle needs one endpoint per provider, and every dependency of a
 // security tool is attack surface that has to be audited and kept patched.
 package llm
@@ -118,7 +119,7 @@ type Usage struct {
 
 // Provider is a model backend.
 type Provider interface {
-	// Name is the provider kind: anthropic, openai, openai-compatible, ollama, fake.
+	// Name is the provider kind: anthropic, openai, openai-compatible, ollama, claude-code, fake.
 	Name() string
 	// Model is the model name requests are sent to.
 	Model() string

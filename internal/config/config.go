@@ -47,7 +47,13 @@ const (
 	ProviderOpenAI           = "openai"
 	ProviderOpenAICompatible = "openai-compatible"
 	ProviderOllama           = "ollama"
+	// ProviderClaudeCode runs the local claude CLI with the operator's
+	// Claude Code login, no API key.
+	ProviderClaudeCode = "claude-code"
 )
+
+// providerList names the providers for messages.
+const providerList = "anthropic, openai, openai-compatible, ollama or claude-code"
 
 // Config is the whole configuration.
 type Config struct {
@@ -442,7 +448,8 @@ func Load(path string) (Config, string, error) {
 // untrust removes from a spackle.toml that was found in the working
 // directory, not named with --config, every setting that would let the
 // directory's content act for the operator: where an API key is sent and
-// from which variable, a model behind an endpoint the file chooses, the
+// from which variable, a model behind an endpoint the file chooses, a
+// provider that runs a program on this machine (claude-code), the
 // authorized scope of a live target, the sandbox images and network, a
 // pull request, where runs and reports are written, the prices the dollar
 // cap is computed from, and any budget above the built-in default. The
@@ -454,7 +461,9 @@ func untrust(file *Config, md toml.MetaData) []string {
 	def := Default()
 
 	cleanModel := func(where string, m Model) (Model, bool) {
-		if m.Provider == ProviderOpenAICompatible {
+		// openai-compatible chooses where a key is sent, and claude-code
+		// runs a program on this machine: neither is the directory's call.
+		if m.Provider == ProviderOpenAICompatible || m.Provider == ProviderClaudeCode {
 			drop(where)
 			return Model{}, false
 		}
@@ -748,7 +757,7 @@ func (c Config) Validate() error {
 	checkModel := func(where string, m Model) {
 		if !m.Configured() {
 			if m.Model != "" || m.BaseURL != "" {
-				add("%s sets a model or base_url but no provider: set provider to anthropic, openai, openai-compatible or ollama", where)
+				add("%s sets a model or base_url but no provider: set provider to "+providerList, where)
 			}
 			return
 		}
@@ -758,8 +767,15 @@ func (c Config) Validate() error {
 			if m.BaseURL == "" {
 				add("%s uses provider openai-compatible, which needs base_url (for example https://openrouter.ai/api/v1)", where)
 			}
+		case ProviderClaudeCode:
+			if m.BaseURL != "" {
+				add("%s uses provider claude-code, which takes no base_url: the claude CLI chooses its endpoint", where)
+			}
+			if m.APIKeyEnv != "" {
+				add("%s uses provider claude-code, which takes no api_key_env: it uses the Claude Code login", where)
+			}
 		default:
-			add("%s has unknown provider %q: use anthropic, openai, openai-compatible or ollama", where, m.Provider)
+			add("%s has unknown provider %q: use "+providerList, where, m.Provider)
 		}
 		if m.Model == "" {
 			add("%s has a provider but no model name", where)

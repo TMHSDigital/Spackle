@@ -107,7 +107,7 @@ const (
 )
 
 var foundFileTreatment = map[string]string{
-	"model.provider":             kept,
+	"model.provider":             kept, // except openai-compatible and claude-code, which drop the whole table
 	"model.model":                kept,
 	"model.base_url":             dropped,
 	"model.api_key_env":          dropped,

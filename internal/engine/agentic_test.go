@@ -386,6 +386,7 @@ func TestUnattendedDollarCapNeedsAPrice(t *testing.T) {
 		{name: "priced model", cfg: set, est: Estimate{Model: "claude-opus-5-5", CostKnown: true, CapUSD: 2}},
 		{name: "local model", cfg: set, est: Estimate{Model: "qwen", Local: true, CapUSD: 2}},
 		{name: "endpoint reports cost", cfg: set, model: config.Model{BaseURL: "https://openrouter.ai/api/v1"}, est: unpriced},
+		{name: "claude-code reports cost", cfg: set, model: config.Model{Provider: config.ProviderClaudeCode, Model: "mystery"}, est: unpriced},
 	}
 	for _, c := range cases {
 		err := confirmEstimate(c.cfg, c.model, c.est, c.confirm)
