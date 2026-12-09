@@ -1,6 +1,7 @@
 package bench
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/TMHSDigital/spackle/internal/finding"
@@ -45,6 +46,47 @@ func TestScoreLineTolerance(t *testing.T) {
 	}
 	for _, line := range []int{6, 14} {
 		counts(t, Score(truth, []Reported{rep("A", "xss", "a.ts", line)}), 0, 1, 1)
+	}
+}
+
+// A model reports a flaw as a range (the handler, lines 34 to 39) and its
+// flow (source and sink lines); the planted line may be the sink inside it.
+func TestScoreLineRangeAndFlow(t *testing.T) {
+	truth := truthOf(false, vuln("xss", "server.ts", 39))
+	inRange := rep("A", "xss", "server.ts", 34)
+	inRange.EndLine = 39
+	counts(t, Score(truth, []Reported{inRange}), 1, 0, 0)
+
+	nearRangeEnd := rep("A", "xss", "server.ts", 20)
+	nearRangeEnd.EndLine = 36
+	counts(t, Score(truth, []Reported{nearRangeEnd}), 1, 0, 0)
+
+	// A range wider than maxRangeLines would match anything in the file.
+	wide := rep("A", "xss", "server.ts", 1)
+	wide.EndLine = 200
+	counts(t, Score(truth, []Reported{wide}), 0, 1, 1)
+
+	viaFlow := rep("A", "xss", "server.ts", 12)
+	viaFlow.FlowLines = []int{12, 38}
+	counts(t, Score(truth, []Reported{viaFlow}), 1, 0, 0)
+
+	// The nearest of start line, range and flow decides between two findings.
+	far := rep("B", "xss", "server.ts", 37)
+	exact := rep("C", "xss", "server.ts", 12)
+	exact.FlowLines = []int{39}
+	s := Score(truth, []Reported{far, exact})
+	counts(t, s, 1, 1, 0)
+	if s.Matched[0].FindingID != "C" {
+		t.Fatalf("matched %s, want the finding whose sink is on the planted line", s.Matched[0].FindingID)
+	}
+}
+
+func TestFromFindingKeepsRangeAndFlowLinesOfItsFile(t *testing.T) {
+	f := finding.Finding{ID: "SPK-1", Class: "xss", Location: finding.Location{File: "server.ts", StartLine: 34, EndLine: 39}}
+	f.Flaw.Flow = []finding.FlowStep{{Role: "source", File: "server.ts", Line: 30}, {Role: "sink", Line: 39}, {Role: "sink", File: "other.ts", Line: 5}}
+	r := FromFinding(f)
+	if r.EndLine != 39 || len(r.FlowLines) != 2 || r.FlowLines[0] != 30 || r.FlowLines[1] != 39 {
+		t.Fatalf("reported = %+v", r)
 	}
 }
 
@@ -132,7 +174,7 @@ func TestFromFinding(t *testing.T) {
 	}
 	r := FromFinding(f)
 	want := Reported{ID: "SPK-1", Class: "xss", File: "a.ts", Line: 7, Confidence: "high", Status: "fixed", Fixed: true}
-	if r != want {
+	if !reflect.DeepEqual(r, want) {
 		t.Fatalf("got %+v, want %+v", r, want)
 	}
 	f.Remediation.Verification = "unverified"

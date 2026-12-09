@@ -12,12 +12,23 @@ import (
 // still match (bench/README.md, "How matching works").
 const lineTolerance = 3
 
+// maxRangeLines is the longest reported range whose inside counts as on the
+// line. A model reports a flaw as the lines that make it up (a handler, a
+// block); a range longer than this would match any flaw of its class in the
+// file, so only its start line counts.
+const maxRangeLines = 25
+
 // Reported is a finding reduced to what scoring needs.
 type Reported struct {
-	ID         string `json:"id"`
-	Class      string `json:"class"`
-	File       string `json:"file"`
-	Line       int    `json:"line"`
+	ID    string `json:"id"`
+	Class string `json:"class"`
+	File  string `json:"file"`
+	Line  int    `json:"line"`
+	// EndLine closes the reported range when the finding spans lines.
+	EndLine int `json:"end_line,omitempty"`
+	// FlowLines are the lines of the finding's flow steps in the same file
+	// (source, propagation, sink).
+	FlowLines  []int  `json:"flow_lines,omitempty"`
 	Confidence string `json:"confidence"`
 	Status     string `json:"status"`
 	// Fixed is true when the finding carries a verified fix.
@@ -54,16 +65,53 @@ type FixtureScore struct {
 // verified only when the finding is marked fixed and its verification record
 // says so; a patch that was written but not verified does not count.
 func FromFinding(f finding.Finding) Reported {
-	return Reported{
+	r := Reported{
 		ID: f.ID, Class: f.Class, File: f.Location.File, Line: f.Location.StartLine,
 		Confidence: f.Confidence.Level, Status: f.Status,
 		Fixed: (f.Status == finding.StatusFixed || f.Status == finding.StatusPatchAvailable) && strings.HasPrefix(f.Remediation.Verification, "verified"),
 	}
+	if f.Location.EndLine > f.Location.StartLine {
+		r.EndLine = f.Location.EndLine
+	}
+	for _, step := range f.Flaw.Flow {
+		if step.Line > 0 && (step.File == "" || slash(step.File) == slash(f.Location.File)) {
+			r.FlowLines = append(r.FlowLines, step.Line)
+		}
+	}
+	return r
+}
+
+// distance is how far a reported finding is from a truth line: the nearest
+// of its start line, its range (0 inside a range of at most maxRangeLines)
+// and the lines of its flow steps in the same file.
+func distance(r Reported, line int) int {
+	d := abs(r.Line - line)
+	if r.EndLine > r.Line && r.EndLine-r.Line <= maxRangeLines {
+		switch {
+		case line >= r.Line && line <= r.EndLine:
+			d = 0
+		case line > r.EndLine:
+			d = min(d, line-r.EndLine)
+		}
+	}
+	for _, fl := range r.FlowLines {
+		d = min(d, abs(fl-line))
+	}
+	return d
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 // Score compares reported findings with a fixture's truth. A reported finding
 // matches a truth entry when the class is equal, the file is equal (forward
-// slashes, case-sensitive) and the line is within 3 lines. Each truth entry
+// slashes, case-sensitive) and the line is within 3 lines of the finding: of
+// its start line, of its reported range when that spans at most 25 lines, or
+// of a line of its flow in the same file. Each truth entry
 // and each reported finding is matched at most once; when several candidates
 // exist prefer the smallest line distance, then the lower finding id.
 // Dismissed findings are ignored entirely (not TP, not FP). In a clean fixture
@@ -93,11 +141,7 @@ func Score(t Truth, reported []Reported) FixtureScore {
 			if r.Class != v.Class || slash(r.File) != slash(v.File) {
 				continue
 			}
-			d := r.Line - v.Line
-			if d < 0 {
-				d = -d
-			}
-			if d <= lineTolerance {
+			if d := distance(r, v.Line); d <= lineTolerance {
 				pairs = append(pairs, pair{ti, ri, d})
 			}
 		}

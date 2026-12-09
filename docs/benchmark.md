@@ -19,7 +19,7 @@ Everything under `bench/corpus/` is vulnerable on purpose. Never deploy it. [ben
 
 Each fixture is scanned as its own run, in a temporary state directory, and its findings are compared with its `truth.json`. The matching rule, quoted from `internal/bench/score.go`:
 
-> A reported finding matches a truth entry when the class is equal, the file is equal (forward slashes, case-sensitive) and the line is within 3 lines. Each truth entry and each reported finding is matched at most once; when several candidates exist prefer the smallest line distance, then the lower finding id. Dismissed findings are ignored entirely (not TP, not FP). In a clean fixture every non-dismissed reported finding is a false positive.
+> A reported finding matches a truth entry when the class is equal, the file is equal (forward slashes, case-sensitive) and the line is within 3 lines of the finding: of its start line, of its reported range when that spans at most 25 lines, or of a line of its flow in the same file. Each truth entry and each reported finding is matched at most once; when several candidates exist prefer the smallest line distance, then the lower finding id. Dismissed findings are ignored entirely (not TP, not FP). In a clean fixture every non-dismissed reported finding is a false positive.
 
 In practice:
 

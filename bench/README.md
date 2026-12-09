@@ -104,7 +104,12 @@ A reported finding matches a truth entry when all three hold:
 
 1. the class is equal,
 2. the file is equal (path relative to the fixture directory, forward slashes),
-3. the reported line is within 3 lines of the truth line.
+3. the truth line is within 3 lines of the finding: of its start line, of the
+   range it reports when that range spans at most 25 lines (a line inside the
+   range is at distance 0), or of a line of its flow (source, propagation,
+   sink) in the same file. A model usually reports a flaw as the lines that
+   make it up, with the planted line somewhere inside; a wider range counts by
+   its start line only, so one finding cannot match every flaw in a file.
 
 Each truth entry can be matched by at most one finding, and each finding can
 match at most one truth entry. When several candidates exist, the smallest line
