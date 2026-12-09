@@ -174,15 +174,17 @@ CI runs `make demo-check`, which covers the first two rows: a change that alters
 The project site is `docs/index.html`, `docs/404.html`, `docs/assets/` and the documents in `docs/*.md` (not `docs/superpowers/`), which `tools/sitedocs` renders as pages that share the home page's header, footer and `docs/assets/site.css`. The pages workflow assembles it in `_site/` when one of those files changes on `main`. To see it before you push, assemble it the same way and open `_site/index.html` in a browser:
 
 ```shell
-mkdir -p _site && cp -r docs/index.html docs/404.html docs/favicon.svg docs/assets _site/
+mkdir -p _site && cp -r docs/index.html docs/404.html docs/assets _site/
 go run ./tools/sitedocs -out _site
 ```
 
 ```powershell
 New-Item -ItemType Directory -Force _site
-Copy-Item -Recurse -Force docs/index.html, docs/404.html, docs/favicon.svg, docs/assets _site/
+Copy-Item -Recurse -Force docs/index.html, docs/404.html, docs/assets _site/
 go run ./tools/sitedocs -out _site
 ```
+
+The plastered wall behind every page, its cracks and patches, the putty knife and the logo are pictures in `docs/assets/wall/`, rendered by `tools/sitewall/render.py` from a seeded height map (Python 3.10 or later with numpy, scipy and Pillow; `python tools/sitewall/render.py` renders everything, `python tools/sitewall/render.py knife` one part). Run it only to change the look, and look at every picture it rewrites before you commit them. The home page places the two hero patches with the boxes the script's `PATCH_BOXES` gives.
 
 `go test ./tools/sitedocs` renders the real documents and fails on a link inside the site that leads nowhere, an anchor no page has, or a link to a repository file that does not exist. Run it when you change a document's headings or links. A link from one document to another (`config.md#scope`) becomes a link to its page; a link to any other file in the repository goes to that file on GitHub.
 
