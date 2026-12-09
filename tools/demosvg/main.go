@@ -21,7 +21,7 @@ import (
 	"strings"
 )
 
-// Palette shared with the wordmark and the report HTML.
+// Palette shared with the terminal recording and the report HTML.
 const (
 	bg      = "#1B1714"
 	bar     = "#26201B"

@@ -24,11 +24,16 @@ Parts:
   knife   knife.webp (the tool that lays a patch) and knife-button.webp (the
           copy button).
   logo    logo.png and favicon.png.
+  brand   ../social-preview.jpg (the card a shared link shows) and
+          ../wordmark.webp (the README header), composed from the wall, its
+          Fix patch, the logo and text in Georgia and Segoe UI (or DejaVu).
+          Run it after hero and logo.
   sites   crack-a.webp, patch-a.webp, crack-b.webp, patch-b.webp: cracks
           further down the page and the patches that cover them as the page
           scrolls. A crack image is a multiply layer: white leaves the wall
           as it is.
 """
+import os
 import sys
 from pathlib import Path
 
@@ -225,6 +230,8 @@ def save(im, name, quality=82):
     path = OUT / name
     if name.endswith(".webp"):
         im.save(path, quality=quality, method=6)
+    elif name.endswith(".jpg"):
+        im.save(path, quality=quality, optimize=True, progressive=True)
     else:
         im.save(path, optimize=True)
     print(f"{name:24} {im.width}x{im.height}  {path.stat().st_size // 1024} KiB")
@@ -425,8 +432,80 @@ def render_sites():
         save(to_image(light(h, alb), sigmoid((m + 0.16) / 0.05)), f"patch-{name}.webp", quality=85)
 
 
+def font(names, size):
+    """The first of the named font files found in the system font folders."""
+    from PIL import ImageFont
+    dirs = [Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts", Path("/usr/share/fonts"),
+            Path("/Library/Fonts"), Path("/System/Library/Fonts")]
+    for d in dirs:
+        for n in names:
+            for p in [d / n, *d.rglob(n)] if d.is_dir() else []:
+                if p.is_file():
+                    return ImageFont.truetype(str(p), size)
+    sys.exit(f"none of the fonts {', '.join(names)} was found; install one of them to render the brand pictures")
+
+
+SERIF = ["georgiab.ttf", "Georgia Bold.ttf", "DejaVuSerif-Bold.ttf"]
+SANS_BOLD = ["segoeuib.ttf", "Arial Bold.ttf", "DejaVuSans-Bold.ttf"]
+SANS = ["segoeui.ttf", "Arial.ttf", "DejaVuSans.ttf"]
+
+
+def wall_with_patch():
+    """The 1x hero wall with the Fix patch laid on, as the site shows it after the knife sweep."""
+    wall = Image.open(OUT / "wall-hero-1x.webp").convert("RGBA")
+    patch = Image.open(OUT / "hero-patch-fix.webp").convert("RGBA")
+    left, top, w, h = PATCH_BOXES["hero-patch-fix"]
+    wall.alpha_composite(patch.resize((w, h), Image.LANCZOS), (left, top))
+    return wall
+
+
+def render_brand():
+    """social-preview.jpg (the card a shared link shows) and wordmark.webp (the README header),
+    composed from the committed wall, its Fix patch, the logo and real text. Run after hero and logo."""
+    ink, muted_ink, knife_orange = (31, 24, 19), (74, 64, 55), (196, 80, 27)
+    logo = Image.open(OUT / "logo.png").convert("RGBA")
+
+    # Social card: the wall around the main crack and its patch, the pitch on the left.
+    wall = wall_with_patch()
+    card = wall.crop((450, 70, 450 + 1280, 70 + 640))
+    shade = Image.new("RGBA", card.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shade).rectangle((0, 0, 760, 640), fill=(236, 230, 220, 70))
+    card.alpha_composite(shade.filter(ImageFilter.GaussianBlur(40)))
+    d = ImageDraw.Draw(card)
+    card.alpha_composite(logo.resize((96, 96), Image.LANCZOS), (72, 64))
+    d.text((186, 78), "spackle", font=font(SANS_BOLD, 64), fill=ink)
+    head = font(SERIF, 66)
+    for i, line in enumerate(["Finds the cracks.", "Proves they are real.", "Patches them."]):
+        d.text((72, 214 + i * 82), line, font=head, fill=knife_orange if i == 2 else ink)
+    d.text((74, 486), "Agentic security and debugging for code, running apps", font=font(SANS, 30), fill=muted_ink)
+    d.text((74, 526), "and infrastructure you own. Open source, Apache-2.0.", font=font(SANS, 30), fill=muted_ink)
+    save(card.convert("RGB"), "../social-preview.jpg", quality=88)
+
+    # Wordmark: a plaster chip with the logo, the name and the four verbs, centred.
+    W, H = 1040, 264  # 2x of the 520 by 132 the README shows
+    mark = Image.open(OUT / "wall-tile.webp").convert("RGBA").crop((0, 0, W, H))
+    d = ImageDraw.Draw(mark)
+    name, size = font(SANS_BOLD, 96), 104
+    nw = d.textlength("spackle", font=name)
+    x0 = int((W - (size + 22 + nw)) / 2)
+    mark.alpha_composite(logo.resize((size, size), Image.LANCZOS), (x0, 30))
+    d.text((x0 + size + 22, 28), "spackle", font=name, fill=ink)
+    verbs = font(SERIF, 30)
+    words = ["Find it.", "Prove it.", "Explain it.", "Fix it."]
+    gap = d.textlength("   ", font=verbs)
+    total = sum(d.textlength(v, font=verbs) for v in words) + gap * (len(words) - 1)
+    x = (W - total) / 2
+    for i, v in enumerate(words):
+        d.text((x, 176), v, font=verbs, fill=knife_orange if i == 3 else muted_ink)
+        x += d.textlength(v, font=verbs) + gap
+    radius = Image.new("L", mark.size, 0)
+    ImageDraw.Draw(radius).rounded_rectangle((0, 0, W - 1, H - 1), radius=28, fill=255)
+    mark.putalpha(radius)
+    save(mark, "../wordmark.webp", quality=88)
+
+
 PARTS = {"hero": render_hero, "tile": render_tile, "cards": render_cards,
-         "knife": render_knife, "logo": render_logo, "sites": render_sites}
+         "knife": render_knife, "logo": render_logo, "sites": render_sites, "brand": render_brand}
 
 
 def main(args):

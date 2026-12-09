@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Palette shared with tools/demosvg, the wordmark and the report HTML.
+// Palette shared with tools/demosvg and the report HTML.
 const (
 	bg      = "#1B1714"
 	bar     = "#26201B"

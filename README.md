@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/wordmark.svg" alt="spackle: Find it. Prove it. Explain it. Fix it." width="420"/>
+<img src="docs/assets/wordmark.webp" alt="spackle: Find it. Prove it. Explain it. Fix it." width="520"/>
 
 <p><strong>Agentic security and debugging that finds real flaws, proves them, explains how they would be exploited, and fixes them.</strong></p>
 
