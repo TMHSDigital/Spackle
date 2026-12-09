@@ -99,12 +99,13 @@ pre code { font-size: 1em; }
 pre .c { color: var(--dim); }
 
 /* copy buttons, added by assets/site.js: a putty knife with the word stamped
-   into its blade. The button sits in a strip of its own above the first line,
-   so it never covers code: long lines scroll beneath it. */
+   into its blade, beside the first line of the code. The block keeps a margin
+   on the right for it and wraps long lines inside the rest, so no line ever
+   runs beneath the knife. A one-line block has the knife centred on its line. */
 .codeblock { position: relative; }
-.codeblock pre { padding-top: 2.6rem; }
+.codeblock pre { padding-right: 8.25rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .copy {
-  position: absolute; top: 0.25rem; right: 0.35rem;
+  position: absolute; top: 0.3rem; right: 0.45rem;
   width: 108px; height: 36px; padding: 0 44px 0 2px;
   border: 0; cursor: pointer;
   background: url(wall/knife-button.webp) 0 0 / 108px 36px no-repeat;
@@ -115,6 +116,7 @@ pre .c { color: var(--dim); }
   transform: rotate(-2deg);
   transition: transform 0.15s ease, filter 0.15s ease;
 }
+.codeblock.one-line .copy { top: 50%; margin-top: -18px; }
 .copy:hover { transform: rotate(-2deg) translate(-1px, -2px); filter: drop-shadow(2px 5px 3px rgba(40, 30, 20, 0.3)); }
 .copy:active { transform: rotate(-2deg); filter: drop-shadow(1px 1px 1px rgba(40, 30, 20, 0.4)); }
 @media (prefers-reduced-motion: reduce) { .copy { transition: none; } }
@@ -145,13 +147,16 @@ footer p { margin: 0; }
 .docnav a { display: inline-block; padding: 0.3rem 0; color: var(--muted); text-decoration: none; }
 .docnav a:hover { color: var(--fg); text-decoration: underline; }
 .docnav a[aria-current="page"] { color: var(--fg); font-weight: 600; }
+/* The panel spans the page like the header; prose keeps a readable measure
+   inside it, and code and tables may use the full width. */
 .doc {
-  margin: 1rem 0 3rem; padding: 2rem 2.5rem 2.5rem; max-width: 54rem;
+  margin: 1rem 0 3rem; padding: 2rem 2.5rem 2.5rem;
   background: rgba(250, 247, 241, 0.86);
   border-radius: 3px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 3px rgba(60, 45, 30, 0.14), 0 8px 30px -12px rgba(60, 45, 30, 0.25);
 }
 .doc .back { font: 0.8rem/1.5 var(--mono); margin: 0 0 1.5rem; }
+.doc > p, .doc > ul, .doc > ol, .doc > blockquote, .doc > h1, .doc > h3, .doc > h4 { max-width: 52rem; }
 .doc h1 { font: 600 clamp(2rem, 4.5vw, 3rem)/1.1 var(--serif); letter-spacing: -0.02em; margin: 0 0 1.5rem; text-wrap: balance; }
 .doc h2 {
   font: 600 1.6rem/1.2 var(--serif); text-wrap: balance;
@@ -173,8 +178,12 @@ footer p { margin: 0; }
   padding: 0.05em 0.3em;
   background: rgba(255, 255, 255, 0.7); border: 1px solid var(--border); border-radius: 3px;
 }
-/* goldmark does not wrap tables, so the table scrolls itself on narrow screens. */
+/* goldmark does not wrap tables, so the table scrolls itself on narrow screens.
+   Code in a cell keeps its words whole; a first column never gets squeezed
+   to a few letters. */
 .doc table { display: block; overflow-x: auto; margin: 0 0 1.25rem; }
+.doc td code, .doc th code { overflow-wrap: normal; }
+.doc td:first-child { min-width: 8rem; }
 .doc td.ar, .doc th.ar { text-align: right; }
 .doc td.ac, .doc th.ac { text-align: center; }
 .doc .doc-src { margin: 3rem 0 0; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.9rem; color: var(--muted); }
@@ -185,5 +194,12 @@ footer p { margin: 0; }
   /* Seven links in aligned columns rather than two ragged lines. */
   .top nav { width: 100%; }
   .top nav ul { display: grid; grid-template-columns: repeat(4, max-content); gap: 0.1rem 1.1rem; }
+  /* On a phone the knife rests on the top edge of the block, so the code
+     keeps the whole width and its lines are not broken. */
+  .codeblock pre { padding-right: 1rem; white-space: pre; overflow-wrap: normal; }
+  .copy, .codeblock.one-line .copy { width: 84px; height: 28px; padding-right: 34px; background-size: 84px 28px; font-size: 0.5rem; line-height: 28px; top: -15px; right: 0.35rem; margin-top: 0; }
   .doc { margin: 0.5rem -0.6rem 2rem; padding: 1.4rem 1.1rem 1.8rem; }
+  .doc table { font-size: 0.86rem; }
+  .doc th, .doc td { padding-right: 0.75rem; }
+  .doc td:first-child { min-width: 0; }
 }

@@ -110,17 +110,17 @@ h1 {
 }
 .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 2rem; max-width: 34rem; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4); }
 .install .label { margin: 0 0 0.3rem 0.2rem; }
-.install .codeblock {
-  background: url(assets/wall/card-dry.webp) 50% 50% / 100% 100% no-repeat;
-  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.6)) drop-shadow(1px 2px 2px rgba(60, 45, 30, 0.28));
-}
+/* the command sits on a dry patch, with or without the copy script */
 .install pre {
-  margin: 0; padding: 1.35rem 9.6rem 1.35rem 1.6rem;
-  background: none; border: 0; box-shadow: none;
+  margin: 0; padding: 1.35rem 1.6rem;
+  background: url(assets/wall/card-dry.webp) 50% 50% / 100% 100% no-repeat;
+  border: 0; border-radius: 0; box-shadow: none;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.6)) drop-shadow(1px 2px 2px rgba(60, 45, 30, 0.28));
   white-space: nowrap; overflow-x: auto; scrollbar-width: none;
 }
+.install .codeblock pre { padding-right: 9.6rem; }
 .install pre::-webkit-scrollbar { display: none; }
-.install .copy {
+.install .codeblock .copy {
   top: 50%; right: 0.4rem; margin-top: -24px;
   width: 144px; height: 48px; padding-right: 60px;
   background-size: 144px 48px; font-size: 0.76rem; line-height: 48px;
@@ -248,20 +248,21 @@ figure img.rec { width: 872px; }
 
 /* Below this width the steps leave the crack and follow the pitch. */
 @media (max-width: 72rem) {
+  /* move the wall, cracks and patches together so the main crack runs
+     beside the text rather than through it,
+     now that the steps no longer stand beside it */
+  .wall { background-position: calc(50% + 440px) 0; }
+  .patch.fix { left: calc(50% + 438px); }
+  .patch.low { left: calc(50% + 384px); }
   .hero { min-height: 0; }
   .steps { position: static; width: auto; margin: 2.5rem 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 2rem; }
   .steps li { margin: 0; }
 }
 @media (max-width: 46rem) {
-  /* move the wall, cracks and patches together so the main crack runs
-     beside the text rather than through it */
-  .wall { background-position: calc(50% + 270px) 0; }
-  .patch.fix { left: calc(50% + 268px); }
-  .patch.low { left: calc(50% + 214px); }
   .hero { padding: 1.5rem 0 1.5rem; }
-  .install pre { padding: 1.1rem 1.1rem 1.1rem 1.2rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .install .codeblock pre { padding-top: 3.4rem; }
-  .install .copy { top: 0.3rem; margin-top: 0; right: 0.3rem; }
+  .install pre { padding: 1.1rem 1.2rem; white-space: pre-wrap; overflow-wrap: normal; }
+  .install .codeblock pre { padding-right: 7.6rem; }
+  .install .codeblock .copy { right: 0.3rem; margin-top: -18px; width: 108px; height: 36px; padding-right: 44px; background-size: 108px 36px; font-size: 0.62rem; line-height: 36px; }
   .notice { margin-bottom: 2.5rem; padding: 1.3rem 1.3rem; }
   section { grid-template-columns: 1fr; padding: 2.25rem 0; }
   .site-b { display: none; }
@@ -316,7 +317,7 @@ figure img.rec { width: 872px; }
     <p class="lede">Agentic security and debugging for your own code, running applications and infrastructure files. Every finding comes with its evidence and the attack it enables, and a fix counts only once it is checked in a sandbox.</p>
     <div class="install">
       <p class="label">Install with Go</p>
-<pre tabindex="0"><code>go install github.com/TMHSDigital/spackle/cmd/spackle@latest</code></pre>
+<pre tabindex="0"><code>go install github.com/<wbr>TMHSDigital/<wbr>spackle/<wbr>cmd/<wbr>spackle@latest</code></pre>
       <p class="more"><a href="#quick-start">Quick start</a> <a href="https://github.com/TMHSDigital/Spackle/releases">Release archives</a> <a href="https://github.com/TMHSDigital/Spackle">Source</a></p>
     </div>
   </div>

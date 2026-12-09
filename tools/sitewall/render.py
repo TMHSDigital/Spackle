@@ -243,7 +243,9 @@ def render_hero():
     keep = 1 - sigmoid((fix + 0.06) / 0.03)
     paths = crack_paths(((X0 + 905) * S, 96 * S), np.pi / 2 + 0.05, 440, width=1.9, branch_p=0.014)
     paths += crack_paths(((X0 + 1480) * S, 0), np.pi * 0.62, 300, width=1.0, branch_p=0.012)
-    paths += crack_paths(((X0 - 40) * S, 120 * S), -0.05, 220, width=0.7, branch_p=0.01)
+    # drawn but not carved: it crossed the headline at some widths, and drawing
+    # it keeps the random sequence, so every other crack stays where it was
+    crack_paths(((X0 - 300) * S, 150 * S), -0.05, 200, width=0.7, branch_p=0.01)
     paths += crack_paths(((X0 + 760) * S, 760 * S), -np.pi / 2 - 0.3, 150, width=1.0)
     paths += crack_paths(((X0 + 1900) * S, 300 * S), np.pi * 0.85, 300, width=1.2, branch_p=0.015)
     paths += crack_paths(((X0 - 300) * S, 0), np.pi / 2 + 0.4, 420, width=1.1, branch_p=0.012)

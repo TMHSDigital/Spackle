@@ -58,6 +58,9 @@
         }, 2000);
       });
       wrap.appendChild(button);
+      if (copyText(code).indexOf("\n") === -1) {
+        wrap.classList.add("one-line");
+      }
     });
   }
 
