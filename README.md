@@ -14,11 +14,11 @@
 
 <br>
 
-<img src="docs/assets/demo-scan.svg" alt="A terminal recording: spackle scans the bundled three-service demo app with the model run through Claude Code. It investigates 30 leads, runs proofs of concept in a Docker sandbox and writes fixes, then prints 25 findings, 17 of them demonstrated. spackle report then shows one finding in full: an OS command injection in the api's admin area, reachable through an SSRF in the files service, with its proof of concept and its patch." width="856"/>
+<img src="docs/assets/demo-scan.svg" alt="A terminal recording: spackle scans the bundled three-service demo app with the model run through Claude Code. It investigates 30 leads, runs proofs of concept in a Docker sandbox and writes fixes, then prints 25 findings, 20 of them demonstrated. spackle report then shows one finding in full: an OS command injection in the api's admin area, reachable through an SSRF in the files service, with its proof of concept and its patch." width="856"/>
 
-<sub>Real output, shortened in time and with long stretches of the report left out where marked: <code>spackle scan ./examples/demo-app</code> with the model run through Claude Code (opus) and Docker as the sandbox, then <code>spackle report latest --finding SPK-77235A3F</code>. 273 model calls over 66 minutes found 25 findings; 17 were demonstrated by a proof of concept in the sandbox, 12 have a patch Spackle wrote and checked, and the reviewer dismissed 3.</sub>
+<sub>Real output, shortened in time and with long stretches of the report left out where marked: <code>spackle scan ./examples/demo-app</code> with the model run through Claude Code (opus) and Docker as the sandbox, then <code>spackle report latest --finding SPK-77235A3F</code>. Four investigations at a time, 278 model calls in 16 minutes, found 25 findings; 20 were demonstrated by a proof of concept in the sandbox, 14 have a patch Spackle wrote and checked, and the reviewer dismissed 3.</sub>
 
-<img src="docs/assets/report-finding.webp" alt="The HTML report of the same run, open at finding SPK-77235A3F: critical 9.2, confidence demonstrated, status patch-available, CWE-78, CWE-290 and CWE-918, with the reasoning behind its CVSS 4.0 score naming the SSRF in the files service as the way in." width="720"/>
+<img src="docs/assets/report-finding.webp" alt="The HTML report of the same run, open at finding SPK-77235A3F: critical 9.5, confidence demonstrated, status patch-available, CWE-78, with the reasoning behind its CVSS 4.0 score naming the unauthenticated preview fetcher in the files service as the way in." width="720"/>
 
 <sub>The same finding in the HTML report of that run (<code>spackle report latest --format html</code>).</sub>
 
