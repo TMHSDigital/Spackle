@@ -1,0 +1,555 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 856 598" width="856" height="598" role="img" aria-label="A terminal recording of: spackle scan ./examples/demo-app --config demo.toml --yes; then spackle report latest --finding SPK-77235A3F">
+<style>
+text{font:13px ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;white-space:pre}
+.l,.cv,.sc{animation-duration:69.075s;animation-iteration-count:infinite;animation-timing-function:linear}
+.l{opacity:0}
+@keyframes l0{0%,0.7239%{opacity:0}0.7383%{opacity:1}100%{opacity:1}}
+@keyframes c0{0%,0.7239%{transform:translateX(0);opacity:0}0.7383%{transform:translateX(0);opacity:1;animation-timing-function:steps(57,end)}3.6120%{transform:translateX(447.4px);opacity:1}4.1911%{opacity:0}100%{transform:translateX(447.4px);opacity:0}}
+@keyframes l1{0%,5.0525%{opacity:0}5.0670%{opacity:1}100%{opacity:1}}
+@keyframes l2{0%,5.1813%{opacity:0}5.1958%{opacity:1}100%{opacity:1}}
+@keyframes l3{0%,6.1947%{opacity:0}6.2092%{opacity:1}100%{opacity:1}}
+@keyframes l4{0%,6.8056%{opacity:0}6.8201%{opacity:1}100%{opacity:1}}
+@keyframes l5{0%,7.8190%{opacity:0}7.8335%{opacity:1}100%{opacity:1}}
+@keyframes l6{0%,8.8324%{opacity:0}8.8469%{opacity:1}100%{opacity:1}}
+@keyframes l7{0%,9.8458%{opacity:0}9.8603%{opacity:1}100%{opacity:1}}
+@keyframes l8{0%,10.8592%{opacity:0}10.8737%{opacity:1}100%{opacity:1}}
+@keyframes l9{0%,11.8726%{opacity:0}11.8871%{opacity:1}100%{opacity:1}}
+@keyframes l10{0%,12.8860%{opacity:0}12.9005%{opacity:1}100%{opacity:1}}
+@keyframes l11{0%,13.8994%{opacity:0}13.9139%{opacity:1}100%{opacity:1}}
+@keyframes l12{0%,14.9128%{opacity:0}14.9273%{opacity:1}100%{opacity:1}}
+@keyframes l13{0%,15.9262%{opacity:0}15.9406%{opacity:1}100%{opacity:1}}
+@keyframes l14{0%,16.9396%{opacity:0}16.9540%{opacity:1}100%{opacity:1}}
+@keyframes l15{0%,17.9529%{opacity:0}17.9674%{opacity:1}100%{opacity:1}}
+@keyframes l16{0%,18.9663%{opacity:0}18.9808%{opacity:1}100%{opacity:1}}
+@keyframes l17{0%,19.9797%{opacity:0}19.9942%{opacity:1}100%{opacity:1}}
+@keyframes l18{0%,20.9931%{opacity:0}21.0076%{opacity:1}100%{opacity:1}}
+@keyframes l19{0%,22.0065%{opacity:0}22.0210%{opacity:1}100%{opacity:1}}
+@keyframes l20{0%,23.0199%{opacity:0}23.0344%{opacity:1}100%{opacity:1}}
+@keyframes l21{0%,24.0333%{opacity:0}24.0478%{opacity:1}100%{opacity:1}}
+@keyframes l22{0%,25.0467%{opacity:0}25.0612%{opacity:1}100%{opacity:1}}
+@keyframes l23{0%,26.0601%{opacity:0}26.0746%{opacity:1}100%{opacity:1}}
+@keyframes l24{0%,27.0735%{opacity:0}27.0879%{opacity:1}100%{opacity:1}}
+@keyframes l25{0%,28.0869%{opacity:0}28.1013%{opacity:1}100%{opacity:1}}
+@keyframes l26{0%,29.1003%{opacity:0}29.1147%{opacity:1}100%{opacity:1}}
+@keyframes l27{0%,30.1136%{opacity:0}30.1281%{opacity:1}100%{opacity:1}}
+@keyframes l28{0%,31.1270%{opacity:0}31.1415%{opacity:1}100%{opacity:1}}
+@keyframes l29{0%,32.1404%{opacity:0}32.1549%{opacity:1}100%{opacity:1}}
+@keyframes l30{0%,33.1538%{opacity:0}33.1683%{opacity:1}100%{opacity:1}}
+@keyframes l31{0%,34.1672%{opacity:0}34.1817%{opacity:1}100%{opacity:1}}
+@keyframes l32{0%,35.1806%{opacity:0}35.1951%{opacity:1}100%{opacity:1}}
+@keyframes l33{0%,36.1940%{opacity:0}36.2085%{opacity:1}100%{opacity:1}}
+@keyframes l34{0%,37.2074%{opacity:0}37.2219%{opacity:1}100%{opacity:1}}
+@keyframes l35{0%,38.2208%{opacity:0}38.2353%{opacity:1}100%{opacity:1}}
+@keyframes l36{0%,39.2342%{opacity:0}39.2486%{opacity:1}100%{opacity:1}}
+@keyframes l37{0%,40.2476%{opacity:0}40.2620%{opacity:1}100%{opacity:1}}
+@keyframes l38{0%,41.2609%{opacity:0}41.2754%{opacity:1}100%{opacity:1}}
+@keyframes l39{0%,42.2743%{opacity:0}42.2888%{opacity:1}100%{opacity:1}}
+@keyframes l40{0%,43.2877%{opacity:0}43.3022%{opacity:1}100%{opacity:1}}
+@keyframes l41{0%,44.3011%{opacity:0}44.3156%{opacity:1}100%{opacity:1}}
+@keyframes l42{0%,45.3145%{opacity:0}45.3290%{opacity:1}100%{opacity:1}}
+@keyframes l43{0%,46.3279%{opacity:0}46.3424%{opacity:1}100%{opacity:1}}
+@keyframes l44{0%,47.3413%{opacity:0}47.3558%{opacity:1}100%{opacity:1}}
+@keyframes l45{0%,48.3547%{opacity:0}48.3692%{opacity:1}100%{opacity:1}}
+@keyframes l46{0%,49.3681%{opacity:0}49.3826%{opacity:1}100%{opacity:1}}
+@keyframes l47{0%,50.3815%{opacity:0}50.3959%{opacity:1}100%{opacity:1}}
+@keyframes l48{0%,51.3949%{opacity:0}51.4093%{opacity:1}100%{opacity:1}}
+@keyframes l49{0%,52.4083%{opacity:0}52.4227%{opacity:1}100%{opacity:1}}
+@keyframes l50{0%,53.4216%{opacity:0}53.4361%{opacity:1}100%{opacity:1}}
+@keyframes l51{0%,54.4350%{opacity:0}54.4495%{opacity:1}100%{opacity:1}}
+@keyframes l52{0%,55.4484%{opacity:0}55.4629%{opacity:1}100%{opacity:1}}
+@keyframes l53{0%,56.4618%{opacity:0}56.4763%{opacity:1}100%{opacity:1}}
+@keyframes l54{0%,57.4752%{opacity:0}57.4897%{opacity:1}100%{opacity:1}}
+@keyframes l55{0%,58.4886%{opacity:0}58.5031%{opacity:1}100%{opacity:1}}
+@keyframes l56{0%,59.5020%{opacity:0}59.5165%{opacity:1}100%{opacity:1}}
+@keyframes l57{0%,60.5154%{opacity:0}60.5299%{opacity:1}100%{opacity:1}}
+@keyframes l58{0%,61.5288%{opacity:0}61.5433%{opacity:1}100%{opacity:1}}
+@keyframes l59{0%,62.5422%{opacity:0}62.5566%{opacity:1}100%{opacity:1}}
+@keyframes l60{0%,63.5556%{opacity:0}63.5700%{opacity:1}100%{opacity:1}}
+@keyframes l61{0%,64.5689%{opacity:0}64.5834%{opacity:1}100%{opacity:1}}
+@keyframes l62{0%,65.5823%{opacity:0}65.5968%{opacity:1}100%{opacity:1}}
+@keyframes l63{0%,66.5957%{opacity:0}66.6102%{opacity:1}100%{opacity:1}}
+@keyframes l64{0%,67.6091%{opacity:0}67.6236%{opacity:1}100%{opacity:1}}
+@keyframes l65{0%,68.6225%{opacity:0}68.6370%{opacity:1}100%{opacity:1}}
+@keyframes l66{0%,69.6359%{opacity:0}69.6504%{opacity:1}100%{opacity:1}}
+@keyframes l67{0%,70.6493%{opacity:0}70.6638%{opacity:1}100%{opacity:1}}
+@keyframes l68{0%,71.6627%{opacity:0}71.6772%{opacity:1}100%{opacity:1}}
+@keyframes l69{0%,72.6761%{opacity:0}72.6906%{opacity:1}100%{opacity:1}}
+@keyframes l70{0%,73.6895%{opacity:0}73.7039%{opacity:1}100%{opacity:1}}
+@keyframes l71{0%,73.7546%{opacity:0}73.7691%{opacity:1}100%{opacity:1}}
+@keyframes l72{0%,73.8198%{opacity:0}73.8342%{opacity:1}100%{opacity:1}}
+@keyframes l73{0%,73.8849%{opacity:0}73.8994%{opacity:1}100%{opacity:1}}
+@keyframes l74{0%,73.9501%{opacity:0}73.9645%{opacity:1}100%{opacity:1}}
+@keyframes l75{0%,74.0152%{opacity:0}74.0297%{opacity:1}100%{opacity:1}}
+@keyframes l76{0%,74.0803%{opacity:0}74.0948%{opacity:1}100%{opacity:1}}
+@keyframes l77{0%,74.1455%{opacity:0}74.1600%{opacity:1}100%{opacity:1}}
+@keyframes l78{0%,74.2106%{opacity:0}74.2251%{opacity:1}100%{opacity:1}}
+@keyframes l79{0%,74.2758%{opacity:0}74.2903%{opacity:1}100%{opacity:1}}
+@keyframes l80{0%,74.3409%{opacity:0}74.3554%{opacity:1}100%{opacity:1}}
+@keyframes l81{0%,74.4061%{opacity:0}74.4206%{opacity:1}100%{opacity:1}}
+@keyframes l82{0%,74.4712%{opacity:0}74.4857%{opacity:1}100%{opacity:1}}
+@keyframes l83{0%,74.5364%{opacity:0}74.5509%{opacity:1}100%{opacity:1}}
+@keyframes l84{0%,74.6015%{opacity:0}74.6160%{opacity:1}100%{opacity:1}}
+@keyframes l85{0%,74.6667%{opacity:0}74.6811%{opacity:1}100%{opacity:1}}
+@keyframes l86{0%,74.7318%{opacity:0}74.7463%{opacity:1}100%{opacity:1}}
+@keyframes l87{0%,74.7970%{opacity:0}74.8114%{opacity:1}100%{opacity:1}}
+@keyframes l88{0%,74.8621%{opacity:0}74.8766%{opacity:1}100%{opacity:1}}
+@keyframes l89{0%,74.9273%{opacity:0}74.9417%{opacity:1}100%{opacity:1}}
+@keyframes l90{0%,74.9924%{opacity:0}75.0069%{opacity:1}100%{opacity:1}}
+@keyframes l91{0%,75.0575%{opacity:0}75.0720%{opacity:1}100%{opacity:1}}
+@keyframes l92{0%,75.1227%{opacity:0}75.1372%{opacity:1}100%{opacity:1}}
+@keyframes l93{0%,75.1878%{opacity:0}75.2023%{opacity:1}100%{opacity:1}}
+@keyframes l94{0%,75.2530%{opacity:0}75.2675%{opacity:1}100%{opacity:1}}
+@keyframes l95{0%,75.3181%{opacity:0}75.3326%{opacity:1}100%{opacity:1}}
+@keyframes l96{0%,75.3833%{opacity:0}75.3978%{opacity:1}100%{opacity:1}}
+@keyframes l97{0%,75.4484%{opacity:0}75.4629%{opacity:1}100%{opacity:1}}
+@keyframes l98{0%,75.5136%{opacity:0}75.5280%{opacity:1}100%{opacity:1}}
+@keyframes l99{0%,75.5787%{opacity:0}75.5932%{opacity:1}100%{opacity:1}}
+@keyframes l100{0%,75.6439%{opacity:0}75.6583%{opacity:1}100%{opacity:1}}
+@keyframes l101{0%,75.7090%{opacity:0}75.7235%{opacity:1}100%{opacity:1}}
+@keyframes l102{0%,75.7742%{opacity:0}75.7886%{opacity:1}100%{opacity:1}}
+@keyframes l103{0%,75.8393%{opacity:0}75.8538%{opacity:1}100%{opacity:1}}
+@keyframes l104{0%,75.9045%{opacity:0}75.9189%{opacity:1}100%{opacity:1}}
+@keyframes l105{0%,75.9696%{opacity:0}75.9841%{opacity:1}100%{opacity:1}}
+@keyframes l106{0%,76.0347%{opacity:0}76.0492%{opacity:1}100%{opacity:1}}
+@keyframes l107{0%,76.0999%{opacity:0}76.1144%{opacity:1}100%{opacity:1}}
+@keyframes l108{0%,76.1650%{opacity:0}76.1795%{opacity:1}100%{opacity:1}}
+@keyframes l109{0%,76.2302%{opacity:0}76.2447%{opacity:1}100%{opacity:1}}
+@keyframes l110{0%,76.2953%{opacity:0}76.3098%{opacity:1}100%{opacity:1}}
+@keyframes l111{0%,76.3605%{opacity:0}76.3750%{opacity:1}100%{opacity:1}}
+@keyframes l112{0%,76.4256%{opacity:0}76.4401%{opacity:1}100%{opacity:1}}
+@keyframes l113{0%,76.4908%{opacity:0}76.5052%{opacity:1}100%{opacity:1}}
+@keyframes l114{0%,76.5559%{opacity:0}76.5704%{opacity:1}100%{opacity:1}}
+@keyframes l115{0%,76.6211%{opacity:0}76.6355%{opacity:1}100%{opacity:1}}
+@keyframes l116{0%,76.6862%{opacity:0}76.7007%{opacity:1}100%{opacity:1}}
+@keyframes l117{0%,76.7514%{opacity:0}76.7658%{opacity:1}100%{opacity:1}}
+@keyframes l118{0%,76.8165%{opacity:0}76.8310%{opacity:1}100%{opacity:1}}
+@keyframes l119{0%,76.8817%{opacity:0}76.8961%{opacity:1}100%{opacity:1}}
+@keyframes l120{0%,76.9468%{opacity:0}76.9613%{opacity:1}100%{opacity:1}}
+@keyframes l121{0%,77.0119%{opacity:0}77.0264%{opacity:1}100%{opacity:1}}
+@keyframes l122{0%,77.0771%{opacity:0}77.0916%{opacity:1}100%{opacity:1}}
+@keyframes l123{0%,77.1422%{opacity:0}77.1567%{opacity:1}100%{opacity:1}}
+@keyframes l124{0%,77.2074%{opacity:0}77.2219%{opacity:1}100%{opacity:1}}
+@keyframes l125{0%,77.2725%{opacity:0}77.2870%{opacity:1}100%{opacity:1}}
+@keyframes l126{0%,77.3377%{opacity:0}77.3522%{opacity:1}100%{opacity:1}}
+@keyframes l127{0%,77.4028%{opacity:0}77.4173%{opacity:1}100%{opacity:1}}
+@keyframes l128{0%,77.4680%{opacity:0}77.4824%{opacity:1}100%{opacity:1}}
+@keyframes l129{0%,77.5331%{opacity:0}77.5476%{opacity:1}100%{opacity:1}}
+@keyframes l130{0%,77.5983%{opacity:0}77.6127%{opacity:1}100%{opacity:1}}
+@keyframes l131{0%,77.6634%{opacity:0}77.6779%{opacity:1}100%{opacity:1}}
+@keyframes l132{0%,77.7286%{opacity:0}77.7430%{opacity:1}100%{opacity:1}}
+@keyframes l133{0%,77.7937%{opacity:0}77.8082%{opacity:1}100%{opacity:1}}
+@keyframes l134{0%,77.8588%{opacity:0}77.8733%{opacity:1}100%{opacity:1}}
+@keyframes l135{0%,77.9240%{opacity:0}77.9385%{opacity:1}100%{opacity:1}}
+@keyframes l136{0%,77.9891%{opacity:0}78.0036%{opacity:1}100%{opacity:1}}
+@keyframes l137{0%,78.0543%{opacity:0}78.0688%{opacity:1}100%{opacity:1}}
+@keyframes l138{0%,78.1194%{opacity:0}78.1339%{opacity:1}100%{opacity:1}}
+@keyframes l139{0%,78.1846%{opacity:0}78.1991%{opacity:1}100%{opacity:1}}
+@keyframes l140{0%,78.2497%{opacity:0}78.2642%{opacity:1}100%{opacity:1}}
+@keyframes l141{0%,78.3149%{opacity:0}78.3294%{opacity:1}100%{opacity:1}}
+@keyframes l142{0%,78.3800%{opacity:0}78.3945%{opacity:1}100%{opacity:1}}
+@keyframes l143{0%,78.4452%{opacity:0}78.4596%{opacity:1}100%{opacity:1}}
+@keyframes l144{0%,78.5103%{opacity:0}78.5248%{opacity:1}100%{opacity:1}}
+@keyframes l145{0%,78.5755%{opacity:0}78.5899%{opacity:1}100%{opacity:1}}
+@keyframes l146{0%,78.6406%{opacity:0}78.6551%{opacity:1}100%{opacity:1}}
+@keyframes l147{0%,78.7058%{opacity:0}78.7202%{opacity:1}100%{opacity:1}}
+@keyframes l148{0%,78.7709%{opacity:0}78.7854%{opacity:1}100%{opacity:1}}
+@keyframes l149{0%,78.8360%{opacity:0}78.8505%{opacity:1}100%{opacity:1}}
+@keyframes l150{0%,78.9012%{opacity:0}78.9157%{opacity:1}100%{opacity:1}}
+@keyframes l151{0%,78.9663%{opacity:0}78.9808%{opacity:1}100%{opacity:1}}
+@keyframes l152{0%,79.0315%{opacity:0}79.0460%{opacity:1}100%{opacity:1}}
+@keyframes l153{0%,79.0966%{opacity:0}79.1111%{opacity:1}100%{opacity:1}}
+@keyframes l154{0%,79.1618%{opacity:0}79.1763%{opacity:1}100%{opacity:1}}
+@keyframes l155{0%,79.2269%{opacity:0}79.2414%{opacity:1}100%{opacity:1}}
+@keyframes l156{0%,79.2921%{opacity:0}79.3066%{opacity:1}100%{opacity:1}}
+@keyframes l157{0%,79.3572%{opacity:0}79.3717%{opacity:1}100%{opacity:1}}
+@keyframes l158{0%,79.4224%{opacity:0}79.4368%{opacity:1}100%{opacity:1}}
+@keyframes l159{0%,79.4875%{opacity:0}79.5020%{opacity:1}100%{opacity:1}}
+@keyframes l160{0%,79.5527%{opacity:0}79.5671%{opacity:1}100%{opacity:1}}
+@keyframes l161{0%,79.6178%{opacity:0}79.6323%{opacity:1}100%{opacity:1}}
+@keyframes l162{0%,79.6830%{opacity:0}79.6974%{opacity:1}100%{opacity:1}}
+@keyframes l163{0%,79.7481%{opacity:0}79.7626%{opacity:1}100%{opacity:1}}
+@keyframes l164{0%,79.8132%{opacity:0}79.8277%{opacity:1}100%{opacity:1}}
+@keyframes l165{0%,79.8784%{opacity:0}79.8929%{opacity:1}100%{opacity:1}}
+@keyframes l166{0%,79.9435%{opacity:0}79.9580%{opacity:1}100%{opacity:1}}
+@keyframes l167{0%,80.0087%{opacity:0}80.0232%{opacity:1}100%{opacity:1}}
+@keyframes l168{0%,80.0738%{opacity:0}80.0883%{opacity:1}100%{opacity:1}}
+@keyframes l169{0%,80.1390%{opacity:0}80.1535%{opacity:1}100%{opacity:1}}
+@keyframes l170{0%,80.2041%{opacity:0}80.2186%{opacity:1}100%{opacity:1}}
+@keyframes l171{0%,80.2693%{opacity:0}80.2837%{opacity:1}100%{opacity:1}}
+@keyframes l172{0%,80.3344%{opacity:0}80.3489%{opacity:1}100%{opacity:1}}
+@keyframes l173{0%,80.3996%{opacity:0}80.4140%{opacity:1}100%{opacity:1}}
+@keyframes l174{0%,80.4647%{opacity:0}80.4792%{opacity:1}100%{opacity:1}}
+@keyframes l175{0%,80.5299%{opacity:0}80.5443%{opacity:1}100%{opacity:1}}
+@keyframes l176{0%,80.5950%{opacity:0}80.6095%{opacity:1}100%{opacity:1}}
+@keyframes l177{0%,80.6602%{opacity:0}80.6746%{opacity:1}100%{opacity:1}}
+@keyframes l178{0%,80.7253%{opacity:0}80.7398%{opacity:1}100%{opacity:1}}
+@keyframes l179{0%,80.7904%{opacity:0}80.8049%{opacity:1}100%{opacity:1}}
+@keyframes l180{0%,80.8556%{opacity:0}80.8701%{opacity:1}100%{opacity:1}}
+@keyframes l181{0%,80.9207%{opacity:0}80.9352%{opacity:1}100%{opacity:1}}
+@keyframes l182{0%,80.9859%{opacity:0}81.0004%{opacity:1}100%{opacity:1}}
+@keyframes l183{0%,81.0510%{opacity:0}81.0655%{opacity:1}100%{opacity:1}}
+@keyframes l184{0%,81.1162%{opacity:0}81.1307%{opacity:1}100%{opacity:1}}
+@keyframes l185{0%,81.1813%{opacity:0}81.1958%{opacity:1}100%{opacity:1}}
+@keyframes l186{0%,81.2465%{opacity:0}81.2609%{opacity:1}100%{opacity:1}}
+@keyframes l187{0%,81.3116%{opacity:0}81.3261%{opacity:1}100%{opacity:1}}
+@keyframes l188{0%,81.3768%{opacity:0}81.3912%{opacity:1}100%{opacity:1}}
+@keyframes l189{0%,81.4419%{opacity:0}81.4564%{opacity:1}100%{opacity:1}}
+@keyframes l190{0%,81.5071%{opacity:0}81.5215%{opacity:1}100%{opacity:1}}
+@keyframes l191{0%,81.5722%{opacity:0}81.5867%{opacity:1}100%{opacity:1}}
+@keyframes l192{0%,81.6374%{opacity:0}81.6518%{opacity:1}100%{opacity:1}}
+@keyframes l193{0%,81.7025%{opacity:0}81.7170%{opacity:1}100%{opacity:1}}
+@keyframes l194{0%,81.7676%{opacity:0}81.7821%{opacity:1}100%{opacity:1}}
+@keyframes l195{0%,81.8328%{opacity:0}81.8473%{opacity:1}100%{opacity:1}}
+@keyframes l196{0%,81.8979%{opacity:0}81.9124%{opacity:1}100%{opacity:1}}
+@keyframes l197{0%,81.9631%{opacity:0}81.9776%{opacity:1}100%{opacity:1}}
+@keyframes l198{0%,82.0282%{opacity:0}82.0427%{opacity:1}100%{opacity:1}}
+@keyframes l199{0%,82.0934%{opacity:0}82.1079%{opacity:1}100%{opacity:1}}
+@keyframes l200{0%,82.1585%{opacity:0}82.1730%{opacity:1}100%{opacity:1}}
+@keyframes l201{0%,83.4615%{opacity:0}83.4759%{opacity:1}100%{opacity:1}}
+@keyframes c201{0%,83.4615%{transform:translateX(0);opacity:0}83.4759%{transform:translateX(0);opacity:1;animation-timing-function:steps(44,end)}85.6909%{transform:translateX(345.4px);opacity:1}86.2700%{opacity:0}100%{transform:translateX(345.4px);opacity:0}}
+@keyframes l202{0%,87.2096%{opacity:0}87.2240%{opacity:1}100%{opacity:1}}
+@keyframes l203{0%,87.2747%{opacity:0}87.2892%{opacity:1}100%{opacity:1}}
+@keyframes l204{0%,87.3398%{opacity:0}87.3543%{opacity:1}100%{opacity:1}}
+@keyframes l205{0%,87.4050%{opacity:0}87.4195%{opacity:1}100%{opacity:1}}
+@keyframes l206{0%,87.4701%{opacity:0}87.4846%{opacity:1}100%{opacity:1}}
+@keyframes l207{0%,87.5353%{opacity:0}87.5498%{opacity:1}100%{opacity:1}}
+@keyframes l208{0%,87.6004%{opacity:0}87.6149%{opacity:1}100%{opacity:1}}
+@keyframes l209{0%,87.6656%{opacity:0}87.6801%{opacity:1}100%{opacity:1}}
+@keyframes l210{0%,87.7307%{opacity:0}87.7452%{opacity:1}100%{opacity:1}}
+@keyframes l211{0%,87.7959%{opacity:0}87.8104%{opacity:1}100%{opacity:1}}
+@keyframes l212{0%,87.8610%{opacity:0}87.8755%{opacity:1}100%{opacity:1}}
+@keyframes l213{0%,87.9262%{opacity:0}87.9406%{opacity:1}100%{opacity:1}}
+@keyframes l214{0%,87.9913%{opacity:0}88.0058%{opacity:1}100%{opacity:1}}
+@keyframes l215{0%,88.0565%{opacity:0}88.0709%{opacity:1}100%{opacity:1}}
+@keyframes l216{0%,88.1216%{opacity:0}88.1361%{opacity:1}100%{opacity:1}}
+@keyframes l217{0%,88.1868%{opacity:0}88.2012%{opacity:1}100%{opacity:1}}
+@keyframes l218{0%,88.2519%{opacity:0}88.2664%{opacity:1}100%{opacity:1}}
+@keyframes l219{0%,88.3170%{opacity:0}88.3315%{opacity:1}100%{opacity:1}}
+@keyframes l220{0%,88.3822%{opacity:0}88.3967%{opacity:1}100%{opacity:1}}
+@keyframes l221{0%,88.4473%{opacity:0}88.4618%{opacity:1}100%{opacity:1}}
+@keyframes l222{0%,88.5125%{opacity:0}88.5270%{opacity:1}100%{opacity:1}}
+@keyframes l223{0%,88.5776%{opacity:0}88.5921%{opacity:1}100%{opacity:1}}
+@keyframes l224{0%,88.6428%{opacity:0}88.6573%{opacity:1}100%{opacity:1}}
+@keyframes l225{0%,88.7079%{opacity:0}88.7224%{opacity:1}100%{opacity:1}}
+@keyframes l226{0%,88.7731%{opacity:0}88.7875%{opacity:1}100%{opacity:1}}
+@keyframes l227{0%,88.8382%{opacity:0}88.8527%{opacity:1}100%{opacity:1}}
+@keyframes l228{0%,88.9034%{opacity:0}88.9178%{opacity:1}100%{opacity:1}}
+@keyframes l229{0%,88.9685%{opacity:0}88.9830%{opacity:1}100%{opacity:1}}
+@keyframes l230{0%,89.0337%{opacity:0}89.0481%{opacity:1}100%{opacity:1}}
+@keyframes l231{0%,89.0988%{opacity:0}89.1133%{opacity:1}100%{opacity:1}}
+@keyframes l232{0%,89.1640%{opacity:0}89.1784%{opacity:1}100%{opacity:1}}
+@keyframes l233{0%,89.2291%{opacity:0}89.2436%{opacity:1}100%{opacity:1}}
+@keyframes l234{0%,89.2942%{opacity:0}89.3087%{opacity:1}100%{opacity:1}}
+@keyframes l235{0%,89.3594%{opacity:0}89.3739%{opacity:1}100%{opacity:1}}
+@keyframes l236{0%,89.4245%{opacity:0}89.4390%{opacity:1}100%{opacity:1}}
+@keyframes l237{0%,89.4897%{opacity:0}89.5042%{opacity:1}100%{opacity:1}}
+@keyframes l238{0%,89.5548%{opacity:0}89.5693%{opacity:1}100%{opacity:1}}
+@keyframes l239{0%,89.6200%{opacity:0}89.6345%{opacity:1}100%{opacity:1}}
+@keyframes l240{0%,89.6851%{opacity:0}89.6996%{opacity:1}100%{opacity:1}}
+@keyframes l241{0%,89.7503%{opacity:0}89.7647%{opacity:1}100%{opacity:1}}
+@keyframes l242{0%,89.8154%{opacity:0}89.8299%{opacity:1}100%{opacity:1}}
+@keyframes l243{0%,89.8806%{opacity:0}89.8950%{opacity:1}100%{opacity:1}}
+@keyframes l244{0%,89.9457%{opacity:0}89.9602%{opacity:1}100%{opacity:1}}
+@keyframes l245{0%,90.0109%{opacity:0}90.0253%{opacity:1}100%{opacity:1}}
+@keyframes l246{0%,90.0760%{opacity:0}90.0905%{opacity:1}100%{opacity:1}}
+@keyframes l247{0%,90.1412%{opacity:0}90.1556%{opacity:1}100%{opacity:1}}
+@keyframes l248{0%,90.2063%{opacity:0}90.2208%{opacity:1}100%{opacity:1}}
+@keyframes l249{0%,90.2714%{opacity:0}90.2859%{opacity:1}100%{opacity:1}}
+@keyframes l250{0%,90.3366%{opacity:0}90.3511%{opacity:1}100%{opacity:1}}
+@keyframes l251{0%,90.4017%{opacity:0}90.4162%{opacity:1}100%{opacity:1}}
+@keyframes l252{0%,90.4669%{opacity:0}90.4814%{opacity:1}100%{opacity:1}}
+@keyframes l253{0%,90.5320%{opacity:0}90.5465%{opacity:1}100%{opacity:1}}
+@keyframes l254{0%,90.5972%{opacity:0}90.6117%{opacity:1}100%{opacity:1}}
+@keyframes l255{0%,90.6623%{opacity:0}90.6768%{opacity:1}100%{opacity:1}}
+@keyframes l256{0%,90.7275%{opacity:0}90.7419%{opacity:1}100%{opacity:1}}
+@keyframes l257{0%,90.7926%{opacity:0}90.8071%{opacity:1}100%{opacity:1}}
+@keyframes l258{0%,90.8578%{opacity:0}90.8722%{opacity:1}100%{opacity:1}}
+@keyframes l259{0%,90.9229%{opacity:0}90.9374%{opacity:1}100%{opacity:1}}
+@keyframes l260{0%,90.9881%{opacity:0}91.0025%{opacity:1}100%{opacity:1}}
+@keyframes l261{0%,91.0532%{opacity:0}91.0677%{opacity:1}100%{opacity:1}}
+@keyframes l262{0%,91.1183%{opacity:0}91.1328%{opacity:1}100%{opacity:1}}
+@keyframes l263{0%,91.1835%{opacity:0}91.1980%{opacity:1}100%{opacity:1}}
+@keyframes l264{0%,91.2486%{opacity:0}91.2631%{opacity:1}100%{opacity:1}}
+@keyframes l265{0%,91.3138%{opacity:0}91.3283%{opacity:1}100%{opacity:1}}
+@keyframes sc{0%{transform:translateY(0)}33.1538%{transform:translateY(-0.0px)}33.1683%{transform:translateY(-18.0px)}34.1672%{transform:translateY(-18.0px)}34.1817%{transform:translateY(-36.0px)}35.1806%{transform:translateY(-36.0px)}35.1951%{transform:translateY(-54.0px)}36.1940%{transform:translateY(-54.0px)}36.2085%{transform:translateY(-72.0px)}37.2074%{transform:translateY(-72.0px)}37.2219%{transform:translateY(-90.0px)}38.2208%{transform:translateY(-90.0px)}38.2353%{transform:translateY(-108.0px)}39.2342%{transform:translateY(-108.0px)}39.2486%{transform:translateY(-126.0px)}40.2476%{transform:translateY(-126.0px)}40.2620%{transform:translateY(-144.0px)}41.2609%{transform:translateY(-144.0px)}41.2754%{transform:translateY(-162.0px)}42.2743%{transform:translateY(-162.0px)}42.2888%{transform:translateY(-180.0px)}43.2877%{transform:translateY(-180.0px)}43.3022%{transform:translateY(-198.0px)}44.3011%{transform:translateY(-198.0px)}44.3156%{transform:translateY(-216.0px)}45.3145%{transform:translateY(-216.0px)}45.3290%{transform:translateY(-234.0px)}46.3279%{transform:translateY(-234.0px)}46.3424%{transform:translateY(-252.0px)}47.3413%{transform:translateY(-252.0px)}47.3558%{transform:translateY(-270.0px)}48.3547%{transform:translateY(-270.0px)}48.3692%{transform:translateY(-288.0px)}49.3681%{transform:translateY(-288.0px)}49.3826%{transform:translateY(-306.0px)}50.3815%{transform:translateY(-306.0px)}50.3959%{transform:translateY(-324.0px)}51.3949%{transform:translateY(-324.0px)}51.4093%{transform:translateY(-342.0px)}52.4083%{transform:translateY(-342.0px)}52.4227%{transform:translateY(-360.0px)}53.4216%{transform:translateY(-360.0px)}53.4361%{transform:translateY(-378.0px)}54.4350%{transform:translateY(-378.0px)}54.4495%{transform:translateY(-396.0px)}55.4484%{transform:translateY(-396.0px)}55.4629%{transform:translateY(-414.0px)}56.4618%{transform:translateY(-414.0px)}56.4763%{transform:translateY(-432.0px)}57.4752%{transform:translateY(-432.0px)}57.4897%{transform:translateY(-450.0px)}58.4886%{transform:translateY(-450.0px)}58.5031%{transform:translateY(-468.0px)}59.5020%{transform:translateY(-468.0px)}59.5165%{transform:translateY(-486.0px)}60.5154%{transform:translateY(-486.0px)}60.5299%{transform:translateY(-504.0px)}61.5288%{transform:translateY(-504.0px)}61.5433%{transform:translateY(-522.0px)}62.5422%{transform:translateY(-522.0px)}62.5566%{transform:translateY(-540.0px)}63.5556%{transform:translateY(-540.0px)}63.5700%{transform:translateY(-558.0px)}64.5689%{transform:translateY(-558.0px)}64.5834%{transform:translateY(-576.0px)}65.5823%{transform:translateY(-576.0px)}65.5968%{transform:translateY(-594.0px)}66.5957%{transform:translateY(-594.0px)}66.6102%{transform:translateY(-612.0px)}67.6091%{transform:translateY(-612.0px)}67.6236%{transform:translateY(-630.0px)}68.6225%{transform:translateY(-630.0px)}68.6370%{transform:translateY(-648.0px)}69.6359%{transform:translateY(-648.0px)}69.6504%{transform:translateY(-666.0px)}70.6493%{transform:translateY(-666.0px)}70.6638%{transform:translateY(-684.0px)}71.6627%{transform:translateY(-684.0px)}71.6772%{transform:translateY(-702.0px)}72.6761%{transform:translateY(-702.0px)}72.6906%{transform:translateY(-720.0px)}73.6895%{transform:translateY(-720.0px)}73.7039%{transform:translateY(-738.0px)}73.7546%{transform:translateY(-738.0px)}73.7691%{transform:translateY(-756.0px)}73.8198%{transform:translateY(-756.0px)}73.8342%{transform:translateY(-774.0px)}73.8849%{transform:translateY(-774.0px)}73.8994%{transform:translateY(-792.0px)}73.9501%{transform:translateY(-792.0px)}73.9645%{transform:translateY(-810.0px)}74.0152%{transform:translateY(-810.0px)}74.0297%{transform:translateY(-828.0px)}74.0803%{transform:translateY(-828.0px)}74.0948%{transform:translateY(-846.0px)}74.1455%{transform:translateY(-846.0px)}74.1600%{transform:translateY(-864.0px)}74.2106%{transform:translateY(-864.0px)}74.2251%{transform:translateY(-882.0px)}74.2758%{transform:translateY(-882.0px)}74.2903%{transform:translateY(-900.0px)}74.3409%{transform:translateY(-900.0px)}74.3554%{transform:translateY(-918.0px)}74.4061%{transform:translateY(-918.0px)}74.4206%{transform:translateY(-936.0px)}74.4712%{transform:translateY(-936.0px)}74.4857%{transform:translateY(-954.0px)}74.5364%{transform:translateY(-954.0px)}74.5509%{transform:translateY(-972.0px)}74.6015%{transform:translateY(-972.0px)}74.6160%{transform:translateY(-990.0px)}74.6667%{transform:translateY(-990.0px)}74.6811%{transform:translateY(-1008.0px)}74.7318%{transform:translateY(-1008.0px)}74.7463%{transform:translateY(-1026.0px)}74.7970%{transform:translateY(-1026.0px)}74.8114%{transform:translateY(-1044.0px)}74.8621%{transform:translateY(-1044.0px)}74.8766%{transform:translateY(-1062.0px)}74.9273%{transform:translateY(-1062.0px)}74.9417%{transform:translateY(-1080.0px)}74.9924%{transform:translateY(-1080.0px)}75.0069%{transform:translateY(-1098.0px)}75.0575%{transform:translateY(-1098.0px)}75.0720%{transform:translateY(-1116.0px)}75.1227%{transform:translateY(-1116.0px)}75.1372%{transform:translateY(-1134.0px)}75.1878%{transform:translateY(-1134.0px)}75.2023%{transform:translateY(-1152.0px)}75.2530%{transform:translateY(-1152.0px)}75.2675%{transform:translateY(-1170.0px)}75.3181%{transform:translateY(-1170.0px)}75.3326%{transform:translateY(-1188.0px)}75.3833%{transform:translateY(-1188.0px)}75.3978%{transform:translateY(-1206.0px)}75.4484%{transform:translateY(-1206.0px)}75.4629%{transform:translateY(-1224.0px)}75.5136%{transform:translateY(-1224.0px)}75.5280%{transform:translateY(-1242.0px)}75.5787%{transform:translateY(-1242.0px)}75.5932%{transform:translateY(-1260.0px)}75.6439%{transform:translateY(-1260.0px)}75.6583%{transform:translateY(-1278.0px)}75.7090%{transform:translateY(-1278.0px)}75.7235%{transform:translateY(-1296.0px)}75.7742%{transform:translateY(-1296.0px)}75.7886%{transform:translateY(-1314.0px)}75.8393%{transform:translateY(-1314.0px)}75.8538%{transform:translateY(-1332.0px)}75.9045%{transform:translateY(-1332.0px)}75.9189%{transform:translateY(-1350.0px)}75.9696%{transform:translateY(-1350.0px)}75.9841%{transform:translateY(-1368.0px)}76.0347%{transform:translateY(-1368.0px)}76.0492%{transform:translateY(-1386.0px)}76.0999%{transform:translateY(-1386.0px)}76.1144%{transform:translateY(-1404.0px)}76.1650%{transform:translateY(-1404.0px)}76.1795%{transform:translateY(-1422.0px)}76.2302%{transform:translateY(-1422.0px)}76.2447%{transform:translateY(-1440.0px)}76.2953%{transform:translateY(-1440.0px)}76.3098%{transform:translateY(-1458.0px)}76.3605%{transform:translateY(-1458.0px)}76.3750%{transform:translateY(-1476.0px)}76.4256%{transform:translateY(-1476.0px)}76.4401%{transform:translateY(-1494.0px)}76.4908%{transform:translateY(-1494.0px)}76.5052%{transform:translateY(-1512.0px)}76.5559%{transform:translateY(-1512.0px)}76.5704%{transform:translateY(-1530.0px)}76.6211%{transform:translateY(-1530.0px)}76.6355%{transform:translateY(-1548.0px)}76.6862%{transform:translateY(-1548.0px)}76.7007%{transform:translateY(-1566.0px)}76.7514%{transform:translateY(-1566.0px)}76.7658%{transform:translateY(-1584.0px)}76.8165%{transform:translateY(-1584.0px)}76.8310%{transform:translateY(-1602.0px)}76.8817%{transform:translateY(-1602.0px)}76.8961%{transform:translateY(-1620.0px)}76.9468%{transform:translateY(-1620.0px)}76.9613%{transform:translateY(-1638.0px)}77.0119%{transform:translateY(-1638.0px)}77.0264%{transform:translateY(-1656.0px)}77.0771%{transform:translateY(-1656.0px)}77.0916%{transform:translateY(-1674.0px)}77.1422%{transform:translateY(-1674.0px)}77.1567%{transform:translateY(-1692.0px)}77.2074%{transform:translateY(-1692.0px)}77.2219%{transform:translateY(-1710.0px)}77.2725%{transform:translateY(-1710.0px)}77.2870%{transform:translateY(-1728.0px)}77.3377%{transform:translateY(-1728.0px)}77.3522%{transform:translateY(-1746.0px)}77.4028%{transform:translateY(-1746.0px)}77.4173%{transform:translateY(-1764.0px)}77.4680%{transform:translateY(-1764.0px)}77.4824%{transform:translateY(-1782.0px)}77.5331%{transform:translateY(-1782.0px)}77.5476%{transform:translateY(-1800.0px)}77.5983%{transform:translateY(-1800.0px)}77.6127%{transform:translateY(-1818.0px)}77.6634%{transform:translateY(-1818.0px)}77.6779%{transform:translateY(-1836.0px)}77.7286%{transform:translateY(-1836.0px)}77.7430%{transform:translateY(-1854.0px)}77.7937%{transform:translateY(-1854.0px)}77.8082%{transform:translateY(-1872.0px)}77.8588%{transform:translateY(-1872.0px)}77.8733%{transform:translateY(-1890.0px)}77.9240%{transform:translateY(-1890.0px)}77.9385%{transform:translateY(-1908.0px)}77.9891%{transform:translateY(-1908.0px)}78.0036%{transform:translateY(-1926.0px)}78.0543%{transform:translateY(-1926.0px)}78.0688%{transform:translateY(-1944.0px)}78.1194%{transform:translateY(-1944.0px)}78.1339%{transform:translateY(-1962.0px)}78.1846%{transform:translateY(-1962.0px)}78.1991%{transform:translateY(-1980.0px)}78.2497%{transform:translateY(-1980.0px)}78.2642%{transform:translateY(-1998.0px)}78.3149%{transform:translateY(-1998.0px)}78.3294%{transform:translateY(-2016.0px)}78.3800%{transform:translateY(-2016.0px)}78.3945%{transform:translateY(-2034.0px)}78.4452%{transform:translateY(-2034.0px)}78.4596%{transform:translateY(-2052.0px)}78.5103%{transform:translateY(-2052.0px)}78.5248%{transform:translateY(-2070.0px)}78.5755%{transform:translateY(-2070.0px)}78.5899%{transform:translateY(-2088.0px)}78.6406%{transform:translateY(-2088.0px)}78.6551%{transform:translateY(-2106.0px)}78.7058%{transform:translateY(-2106.0px)}78.7202%{transform:translateY(-2124.0px)}78.7709%{transform:translateY(-2124.0px)}78.7854%{transform:translateY(-2142.0px)}78.8360%{transform:translateY(-2142.0px)}78.8505%{transform:translateY(-2160.0px)}78.9012%{transform:translateY(-2160.0px)}78.9157%{transform:translateY(-2178.0px)}78.9663%{transform:translateY(-2178.0px)}78.9808%{transform:translateY(-2196.0px)}79.0315%{transform:translateY(-2196.0px)}79.0460%{transform:translateY(-2214.0px)}79.0966%{transform:translateY(-2214.0px)}79.1111%{transform:translateY(-2232.0px)}79.1618%{transform:translateY(-2232.0px)}79.1763%{transform:translateY(-2250.0px)}79.2269%{transform:translateY(-2250.0px)}79.2414%{transform:translateY(-2268.0px)}79.2921%{transform:translateY(-2268.0px)}79.3066%{transform:translateY(-2286.0px)}79.3572%{transform:translateY(-2286.0px)}79.3717%{transform:translateY(-2304.0px)}79.4224%{transform:translateY(-2304.0px)}79.4368%{transform:translateY(-2322.0px)}79.4875%{transform:translateY(-2322.0px)}79.5020%{transform:translateY(-2340.0px)}79.5527%{transform:translateY(-2340.0px)}79.5671%{transform:translateY(-2358.0px)}79.6178%{transform:translateY(-2358.0px)}79.6323%{transform:translateY(-2376.0px)}79.6830%{transform:translateY(-2376.0px)}79.6974%{transform:translateY(-2394.0px)}79.7481%{transform:translateY(-2394.0px)}79.7626%{transform:translateY(-2412.0px)}79.8132%{transform:translateY(-2412.0px)}79.8277%{transform:translateY(-2430.0px)}79.8784%{transform:translateY(-2430.0px)}79.8929%{transform:translateY(-2448.0px)}79.9435%{transform:translateY(-2448.0px)}79.9580%{transform:translateY(-2466.0px)}80.0087%{transform:translateY(-2466.0px)}80.0232%{transform:translateY(-2484.0px)}80.0738%{transform:translateY(-2484.0px)}80.0883%{transform:translateY(-2502.0px)}80.1390%{transform:translateY(-2502.0px)}80.1535%{transform:translateY(-2520.0px)}80.2041%{transform:translateY(-2520.0px)}80.2186%{transform:translateY(-2538.0px)}80.2693%{transform:translateY(-2538.0px)}80.2837%{transform:translateY(-2556.0px)}80.3344%{transform:translateY(-2556.0px)}80.3489%{transform:translateY(-2574.0px)}80.3996%{transform:translateY(-2574.0px)}80.4140%{transform:translateY(-2592.0px)}80.4647%{transform:translateY(-2592.0px)}80.4792%{transform:translateY(-2610.0px)}80.5299%{transform:translateY(-2610.0px)}80.5443%{transform:translateY(-2628.0px)}80.5950%{transform:translateY(-2628.0px)}80.6095%{transform:translateY(-2646.0px)}80.6602%{transform:translateY(-2646.0px)}80.6746%{transform:translateY(-2664.0px)}80.7253%{transform:translateY(-2664.0px)}80.7398%{transform:translateY(-2682.0px)}80.7904%{transform:translateY(-2682.0px)}80.8049%{transform:translateY(-2700.0px)}80.8556%{transform:translateY(-2700.0px)}80.8701%{transform:translateY(-2718.0px)}80.9207%{transform:translateY(-2718.0px)}80.9352%{transform:translateY(-2736.0px)}80.9859%{transform:translateY(-2736.0px)}81.0004%{transform:translateY(-2754.0px)}81.0510%{transform:translateY(-2754.0px)}81.0655%{transform:translateY(-2772.0px)}81.1162%{transform:translateY(-2772.0px)}81.1307%{transform:translateY(-2790.0px)}81.1813%{transform:translateY(-2790.0px)}81.1958%{transform:translateY(-2808.0px)}81.2465%{transform:translateY(-2808.0px)}81.2609%{transform:translateY(-2826.0px)}81.3116%{transform:translateY(-2826.0px)}81.3261%{transform:translateY(-2844.0px)}81.3768%{transform:translateY(-2844.0px)}81.3912%{transform:translateY(-2862.0px)}81.4419%{transform:translateY(-2862.0px)}81.4564%{transform:translateY(-2880.0px)}81.5071%{transform:translateY(-2880.0px)}81.5215%{transform:translateY(-2898.0px)}81.5722%{transform:translateY(-2898.0px)}81.5867%{transform:translateY(-2916.0px)}81.6374%{transform:translateY(-2916.0px)}81.6518%{transform:translateY(-2934.0px)}81.7025%{transform:translateY(-2934.0px)}81.7170%{transform:translateY(-2952.0px)}81.7676%{transform:translateY(-2952.0px)}81.7821%{transform:translateY(-2970.0px)}81.8328%{transform:translateY(-2970.0px)}81.8473%{transform:translateY(-2988.0px)}81.8979%{transform:translateY(-2988.0px)}81.9124%{transform:translateY(-3006.0px)}81.9631%{transform:translateY(-3006.0px)}81.9776%{transform:translateY(-3024.0px)}82.0282%{transform:translateY(-3024.0px)}82.0427%{transform:translateY(-3042.0px)}82.0934%{transform:translateY(-3042.0px)}82.1079%{transform:translateY(-3060.0px)}82.1585%{transform:translateY(-3060.0px)}82.1730%{transform:translateY(-3078.0px)}83.4615%{transform:translateY(-3078.0px)}83.4759%{transform:translateY(-3096.0px)}87.2096%{transform:translateY(-3096.0px)}87.2240%{transform:translateY(-3114.0px)}87.2747%{transform:translateY(-3114.0px)}87.2892%{transform:translateY(-3132.0px)}87.3398%{transform:translateY(-3132.0px)}87.3543%{transform:translateY(-3150.0px)}87.4050%{transform:translateY(-3150.0px)}87.4195%{transform:translateY(-3168.0px)}87.4701%{transform:translateY(-3168.0px)}87.4846%{transform:translateY(-3186.0px)}87.5353%{transform:translateY(-3186.0px)}87.5498%{transform:translateY(-3204.0px)}87.6004%{transform:translateY(-3204.0px)}87.6149%{transform:translateY(-3222.0px)}87.6656%{transform:translateY(-3222.0px)}87.6801%{transform:translateY(-3240.0px)}87.7307%{transform:translateY(-3240.0px)}87.7452%{transform:translateY(-3258.0px)}87.7959%{transform:translateY(-3258.0px)}87.8104%{transform:translateY(-3276.0px)}87.8610%{transform:translateY(-3276.0px)}87.8755%{transform:translateY(-3294.0px)}87.9262%{transform:translateY(-3294.0px)}87.9406%{transform:translateY(-3312.0px)}87.9913%{transform:translateY(-3312.0px)}88.0058%{transform:translateY(-3330.0px)}88.0565%{transform:translateY(-3330.0px)}88.0709%{transform:translateY(-3348.0px)}88.1216%{transform:translateY(-3348.0px)}88.1361%{transform:translateY(-3366.0px)}88.1868%{transform:translateY(-3366.0px)}88.2012%{transform:translateY(-3384.0px)}88.2519%{transform:translateY(-3384.0px)}88.2664%{transform:translateY(-3402.0px)}88.3170%{transform:translateY(-3402.0px)}88.3315%{transform:translateY(-3420.0px)}88.3822%{transform:translateY(-3420.0px)}88.3967%{transform:translateY(-3438.0px)}88.4473%{transform:translateY(-3438.0px)}88.4618%{transform:translateY(-3456.0px)}88.5125%{transform:translateY(-3456.0px)}88.5270%{transform:translateY(-3474.0px)}88.5776%{transform:translateY(-3474.0px)}88.5921%{transform:translateY(-3492.0px)}88.6428%{transform:translateY(-3492.0px)}88.6573%{transform:translateY(-3510.0px)}88.7079%{transform:translateY(-3510.0px)}88.7224%{transform:translateY(-3528.0px)}88.7731%{transform:translateY(-3528.0px)}88.7875%{transform:translateY(-3546.0px)}88.8382%{transform:translateY(-3546.0px)}88.8527%{transform:translateY(-3564.0px)}88.9034%{transform:translateY(-3564.0px)}88.9178%{transform:translateY(-3582.0px)}88.9685%{transform:translateY(-3582.0px)}88.9830%{transform:translateY(-3600.0px)}89.0337%{transform:translateY(-3600.0px)}89.0481%{transform:translateY(-3618.0px)}89.0988%{transform:translateY(-3618.0px)}89.1133%{transform:translateY(-3636.0px)}89.1640%{transform:translateY(-3636.0px)}89.1784%{transform:translateY(-3654.0px)}89.2291%{transform:translateY(-3654.0px)}89.2436%{transform:translateY(-3672.0px)}89.2942%{transform:translateY(-3672.0px)}89.3087%{transform:translateY(-3690.0px)}89.3594%{transform:translateY(-3690.0px)}89.3739%{transform:translateY(-3708.0px)}89.4245%{transform:translateY(-3708.0px)}89.4390%{transform:translateY(-3726.0px)}89.4897%{transform:translateY(-3726.0px)}89.5042%{transform:translateY(-3744.0px)}89.5548%{transform:translateY(-3744.0px)}89.5693%{transform:translateY(-3762.0px)}89.6200%{transform:translateY(-3762.0px)}89.6345%{transform:translateY(-3780.0px)}89.6851%{transform:translateY(-3780.0px)}89.6996%{transform:translateY(-3798.0px)}89.7503%{transform:translateY(-3798.0px)}89.7647%{transform:translateY(-3816.0px)}89.8154%{transform:translateY(-3816.0px)}89.8299%{transform:translateY(-3834.0px)}89.8806%{transform:translateY(-3834.0px)}89.8950%{transform:translateY(-3852.0px)}89.9457%{transform:translateY(-3852.0px)}89.9602%{transform:translateY(-3870.0px)}90.0109%{transform:translateY(-3870.0px)}90.0253%{transform:translateY(-3888.0px)}90.0760%{transform:translateY(-3888.0px)}90.0905%{transform:translateY(-3906.0px)}90.1412%{transform:translateY(-3906.0px)}90.1556%{transform:translateY(-3924.0px)}90.2063%{transform:translateY(-3924.0px)}90.2208%{transform:translateY(-3942.0px)}90.2714%{transform:translateY(-3942.0px)}90.2859%{transform:translateY(-3960.0px)}90.3366%{transform:translateY(-3960.0px)}90.3511%{transform:translateY(-3978.0px)}90.4017%{transform:translateY(-3978.0px)}90.4162%{transform:translateY(-3996.0px)}90.4669%{transform:translateY(-3996.0px)}90.4814%{transform:translateY(-4014.0px)}90.5320%{transform:translateY(-4014.0px)}90.5465%{transform:translateY(-4032.0px)}90.5972%{transform:translateY(-4032.0px)}90.6117%{transform:translateY(-4050.0px)}90.6623%{transform:translateY(-4050.0px)}90.6768%{transform:translateY(-4068.0px)}90.7275%{transform:translateY(-4068.0px)}90.7419%{transform:translateY(-4086.0px)}90.7926%{transform:translateY(-4086.0px)}90.8071%{transform:translateY(-4104.0px)}90.8578%{transform:translateY(-4104.0px)}90.8722%{transform:translateY(-4122.0px)}90.9229%{transform:translateY(-4122.0px)}90.9374%{transform:translateY(-4140.0px)}90.9881%{transform:translateY(-4140.0px)}91.0025%{transform:translateY(-4158.0px)}91.0532%{transform:translateY(-4158.0px)}91.0677%{transform:translateY(-4176.0px)}91.1183%{transform:translateY(-4176.0px)}91.1328%{transform:translateY(-4194.0px)}91.1835%{transform:translateY(-4194.0px)}91.1980%{transform:translateY(-4212.0px)}91.2486%{transform:translateY(-4212.0px)}91.2631%{transform:translateY(-4230.0px)}91.3138%{transform:translateY(-4230.0px)}91.3283%{transform:translateY(-4248.0px)}100%{transform:translateY(-4248.0px)}}
+.sc{animation-name:sc}
+@media (prefers-reduced-motion:reduce){.l{animation:none!important;opacity:1}.cv{display:none}.sc{animation:none!important;transform:translateY(-4248.0px)}}
+</style>
+<rect width="856" height="598" rx="10" fill="#1B1714" stroke="#3A3029"/>
+<path d="M0 10a10 10 0 0 1 10-10h836a10 10 0 0 1 10 10v20h-856z" fill="#26201B"/>
+<circle cx="22" cy="15" r="5.5" fill="#FF6159" opacity="0.85"/>
+<circle cx="40" cy="15" r="5.5" fill="#FFBD2E" opacity="0.85"/>
+<circle cx="58" cy="15" r="5.5" fill="#28C941" opacity="0.85"/>
+<text x="428" y="19.5" text-anchor="middle" style="font:600 12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#B5A999">spackle · agentic scan of the bundled demo app, model through Claude Code</text>
+<clipPath id="screen"><rect x="0" y="30" width="856" height="568"/></clipPath>
+<g clip-path="url(#screen)"><g class="sc">
+<text class="l" x="20" y="57.0" style="animation-name:l0"><tspan fill="#FF8A4C" font-weight="700">$ </tspan><tspan fill="#F3EDE4" font-weight="600">spackle scan ./examples/demo-app --config demo.toml --yes</tspan></text>
+<g class="cv" style="animation-name:c0"><rect x="35.7" y="44.0" width="455.3" height="18" fill="#1B1714"/><rect x="35.7" y="45.0" width="5.5" height="16" fill="#FF8A4C"/></g>
+<text class="l" x="20" y="75.0" style="animation-name:l1"><tspan fill="#B5A999">Mapping ./examples/demo-app</tspan></text>
+<text class="l" x="20" y="93.0" style="animation-name:l2"><tspan fill="#B5A999">Running 8 seeders</tspan></text>
+<text class="l" x="20" y="111.0" style="animation-name:l3"><tspan fill="#B5A999">About 30 investigations with opus: estimated up to $10.80. Hard caps: $60.00 and 30000000 tokens.</tspan></text>
+<text class="l" x="20" y="129.0" style="animation-name:l4"><tspan fill="#B5A999">Planning investigations</tspan></text>
+<text class="l" x="20" y="147.0" style="animation-name:l5"><tspan fill="#B5A999">Investigating 1/30: pickle.loads on request body</tspan></text>
+<text class="l" x="20" y="165.0" style="animation-name:l6"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-851C7DB2</tspan></text>
+<text class="l" x="20" y="183.0" style="animation-name:l7"><tspan fill="#B5A999">Running the project's tests once as a baseline</tspan></text>
+<text class="l" x="20" y="201.0" style="animation-name:l8"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-851C7DB2</tspan></text>
+<text class="l" x="20" y="219.0" style="animation-name:l9"><tspan fill="#B5A999">Investigating 2/30: Shell command injection in admin ping</tspan></text>
+<text class="l" x="20" y="237.0" style="animation-name:l10"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan></text>
+<text class="l" x="20" y="255.0" style="animation-name:l11"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan></text>
+<text class="l" x="20" y="273.0" style="animation-name:l12"><tspan fill="#B5A999">Investigating 3/30: SQL injection in shared-note search</tspan></text>
+<text class="l" x="20" y="291.0" style="animation-name:l13"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EB25E378</tspan></text>
+<text class="l" x="20" y="309.0" style="animation-name:l14"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EB25E378</tspan></text>
+<text class="l" x="20" y="327.0" style="animation-name:l15"><tspan fill="#B5A999">Investigating 4/30: SQL injection in user lookup by username</tspan></text>
+<text class="l" x="20" y="345.0" style="animation-name:l16"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-40C1A2E0</tspan></text>
+<text class="l" x="20" y="363.0" style="animation-name:l17"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-40C1A2E0</tspan></text>
+<text class="l" x="20" y="381.0" style="animation-name:l18"><tspan fill="#B5A999">Investigating 5/30: new Function with user-supplied formula</tspan></text>
+<text class="l" x="20" y="399.0" style="animation-name:l19"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D4DC2D19</tspan></text>
+<text class="l" x="20" y="417.0" style="animation-name:l20"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D4DC2D19</tspan></text>
+<text class="l" x="20" y="435.0" style="animation-name:l21"><tspan fill="#B5A999">Investigating 6/30: Path traversal in file download and other file operations</tspan></text>
+<text class="l" x="20" y="453.0" style="animation-name:l22"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-FAE0068D</tspan></text>
+<text class="l" x="20" y="471.0" style="animation-name:l23"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-FAE0068D</tspan></text>
+<text class="l" x="20" y="489.0" style="animation-name:l24"><tspan fill="#B5A999">Investigating 7/30: SSRF in /preview</tspan></text>
+<text class="l" x="20" y="507.0" style="animation-name:l25"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9C70B857</tspan></text>
+<text class="l" x="20" y="525.0" style="animation-name:l26"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9C70B857</tspan></text>
+<text class="l" x="20" y="543.0" style="animation-name:l27"><tspan fill="#B5A999">Investigating 8/30: JWT verification and hardcoded signing secret in the files service</tspan></text>
+<text class="l" x="20" y="561.0" style="animation-name:l28"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-F4C85F0D</tspan></text>
+<text class="l" x="20" y="579.0" style="animation-name:l29"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-F4C85F0D</tspan></text>
+<text class="l" x="20" y="597.0" style="animation-name:l30"><tspan fill="#B5A999">Investigating 9/30: pull_request_target runs untrusted PR code</tspan></text>
+<text class="l" x="20" y="615.0" style="animation-name:l31"><tspan fill="#B5A999">Investigating 10/30: PR title script injection in CI</tspan></text>
+<text class="l" x="20" y="633.0" style="animation-name:l32"><tspan fill="#B5A999">Investigating 11/30: Missing ownership checks on file routes</tspan></text>
+<text class="l" x="20" y="651.0" style="animation-name:l33"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EE036C47</tspan></text>
+<text class="l" x="20" y="669.0" style="animation-name:l34"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EE036C47</tspan></text>
+<text class="l" x="20" y="687.0" style="animation-name:l35"><tspan fill="#B5A999">Investigating 12/30: Note IDOR and missing role checks in the API</tspan></text>
+<text class="l" x="20" y="705.0" style="animation-name:l36"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A9BFF7C7</tspan></text>
+<text class="l" x="20" y="723.0" style="animation-name:l37"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A9BFF7C7</tspan></text>
+<text class="l" x="20" y="741.0" style="animation-name:l38"><tspan fill="#B5A999">Investigating 13/30: Hardcoded API SECRET_KEY</tspan></text>
+<text class="l" x="20" y="759.0" style="animation-name:l39"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-76B4BB15</tspan></text>
+<text class="l" x="20" y="777.0" style="animation-name:l40"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-76B4BB15</tspan></text>
+<text class="l" x="20" y="795.0" style="animation-name:l41"><tspan fill="#B5A999">Investigating 14/30: Hardcoded web session secret</tspan></text>
+<text class="l" x="20" y="813.0" style="animation-name:l42"><tspan fill="#B5A999">Investigating 15/30: Predictable password reset token</tspan></text>
+<text class="l" x="20" y="831.0" style="animation-name:l43"><tspan fill="#B5A999">Investigating 16/30: Predictable share tokens</tspan></text>
+<text class="l" x="20" y="849.0" style="animation-name:l44"><tspan fill="#B5A999">Investigating 17/30: Stored XSS in note rendering</tspan></text>
+<text class="l" x="20" y="867.0" style="animation-name:l45"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-5C760BE9</tspan></text>
+<text class="l" x="20" y="885.0" style="animation-name:l46"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-5C760BE9</tspan></text>
+<text class="l" x="20" y="903.0" style="animation-name:l47"><tspan fill="#B5A999">Investigating 18/30: Reflected CORS origin with credentials</tspan></text>
+<text class="l" x="20" y="921.0" style="animation-name:l48"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D91992EB</tspan></text>
+<text class="l" x="20" y="939.0" style="animation-name:l49"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D91992EB</tspan></text>
+<text class="l" x="20" y="957.0" style="animation-name:l50"><tspan fill="#B5A999">Investigating 19/30: SSRF via web server proxy calls</tspan></text>
+<text class="l" x="20" y="975.0" style="animation-name:l51"><tspan fill="#B5A999">Investigating 20/30: SSRF and file access in the API</tspan></text>
+<text class="l" x="20" y="993.0" style="animation-name:l52"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-E0E01EB9</tspan></text>
+<text class="l" x="20" y="1011.0" style="animation-name:l53"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-E0E01EB9</tspan></text>
+<text class="l" x="20" y="1029.0" style="animation-name:l54"><tspan fill="#B5A999">Investigating 21/30: Privileged files container</tspan></text>
+<text class="l" x="20" y="1047.0" style="animation-name:l55"><tspan fill="#B5A999">Investigating 22/30: Public-read storage bucket</tspan></text>
+<text class="l" x="20" y="1065.0" style="animation-name:l56"><tspan fill="#B5A999">Investigating 23/30: Sensitive port open to 0.0.0.0/0</tspan></text>
+<text class="l" x="20" y="1083.0" style="animation-name:l57"><tspan fill="#B5A999">Investigating 24/30: Weak password hashing</tspan></text>
+<text class="l" x="20" y="1101.0" style="animation-name:l58"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-47DC0E3A</tspan></text>
+<text class="l" x="20" y="1119.0" style="animation-name:l59"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-47DC0E3A</tspan></text>
+<text class="l" x="20" y="1137.0" style="animation-name:l60"><tspan fill="#B5A999">Investigating 25/30: TLS verification disabled on outbound client</tspan></text>
+<text class="l" x="20" y="1155.0" style="animation-name:l61"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-61C9926F</tspan></text>
+<text class="l" x="20" y="1173.0" style="animation-name:l62"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-61C9926F</tspan></text>
+<text class="l" x="20" y="1191.0" style="animation-name:l63"><tspan fill="#B5A999">Investigating 26/30: Unencrypted storage volume</tspan></text>
+<text class="l" x="20" y="1209.0" style="animation-name:l64"><tspan fill="#B5A999">Investigating 27/30: run.py subprocess use</tspan></text>
+<text class="l" x="20" y="1227.0" style="animation-name:l65"><tspan fill="#B5A999">Investigating 28/30: Container hardening gaps</tspan></text>
+<text class="l" x="20" y="1245.0" style="animation-name:l66"><tspan fill="#B5A999">Investigating 29/30: Unpinned dependencies and remote script execution</tspan></text>
+<text class="l" x="20" y="1263.0" style="animation-name:l67"><tspan fill="#B5A999">Investigating 30/30: Error and debug information disclosure</tspan></text>
+<text class="l" x="20" y="1281.0" style="animation-name:l68"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D3255DE6</tspan></text>
+<text class="l" x="20" y="1299.0" style="animation-name:l69"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D3255DE6</tspan></text>
+<text class="l" x="20" y="1317.0" style="animation-name:l70"><tspan fill="#7F7466">  ... 3 lines left out here ...</tspan></text>
+<text class="l" x="20" y="1335.0" style="animation-name:l71"><tspan fill="#F3EDE4">Run summary</tspan></text>
+<text class="l" x="20" y="1353.0" style="animation-name:l72"><tspan fill="#F3EDE4">  Run id: 20261209-020454-00748b</tspan></text>
+<text class="l" x="20" y="1371.0" style="animation-name:l73"><tspan fill="#F3EDE4">  Command: scan</tspan></text>
+<text class="l" x="20" y="1389.0" style="animation-name:l74"><tspan fill="#F3EDE4">  Target: ./examples/demo-app</tspan></text>
+<text class="l" x="20" y="1407.0" style="animation-name:l75"><tspan fill="#F3EDE4">  Target kind: path</tspan></text>
+<text class="l" x="20" y="1425.0" style="animation-name:l76"><tspan fill="#F3EDE4">  Commit: f9d59582f15010937257f91a0eacca15b39739ff</tspan></text>
+<text class="l" x="20" y="1443.0" style="animation-name:l77"><tspan fill="#F3EDE4">  Mode: agentic</tspan></text>
+<text class="l" x="20" y="1461.0" style="animation-name:l78"><tspan fill="#F3EDE4">  Provider: claude-code</tspan></text>
+<text class="l" x="20" y="1479.0" style="animation-name:l79"><tspan fill="#F3EDE4">  Model: opus</tspan></text>
+<text class="l" x="20" y="1497.0" style="animation-name:l80"><tspan fill="#F3EDE4">  Offline: no</tspan></text>
+<text class="l" x="20" y="1515.0" style="animation-name:l81"><tspan fill="#F3EDE4">  Sandbox isolation: docker: network none, capabilities dropped, read-only root, non-root user,</tspan></text>
+<text class="l" x="20" y="1533.0" style="animation-name:l82"><tspan fill="#F3EDE4">    1024 MB memory, 2 CPUs, 256 processes, 2m0s timeout</tspan></text>
+<text class="l" x="20" y="1551.0" style="animation-name:l83"><tspan fill="#F3EDE4">  Started: 2026-12-09T02:04:55Z</tspan></text>
+<text class="l" x="20" y="1569.0" style="animation-name:l84"><tspan fill="#F3EDE4">  Ended: 2026-12-09T03:10:31Z</tspan></text>
+<text class="l" x="20" y="1587.0" style="animation-name:l85"><tspan fill="#F3EDE4">  Outcome: completed</tspan></text>
+<text class="l" x="20" y="1605.0" style="animation-name:l86"><tspan fill="#F3EDE4">  Spackle version: dev</tspan></text>
+<text class="l" x="20" y="1623.0" style="animation-name:l87"></text>
+<text class="l" x="20" y="1641.0" style="animation-name:l88"><tspan fill="#F3EDE4">Counts: 13 open, 12 with a patch available, 0 </tspan><tspan fill="#7BD389" font-weight="700">fixed</tspan><tspan fill="#F3EDE4">, 3 dismissed. By severity, all but dismissed:</tspan></text>
+<text class="l" x="20" y="1659.0" style="animation-name:l89"><tspan fill="#F3EDE4">  8 critical, 7 high, 10 medium, 0 low, 0 none. Demonstrated by a proof of concept: 17.</tspan></text>
+<text class="l" x="20" y="1677.0" style="animation-name:l90"></text>
+<text class="l" x="20" y="1695.0" style="animation-name:l91"><tspan fill="#F3EDE4">Findings summary</tspan></text>
+<text class="l" x="20" y="1713.0" style="animation-name:l92"><tspan fill="#F3EDE4">  1. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EE036C47</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.2]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
+<text class="l" x="20" y="1731.0" style="animation-name:l93"><tspan fill="#F3EDE4">     Missing ownership checks on /download, /delete and /share in the files service let any caller</tspan></text>
+<text class="l" x="20" y="1749.0" style="animation-name:l94"><tspan fill="#F3EDE4">     read, delete or share any user's file</tspan></text>
+<text class="l" x="20" y="1767.0" style="animation-name:l95"><tspan fill="#F3EDE4">     files/main.go:81-115</tspan></text>
+<text class="l" x="20" y="1785.0" style="animation-name:l96"><tspan fill="#F3EDE4">  2. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-AFBE9A8C</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.2]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7F7466" font-weight="700">plausible</tspan></text>
+<text class="l" x="20" y="1803.0" style="animation-name:l97"><tspan fill="#F3EDE4">     web/Dockerfile runs a remote install script from get.example.com as root without an integrity</tspan></text>
+<text class="l" x="20" y="1821.0" style="animation-name:l98"><tspan fill="#F3EDE4">     check, and the build and deploy also use unpinned :latest images and action tags</tspan></text>
+<text class="l" x="20" y="1839.0" style="animation-name:l99"><tspan fill="#F3EDE4">     web/Dockerfile:2-3</tspan></text>
+<text class="l" x="20" y="1857.0" style="animation-name:l100"><tspan fill="#F3EDE4">  3. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9C70B857</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.0]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
+<text class="l" x="20" y="1875.0" style="animation-name:l101"><tspan fill="#F3EDE4">     Unauthenticated SSRF in files service /preview handler reflects fetched response to caller</tspan></text>
+<text class="l" x="20" y="1893.0" style="animation-name:l102"><tspan fill="#F3EDE4">     files/main.go:133-142</tspan></text>
+<text class="l" x="20" y="1911.0" style="animation-name:l103"><tspan fill="#F3EDE4">  4. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-459816AC</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.8]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7F7466" font-weight="700">plausible</tspan></text>
+<text class="l" x="20" y="1929.0" style="animation-name:l104"><tspan fill="#F3EDE4">     lathboard-files Deployment runs the files container with privileged: true</tspan></text>
+<text class="l" x="20" y="1947.0" style="animation-name:l105"><tspan fill="#F3EDE4">     deploy/k8s.yaml:25-26</tspan></text>
+<text class="l" x="20" y="1965.0" style="animation-name:l106"><tspan fill="#F3EDE4">  5. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-F4C85F0D</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.5]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
+<text class="l" x="20" y="1983.0" style="animation-name:l107"><tspan fill="#F3EDE4">     Files service parseToken accepts alg=none tokens and signs with a hardcoded HMAC secret,</tspan></text>
+<text class="l" x="20" y="2001.0" style="animation-name:l108"><tspan fill="#F3EDE4">     allowing token forgery for any user</tspan></text>
+<text class="l" x="20" y="2019.0" style="animation-name:l109"><tspan fill="#F3EDE4">     files/auth.go:47-72</tspan></text>
+<text class="l" x="20" y="2037.0" style="animation-name:l110"><tspan fill="#F3EDE4">  6. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-FAE0068D</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.2]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
+<text class="l" x="20" y="2055.0" style="animation-name:l111"><tspan fill="#F3EDE4">     Unauthenticated path traversal in files service /download handler reads arbitrary files outside</tspan></text>
+<text class="l" x="20" y="2073.0" style="animation-name:l112"><tspan fill="#F3EDE4">     the upload root</tspan></text>
+<text class="l" x="20" y="2091.0" style="animation-name:l113"><tspan fill="#F3EDE4">     files/main.go:81-90</tspan></text>
+<text class="l" x="20" y="2109.0" style="animation-name:l114"><tspan fill="#F3EDE4">  7. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-E149EDA6</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.9]</tspan><tspan fill="#F3EDE4"> confidence high</tspan></text>
+<text class="l" x="20" y="2127.0" style="animation-name:l115"><tspan fill="#F3EDE4">     ci.yml pull_request_target job checks out and runs fork PR code, and puts the PR title into a</tspan></text>
+<text class="l" x="20" y="2145.0" style="animation-name:l116"><tspan fill="#F3EDE4">     run script, in the base repository context</tspan></text>
+<text class="l" x="20" y="2163.0" style="animation-name:l117"><tspan fill="#F3EDE4">     .github/workflows/ci.yml:3-26</tspan></text>
+<text class="l" x="20" y="2181.0" style="animation-name:l118"><tspan fill="#F3EDE4">  8. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-61C9926F</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.3]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
+<text class="l" x="20" y="2199.0" style="animation-name:l119"><tspan fill="#F3EDE4">     Files service upload webhook sent over HTTPS with certificate verification disabled</tspan></text>
+<text class="l" x="20" y="2217.0" style="animation-name:l120"><tspan fill="#F3EDE4">     (webhookClient)</tspan></text>
+<text class="l" x="20" y="2235.0" style="animation-name:l121"><tspan fill="#F3EDE4">     files/main.go:20-23</tspan></text>
+<text class="l" x="20" y="2253.0" style="animation-name:l122"><tspan fill="#F3EDE4">  9. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-CBF22349</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.3]</tspan><tspan fill="#F3EDE4"> confidence high</tspan></text>
+<text class="l" x="20" y="2271.0" style="animation-name:l123"><tspan fill="#F3EDE4">     Security group lathboard allows SSH (tcp/22) from 0.0.0.0/0</tspan></text>
+<text class="l" x="20" y="2289.0" style="animation-name:l124"><tspan fill="#F3EDE4">     infra/main.tf:29-35</tspan></text>
+<text class="l" x="20" y="2307.0" style="animation-name:l125"><tspan fill="#F3EDE4">  10. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-17765490</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.3]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7F7466" font-weight="700">plausible</tspan></text>
+<text class="l" x="20" y="2325.0" style="animation-name:l126"><tspan fill="#F3EDE4">      Lathboard attachments S3 bucket (aws_s3_bucket_acl.attachments) is configured with a</tspan></text>
+<text class="l" x="20" y="2343.0" style="animation-name:l127"><tspan fill="#F3EDE4">      public-read ACL</tspan></text>
+<text class="l" x="20" y="2361.0" style="animation-name:l128"><tspan fill="#F3EDE4">      infra/main.tf:16-23</tspan></text>
+<text class="l" x="20" y="2379.0" style="animation-name:l129"><tspan fill="#F3EDE4">  11. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9FBE2574</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.1]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7F7466" font-weight="700">plausible</tspan></text>
+<text class="l" x="20" y="2397.0" style="animation-name:l130"><tspan fill="#F3EDE4">      Lathboard API container runs as root, so the pickle and shell-injection code-execution flaws</tspan></text>
+<text class="l" x="20" y="2415.0" style="animation-name:l131"><tspan fill="#F3EDE4">      give root inside the container</tspan></text>
+<text class="l" x="20" y="2433.0" style="animation-name:l132"><tspan fill="#F3EDE4">      api/Dockerfile:1-7</tspan></text>
+<text class="l" x="20" y="2451.0" style="animation-name:l133"><tspan fill="#F3EDE4">  12. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-68C88D57</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 5.6]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7F7466" font-weight="700">plausible</tspan></text>
+<text class="l" x="20" y="2469.0" style="animation-name:l134"><tspan fill="#F3EDE4">      Unencrypted EBS volume aws_ebs_volume.uploads meant for Lathboard file uploads in</tspan></text>
+<text class="l" x="20" y="2487.0" style="animation-name:l135"><tspan fill="#F3EDE4">      infra/main.tf</tspan></text>
+<text class="l" x="20" y="2505.0" style="animation-name:l136"><tspan fill="#F3EDE4">      infra/main.tf:38-46</tspan></text>
+<text class="l" x="20" y="2523.0" style="animation-name:l137"><tspan fill="#F3EDE4">  13. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-6324637C</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 5.3]</tspan><tspan fill="#F3EDE4"> confidence high</tspan></text>
+<text class="l" x="20" y="2541.0" style="animation-name:l138"><tspan fill="#F3EDE4">      Shell injection via pull request title in pull_request_target 'Announce' step of ci workflow</tspan></text>
+<text class="l" x="20" y="2559.0" style="animation-name:l139"><tspan fill="#F3EDE4">      .github/workflows/ci.yml:25-26</tspan></text>
+<text class="l" x="20" y="2577.0" style="animation-name:l140"><tspan fill="#F3EDE4">  14. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D4DC2D19</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.5]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="2595.0" style="animation-name:l141"><tspan fill="#F3EDE4">      Unauthenticated server-side JavaScript execution via formula query parameter in web/server.ts</tspan></text>
+<text class="l" x="20" y="2613.0" style="animation-name:l142"><tspan fill="#F3EDE4">      widget handler</tspan></text>
+<text class="l" x="20" y="2631.0" style="animation-name:l143"><tspan fill="#F3EDE4">      web/server.ts:63-65</tspan></text>
+<text class="l" x="20" y="2649.0" style="animation-name:l144"><tspan fill="#F3EDE4">  15. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.2]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="2667.0" style="animation-name:l145"><tspan fill="#F3EDE4">      OS command injection via host parameter in /admin/diagnostics, reachable without admin role</tspan></text>
+<text class="l" x="20" y="2685.0" style="animation-name:l146"><tspan fill="#F3EDE4">      through loopback trust in allowed()</tspan></text>
+<text class="l" x="20" y="2703.0" style="animation-name:l147"><tspan fill="#F3EDE4">      api/admin.py:23-28</tspan></text>
+<text class="l" x="20" y="2721.0" style="animation-name:l148"><tspan fill="#F3EDE4">  16. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-47DC0E3A</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.1]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="2739.0" style="animation-name:l149"><tspan fill="#F3EDE4">      Passwords hashed with unsalted MD5 in auth.hash_password</tspan></text>
+<text class="l" x="20" y="2757.0" style="animation-name:l150"><tspan fill="#F3EDE4">      api/auth.py:10-11</tspan></text>
+<text class="l" x="20" y="2775.0" style="animation-name:l151"><tspan fill="#F3EDE4">  17. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-76B4BB15</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.1]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="2793.0" style="animation-name:l152"><tspan fill="#F3EDE4">      Hardcoded HMAC SECRET_KEY in api/auth.py lets anyone with the source or image forge bearer</tspan></text>
+<text class="l" x="20" y="2811.0" style="animation-name:l153"><tspan fill="#F3EDE4">      tokens for any user and role</tspan></text>
+<text class="l" x="20" y="2829.0" style="animation-name:l154"><tspan fill="#F3EDE4">      api/auth.py:6-31</tspan></text>
+<text class="l" x="20" y="2847.0" style="animation-name:l155"><tspan fill="#F3EDE4">  18. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-E0E01EB9</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.0]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="2865.0" style="animation-name:l156"><tspan fill="#F3EDE4">      Unauthenticated SSRF and local file read via url parameter in /fetch handler (handle_fetch)</tspan></text>
+<text class="l" x="20" y="2883.0" style="animation-name:l157"><tspan fill="#F3EDE4">      api/app.py:92-95</tspan></text>
+<text class="l" x="20" y="2901.0" style="animation-name:l158"><tspan fill="#F3EDE4">  19. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EB25E378</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.7]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="2919.0" style="animation-name:l159"><tspan fill="#F3EDE4">      SQL injection in unauthenticated shared-note search via q parameter in db.search_notes</tspan></text>
+<text class="l" x="20" y="2937.0" style="animation-name:l160"><tspan fill="#F3EDE4">      api/db.py:53-55</tspan></text>
+<text class="l" x="20" y="2955.0" style="animation-name:l161"><tspan fill="#F3EDE4">  20. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-40C1A2E0</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.2]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="2973.0" style="animation-name:l162"><tspan fill="#F3EDE4">      SQL injection in admin user lookup (find_user) via the name query parameter of GET</tspan></text>
+<text class="l" x="20" y="2991.0" style="animation-name:l163"><tspan fill="#F3EDE4">      /admin/users</tspan></text>
+<text class="l" x="20" y="3009.0" style="animation-name:l164"><tspan fill="#F3EDE4">      api/db.py:81-82</tspan></text>
+<text class="l" x="20" y="3027.0" style="animation-name:l165"><tspan fill="#F3EDE4">  21. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-851C7DB2</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 7.7]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="3045.0" style="animation-name:l166"><tspan fill="#F3EDE4">      Any signed-in user can run code on the API server because POST /import unpickles the request</tspan></text>
+<text class="l" x="20" y="3063.0" style="animation-name:l167"><tspan fill="#F3EDE4">      body in handle_import</tspan></text>
+<text class="l" x="20" y="3081.0" style="animation-name:l168"><tspan fill="#F3EDE4">      api/app.py:98-103</tspan></text>
+<text class="l" x="20" y="3099.0" style="animation-name:l169"><tspan fill="#F3EDE4">  22. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A9BFF7C7</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 7.1]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="3117.0" style="animation-name:l170"><tspan fill="#F3EDE4">      Note read endpoint GET /note returns any user's private note without checking ownership (IDOR)</tspan></text>
+<text class="l" x="20" y="3135.0" style="animation-name:l171"><tspan fill="#F3EDE4">      api/app.py:69-75</tspan></text>
+<text class="l" x="20" y="3153.0" style="animation-name:l172"><tspan fill="#F3EDE4">  23. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D3255DE6</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.9]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="3171.0" style="animation-name:l173"><tspan fill="#F3EDE4">      Unhandled exceptions in api/app.py Handler.dispatch return full Python tracebacks, including</tspan></text>
+<text class="l" x="20" y="3189.0" style="animation-name:l174"><tspan fill="#F3EDE4">      SQLite errors, to clients</tspan></text>
+<text class="l" x="20" y="3207.0" style="animation-name:l175"><tspan fill="#F3EDE4">      api/app.py:149-155</tspan></text>
+<text class="l" x="20" y="3225.0" style="animation-name:l176"><tspan fill="#F3EDE4">  24. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D91992EB</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.0]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="3243.0" style="animation-name:l177"><tspan fill="#F3EDE4">      Web proxy /api/* copies any Origin into Access-Control-Allow-Origin with credentials allowed,</tspan></text>
+<text class="l" x="20" y="3261.0" style="animation-name:l178"><tspan fill="#F3EDE4">      exposing session-backed API data</tspan></text>
+<text class="l" x="20" y="3279.0" style="animation-name:l179"><tspan fill="#F3EDE4">      web/server.ts:115-118</tspan></text>
+<text class="l" x="20" y="3297.0" style="animation-name:l180"><tspan fill="#F3EDE4">  25. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-5C760BE9</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 5.1]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
+<text class="l" x="20" y="3315.0" style="animation-name:l181"><tspan fill="#F3EDE4">      Stored XSS via shared note title and body rendered with innerHTML in web/public/app.js</tspan></text>
+<text class="l" x="20" y="3333.0" style="animation-name:l182"><tspan fill="#F3EDE4">      loadShared</tspan></text>
+<text class="l" x="20" y="3351.0" style="animation-name:l183"><tspan fill="#F3EDE4">      web/public/app.js:7-11</tspan></text>
+<text class="l" x="20" y="3369.0" style="animation-name:l184"></text>
+<text class="l" x="20" y="3387.0" style="animation-name:l185"><tspan fill="#B5A999">Run 20261209-020454-00748b stored in .spackle\runs\20261209-020454-00748b</tspan></text>
+<text class="l" x="20" y="3405.0" style="animation-name:l186"><tspan fill="#7F7466">  ... 3,979 lines left out here ...</tspan></text>
+<text class="l" x="20" y="3423.0" style="animation-name:l187"><tspan fill="#F3EDE4">Usage</tspan></text>
+<text class="l" x="20" y="3441.0" style="animation-name:l188"><tspan fill="#F3EDE4">  Model calls: 273</tspan></text>
+<text class="l" x="20" y="3459.0" style="animation-name:l189"><tspan fill="#F3EDE4">  Tokens: 2201280 input, 370699 output</tspan></text>
+<text class="l" x="20" y="3477.0" style="animation-name:l190"><tspan fill="#F3EDE4">  Cost: $19.3920</tspan></text>
+<text class="l" x="20" y="3495.0" style="animation-name:l191"><tspan fill="#F3EDE4">  Stage fixer: 71 calls, 546825 input and 155823 output tokens, $5.9843 (opus)</tspan></text>
+<text class="l" x="20" y="3513.0" style="animation-name:l192"><tspan fill="#F3EDE4">  Stage investigator: 85 calls, 692181 input and 99034 output tokens, $5.5883 (opus)</tspan></text>
+<text class="l" x="20" y="3531.0" style="animation-name:l193"><tspan fill="#F3EDE4">  Stage mechanical: 1 call, 5283 input and 2136 output tokens, $0.0809 (opus)</tspan></text>
+<text class="l" x="20" y="3549.0" style="animation-name:l194"><tspan fill="#F3EDE4">  Stage planner: 1 call, 8403 input and 6127 output tokens, $0.1857 (opus)</tspan></text>
+<text class="l" x="20" y="3567.0" style="animation-name:l195"><tspan fill="#F3EDE4">  Stage prover: 52 calls, 437034 input and 59264 output tokens, $3.7040 (opus)</tspan></text>
+<text class="l" x="20" y="3585.0" style="animation-name:l196"><tspan fill="#F3EDE4">  Stage reviewer: 63 calls, 511554 input and 48315 output tokens, $3.8488 (opus)</tspan></text>
+<text class="l" x="20" y="3603.0" style="animation-name:l197"><tspan fill="#F3EDE4">  Sandbox runs: 59</tspan></text>
+<text class="l" x="20" y="3621.0" style="animation-name:l198"></text>
+<text class="l" x="20" y="3639.0" style="animation-name:l199"><tspan fill="#F3EDE4">Patches available and not applied: 12. The scanned code still has these flaws.</tspan></text>
+<text class="l" x="20" y="3657.0" style="animation-name:l200"><tspan fill="#F3EDE4" font-weight="700">Summary: 25 findings (8 critical, 7 high, 10 medium, 0 low), 17 </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4" font-weight="700">, 0 </tspan><tspan fill="#7BD389" font-weight="700">fixed</tspan><tspan fill="#F3EDE4" font-weight="700">, 3 dismissed</tspan></text>
+<text class="l" x="20" y="3675.0" style="animation-name:l201"><tspan fill="#FF8A4C" font-weight="700">$ </tspan><tspan fill="#F3EDE4" font-weight="600">spackle report latest --finding SPK-77235A3F</tspan></text>
+<g class="cv" style="animation-name:c201"><rect x="35.7" y="3662.0" width="353.2" height="18" fill="#1B1714"/><rect x="35.7" y="3663.0" width="5.5" height="16" fill="#FF8A4C"/></g>
+<text class="l" x="20" y="3693.0" style="animation-name:l202"><tspan fill="#7F7466">  ... 30 lines left out here ...</tspan></text>
+<text class="l" x="20" y="3711.0" style="animation-name:l203"><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.2]</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan><tspan fill="#F3EDE4"> (patch-available)</tspan></text>
+<text class="l" x="20" y="3729.0" style="animation-name:l204"><tspan fill="#F3EDE4">OS command injection via host parameter in /admin/diagnostics, reachable without admin role through</tspan></text>
+<text class="l" x="20" y="3747.0" style="animation-name:l205"><tspan fill="#F3EDE4">loopback trust in allowed()</tspan></text>
+<text class="l" x="20" y="3765.0" style="animation-name:l206"></text>
+<text class="l" x="20" y="3783.0" style="animation-name:l207"><tspan fill="#7F7466">  ... 63 lines left out here ...</tspan></text>
+<text class="l" x="20" y="3801.0" style="animation-name:l208"><tspan fill="#F3EDE4">Exploitation scenario</tspan></text>
+<text class="l" x="20" y="3819.0" style="animation-name:l209"><tspan fill="#F3EDE4">  Preconditions:</tspan></text>
+<text class="l" x="20" y="3837.0" style="animation-name:l210"><tspan fill="#F3EDE4">    - The attacker can reach the files service's /preview endpoint, or any other process or SSRF</tspan></text>
+<text class="l" x="20" y="3855.0" style="animation-name:l211"><tspan fill="#F3EDE4">      that can send requests to the API from a loopback or private address. In the shipped run.py</tspan></text>
+<text class="l" x="20" y="3873.0" style="animation-name:l212"><tspan fill="#F3EDE4">      layout, every service binds to 127.0.0.1, so this means local access, a re-bound or proxied</tspan></text>
+<text class="l" x="20" y="3891.0" style="animation-name:l213"><tspan fill="#F3EDE4">      listener, or a co-located component.</tspan></text>
+<text class="l" x="20" y="3909.0" style="animation-name:l214"><tspan fill="#F3EDE4">    - Alternatively, an authenticated user with role admin can call the endpoint directly.</tspan></text>
+<text class="l" x="20" y="3927.0" style="animation-name:l215"><tspan fill="#F3EDE4">    - No credentials are needed when the request comes from an internal address.</tspan></text>
+<text class="l" x="20" y="3945.0" style="animation-name:l216"><tspan fill="#F3EDE4">  Steps:</tspan></text>
+<text class="l" x="20" y="3963.0" style="animation-name:l217"><tspan fill="#F3EDE4">    1. Send GET /preview on the files service (port 8082) with no Authorization header. Set the url</tspan></text>
+<text class="l" x="20" y="3981.0" style="animation-name:l218"><tspan fill="#F3EDE4">       parameter to the API's /admin/diagnostics URL on 127.0.0.1:8081, with a host value that adds</tspan></text>
+<text class="l" x="20" y="3999.0" style="animation-name:l219"><tspan fill="#F3EDE4">       a shell separator and a command after an IP address.</tspan></text>
+<text class="l" x="20" y="4017.0" style="animation-name:l220"><tspan fill="#F3EDE4">    2. The files service sends the request from 127.0.0.1. On the API, is_internal() returns True,</tspan></text>
+<text class="l" x="20" y="4035.0" style="animation-name:l221"><tspan fill="#F3EDE4">       so allowed() lets the request through without a token or role check.</tspan></text>
+<text class="l" x="20" y="4053.0" style="animation-name:l222"><tspan fill="#F3EDE4">    3. handle_diagnostics joins the host value into &quot;ping -c 1 ...&quot; and runs it under /bin/sh. The</tspan></text>
+<text class="l" x="20" y="4071.0" style="animation-name:l223"><tspan fill="#F3EDE4">       added command runs as the API process user.</tspan></text>
+<text class="l" x="20" y="4089.0" style="animation-name:l224"><tspan fill="#F3EDE4">    4. The command's stdout and stderr are returned as text/plain, and /preview passes the first</tspan></text>
+<text class="l" x="20" y="4107.0" style="animation-name:l225"><tspan fill="#F3EDE4">       4096 bytes back to the attacker. This gives interactive command execution.</tspan></text>
+<text class="l" x="20" y="4125.0" style="animation-name:l226"><tspan fill="#F3EDE4">    5. A non-admin user (for example bob) gets the same result through this relay. An admin can also</tspan></text>
+<text class="l" x="20" y="4143.0" style="animation-name:l227"><tspan fill="#F3EDE4">       send the request directly with their bearer token.</tspan></text>
+<text class="l" x="20" y="4161.0" style="animation-name:l228"><tspan fill="#F3EDE4">  Chains into:</tspan></text>
+<text class="l" x="20" y="4179.0" style="animation-name:l229"><tspan fill="#F3EDE4">    - Reading the in-memory database, including users, notes and reset tokens, through the API</tspan></text>
+<text class="l" x="20" y="4197.0" style="animation-name:l230"><tspan fill="#F3EDE4">      process</tspan></text>
+<text class="l" x="20" y="4215.0" style="animation-name:l231"><tspan fill="#F3EDE4">    - Reading files the API user can access, and its environment variables (for example the</tspan></text>
+<text class="l" x="20" y="4233.0" style="animation-name:l232"><tspan fill="#F3EDE4">      LATHBOARD_*_PASSWORD seed passwords)</tspan></text>
+<text class="l" x="20" y="4251.0" style="animation-name:l233"><tspan fill="#F3EDE4">    - Moving to other services on the same host. The files container has /var/run/docker.sock</tspan></text>
+<text class="l" x="20" y="4269.0" style="animation-name:l234"><tspan fill="#F3EDE4">      mounted, so a foothold that can reach it gives control of the host.</tspan></text>
+<text class="l" x="20" y="4287.0" style="animation-name:l235"></text>
+<text class="l" x="20" y="4305.0" style="animation-name:l236"><tspan fill="#F3EDE4">Proof of concept</tspan></text>
+<text class="l" x="20" y="4323.0" style="animation-name:l237"><tspan fill="#F3EDE4">  Status: </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4"> (the flaw's effect was observed: a proof of concept ran in the sandbox, or</tspan></text>
+<text class="l" x="20" y="4341.0" style="animation-name:l238"><tspan fill="#F3EDE4">    a recorded exchange shows it)</tspan></text>
+<text class="l" x="20" y="4359.0" style="animation-name:l239"><tspan fill="#F3EDE4">  Kind: script</tspan></text>
+<text class="l" x="20" y="4377.0" style="animation-name:l240"><tspan fill="#F3EDE4" font-weight="700">  Summary:</tspan></text>
+<text class="l" x="20" y="4395.0" style="animation-name:l241"><tspan fill="#F3EDE4">    **Root cause of the earlier failure:** the earlier proof's control check failed for a reason in</tspan></text>
+<text class="l" x="20" y="4413.0" style="animation-name:l242"><tspan fill="#F3EDE4">    the proof itself, not because the flaw is missing. I believe it used a documentation-range</tspan></text>
+<text class="l" x="20" y="4431.0" style="animation-name:l243"><tspan fill="#F3EDE4">    address such as 203.0.113.x as the external caller, though I can't confirm that without its</tspan></text>
+<text class="l" x="20" y="4449.0" style="animation-name:l244"><tspan fill="#F3EDE4">    source. Python's ipaddress module treats those ranges as private, so is_internal() returned True</tspan></text>
+<text class="l" x="20" y="4467.0" style="animation-name:l245"><tspan fill="#F3EDE4">    and the request got 200.</tspan></text>
+<text class="l" x="20" y="4485.0" style="animation-name:l246"></text>
+<text class="l" x="20" y="4503.0" style="animation-name:l247"><tspan fill="#7F7466">  ... 32 lines left out here ...</tspan></text>
+<text class="l" x="20" y="4521.0" style="animation-name:l248"><tspan fill="#F3EDE4">Remediation</tspan></text>
+<text class="l" x="20" y="4539.0" style="animation-name:l249"><tspan fill="#F3EDE4">  In handle_diagnostics, check host with ipaddress.ip_address() (or a strict hostname regex) and</tspan></text>
+<text class="l" x="20" y="4557.0" style="animation-name:l250"><tspan fill="#F3EDE4">  reject anything else. Then call subprocess.run([&quot;ping&quot;, &quot;-c&quot;, &quot;1&quot;, &quot;--&quot;, host], shell=False, ...)</tspan></text>
+<text class="l" x="20" y="4575.0" style="animation-name:l251"><tspan fill="#F3EDE4">  with a list of arguments. Separately, remove the is_internal() shortcut from allowed() so that</tspan></text>
+<text class="l" x="20" y="4593.0" style="animation-name:l252"><tspan fill="#F3EDE4">  every admin handler requires an authenticated user with role == &quot;admin&quot;.</tspan></text>
+<text class="l" x="20" y="4611.0" style="animation-name:l253"><tspan fill="#F3EDE4">  Patch:</tspan></text>
+<text class="l" x="20" y="4629.0" style="animation-name:l254"><tspan fill="#F3EDE4">      diff --git a/api/admin.py b/api/admin.py</tspan></text>
+<text class="l" x="20" y="4647.0" style="animation-name:l255"><tspan fill="#F3EDE4">      --- a/api/admin.py</tspan></text>
+<text class="l" x="20" y="4665.0" style="animation-name:l256"><tspan fill="#F3EDE4">      +++ b/api/admin.py</tspan></text>
+<text class="l" x="20" y="4683.0" style="animation-name:l257"><tspan fill="#F3EDE4">      @@ -1,5 +1,6 @@</tspan></text>
+<text class="l" x="20" y="4701.0" style="animation-name:l258"><tspan fill="#F3EDE4">       import ipaddress</tspan></text>
+<text class="l" x="20" y="4719.0" style="animation-name:l259"><tspan fill="#F3EDE4">       import os</tspan></text>
+<text class="l" x="20" y="4737.0" style="animation-name:l260"><tspan fill="#F3EDE4">      +import re</tspan></text>
+<text class="l" x="20" y="4755.0" style="animation-name:l261"><tspan fill="#F3EDE4">       import subprocess</tspan></text>
+<text class="l" x="20" y="4773.0" style="animation-name:l262"><tspan fill="#F3EDE4">       import tempfile</tspan></text>
+<text class="l" x="20" y="4791.0" style="animation-name:l263"></text>
+<text class="l" x="20" y="4809.0" style="animation-name:l264"><tspan fill="#7F7466">  ... 116 lines left out here ...</tspan></text>
+<text class="l" x="20" y="4827.0" style="animation-name:l265"><tspan fill="#F3EDE4" font-weight="700">Summary: 1 finding (1 critical, 0 high, 0 medium, 0 low), 1 </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4" font-weight="700">, 0 </tspan><tspan fill="#7BD389" font-weight="700">fixed</tspan><tspan fill="#F3EDE4" font-weight="700">, 0 dismissed</tspan></text>
+</g></g>
+</svg>

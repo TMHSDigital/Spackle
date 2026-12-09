@@ -169,6 +169,18 @@ Read the diff before you commit it. A change you cannot explain is a bug. The te
 
 CI runs `make demo-check`, which covers the first two rows: a change that alters the ids or the counts of the deterministic scan fails the lint job until the files are regenerated. That scan runs with an empty `PATH`, so installed scanners add nothing and the result is the same on every machine. The running-target finding is not checked in CI, because its proof reads a system file and that file depends on the operating system. It is checked before a release instead (see the list below), on the kind of machine it was last generated on.
 
+### The recording and the report screenshot
+
+`docs/assets/demo-scan.svg`, the animated terminal at the top of the README and on the site, is rendered by `tools/demorec` from `docs/assets/demo-scan.cast`, which holds every line two commands printed with the time each one appeared. The cast comes from a real agentic run, so it is not regenerated in CI. To reshoot it, scan a copy of `examples/demo-app` in a git repository of its own (the fixer commits accepted fixes to a branch of the scanned repository), with a model and Docker:
+
+```shell
+go run ./tools/demorec record -cast demo-scan.cast -show "spackle scan ./examples/demo-app --config demo.toml --yes" -- spackle scan ./examples/demo-app --config demo.toml --yes
+go run ./tools/demorec record -cast demo-scan.cast -append -show "spackle report latest --finding <id>" -- spackle report latest --finding <id>
+go run ./tools/demorec render -cast demo-scan.cast -out docs/assets/demo-scan.svg -max-idle 0.7 -title "..." -keep "Run summary|Counts:|Findings summary|Usage|Patches available|Summary:;[CRITICAL|Exploitation scenario|Proof of concept|Remediation|Summary:"
+```
+
+`-keep` names, per command, the report blocks the picture shows; every other stretch of the report becomes one line that says how many lines were left out. Waits longer than `-max-idle` seconds are shortened, so an hour's run plays in about a minute. Search the cast for local paths and personal details before you commit it. `docs/assets/report-finding.webp` is a screenshot of the same run's HTML report (`spackle report latest --format html`) at the finding the recording shows. Update the captions in `README.md` and `docs/index.html` with the run's real numbers.
+
 ## Preview the site
 
 The project site is `docs/index.html`, `docs/404.html`, `docs/assets/` and the documents in `docs/*.md` (not `docs/superpowers/`), which `tools/sitedocs` renders as pages that share the home page's header, footer and `docs/assets/site.css`. The pages workflow assembles it in `_site/` when one of those files changes on `main`. To see it before you push, assemble it the same way and open `_site/index.html` in a browser:
