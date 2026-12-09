@@ -74,6 +74,7 @@ spackle bench --corpus bench/corpus --out bench/results
 | `--out` | `bench/results` | Directory to write the results file into, or to read for `--table` |
 | `--force` | off | Overwrite an existing results file for the same date and model, and write a file even when some fixture scans failed |
 | `--table` | off | Print the README table for all results in `--out` and exit without running |
+| `--jobs` | 4 | How many fixtures to scan at once, 1 to 16. `--jobs 1` scans them one after another |
 | `--provider`, `--model`, `--base-url` | none | The model to benchmark. See [config.md](config.md#providers) |
 | `--budget-usd` | 5 | Spend cap for the whole benchmark, across all fixtures |
 | `--budget-tokens` | 2,000,000 | Token cap, applied to each fixture separately |
@@ -94,8 +95,10 @@ spackle bench --provider anthropic --model claude-opus-5-5 --budget-usd 5
 What to expect from a paid run:
 
 - Before the first fixture, Spackle says how many scans it will run, with which model, and the spend cap, then asks you to confirm. Without a terminal it refuses unless you pass `--yes`.
-- The dollar cap is enforced across the whole benchmark. Each fixture gets what is left. If Spackle does not know the model's price the dollar cap cannot be enforced; add `[pricing]` first. With `--yes` and `--budget-usd`, such a model is refused unless you pass `--allow-unpriced`.
+- The dollar cap is enforced across the whole benchmark. With `--jobs 1` each fixture gets what is left. With more jobs, each fixture reserves an equal share of what is left for every job free to start one, and hands back what it did not spend when it ends; a fixture waits while nothing is free. No fixture gets less than $0.01, so the whole run can spend at most $0.01 per job more than the cap (plus whatever a single fixture overruns its own budget by, as with one job). If Spackle does not know the model's price the dollar cap cannot be enforced; add `[pricing]` first. With `--yes` and `--budget-usd`, such a model is refused unless you pass `--allow-unpriced`.
 - When the cap is reached, or a scan is refused for a reason that would repeat, the run stops. A run that did not cover every fixture prints its partial figures and writes no results file, so a partial run can never be quoted.
+- Fixtures run in parallel: `--jobs` of them at once, 4 unless you say otherwise. Each scan has its own state directory and run id, so fix branches of fixtures in one repository never share a name. The results file does not depend on `--jobs`: fixtures are scored on their own and listed in corpus order. Progress lines appear as fixtures finish, numbered by how many have finished. Interrupting the run stops every running scan, and no results file is written.
+- The number of model requests in flight is up to `--jobs` times the scan's own parallelism (`[budget] parallel`, see [config.md](config.md#budgets)). A provider may rate-limit that; Spackle retries, and honors `Retry-After`. Lower `--jobs` if your account's limits are tight.
 - Verified fixes need a container runtime. Without one, nothing is demonstrated and the verified-fix rate is 0.
 - The check for an existing results file happens before any scan, so a name clash never throws away a run that cost money.
 

@@ -154,10 +154,11 @@ Windows), which runs `spackle bench`. Numbers are never typed in by hand,
 estimated, or copied from another run. Each complete run writes one file,
 `bench/results/<date>-<model>.json` (`<date>-none.json` for a deterministic
 run), and that file is committed as produced. A run that stops before every
-fixture is scanned writes no file. An existing file is replaced only with
-`--force`. Any figure quoted in documentation must come from a committed
-results file, and the README table is generated from those files with
-`spackle bench --table`.
+fixture is scanned writes no file. Fixtures are scanned four at a time by
+default (`--jobs` changes that), and the file is the same whatever the number.
+An existing file is replaced only with `--force`. Any figure quoted in
+documentation must come from a committed results file, and the README table is
+generated from those files with `spackle bench --table`.
 
 [docs/benchmark.md](../docs/benchmark.md) describes the flags, the results
 file format and the limits of what these numbers mean.

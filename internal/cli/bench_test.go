@@ -54,7 +54,7 @@ func TestBenchHelpStatesTheHonestyRule(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("exit = %d", code)
 	}
-	for _, want := range []string{"never edited by hand", "--corpus", "--force", "--table", "(default bench/results)", "(default bench/corpus)"} {
+	for _, want := range []string{"never edited by hand", "--corpus", "--force", "--table", "--jobs", "(default 4)", "(default bench/results)", "(default bench/corpus)"} {
 		if !strings.Contains(errOut, want) {
 			t.Errorf("help lacks %q:\n%s", want, errOut)
 		}
@@ -70,7 +70,7 @@ func TestBenchTableWithNoResults(t *testing.T) {
 
 func TestBenchDeterministicRunWritesAFile(t *testing.T) {
 	corpus, out := benchCorpus(t), filepath.Join(t.TempDir(), "results")
-	args := []string{"bench", "--config", emptyConfig(t), "--corpus", corpus, "--out", out}
+	args := []string{"bench", "--config", emptyConfig(t), "--corpus", corpus, "--out", out, "--jobs", "2"}
 
 	code, stdout, stderr := run(args...)
 	if code != ExitOK {
@@ -124,6 +124,11 @@ func TestBenchUsageErrors(t *testing.T) {
 	}
 	if code, _, errOut := run("bench", "--config", cfg, "--corpus", filepath.Join(t.TempDir(), "absent")); code != ExitUsage || !strings.Contains(errOut, "--corpus") {
 		t.Fatalf("missing corpus: code=%d stderr=%q", code, errOut)
+	}
+	for _, jobs := range []string{"0", "17", "-1"} {
+		if code, _, errOut := run("bench", "--config", cfg, "--jobs", jobs); code != ExitUsage || !strings.Contains(errOut, "1 to 16") {
+			t.Fatalf("--jobs %s: code=%d stderr=%q", jobs, code, errOut)
+		}
 	}
 	if code, _, _ := run("bench", "--no-such-flag"); code != ExitUsage {
 		t.Fatalf("unknown flag: code=%d", code)

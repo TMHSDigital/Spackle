@@ -19,6 +19,7 @@ import (
 const (
 	defaultBenchCorpus  = "bench/corpus"
 	defaultBenchResults = "bench/results"
+	defaultBenchJobs    = 4
 )
 
 // runBench is the maintainer command behind "make bench". It is dispatched
@@ -35,12 +36,17 @@ func runBench(env Env, args []string) int {
 	corpus := fs.String("corpus", defaultBenchCorpus, "`directory` that holds the benchmark fixtures")
 	force := fs.Bool("force", false, "overwrite an existing results file for the same date and model, and write a file even when some fixture scans failed")
 	table := fs.Bool("table", false, "print the README table for all results in --out and exit without running")
+	jobs := fs.Int("jobs", defaultBenchJobs, fmt.Sprintf("`number` of fixtures to scan at once, 1 to %d; 1 scans them one after another", bench.MaxJobs))
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return flagExit(err)
 	}
 	if len(pos) > 0 {
 		fmt.Fprintf(env.Stderr, "spackle bench: unexpected argument %q.\nThe corpus is chosen with --corpus, not a positional argument.\n", pos[0])
+		return ExitUsage
+	}
+	if *jobs < 1 || *jobs > bench.MaxJobs {
+		fmt.Fprintf(env.Stderr, "spackle bench: --jobs is %d; give a number from 1 to %d.\n", *jobs, bench.MaxJobs)
 		return ExitUsage
 	}
 	outDir := g.out
@@ -86,7 +92,7 @@ func runBench(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle bench: %v\n", err)
 		return ExitUsage
 	}
-	if paid && !benchConfirm(env, cfg, len(truths), g.yes) {
+	if paid && !benchConfirm(env, cfg, len(truths), *jobs, g.yes) {
 		fmt.Fprintln(env.Stderr, "spackle bench: the run was not confirmed, so nothing was scanned and no model was called.\nPass --yes to skip this prompt, or lower --budget-usd.")
 		return ExitUsage
 	}
@@ -99,7 +105,7 @@ func runBench(env Env, args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	res, err := bench.Run(ctx, bench.Options{CorpusDir: *corpus, Config: cfg, Version: version.Version, Progress: env.Stderr})
+	res, err := bench.Run(ctx, bench.Options{CorpusDir: *corpus, Config: cfg, Version: version.Version, Progress: env.Stderr, Jobs: *jobs})
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle bench: %v\n", err)
 		return ExitError
@@ -177,8 +183,8 @@ func benchIsPaid(cfg config.Config) (bool, error) {
 
 // benchConfirm states what a paid run will do and asks for consent. Like
 // scan, it refuses without a terminal: a pipe is not consent to spend money.
-func benchConfirm(env Env, cfg config.Config, fixtures int, yes bool) bool {
-	fmt.Fprintf(env.Stderr, "This benchmark will run %d fixture scan(s) with %s model %s.\n", fixtures, cfg.Model.Provider, cfg.Model.Model)
+func benchConfirm(env Env, cfg config.Config, fixtures, jobs int, yes bool) bool {
+	fmt.Fprintf(env.Stderr, "This benchmark will run %d fixture scan(s), up to %d at once, with %s model %s.\n", fixtures, jobs, cfg.Model.Provider, cfg.Model.Model)
 	fmt.Fprintf(env.Stderr, "Spend cap for the whole benchmark: $%.2f. The run stops when the cap is reached.\n", cfg.Budget.USD)
 	fmt.Fprintf(env.Stderr, "If Spackle does not know the model's price the dollar cap cannot be enforced; then only the token cap of %d applies, to each fixture separately. Add [pricing] to spackle.toml to avoid that. With --yes and a dollar cap you set, such a model is refused unless you pass --allow-unpriced.\n", cfg.Budget.Tokens)
 	if yes {
