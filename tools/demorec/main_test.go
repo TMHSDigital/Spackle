@@ -47,7 +47,10 @@ func TestRecordTimestampsAndStripsColor(t *testing.T) {
 			errs = append(errs, e.Text)
 		}
 	}
-	if strings.Join(outs, "|") != "first line|second line" || strings.Join(errs, "|") != "progress" {
+	// Standard error may carry a line of the Go toolchain's own (a coverage
+	// build warns that the helper was not built with -cover), so look for
+	// the helper's line among them.
+	if strings.Join(outs, "|") != "first line|second line" || !strings.Contains("|"+strings.Join(errs, "|")+"|", "|progress|") {
 		t.Fatalf("out %q err %q", outs, errs)
 	}
 	if !strings.Contains(echo.String(), "second line") {
