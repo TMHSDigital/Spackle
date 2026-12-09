@@ -375,10 +375,12 @@ There is no telemetry and no update check. `spackle intel update`, which you run
 <!-- bench:start -->
 | Date | Version | Model | Mode | Precision | Recall | Verified-fix rate | Cost per finding |
 |---|---|---|---|---|---|---|---|
+| 2026-12-09 | v0.2.2-97-g35d177f | none | deterministic | 74.3% | 68.4% | n/a | n/a |
+| 2026-12-09 | v0.2.2-97-g35d177f | opus | agentic | 68.1% | 84.2% | 71.9% | $1.4724 |
 | 2026-11-22 | 0.1.0 | none | deterministic | 83.9% | 68.4% | n/a | n/a |
 <!-- bench:end -->
 
-Only the deterministic run is committed so far. An agentic row needs a run with a capable hosted or local model; when one is committed it will name the model, the date and the version, like the row above.
+The agentic row ran the same corpus with the model run through Claude Code (opus) and Docker as the sandbox: it finds 32 of the 38 planted flaws where the deterministic stages alone find 26, flags none of the six decoys, and 71.9% of the flaws it found have a fix that was verified in the sandbox. Both 2026-12-09 rows were scored with the matching rule that also counts a flaw inside the range a finding reports; the 0.1.0 row predates it.
 
 Small synthetic fixtures are not your codebase, and these numbers will not transfer to it unchanged. [docs/benchmark.md](docs/benchmark.md) explains the scoring and how to run it with your own model.
 
