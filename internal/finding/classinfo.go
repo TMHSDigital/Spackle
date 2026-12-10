@@ -166,6 +166,21 @@ var plainInfo = map[string]Plain{
 		Why:    "The site shows internal details such as error messages, software versions or file locations that help an attacker plan their next step.",
 		Who:    WhoDeveloper, Effort: EffortHours,
 	},
+	"email-authentication": {
+		Action: "Publish the email records that stop others sending as you",
+		Why:    "The domain does not tell receiving mail servers which senders are real, so anyone can send email that appears to come from you, the usual start of a phishing or invoice fraud.",
+		Who:    WhoITVendor, Effort: EffortHours,
+	},
+	"insecure-transport": {
+		Action: "Fix the website's secure connection",
+		Why:    "The website's encrypted connection is missing, out of date or has a certificate problem, so visitors' data can be read or changed on the way, and browsers may warn them away.",
+		Who:    WhoWebHost, Effort: EffortHours,
+	},
+	"exposed-admin-interface": {
+		Action: "Hide the website's administrator login from the internet",
+		Why:    "The page administrators log in to can be reached by anyone, so attackers can try passwords on it all day.",
+		Who:    WhoWebHost, Effort: EffortHours,
+	},
 	"missing-security-header": {
 		Action: "Turn on the standard browser protection settings",
 		Why:    "The site does not send the settings that tell browsers to block common tricks, such as showing your pages inside someone else's site.",
@@ -692,6 +707,67 @@ var classInfo = map[string]ClassInfo{
 		},
 		Fix: "Return generic error messages to clients and log the details on the server. Remove version banners and return only the fields each response needs.",
 	},
+	"email-authentication": {
+		Name:  "Missing or weak email authentication",
+		OWASP: []string{owaspA05},
+		Preconditions: []string{
+			"The domain publishes no SPF or DMARC record, or one that allows any sender or asks receivers to do nothing",
+		},
+		Steps: []string{
+			"Look up the domain's SPF and DMARC records in public DNS",
+			"Send email from an unrelated server with the domain in the From address",
+			"Rely on receivers delivering it, because the domain's policy does not tell them to reject it",
+		},
+		ChainsInto: []string{
+			"Phishing of staff, customers or partners in the organization's name",
+			"Invoice and payment fraud",
+		},
+		Gains: []string{
+			"Email that recipients trust as coming from the organization",
+		},
+		Fix: "Publish an SPF record that lists the organization's mail senders and ends in -all or ~all, and a DMARC record with p=quarantine or p=reject and a rua address for reports; sign outgoing mail with DKIM.",
+	},
+	"insecure-transport": {
+		Name:  "Insecure transport",
+		OWASP: []string{owaspA02},
+		Preconditions: []string{
+			"The site is served over plain HTTP without a redirect, uses an outdated TLS version, or presents a certificate that is expired, about to expire or not valid for the name",
+			"The attacker can see or alter traffic between a visitor and the site, for example on a shared network",
+		},
+		Steps: []string{
+			"Connect to the site and note the protocol, TLS version and certificate",
+			"Intercept a visitor's connection on a network the attacker controls",
+			"Read or change what the visitor sends and receives",
+		},
+		ChainsInto: []string{
+			"Theft of login sessions and credentials",
+			"Injection of content into pages visitors trust",
+		},
+		Gains: []string{
+			"Access to data visitors send to the site",
+			"The ability to alter pages in transit",
+		},
+		Fix: "Serve the site over HTTPS only, redirect HTTP to HTTPS, support TLS 1.2 or later, and renew certificates automatically before they expire.",
+	},
+	"exposed-admin-interface": {
+		Name:  "Exposed administration interface",
+		OWASP: []string{owaspA05, owaspA07},
+		Preconditions: []string{
+			"An administrator login or management page is reachable from the internet",
+		},
+		Steps: []string{
+			"Request well-known administration paths of common platforms",
+			"Guess or reuse passwords against the login page, or exploit a flaw in the management software",
+			"Take over the site through the administrator account",
+		},
+		ChainsInto: []string{
+			"Defacement, malware on the site, or theft of the data it holds",
+		},
+		Gains: []string{
+			"Administrator control of the site",
+		},
+		Fix: "Restrict administration paths to known networks or a VPN, require multi-factor authentication for administrators, and remove management tools the site does not use.",
+	},
 	"missing-security-header": {
 		Name:  "Missing security header",
 		OWASP: []string{owaspA05},
@@ -1081,6 +1157,7 @@ var infraClasses = map[string]bool{
 	"container-privilege": true, "container-hardening": true, "supply-chain": true,
 	"ci-injection": true, "ci-permissions": true, "network-exposure": true,
 	"public-storage": true, "unencrypted-storage": true,
+	"email-authentication": true, "insecure-transport": true, "exposed-admin-interface": true,
 }
 
 // SurfaceOf returns the surface a finding of the class belongs to when

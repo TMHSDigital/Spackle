@@ -46,6 +46,7 @@ max_requests = 401
 requests_per_second = 6.0
 statement = "my own application"
 api_spec = "openapi.yaml"
+domains = ["example.test"]
 
 [[scope.auth]]
 host = "app.example.test"
@@ -141,6 +142,7 @@ var foundFileTreatment = map[string]string{
 	"scope.api_spec":             dropped,
 	"scope.auth":                 dropped,
 	"scope.identity":             dropped,
+	"scope.domains":              dropped,
 	"sandbox.runtime":            kept,
 	"sandbox.network":            dropped,
 	"sandbox.memory_mb":          capped,

@@ -40,6 +40,12 @@ func ExchangesDir(runDir string) string { return filepath.Join(EvidenceDir(runDi
 // ExchangeRef is the stored reference to one recorded exchange.
 func ExchangeRef(id string) string { return "evidence/exchanges/" + id + ".json" }
 
+// DNSDir is the directory of the recorded DNS queries of a posture scan.
+func DNSDir(runDir string) string { return filepath.Join(EvidenceDir(runDir), "dns") }
+
+// DNSRef is the stored reference to one recorded DNS query.
+func DNSRef(id string) string { return "evidence/dns/" + id + ".json" }
+
 // OutputDir is the directory the run's reports are written to.
 func OutputDir(runDir string) string { return filepath.Join(runDir, "reports") }
 

@@ -6,7 +6,7 @@ This document says what leaves your machine during a Spackle run, what is redact
 
 | Mode | Sent to a model provider | Network destinations | Notes |
 | :--- | :--- | :--- | :--- |
-| No model configured | Nothing | None from Spackle for a local directory. A git URL target is cloned from its remote. A running target receives scope-bound requests | The run ends after the mapper and the seeders, or after the baseline probe for a running target. Leads are reported with confidence `plausible` and proof status `not-run` |
+| No model configured | Nothing | None from Spackle for a local directory. A git URL target is cloned from its remote. A running target receives scope-bound requests. A posture scan (`domain:<name>`) also sends DNS queries for the names under the scope's domains to this machine's resolver | The run ends after the mapper and the seeders, or after the baseline probe for a running target. Leads are reported with confidence `plausible` and proof status `not-run` |
 | Hosted provider (Anthropic, OpenAI, OpenRouter and other OpenAI-compatible endpoints) | The prompts described in the next section, with detected secrets redacted | The provider's endpoint, plus the destinations in the row above | The provider's own retention and training terms apply. Spackle does not control them. The API key is read from an environment variable and sent only to that provider as a credential. Provider redirects are never followed |
 | Claude Code (`--provider claude-code`) | The same redacted prompts as a hosted provider, handed to the local `claude` program, which sends them to Anthropic | Anthropic, through Claude Code, plus the destinations in the first row | Claude Code's login is used, not an API key; your Claude Code account's terms apply. Claude Code runs with every built-in tool, MCP server, setting file and customization turned off, in an empty temporary directory, so it cannot read or write your files or run commands. Refused by `--offline` |
 | Local model (Ollama, or an OpenAI-compatible server on a loopback address) | The same redacted prompts, sent to the local server | The loopback address of the model server, plus the destinations in the first row | Spackle sends nothing to a third party. A model server on another machine on your network is a remote destination, not a local one |
@@ -70,6 +70,7 @@ Each run writes to the state directory, `.spackle/` in the working directory unl
 | Ledger | `runs/<run-id>/ledger.jsonl` | The record of the run: see below |
 | Findings | `runs/<run-id>/findings/<id>/` | `finding.json`, the proof under `poc/`, sandbox output under `evidence/`, `fix.patch`, `review.md` |
 | Exchanges | `runs/<run-id>/evidence/exchanges/` | Every request and response sent to a running target, redacted, with stored bodies capped in size |
+| DNS answers | `runs/<run-id>/evidence/dns/` | Each query of a posture scan and the public records it returned |
 | Reports | `runs/<run-id>/reports/` | Terminal, Markdown, HTML, JSON, SARIF and GitLab SAST |
 | Run summary | `runs/<run-id>/summary.json` | The target, start time, outcome and finding counts of the run, for listings |
 | Map cache | `cache/` | The target map, keyed by commit |

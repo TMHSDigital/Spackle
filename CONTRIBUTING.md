@@ -134,6 +134,7 @@ go test ./internal/report -update
 | `mapper` | The target map, built with no model: languages, frameworks, entry points, trust boundaries, test command |
 | `mcp` | The stdio MCP server |
 | `policy` | Tests only: repository-wide invariants such as no listener anywhere in the module |
+| `posture` | The outside of a domain: email authentication records, the website's transport security and its administration pages, each DNS query checked against the scope's domains |
 | `redact` | Secret detection and redaction, used by seeders, tools, evidence writers and the provider wrapper |
 | `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report |
 | `sandbox` | Runs untrusted code in a locked-down container through the `docker` or `podman` command line |

@@ -309,3 +309,24 @@ func (g *Grant) Statement() string {
 	}
 	return g.scope.Statement
 }
+
+// PermitsName decides whether a DNS name may be queried: it must be a domain
+// of the scope or a name under one. A posture scan queries nothing else.
+func (g *Grant) PermitsName(name string) error {
+	if !g.usable() {
+		return fmt.Errorf("%w: no authorized scope", ErrNotAuthorized)
+	}
+	n, err := ParseDomain(name)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrNotAuthorized, err)
+	}
+	for _, d := range g.scope.Domains {
+		if n == d || strings.HasSuffix(n, "."+d) {
+			return nil
+		}
+	}
+	if len(g.scope.Domains) == 0 {
+		return fmt.Errorf("%w: %s may not be queried: the scope lists no domains. Add domains = [\"%s\"] to the scope file to authorize DNS queries", ErrNotAuthorized, n, n)
+	}
+	return fmt.Errorf("%w: %s is outside the scope's domains (%s), so it was not queried", ErrNotAuthorized, n, strings.Join(g.scope.Domains, ", "))
+}

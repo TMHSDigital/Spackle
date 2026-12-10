@@ -133,6 +133,10 @@ type Scope struct {
 	// ([[scope.identity]]). With them, the scan checks whether one user
 	// can read what the application shows only to another.
 	Identities []ScopeIdentity `toml:"identity"`
+	// Domains lists the domains a posture scan (domain:<name>) may query
+	// in DNS: each name and the names under it. Its web checks still need
+	// the host in Hosts.
+	Domains []string `toml:"domains"`
 }
 
 // Login kinds of a ScopeIdentity.
@@ -802,6 +806,9 @@ func (c *Config) merge(file Config) {
 	c.Scope.Statement = s.Statement
 	c.Scope.Auth = s.Auth
 	c.Scope.Identities = s.Identities
+	if len(s.Domains) > 0 {
+		c.Scope.Domains = s.Domains
+	}
 	if s.APISpec != "" {
 		c.Scope.APISpec = s.APISpec
 	}

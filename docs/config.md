@@ -498,6 +498,7 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 | `statement` | empty | Your note on why you are authorized. Recorded in the ledger |
 | `auth` | none | Headers sent to one host, each with its value read from an environment variable. See [Authenticated scans](#authenticated-scans) |
 | `api_spec` | empty | An OpenAPI, Swagger or Postman file on this machine whose operations are added to the crawl, as with `--api-spec`. See [API descriptions](#api-descriptions) |
+| `domains` | none | Domains a posture scan (`domain:<name>`) may query in DNS: each domain and the names under it. A domain is a plain name with at least two labels, without wildcards. See [posture.md](posture.md) |
 
 ### Matching rules
 

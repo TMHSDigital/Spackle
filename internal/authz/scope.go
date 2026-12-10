@@ -63,6 +63,7 @@ type scopeFile struct {
 	Auth               []config.ScopeAuth     `toml:"auth"`
 	APISpec            string                 `toml:"api_spec"`
 	Identity           []config.ScopeIdentity `toml:"identity"`
+	Domains            []string               `toml:"domains"`
 	Scope              *config.Scope          `toml:"scope"`
 }
 
@@ -86,7 +87,7 @@ func LoadScopeFile(file string) (config.Scope, error) {
 			keys = append(keys, k.String())
 		}
 		sort.Strings(keys)
-		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity (see docs/config.md)", file, strings.Join(keys, ", "))
+		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity, domains (see docs/config.md)", file, strings.Join(keys, ", "))
 	}
 	topLevel := false
 	for _, k := range md.Keys() {
@@ -98,7 +99,7 @@ func LoadScopeFile(file string) (config.Scope, error) {
 	scope := config.Scope{
 		Hosts: f.Hosts, PathPrefixes: f.PathPrefixes, AllowUnsafeMethods: f.AllowUnsafeMethods,
 		MaxRequests: f.MaxRequests, RequestsPerSecond: f.RequestsPerSecond, Statement: f.Statement,
-		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity,
+		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity, Domains: f.Domains,
 	}
 	if f.Scope != nil {
 		if topLevel {
@@ -153,6 +154,15 @@ func normalize(s config.Scope) (config.Scope, []hostPort, []string, error) {
 	}
 	if idErr := config.IdentityProblems(out.Identities, func(host string) bool { return slices.Contains(out.Hosts, host) }); len(idErr) > 0 {
 		return config.Scope{}, nil, nil, errors.New(strings.Join(idErr, "; "))
+	}
+	for _, d := range s.Domains {
+		name, err := ParseDomain(d)
+		if err != nil {
+			return config.Scope{}, nil, nil, err
+		}
+		if !slices.Contains(out.Domains, name) {
+			out.Domains = append(out.Domains, name)
+		}
 	}
 	prefixes := s.PathPrefixes
 	if len(prefixes) == 0 {
@@ -450,4 +460,44 @@ func loopbackNote(host string, hosts []hostPort) string {
 		}
 	}
 	return ""
+}
+
+// ParseDomain accepts a DNS name such as "example.gov": letters, digits and
+// hyphens in labels of at most 63 characters, at least two labels, no IP
+// address and no wildcard. It returns the name in lower case without a
+// trailing dot. Like a scope host, a guess here would decide what is
+// queried, so anything else is refused.
+func ParseDomain(raw string) (string, error) {
+	name := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")
+	bad := func(why string) (string, error) {
+		return "", fmt.Errorf("scope domain %q is not accepted: %s. Write a plain domain such as \"example.gov\"", raw, why)
+	}
+	switch {
+	case name == "":
+		return bad("it is empty")
+	case len(name) > 253:
+		return bad("it is longer than 253 characters")
+	case strings.Contains(name, "*"):
+		return bad("wildcards are not supported: a domain covers the names under it already")
+	case strings.ContainsAny(name, "/:@ "):
+		return bad("it is not a bare domain name")
+	}
+	if _, err := netip.ParseAddr(name); err == nil {
+		return bad("it is an IP address")
+	}
+	labels := strings.Split(name, ".")
+	if len(labels) < 2 {
+		return bad("it has one label: a top-level domain or a single host name cannot be a scope")
+	}
+	for _, l := range labels {
+		if l == "" || len(l) > 63 || strings.HasPrefix(l, "-") || strings.HasSuffix(l, "-") {
+			return bad("a label is empty, too long, or starts or ends with a hyphen")
+		}
+		for _, r := range l {
+			if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' && r != '_' {
+				return bad("it contains a character DNS names do not use")
+			}
+		}
+	}
+	return name, nil
 }

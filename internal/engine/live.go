@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/ledger"
 	"github.com/TMHSDigital/spackle/internal/llm"
 	"github.com/TMHSDigital/spackle/internal/mapper"
+	"github.com/TMHSDigital/spackle/internal/posture"
 	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/seed"
@@ -40,6 +42,8 @@ var observedClasses = map[string]bool{
 	"cors-misconfiguration": true, "information-disclosure": true,
 	// The two exchanges show one identity receiving another's page.
 	"broken-access-control": true,
+	// The DNS answer, the connection or the login page is the observation.
+	"email-authentication": true, "insecure-transport": true, "exposed-admin-interface": true,
 }
 
 // liveMaxTurns is how many model turns the assessment of one running-target
@@ -168,6 +172,13 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 		}
 		return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
 	}
+	// A posture scan also queries DNS, which needs the domain in the
+	// scope's domains as well as its host in the hosts.
+	if tgt.Domain != "" {
+		if err := grant.PermitsName(tgt.Domain); err != nil {
+			return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
+		}
+	}
 	if cfg.Offline && !llm.IsLoopbackHost(tgt.URL.Hostname()) {
 		return Result{}, fmt.Errorf("%w: %w: %s is not on this machine. Offline mode only allows a running target on localhost", ErrRefused, llm.ErrOffline, tgt.URL.Host)
 	}
@@ -273,6 +284,7 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	client, err := dast.NewClient(grant, dast.ClientOptions{
 		UserAgent: "spackle/" + version.Version + " (authorized security testing)",
 		Auth:      auth,
+		HTTP:      opts.httpClient,
 		OnRecord: func(ex dast.Exchange) {
 			b, merr := json.MarshalIndent(ex, "", "  ")
 			if merr == nil {
@@ -306,7 +318,20 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	}
 
 	r.say("Probing %s within the authorized scope (%s)", tgt.Display, grant.Summary())
-	base, err := dast.Baseline(ctx, client, tgt.URL, dast.Options{Seeds: routes, Spec: spec})
+	baseStart := tgt.URL
+	if opts.postureHTTPS != "" {
+		if u, perr := url.Parse(opts.postureHTTPS); perr == nil {
+			baseStart = u
+		}
+	}
+	base, err := dast.Baseline(ctx, client, baseStart, dast.Options{Seeds: routes, Spec: spec})
+	if err != nil && tgt.Domain != "" && ctx.Err() == nil {
+		// A domain whose website cannot be reached (or whose certificate
+		// fails) still has DNS records to check; the posture checks say
+		// what is wrong with the website.
+		base = dast.Result{Notes: []string{"The website baseline did not run: " + textx.Clip(err.Error(), 300)}}
+		err = nil
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return Result{}, fmt.Errorf("the probe of the target was interrupted: %w", err)
@@ -333,6 +358,13 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	for i := range leads {
 		leads[i].Source = "dast-baseline"
 		leads[i].Finalize()
+	}
+	if tgt.Domain != "" {
+		pl, err := r.runPosture(ctx, opts, tgt, grant, client, led, mapSeq, clock)
+		if err != nil {
+			return Result{}, err
+		}
+		leads = append(leads, pl...)
 	}
 	leads = seed.Sort(seed.Unique(leads))
 
@@ -377,7 +409,13 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 func liveFinding(l seed.Lead) finding.Finding {
 	f := FromLead(l, "")
 	var refs []string
+	kind := "http-sequence"
 	for _, id := range l.Evidence {
+		if strings.HasPrefix(id, "D-") {
+			refs = append(refs, report.DNSRef(id))
+			kind = "dns-query"
+			continue
+		}
 		refs = append(refs, report.ExchangeRef(id))
 	}
 	f.Flaw.Flow = nil // a probe lead has no source line; the exchange is the evidence
@@ -385,7 +423,7 @@ func liveFinding(l seed.Lead) finding.Finding {
 	switch {
 	case len(refs) > 0 && observedClasses[l.Class]:
 		f.Proof = finding.Proof{
-			Status: finding.ProofDemonstrated, Kind: "http-sequence", Artifacts: refs, Result: l.Snippet,
+			Status: finding.ProofDemonstrated, Kind: kind, Artifacts: refs, Result: l.Snippet,
 			Summary: "The behavior was observed in the recorded exchange(s) " + ids + ".",
 		}
 		if f.Proof.Result == "" {
@@ -394,7 +432,7 @@ func liveFinding(l seed.Lead) finding.Finding {
 		f.Confidence = finding.Confidence{Level: finding.ConfidenceDemonstrated, Reason: "Observed directly: the recorded request and response show it. Impact beyond what the exchange shows was not exercised."}
 	case len(refs) > 0:
 		f.Proof = finding.Proof{
-			Status: finding.ProofReasoned, Kind: "http-sequence", Artifacts: refs, Result: l.Snippet,
+			Status: finding.ProofReasoned, Kind: kind, Artifacts: refs, Result: l.Snippet,
 			Reason: "The recorded exchange(s) " + ids + " show the symptom. The flaw itself was not exercised, to stay non-destructive.",
 		}
 		f.Confidence = finding.Confidence{Level: finding.ConfidenceHigh, Reason: "The response changed in the way this flaw causes. Exploitation was not attempted."}
@@ -505,4 +543,52 @@ func (r *runner) assessLive(ctx context.Context, findings []finding.Finding, par
 		}
 	}
 	return findings, st.outcome, nil
+}
+
+// runPosture runs the posture checks of a domain target on the scan's
+// client, records every DNS query as evidence, and returns the leads.
+func (r *runner) runPosture(ctx context.Context, opts Options, tgt target.Target, grant *authz.Grant, client *dast.Client, led *ledger.Writer, mapSeq int64, clock func() time.Time) ([]seed.Lead, error) {
+	dnsDir := report.DNSDir(r.runDir)
+	if err := os.MkdirAll(dnsDir, 0o700); err != nil {
+		return nil, fmt.Errorf("write evidence: %w", err)
+	}
+	r.say("Checking the email records and website security of %s", tgt.Domain)
+	res, err := posture.Check(ctx, posture.Options{Domain: tgt.Domain, Grant: grant, Client: client, Resolver: opts.Resolver, Now: clock,
+		HTTPS: opts.postureHTTPS, HTTP: opts.postureHTTP,
+		Record: func(q posture.Query) error {
+			b, err := json.MarshalIndent(q, "", "  ")
+			if err != nil {
+				return err
+			}
+			if err := os.WriteFile(filepath.Join(dnsDir, q.ID+".json"), append(b, '\n'), 0o600); err != nil {
+				return err
+			}
+			answer := strings.Join(q.Answer, " | ")
+			if q.Error != "" {
+				answer = "error: " + q.Error
+			} else if answer == "" {
+				answer = "no record"
+			}
+			_, err = led.Append(mapSeq, ledger.TypeNote, fmt.Sprintf("DNS %s %s %s: %s (%s)", q.ID, q.Type, q.Name, textx.Clip(answer, 300), report.DNSRef(q.ID)))
+			return err
+		}})
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("the posture checks were interrupted: %w", err)
+		}
+		return nil, fmt.Errorf("the posture checks failed: %w", err)
+	}
+	for _, n := range res.Notes {
+		if _, err := led.Append(mapSeq, ledger.TypeNote, n); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := led.Append(mapSeq, ledger.TypeSeeder, ledger.SeederStatus{Name: posture.Source, Available: true, Leads: len(res.Leads),
+		Note: fmt.Sprintf("%d DNS queries", len(res.Queries))}); err != nil {
+		return nil, err
+	}
+	for i := range res.Leads {
+		res.Leads[i].Finalize()
+	}
+	return res.Leads, nil
 }

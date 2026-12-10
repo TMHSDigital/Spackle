@@ -315,6 +315,10 @@ repos:
 
 [docs/ci.md](docs/ci.md#scan-only-what-a-pull-request-changed) has the details of each.
 
+## Posture mode
+
+For an organization that owns a domain and a website rather than code, `spackle scan domain:example.gov --authorize scope.toml` checks SPF, DMARC, MTA-STS and DKIM records, the website's certificate, TLS version and HTTP redirect, exposed administrator logins, and the running-target baseline, within a scope file that names the domain in `domains` and `hosts`. Every DNS answer and HTTP exchange is kept as evidence. See [docs/posture.md](docs/posture.md).
+
 ## Engagements
 
 For a client checkup of several targets under one authorization, create an engagement and scan for it. Each scan must stay inside the engagement's scope, and one report merges the findings of every run, with your own write-up of each finding class.

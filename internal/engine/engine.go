@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/TMHSDigital/spackle/internal/posture"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -67,6 +69,14 @@ type Options struct {
 	// operations are added to the crawl of a running target. Empty means
 	// the scope's api_spec, if any. Only for a running target.
 	APISpec string
+	// Resolver answers the DNS queries of a posture scan (domain:<name>);
+	// nil means the system resolver. Tests inject a fake.
+	Resolver posture.Resolver
+
+	// Test hooks: the HTTP client of a running-target scan, and the
+	// website a posture scan checks in place of https://<domain>/.
+	httpClient                *http.Client
+	postureHTTPS, postureHTTP string
 	// Since limits a scan of a directory to the files changed since this
 	// revision (see gitx.ChangedSince). Empty scans everything.
 	Since string

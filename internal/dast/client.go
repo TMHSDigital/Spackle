@@ -9,6 +9,7 @@ package dast
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -55,6 +56,18 @@ type Exchange struct {
 	DurationMS  int64             `json:"duration_ms"`
 	Note        string            `json:"note,omitempty"` // for example a redirect that was not followed
 	Error       string            `json:"error,omitempty"`
+	// TLS describes the connection of an https response.
+	TLS *TLSInfo `json:"tls,omitempty"`
+}
+
+// TLSInfo is the TLS state of one response: the version agreed and the
+// server's certificate. The certificate was verified by the transport, or
+// there would be no response.
+type TLSInfo struct {
+	Version  string    `json:"version"`
+	Subject  string    `json:"certificate_subject,omitempty"`
+	Issuer   string    `json:"certificate_issuer,omitempty"`
+	NotAfter time.Time `json:"certificate_not_after,omitzero"`
 }
 
 // ClientOptions configure a Client.
@@ -234,6 +247,17 @@ func (c *Client) Do(ctx context.Context, method, rawURL string, headers map[stri
 		return Exchange{}, err
 	}
 	return cloneExchange(hops[len(hops)-1].ex), err
+}
+
+// DoHops is Do that returns the exchange of every hop, the first request's
+// first, so a caller can see a redirect the request was answered with.
+func (c *Client) DoHops(ctx context.Context, method, rawURL string, headers map[string]string) ([]Exchange, error) {
+	hops, err := c.roundTrips(ctx, method, rawURL, headers, nil)
+	out := make([]Exchange, len(hops))
+	for i, h := range hops {
+		out[i] = cloneExchange(h.ex)
+	}
+	return out, err
 }
 
 // roundTrips is Do that also returns every hop with its raw response. The
@@ -439,6 +463,13 @@ func (c *Client) send(ctx context.Context, who *session, method string, u *url.U
 	for _, secret := range who.absorb(c.grant.HostOf(u), resp.Header, raw) {
 		c.addSecret(secret)
 	}
+	if st := resp.TLS; st != nil {
+		h.ex.TLS = &TLSInfo{Version: tls.VersionName(st.Version)}
+		if len(st.PeerCertificates) > 0 {
+			leaf := st.PeerCertificates[0]
+			h.ex.TLS.Subject, h.ex.TLS.Issuer, h.ex.TLS.NotAfter = leaf.Subject.CommonName, leaf.Issuer.CommonName, leaf.NotAfter.UTC()
+		}
+	}
 	h.header, raw = c.scrubbed(resp.Header, raw)
 	h.body = raw
 	h.ex.Status = resp.StatusCode
@@ -547,6 +578,10 @@ func (c *Client) remaining() int {
 func cloneExchange(ex Exchange) Exchange {
 	ex.ReqHeaders = maps.Clone(ex.ReqHeaders)
 	ex.RespHeaders = maps.Clone(ex.RespHeaders)
+	if ex.TLS != nil {
+		t := *ex.TLS
+		ex.TLS = &t
+	}
 	return ex
 }
 

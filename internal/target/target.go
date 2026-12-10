@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/textx"
@@ -32,6 +33,9 @@ type Target struct {
 	Display string
 	// URL is set for KindURL and for KindGit when the remote is a URL.
 	URL *url.URL
+	// Domain is set for a posture scan (domain:<name>), a KindURL target
+	// whose URL is https://<name>/: its DNS records are checked as well.
+	Domain string
 }
 
 // Live reports whether the target is a running system that needs the
@@ -63,6 +67,14 @@ func Classify(arg string) (Target, error) {
 			t.Kind = KindURL
 		}
 		return t, nil
+	}
+
+	if rest, ok := strings.CutPrefix(lower, "domain:"); ok {
+		name := strings.TrimSuffix(strings.TrimSpace(rest), ".")
+		if !domainRe.MatchString(name) {
+			return Target{}, fmt.Errorf("target %q is not a domain: write domain:example.gov, a domain name with at least two labels and no scheme, path or port", arg)
+		}
+		return Target{Kind: KindURL, Raw: arg, Display: "domain:" + name, Domain: name, URL: &url.URL{Scheme: "https", Host: name, Path: "/"}}, nil
 	}
 
 	if strings.Contains(arg, "://") {
@@ -135,3 +147,7 @@ func looksLikeHost(s string) bool {
 // url.Parse is not used: for a password typed with a raw "@" or "/" it
 // finds a different host and would leave part of the password in place.
 func stripCreds(s string) string { return textx.StripURLCreds(s) }
+
+// domainRe is a DNS name with at least two labels, as authz.ParseDomain
+// accepts it; the scope gate checks it again.
+var domainRe = regexp.MustCompile(`^(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)

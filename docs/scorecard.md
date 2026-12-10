@@ -77,11 +77,14 @@ Every finding class Spackle reports is mapped to each of the three frameworks. A
 | `debug-enabled` | 2.B, 3.S | 4, 16 | PR.PS-01 |
 | `denial-of-service` | 2.B | 16 | ID.RA-01, PR.PS-06, PR.IR-04 |
 | `directory-listing` | 3.S | 4 | PR.PS-01 |
+| `email-authentication` | 3.L | 9 | PR.AA-03 |
+| `exposed-admin-interface` | 3.S, 3.F | 4, 6 | PR.AA-03, PR.IR-01 |
 | `exposed-file` | 2.B, 3.S | 3, 4 | PR.DS-01, PR.PS-01 |
 | `hardcoded-secret` | 3.A, 3.C | 3, 5, 16 | PR.AA-01, PR.PS-06 |
 | `information-disclosure` | 2.B | 16 | ID.RA-01, PR.PS-06 |
 | `insecure-cookie` | 2.B | 16 | PR.DS-02, PR.PS-06 |
 | `insecure-random` | 3.K | 16 | PR.PS-06 |
+| `insecure-transport` | 3.K, 3.S | 3, 4 | PR.DS-02 |
 | `jwt-verification` | 2.B | 6, 16 | PR.AA-03, PR.PS-06 |
 | `mass-assignment` | 2.B | 16 | ID.RA-01, PR.PS-06 |
 | `missing-security-header` | 3.S | 4, 16 | PR.PS-01 |
