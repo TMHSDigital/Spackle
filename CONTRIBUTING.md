@@ -122,6 +122,7 @@ go test ./internal/report -update
 | `dast` | The scope-bound HTTP client, crawl, baseline probe, exchange capture, and the `http_request` tool |
 | `controls` | Maps every finding class to the CISA CPGs, the CIS Controls and NIST CSF 2.0, holds the questionnaire, and builds the CPG scorecard |
 | `diffx` | Unified diffs computed from old and new file content |
+| `docmeta` | Reads the metadata of PDF and Office Open XML documents in Go: authors, software, internal paths, hosts and email addresses, with masking for names |
 | `engagement` | One client checkup: the authorization and scope of several runs, the check that a scan stays inside it, the merged report and the library of finding write-ups |
 | `engine` | The pipeline for one run: scan, running-target scan, prove and fix, verify, debug. Writes the ledger, the evidence folders and the reports |
 | `envelope` | Wraps untrusted content in nonce-delimited data blocks and neutralizes delimiter forgery |

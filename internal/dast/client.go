@@ -249,6 +249,18 @@ func (c *Client) Do(ctx context.Context, method, rawURL string, headers map[stri
 	return cloneExchange(hops[len(hops)-1].ex), err
 }
 
+// Fetch is a GET that also returns the body of the last response, up to the
+// client's read limit, with every operator credential replaced by its
+// marker. The recorded exchange keeps its shorter stored copy.
+func (c *Client) Fetch(ctx context.Context, rawURL string) (Exchange, []byte, error) {
+	hops, err := c.roundTrips(ctx, "GET", rawURL, nil, nil)
+	if len(hops) == 0 {
+		return Exchange{}, nil, err
+	}
+	last := hops[len(hops)-1]
+	return cloneExchange(last.ex), last.body, err
+}
+
 // DoHops is Do that returns the exchange of every hop, the first request's
 // first, so a caller can see a redirect the request was answered with.
 func (c *Client) DoHops(ctx context.Context, method, rawURL string, headers map[string]string) ([]Exchange, error) {

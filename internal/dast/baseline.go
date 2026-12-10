@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/authz"
@@ -29,6 +30,9 @@ type Result struct {
 	Leads     []seed.Lead
 	Endpoints []Endpoint
 	Notes     []string // what was skipped and why (cap reached, unsafe methods not allowed, ...)
+	// Documents are the in-scope URLs of PDF and Office documents the crawl
+	// was linked to. They are not crawl targets; a caller may fetch them.
+	Documents []string
 }
 
 // Options configure Baseline.
@@ -61,6 +65,8 @@ type scanner struct {
 
 	targets []*target
 	known   map[string]bool // target keys already discovered
+
+	documents []string
 
 	headersChecked bool
 	capped         bool
@@ -122,7 +128,7 @@ func Baseline(ctx context.Context, c *Client, start *url.URL, opts Options) (Res
 	s.probeAll()
 	s.finish()
 
-	res := Result{Leads: s.leads, Notes: s.notes}
+	res := Result{Leads: s.leads, Notes: s.notes, Documents: s.documents}
 	for _, t := range s.targets {
 		res.Endpoints = append(res.Endpoints, t.ep)
 	}
@@ -207,6 +213,11 @@ func (s *scanner) discover(t *target) bool {
 	if logoutLike(t.u.Path) || logoutLike(t.u.RawQuery) || logoutLike(t.values.Encode()) {
 		s.logoutSkipped++
 		return false
+	}
+	if t.ep.Method == http.MethodGet && len(t.values) == 0 && documentLink(t.u) {
+		if u := t.u.String(); len(s.documents) < maxDocumentLinks && !slices.Contains(s.documents, u) {
+			s.documents = append(s.documents, u)
+		}
 	}
 	if t.ep.Method == http.MethodGet && len(t.values) == 0 && staticAsset(t.u) {
 		return false

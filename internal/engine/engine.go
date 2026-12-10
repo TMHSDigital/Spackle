@@ -73,10 +73,20 @@ type Options struct {
 	// nil means the system resolver. Tests inject a fake.
 	Resolver posture.Resolver
 
-	// Test hooks: the HTTP client of a running-target scan, and the
-	// website a posture scan checks in place of https://<domain>/.
+	// Archive adds the paths a public web archive holds for a running
+	// target's host to the crawl (--archive). Only the host name is sent to
+	// the archive.
+	Archive bool
+	// Documents reads the metadata of the PDF and Office documents the
+	// crawl of a running target finds (--documents).
+	Documents bool
+
+	// Test hooks: the HTTP client of a running-target scan, the website a
+	// posture scan checks in place of https://<domain>/, and the archive.
 	httpClient                *http.Client
 	postureHTTPS, postureHTTP string
+	archiveBase               string
+	archiveHTTP               *http.Client
 	// Since limits a scan of a directory to the files changed since this
 	// revision (see gitx.ChangedSince). Empty scans everything.
 	Since string

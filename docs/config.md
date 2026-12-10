@@ -629,6 +629,13 @@ api_spec = "openapi.yaml"   # a relative path is read from the working directory
 - **Run notes.** The notes give the number of operations found, added to the crawl, refused by the scope, skipped as unsafe, skipped for an unsupported feature and not added for another reason (a duplicate, a DELETE, a path that looks like it ends a session or deletes data), and the API coverage: how many operations were requested and answered.
 - **Untrusted content.** The text of the file (descriptions, examples) is used only to choose values to send. Nothing in it is executed, and nothing from it reaches a model except through the requests it leads to and the responses they get, which are stored and handled like every other exchange.
 
+### Archive discovery and documents
+
+Two flags widen what a scan of a running target covers. Both are off by default, and both work within the same scope and request cap as the rest of the scan.
+
+- **`--archive`** asks the Wayback Machine's index (`web.archive.org`) which URLs it holds under the target's host, and adds the in-scope paths among them to the crawl, at most 300, leaving out images, scripts, style sheets and fonts. Only the host name is sent to the archive; the target receives nothing more than the crawl of those paths. The run notes say how many URLs the archive holds, how many paths were added, and how many of them still answer today with a page or a redirect: a page that answers but that no page links to any more is often a forgotten one, such as an old admin tool or a backup. `--offline` refuses `--archive`.
+- **`--documents`** fetches the PDF, DOCX, XLSX and PPTX files the crawl is linked to, at most 20 and 1 MiB each, and reads their metadata in Go, without external tools: author and last editor, the software and version that made the file, the organization, and internal paths (`C:\Users\...`, `\\server\share\...`, home directories), file server names and email addresses left in the file. A document that reveals any of these is an `information-disclosure` finding with the request as evidence. People's names and email addresses are always masked in findings and reports (`J***`, `j***@example.gov`), as is the user name in a home directory path, because a list of staff names is what password spraying needs.
+
 ## Sandbox
 
 Proofs of concept, compile checks, test runs and fix checks run only in a container. Spackle drives the `docker` or `podman` command line.

@@ -152,6 +152,18 @@ var staticExt = map[string]bool{
 	".eot": true, ".mp3": true, ".mp4": true, ".webm": true, ".pdf": true, ".zip": true, ".gz": true,
 }
 
+// maxDocumentLinks bounds the document links a crawl collects.
+const maxDocumentLinks = 100
+
+// documentLink reports whether a URL names a PDF or Office document.
+func documentLink(u *url.URL) bool {
+	switch strings.ToLower(path.Ext(u.Path)) {
+	case ".pdf", ".docx", ".xlsx", ".pptx":
+		return true
+	}
+	return false
+}
+
 func staticAsset(u *url.URL) bool {
 	return u.RawQuery == "" && staticExt[strings.ToLower(path.Ext(u.Path))]
 }

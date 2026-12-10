@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -197,6 +198,21 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
 	}
+	var archived []string
+	var archiveNotes []string
+	if opts.Archive {
+		if cfg.Offline {
+			return Result{}, fmt.Errorf("%w: --archive asks a public web archive, which offline mode does not allow", ErrRefused)
+		}
+		urls, aerr := archivedURLs(ctx, opts.archiveHTTP, opts.archiveBase, tgt.URL.Hostname())
+		if aerr != nil {
+			archiveNotes = append(archiveNotes, "The web archive could not be read: "+textx.Clip(aerr.Error(), 200))
+		} else {
+			archived = archiveSeeds(urls, tgt.URL, grant)
+			routes = append(routes, archived...)
+			archiveNotes = append(archiveNotes, fmt.Sprintf("The web archive holds %d URL(s) under %s; %d in-scope path(s) were added to the crawl.", len(urls), tgt.URL.Hostname(), len(archived)))
+		}
+	}
 
 	// The API description is read from this machine only, never fetched
 	// from the target. --api-spec wins over the scope's api_spec.
@@ -345,8 +361,36 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	if err != nil {
 		return Result{}, err
 	}
-	for _, n := range base.Notes {
+	if len(archived) > 0 {
+		// An archived path counts as alive when a request for it was
+		// answered with a page or a redirect, not a 404.
+		alive := 0
+		seen := map[string]bool{}
+		for _, ex := range client.Exchanges() {
+			u, perr := url.Parse(ex.URL)
+			if perr != nil || seen[u.EscapedPath()] || !slices.Contains(archived, u.EscapedPath()) {
+				continue
+			}
+			if ex.Status >= 200 && ex.Status < 400 {
+				seen[u.EscapedPath()] = true
+				alive++
+			}
+		}
+		archiveNotes = append(archiveNotes, fmt.Sprintf("%d of the archived paths still respond today.", alive))
+	}
+	var docLeads []seed.Lead
+	if opts.Documents {
+		var docNotes []string
+		docLeads, docNotes = documentLeads(ctx, client, base.Documents)
+		archiveNotes = append(archiveNotes, docNotes...)
+	}
+	for _, n := range append(base.Notes, archiveNotes...) {
 		if _, err := led.Append(mapSeq, ledger.TypeNote, n); err != nil {
+			return Result{}, err
+		}
+	}
+	if opts.Documents {
+		if _, err := led.Append(mapSeq, ledger.TypeSeeder, ledger.SeederStatus{Name: "documents", Available: true, Leads: len(docLeads)}); err != nil {
 			return Result{}, err
 		}
 	}
@@ -359,6 +403,10 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 		leads[i].Source = "dast-baseline"
 		leads[i].Finalize()
 	}
+	for i := range docLeads {
+		docLeads[i].Finalize()
+	}
+	leads = append(leads, docLeads...)
 	if tgt.Domain != "" {
 		pl, err := r.runPosture(ctx, opts, tgt, grant, client, led, mapSeq, clock)
 		if err != nil {
