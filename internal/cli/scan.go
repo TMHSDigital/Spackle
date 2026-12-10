@@ -38,6 +38,8 @@ func runScan(env Env, args []string) int {
 	ignoreEarlier := fs.Bool("ignore-earlier-runs", false, "plan every lead afresh: do not carry the dismissals of earlier agentic scans of the same directory (same as [scan] ignore_earlier_runs)")
 	routesFrom := fs.String("routes-from", "", "for a running target: `directory` with the application's source; the HTTP routes found in it are added to the crawl")
 	apiSpec := fs.String("api-spec", "", "for a running target: OpenAPI 3, Swagger 2.0 or Postman collection `file` on this machine; its operations are added to the crawl within the scope")
+	compareTo := fs.String("compare-to", "", "after the scan, write a change report against this earlier `run id`, or latest for the newest earlier run of the same target: what is new, fixed, changed and still open (changes.md, changes.html and changes.json beside the reports)")
+	notify := fs.String("notify", "", "with --compare-to: also write the Markdown change report to this `file`")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return flagExit(err)
@@ -64,6 +66,11 @@ func runScan(env Env, args []string) int {
 	}
 	if unknown := seed.UnknownBuiltinRules(cfg.Scan.DisableRules); len(unknown) > 0 {
 		fmt.Fprintf(env.Stderr, "Warning: [scan] disable_rules names %s, which is no built-in rule, so it disables nothing. `spackle rules` lists the built-in ids.\n", strings.Join(unknown, ", "))
+	}
+	changes, err := planChanges(cfg, *compareTo, *notify, *since != "" || *changedOnly || *staged, *dryRun, env.Stderr)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
+		return ExitUsage
 	}
 	tgt := "."
 	if len(pos) == 1 {
@@ -116,7 +123,19 @@ func runScan(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "The run was interrupted. The report covers only what was investigated before that.\n")
 		return ExitError
 	}
-	return exitFor(cfg, res.Run)
+	code := exitFor(cfg, res.Run)
+	if changes != nil {
+		if err := reportChanges(ctx, env, cfg, changes, res.Run, res.RunDir, signer); err != nil {
+			fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
+			// The scan itself is done and stored. Findings at the
+			// threshold keep their exit code; otherwise the failed change
+			// report is what the caller has to hear about.
+			if code == ExitOK {
+				code = ExitError
+			}
+		}
+	}
+	return code
 }
 
 // runEngine is engine.Run. Tests replace it to reach the exit codes of

@@ -19,6 +19,8 @@ Two points apply to every row:
 
 `spackle intel update` is the one command that downloads data for Spackle itself, and only when you run it: the full CISA Known Exploited Vulnerabilities catalog from `www.cisa.gov` and the full EPSS file from `epss.empiricalsecurity.com`. Whole files are fetched, so nothing about a target, not even a CVE id, is sent. A scan reads the downloaded copy and never makes these requests. With `--offline` the command is refused.
 
+`spackle scan --compare-to` posts a change report to one address, and only when you configured it: `[output] notify_url_env`, in a configuration file you pass with `--config`, names an environment variable that holds the address. The request is made when the scan differs from the earlier run it is compared with. It holds the target as it was named on the command line (credentials in a URL removed), the two run ids and their start times, and for each finding that is new, fixed, changed or still open its id, title, severity, location (file and line, or URL) and status. It holds no source code, no evidence and no proof. Titles and locations are the ones the run's reports show, and a title can quote a name from the target. The address must be `https` unless it is on this machine, a redirect is not followed, and with `--offline` the request is not made. Without the setting there is no such request.
+
 ## What is sent to a model
 
 When a model is configured, a provider receives these and nothing else:

@@ -350,6 +350,10 @@ type Output struct {
 	// the OpenSSH ed25519 key that signs reports and the ledger. Empty
 	// means nothing is signed.
 	SigningKeyEnv string `toml:"signing_key_env"`
+	// NotifyURLEnv names the environment variable that holds the web
+	// address a change report is posted to (scan --compare-to). Empty
+	// means nothing is posted.
+	NotifyURLEnv string `toml:"notify_url_env"`
 }
 
 // Price is the cost of a model per million tokens, in USD.
@@ -575,6 +579,12 @@ func untrust(file *Config, md toml.MetaData) []string {
 		drop("output.signing_key_env")
 		file.Output.SigningKeyEnv = ""
 	}
+	// It would send a list of findings wherever a variable of the scanned
+	// code's choosing points.
+	if file.Output.NotifyURLEnv != "" {
+		drop("output.notify_url_env")
+		file.Output.NotifyURLEnv = ""
+	}
 	// A rule path names rules inside the target, which is untrusted
 	// content: only the operator's own configuration may choose one.
 	// Registry packs are kept. With nothing kept, the default pack runs.
@@ -720,6 +730,9 @@ func (c *Config) merge(file Config) {
 	}
 	if file.Output.SigningKeyEnv != "" {
 		c.Output.SigningKeyEnv = file.Output.SigningKeyEnv
+	}
+	if file.Output.NotifyURLEnv != "" {
+		c.Output.NotifyURLEnv = file.Output.NotifyURLEnv
 	}
 	if len(file.Pricing) > 0 {
 		c.Pricing = file.Pricing
@@ -867,6 +880,9 @@ func (c Config) Validate() error {
 	}
 	if k := c.Output.SigningKeyEnv; strings.ContainsAny(k, " =\t/\\") || looksLikeKey(k) {
 		add("[output] signing_key_env must be the NAME of an environment variable that holds the path of the key file, not the path or the key itself")
+	}
+	if k := c.Output.NotifyURLEnv; strings.ContainsAny(k, " =\t/\\:.") {
+		add("[output] notify_url_env must be the NAME of an environment variable that holds the address, not the address itself")
 	}
 	switch c.Output.FailOn {
 	case "critical", "high", "medium", "low", "kev", "never":

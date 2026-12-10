@@ -339,6 +339,78 @@ spackle:
 
 `when: always` keeps the report when the scan fails the job. The merge request widget compares the report with the one from the target branch, so run the job on the default branch too.
 
+## Scheduled rescans
+
+A checkup that repeats every week or month should tell you what changed, not hand you the whole report again. `spackle scan --compare-to latest` compares the scan it just finished with the newest earlier run of the same target in the state directory, and writes a change report: findings that are new, fixed (the earlier scan found them and this one does not, or dismissed them), changed (another severity, status or line) and still open.
+
+```shell
+spackle scan . --yes --no-fix --fail-on never --compare-to latest --notify changes.md
+```
+
+- The change report is written as `changes.md`, `changes.html` and `changes.json` beside the run's reports (`.spackle/runs/<run-id>/reports/`), and into `--out` when that is set. Standard error gets a short text form. `changes.json` has `new`, `fixed`, `changed` and `still_open`, each a list of findings with `id`, `title`, `severity`, `location` and `status`.
+- `--notify <file>` also writes the Markdown form to a file of your choice, for a mail command or a job summary.
+- `--compare-to <run-id>` compares with that run instead. The first scan of a target has nothing to compare with: it says so and exits as a scan without the flag would.
+- The runs must share a state directory, so keep `.spackle` between scheduled jobs.
+- It works for a directory and for a running target. It is refused with `--since`, `--changed` and `--staged`: a scan of changed files would list every finding elsewhere as fixed.
+- The exit code is the scan's. Add `--fail-on never` when the job should fail only if the scan itself fails, and read `changes.json` to decide what to do. `spackle runs compare <older> <newer> --fail-on high` exits 1 only when a new finding is at that severity.
+
+To be told without opening a file, name an environment variable in a configuration file you pass with `--config`, and put the address of your receiver in it:
+
+```toml
+[output]
+notify_url_env = "SPACKLE_NOTIFY_URL"
+```
+
+When a scan with `--compare-to` finds that something is new, fixed or changed, Spackle sends one POST request to that address with a JSON body: `text`, the change report as plain lines (at most 20 findings per group), and `changes`, the content of `changes.json`. Nothing is posted when nothing changed, when no earlier run exists, without `--compare-to`, or with `--offline`. The address must be `https` (plain `http` only to this machine), a redirect is not followed, and the address is never printed, because such addresses usually hold a token. A variable that is unset or holds no usable address stops the scan before it starts with exit code 2; a receiver that does not answer with a 2xx status makes the command exit 3 when it would otherwise exit 0. The setting is not taken from a `spackle.toml` found in the working directory. There is no default destination. [PRIVACY.md](PRIVACY.md) says what the request holds.
+
+A scheduled GitHub Actions workflow, which keeps the state directory in the cache and puts the change report in the job summary (`--compare-to` needs a release after v0.3.0):
+
+```yaml
+name: spackle weekly
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rescan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .spackle
+          key: spackle-state-${{ github.run_id }}
+          restore-keys: spackle-state-
+      - uses: TMHSDigital/Spackle@<release tag>
+        with:
+          version: <release tag>
+          fail-on: never
+          upload-sarif: false
+          args: --compare-to latest --notify changes.md
+      - name: Change report
+        if: always()
+        run: if [ -f changes.md ]; then cat changes.md >> "$GITHUB_STEP_SUMMARY"; fi
+```
+
+With cron on Linux or macOS, on the first day of each month at 06:00, mailing the change report when one was written:
+
+```shell
+0 6 1 * * cd /srv/app && rm -f /tmp/spackle-changes.md && spackle scan . --yes --no-fix --fail-on never --compare-to latest --notify /tmp/spackle-changes.md 2>>/var/log/spackle.log; [ -f /tmp/spackle-changes.md ] && mail -s "Spackle changes" you@example.org < /tmp/spackle-changes.md
+```
+
+With Windows Task Scheduler, weekly on Monday at 06:00 (one line, in PowerShell):
+
+```powershell
+schtasks /Create /TN "Spackle weekly rescan" /SC WEEKLY /D MON /ST 06:00 /TR "powershell -NoProfile -Command Set-Location C:\src\app; spackle scan . --yes --no-fix --fail-on never --compare-to latest --notify C:\reports\spackle-changes.md"
+```
+
+A scheduled scan with a model spends money without anybody watching: set `--budget-usd`, and remember that `--yes` is what lets it run with no terminal.
+
 ## Two rules for CI
 
 **`--yes` is required.** CI has no terminal. Without `--yes`, a run that would call a paid model is refused, because a pipe is not consent to spend money. With `--yes`, Spackle never prompts: the budgets and any authorization must come from flags or from the config file. A deterministic scan of a directory does not prompt either way, but pass `--yes` so the job never waits on a question.

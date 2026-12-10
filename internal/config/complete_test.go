@@ -91,6 +91,7 @@ dir = "out"
 fail_on = "critical"
 fail_on_confidence = "high"
 signing_key_env = "SPACKLE_SIGNING_KEY"
+notify_url_env = "SPACKLE_NOTIFY_URL"
 
 [pricing."gpt-x"]
 input_per_mtok = 1.0
@@ -157,6 +158,7 @@ var foundFileTreatment = map[string]string{
 	"output.fail_on":             kept,
 	"output.fail_on_confidence":  kept,
 	"output.signing_key_env":     dropped,
+	"output.notify_url_env":      dropped,
 	"pricing":                    dropped,
 	"offline":                    kept,
 	"state_dir":                  dropped,
