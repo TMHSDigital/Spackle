@@ -190,8 +190,8 @@ func TestBaselineAccept(t *testing.T) {
 	}
 	// The file is named by the scanned directory with its links resolved,
 	// which on some systems is not the path the test built.
-	if real, err := filepath.EvalSymlinks(file); err != nil || !strings.EqualFold(filepath.FromSlash(doc["file"].(string)), real) {
-		t.Errorf("file = %s, want %s (%v)", doc["file"], real, err)
+	if want, err := filepath.EvalSymlinks(file); err != nil || !strings.EqualFold(filepath.FromSlash(doc["file"].(string)), want) {
+		t.Errorf("file = %s, want %s (%v)", doc["file"], want, err)
 	}
 
 	// The whole run: every unresolved finding, keeping the reason given before.
