@@ -71,7 +71,7 @@ The map is cached under the state directory, keyed by commit, and only when the 
 - Writes: typed leads as `lead` events and one `seeder` event per seeder.
 - Model: no.
 
-Three seeders are built in: `builtin-code` (line rules for Go, Python, JavaScript and TypeScript), `builtin-secrets`, and `builtin-infra` (Dockerfiles, Kubernetes manifests, Terraform, GitHub workflows). Five more are adapters that run only when the scanner is on `PATH`: Semgrep, gitleaks, osv-scanner, Trivy and hadolint. One failing seeder does not stop the others.
+Three seeders are built in: `builtin-code` (line rules for Go, Python, JavaScript and TypeScript), `builtin-secrets`, and `builtin-infra` (Dockerfiles, Kubernetes manifests, Terraform, GitHub workflows, GitLab CI pipelines). Five more are adapters that run only when the scanner is on `PATH`: Semgrep, gitleaks, osv-scanner, Trivy and hadolint. One failing seeder does not stop the others.
 
 A secret lead carries the file, the line, the rule and a short hash of the value. It never carries the value.
 

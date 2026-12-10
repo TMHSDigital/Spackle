@@ -26,6 +26,7 @@ var infraChecks = []infraCheck{
 	k8sPrivileged, k8sHostNamespace, k8sHostPath, k8sPrivEsc, k8sRunAsRoot, k8sNoLimits, k8sImageLatest, k8sEnvSecret,
 	tfPublicACL, tfPublicBlockOff, tfOpenIngress, tfUnencrypted, tfPublicDB, tfSecret,
 	wfPwnRequest, wfRunInjection, wfUnpinnedAction, wfWriteAll, wfNoPermissions,
+	glScriptInjection, glUnpinnedImage, glUnpinnedInclude, glMergeRequestCredential,
 }
 
 // infraLang names the files an infrastructure check reads, from its id.
@@ -39,6 +40,8 @@ func infraLang(id string) string {
 		return "terraform"
 	case strings.HasPrefix(id, "workflow-"):
 		return "github-actions"
+	case strings.HasPrefix(id, "gitlab-ci-"):
+		return "gitlab-ci"
 	}
 	return ""
 }

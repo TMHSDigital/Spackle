@@ -11,7 +11,8 @@ import (
 )
 
 // infraSeeder checks deployment files: Dockerfiles, Kubernetes manifests,
-// Terraform and GitHub workflows. Each kind lives in its own file.
+// Terraform, GitHub workflows and GitLab CI pipelines. Each kind lives in
+// its own file.
 type infraSeeder struct{}
 
 // RememberSecrets runs the infrastructure checks over files only so the
@@ -56,6 +57,8 @@ func (infraSeeder) checks() func(walk.File) func(string) []Lead {
 			check = terraformLeads
 		case isWorkflowPath(f.Rel):
 			check = workflowLeads
+		case isGitLabCIPath(f.Rel):
+			check = gitlabLeads
 		case f.Lang == "yaml":
 			check = k8sLeads
 		default:
