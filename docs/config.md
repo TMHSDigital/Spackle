@@ -798,7 +798,7 @@ The signatures use the SSHSIG format with the namespace `spackle-report`, so `ss
 
 Other commands use the same codes with their own meaning of 1:
 
-- `spackle verify` exits 1 when at least one stored proof still succeeds or could not be verified (it timed out, was killed, or the sandbox failed).
+- `spackle verify` exits 1 when at least one finding is still open or could not be retested (a proof timed out, was killed, or the sandbox failed; or nothing here can retest it).
 - `spackle debug` exits 1 when the failure is still open or the run ended early. `fail_on` does not apply to it.
 - `spackle doctor` exits 2 when a required check fails.
 - `spackle report` exits 0 when the report was rendered, whatever it contains.

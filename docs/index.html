@@ -525,9 +525,9 @@ spackle debug . --issue bug-report.md --good v1.4.0   <span class="c"># bisect f
 <section id="verify" aria-labelledby="h-verify-text">
   <h2 id="h-verify"><span id="h-verify-text">Verify a fix <span class="cmd">spackle verify</span></span><a class="anchor" href="#h-verify" aria-label="Link to this section">#</a></h2>
   <div class="body">
-    <p>A scan that writes a fix leaves the patch in <code>findings/&lt;id&gt;/fix.patch</code> and, in a git repository, on a <code>spackle/&lt;run-id&gt;</code> branch. Your code is not changed, so the finding has status <code>patch-available</code>. After you apply the patch or merge the branch, re-run the stored proofs against the code as it is now:</p>
+    <p>A scan that writes a fix leaves the patch in <code>findings/&lt;id&gt;/fix.patch</code> and, in a git repository, on a <code>spackle/&lt;run-id&gt;</code> branch. Your code is not changed, so the finding has status <code>patch-available</code>. After you apply the patch or merge the branch, retest the findings against the code as it is now:</p>
 <pre tabindex="0"><code>spackle verify latest</code></pre>
-    <p>Each proof runs in the sandbox again. A proof that no longer succeeds marks its finding <code>fixed</code>; one that still succeeds keeps it open. The command exits 1 when any proof still succeeds or could not be run to an answer, and 0 when none does.</p>
+    <p>A finding the scan demonstrated has its stored proof run in the sandbox again; a finding a rule or check found is retested by a rescan with the same rules and checks and no model. A finding that no longer shows is marked <code>fixed</code>, and verify writes a dated retest report. The command exits 1 when any finding is still open or could not be retested, and 0 when none is.</p>
   </div>
 </section>
 

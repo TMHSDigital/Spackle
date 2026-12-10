@@ -38,6 +38,22 @@ type VerifyOptions struct {
 	// Dir is the directory verify is run from. When set, the run's target
 	// must be it or inside it.
 	Dir string
+	// Retest also retests the findings no stored proof covers, by a
+	// deterministic rescan of the target with the rules and checks that
+	// found them, and writes a dated retest report. A finding nothing can
+	// retest gets an outcome that says why. Without it, Verify re-runs
+	// stored proofs only.
+	Retest bool
+	// ScopeFile, Yes, Interactive and Stdin authorize the rescan of a
+	// running target, as Options does for a scan.
+	ScopeFile   string
+	Yes         bool
+	Interactive bool
+	Stdin       io.Reader
+	// Rescan runs the rescan; nil means Run. Tests inject a fake.
+	Rescan func(ctx context.Context, opts Options) (Result, error)
+	// OnRetest receives the paths of the retest report once it is written.
+	OnRetest func(paths []string)
 }
 
 // within reports whether path is dir or inside it.
@@ -96,6 +112,10 @@ type VerifyOutcome struct {
 	// status is then left as it was.
 	Inconclusive bool
 	Note         string
+	// Method is how it was retested: RetestProof, RetestRescan or
+	// RetestNone. Evidence names what shows it, such as the rescan's run.
+	Method   string
+	Evidence string
 }
 
 // The states of a verify outcome, as spackle verify and the MCP verify_run
@@ -134,31 +154,39 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 	if err := checkOrigin(opts.RunDir, filepath.Base(opts.RunDir)); err != nil {
 		return nil, err
 	}
-	if run.TargetKind != "path" {
+	live := opts.Retest && run.TargetKind == "url"
+	if run.TargetKind != "path" && !live {
 		return nil, fmt.Errorf("%w: run %s scanned a %s target. Verify re-runs proofs against a local directory; scan the directory to verify it", ErrRefused, run.ID, run.TargetKind)
 	}
 	// Proofs run against the directory that was scanned. A run stored
 	// before the absolute path was recorded only has the target as it was
 	// typed, which is resolved against the current directory.
 	targetDir := run.TargetPath
-	if targetDir == "" {
-		targetDir = run.Target
-		if !filepath.IsAbs(targetDir) && opts.Progress != nil {
-			fmt.Fprintf(opts.Progress, "Run %s recorded its target as %q, relative to where the scan was run. Verify uses that path relative to the current directory: run it from the directory the scan was run from.\n", run.ID, run.Target)
+	if !live {
+		if targetDir == "" {
+			targetDir = run.Target
+			if !filepath.IsAbs(targetDir) && opts.Progress != nil {
+				fmt.Fprintf(opts.Progress, "Run %s recorded its target as %q, relative to where the scan was run. Verify uses that path relative to the current directory: run it from the directory the scan was run from.\n", run.ID, run.Target)
+			}
+		}
+		if st, serr := os.Stat(targetDir); serr != nil || !st.IsDir() {
+			return nil, fmt.Errorf("%w: the target of run %s (%s) is no longer a directory here. Run verify where the scanned directory still exists, or scan again", ErrRefused, run.ID, targetDir)
+		}
+		// The target is mounted into the sandbox. It must be the directory
+		// verify is run from, or inside it, so a run folder cannot point the
+		// proof at some other directory of the machine.
+		if opts.Dir != "" && !within(opts.Dir, targetDir) {
+			return nil, fmt.Errorf("%w: run %s scanned %s, which is not the current directory or inside it. Run verify from the scanned directory", ErrRefused, run.ID, targetDir)
 		}
 	}
-	if st, serr := os.Stat(targetDir); serr != nil || !st.IsDir() {
-		return nil, fmt.Errorf("%w: the target of run %s (%s) is no longer a directory here. Run verify where the scanned directory still exists, or scan again", ErrRefused, run.ID, targetDir)
-	}
-	// The target is mounted into the sandbox. It must be the directory
-	// verify is run from, or inside it, so a run folder cannot point the
-	// proof at some other directory of the machine.
-	if opts.Dir != "" && !within(opts.Dir, targetDir) {
-		return nil, fmt.Errorf("%w: run %s scanned %s, which is not the current directory or inside it. Run verify from the scanned directory", ErrRefused, run.ID, targetDir)
-	}
-	rt, err := detectRuntime(ctx, opts.DetectRuntime, opts.Config.Sandbox.Runtime)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrRefused, err)
+	// Without Retest only proofs are re-run, so a missing runtime is the
+	// first thing to say.
+	var rt sandbox.Runtime
+	if !opts.Retest {
+		var derr error
+		if rt, derr = detectRuntime(ctx, opts.DetectRuntime, opts.Config.Sandbox.Runtime); derr != nil {
+			return nil, fmt.Errorf("%w: %w", ErrRefused, derr)
+		}
 	}
 	// The same profile a scan runs its proofs under.
 	profile := opts.Config.Sandbox.Profile().WithDefaults()
@@ -168,6 +196,20 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 		man pocManifest
 	}
 	var jobs []job
+	// With Retest, the findings no stored proof covers are retested by a
+	// rescan when a rule or check found them, and otherwise get an outcome
+	// that says why they cannot be.
+	var rescans, untestable []finding.Finding
+	retestable := func(f finding.Finding) {
+		if !opts.Retest || f.Status == finding.StatusDismissed {
+			return
+		}
+		if len(ruleSources(f)) > 0 {
+			rescans = append(rescans, f)
+		} else {
+			untestable = append(untestable, f)
+		}
+	}
 	only := map[string]bool{}
 	for _, id := range opts.Findings {
 		only[id] = true
@@ -181,7 +223,8 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 		}
 		raw, rerr := os.ReadFile(report.PoCManifest(opts.RunDir, f.ID)) //nolint:gosec // inside the run directory
 		if rerr != nil {
-			continue // no stored proof for this finding
+			retestable(f) // no stored proof for this finding
+			continue
 		}
 		var man pocManifest
 		if json.Unmarshal(raw, &man) != nil || man.FindingID != f.ID || len(man.Command) == 0 || man.Marker == "" {
@@ -197,15 +240,36 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 			// The scan also stores a proof that ran and did not show the
 			// flaw. Running it again fails the same way, which says nothing
 			// about a fix, so the finding is left as it is.
-			if opts.Progress != nil {
+			if opts.Progress != nil && !opts.Retest {
 				fmt.Fprintf(opts.Progress, "Skipping %s: its proof did not succeed during the scan, so re-running it cannot show a fix\n", f.ID)
 			}
+			retestable(f)
 			continue
 		}
 		jobs = append(jobs, job{f, man})
 	}
-	if len(jobs) == 0 {
+	if len(jobs) == 0 && len(rescans) == 0 && len(untestable) == 0 {
+		if opts.Retest {
+			return nil, fmt.Errorf("%w: run %s has no findings to retest", ErrRefused, run.ID)
+		}
 		return nil, fmt.Errorf("%w: run %s has no stored proofs to re-run. Proofs are stored when a scan demonstrates a finding in the sandbox", ErrRefused, run.ID)
+	}
+	var noRuntime []VerifyOutcome
+	if len(jobs) > 0 && rt == nil {
+		var derr error
+		rt, derr = detectRuntime(ctx, opts.DetectRuntime, opts.Config.Sandbox.Runtime)
+		if derr != nil {
+			if !opts.Retest || (len(rescans) == 0 && len(untestable) == 0) {
+				return nil, fmt.Errorf("%w: %w", ErrRefused, derr)
+			}
+			// The other findings can still be retested; these keep their
+			// status and say why.
+			for _, j := range jobs {
+				noRuntime = append(noRuntime, VerifyOutcome{FindingID: j.f.ID, Title: j.f.Title, Reproduces: j.f.Status != finding.StatusFixed, Inconclusive: true,
+					Method: RetestProof, Note: "Not retested: its proof of concept runs only in the container sandbox, and " + textx.Clip(derr.Error(), 200)})
+			}
+			jobs = nil
+		}
 	}
 
 	signer, err := sshsig.FromEnv(opts.Config.Output.SigningKeyEnv)
@@ -282,7 +346,7 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 			if _, err := led.Append(0, ledger.TypeVerdict, ledger.Verdict{FindingID: j.f.ID, Stage: "verify", Outcome: ledger.VerdictInconclusive, Reason: note}); err != nil {
 				return outcomes, err
 			}
-			outcomes = append(outcomes, VerifyOutcome{FindingID: j.f.ID, Title: j.f.Title, Reproduces: j.f.Status != finding.StatusFixed, Inconclusive: true, Note: note})
+			outcomes = append(outcomes, VerifyOutcome{FindingID: j.f.ID, Title: j.f.Title, Reproduces: j.f.Status != finding.StatusFixed, Inconclusive: true, Note: note, Method: RetestProof})
 			continue
 		}
 		seq := lastSeq
@@ -299,12 +363,12 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 			if _, err := led.Append(seq, ledger.TypeVerdict, ledger.Verdict{FindingID: j.f.ID, Stage: "verify", Outcome: ledger.VerdictInconclusive, Reason: note}); err != nil {
 				return outcomes, err
 			}
-			outcomes = append(outcomes, VerifyOutcome{FindingID: j.f.ID, Title: j.f.Title, Reproduces: j.f.Status != finding.StatusFixed, Inconclusive: true, Note: note})
+			outcomes = append(outcomes, VerifyOutcome{FindingID: j.f.ID, Title: j.f.Title, Reproduces: j.f.Status != finding.StatusFixed, Inconclusive: true, Note: note, Method: RetestProof})
 			continue
 		}
 		reproduces := verdict == agent.ProofSucceeded
 		f := j.f
-		out := VerifyOutcome{FindingID: f.ID, Title: f.Title, Reproduces: reproduces}
+		out := VerifyOutcome{FindingID: f.ID, Title: f.Title, Reproduces: reproduces, Method: RetestProof, Evidence: "sandbox run of the stored proof"}
 		output, _ := redact.Apply(strings.TrimSpace(res.Stdout + "\n" + res.Stderr))
 		if reproduces {
 			out.Note = "The proof still succeeds against the current code."
@@ -338,6 +402,30 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 		}
 		outcomes = append(outcomes, out)
 	}
+	if opts.Retest {
+		more, err := retestRest(ctx, opts, run, targetDir, live, led, noRuntime, rescans, untestable)
+		outcomes = append(outcomes, more...)
+		if err != nil {
+			return outcomes, err
+		}
+		rep := RetestReport{RunID: run.ID, Target: run.Target, Scanned: run.StartedAt, Retested: clockNow(opts.Clock)}
+		before := map[string]finding.Finding{}
+		for _, f := range run.Findings {
+			before[f.ID] = f
+		}
+		for _, o := range outcomes {
+			f := before[o.FindingID]
+			rep.Rows = append(rep.Rows, RetestRow{FindingID: o.FindingID, Title: o.Title, Severity: f.Severity.Label, StatusBefore: f.Status,
+				Outcome: o.State(), Method: o.Method, Evidence: o.Evidence, Note: o.Note})
+		}
+		paths, err := writeRetest(opts.RunDir, rep)
+		if err != nil {
+			return outcomes, err
+		}
+		if opts.OnRetest != nil {
+			opts.OnRetest(paths)
+		}
+	}
 	if _, err := led.RecordEvidence(); err != nil {
 		return outcomes, err
 	}
@@ -349,4 +437,90 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 		return outcomes, err
 	}
 	return outcomes, WriteArtifacts(opts.RunDir, updated, signer)
+}
+
+// clockNow is the time of the clock, or now.
+func clockNow(clock func() time.Time) time.Time {
+	if clock != nil {
+		return clock()
+	}
+	return time.Now()
+}
+
+// retestRest records the outcomes of the findings no proof was re-run for:
+// those whose proof needs a runtime that is not here, those a rescan
+// decides, and those nothing can retest.
+func retestRest(ctx context.Context, opts VerifyOptions, run report.Run, targetDir string, live bool, led *ledger.Writer,
+	noRuntime []VerifyOutcome, rescans, untestable []finding.Finding) ([]VerifyOutcome, error) {
+	var outcomes []VerifyOutcome
+	inconclusive := func(o VerifyOutcome) error {
+		_, err := led.Append(0, ledger.TypeVerdict, ledger.Verdict{FindingID: o.FindingID, Stage: "verify", Outcome: ledger.VerdictInconclusive, Reason: o.Note})
+		outcomes = append(outcomes, o)
+		return err
+	}
+	for _, o := range noRuntime {
+		if err := inconclusive(o); err != nil {
+			return outcomes, err
+		}
+	}
+	if len(rescans) > 0 {
+		target := targetDir
+		if live || target == "" {
+			target = run.Target
+		}
+		rs, err := rescanFor(ctx, opts, target)
+		switch {
+		case errors.Is(err, ErrRefused), errors.Is(err, context.Canceled):
+			return outcomes, err
+		case err != nil:
+			for _, f := range rescans {
+				o := VerifyOutcome{FindingID: f.ID, Title: f.Title, Reproduces: f.Status != finding.StatusFixed, Inconclusive: true, Method: RetestRescan,
+					Note: "Not retested: the rescan failed: " + textx.Clip(err.Error(), 200)}
+				if err := inconclusive(o); err != nil {
+					return outcomes, err
+				}
+			}
+		default:
+			if _, err := led.Append(0, ledger.TypeNote, fmt.Sprintf("Retest by spackle verify: run %s rescanned the target with the rules and checks of the scan, and no model.", rs.runID)); err != nil {
+				return outcomes, err
+			}
+			for _, f := range rescans {
+				o, decided := judgeRescan(f, rs, live)
+				if !decided {
+					if err := inconclusive(o); err != nil {
+						return outcomes, err
+					}
+					continue
+				}
+				outcomeName := ledger.VerdictStillReproduces
+				if o.Reproduces {
+					if f.Status != finding.StatusAccepted {
+						f.Status = finding.StatusOpen
+					}
+				} else {
+					outcomeName = ledger.VerdictNoLongerReproduces
+					f.Status = finding.StatusFixed
+					f.Remediation.Verification = "verified by spackle verify: " + o.Note
+				}
+				if _, err := led.Append(0, ledger.TypeVerdict, ledger.Verdict{FindingID: f.ID, Stage: "verify", Outcome: outcomeName, Reason: o.Note}); err != nil {
+					return outcomes, err
+				}
+				if verr := f.Validate(); verr != nil {
+					return outcomes, fmt.Errorf("verify produced an invalid finding for %s: %w", f.ID, verr)
+				}
+				if _, err := led.Append(0, ledger.TypeFinding, f); err != nil {
+					return outcomes, err
+				}
+				outcomes = append(outcomes, o)
+			}
+		}
+	}
+	for _, f := range untestable {
+		o := VerifyOutcome{FindingID: f.ID, Title: f.Title, Reproduces: f.Status != finding.StatusFixed, Inconclusive: true, Method: RetestNone,
+			Note: "Not retested: it was found by the model's investigation, which no rule or check repeats, and the scan stored no proof of concept for it. Scan again with a model to retest it."}
+		if err := inconclusive(o); err != nil {
+			return outcomes, err
+		}
+	}
+	return outcomes, nil
 }

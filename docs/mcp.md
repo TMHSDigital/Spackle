@@ -29,7 +29,7 @@ Arguments a tool does not define are refused, not ignored. A call that passes `m
 
 **`compare_runs`** joins two stored runs on finding id and content fingerprint (so a finding whose code only moved is still present) and returns the findings that are `new` in the newer run, `gone` from it, and `still_present` (with any change of status or severity), as `spackle runs compare --format json` prints them. It takes `older` and `newer`, each a run id, a unique prefix of one, or `latest`.
 
-**`verify_run`** re-runs the stored proofs of concept of a run against the code as it is now, like `spackle verify`, and returns each finding's outcome: `fixed` (the proof no longer succeeds), `still_reproduces`, or `not_verified` (the proof could not be run to an answer), with a note, plus the counts of each. `run_id` is required (a run id, a unique prefix of one, or `latest`). `finding_ids` (1 to 100 ids) re-runs only those findings' proofs; an id that is not in the run is refused, like `spackle verify --finding`. The limits are the command's:
+**`verify_run`** re-runs the stored proofs of concept of a run against the code as it is now, as `spackle verify` does for them, and returns each finding's outcome: `fixed` (the proof no longer succeeds), `still_reproduces`, or `not_verified` (the proof could not be run to an answer), with a note, plus the counts of each. `run_id` is required (a run id, a unique prefix of one, or `latest`). `finding_ids` (1 to 100 ids) re-runs only those findings' proofs; an id that is not in the run is refused, like `spackle verify --finding`. The limits are the command's:
 
 - Only a run of a local directory can be verified, not one of a git URL or a running target.
 - The run's target must still exist and be inside a `--root`, judged after its symbolic links are resolved, as for `scan`. A run whose target was replaced by a link that leads outside the roots is refused. A run stored with a relative target path is refused too; verify it with `spackle verify` from the directory it was scanned from.
@@ -73,7 +73,7 @@ Every command of the CLI has a tool, or is left out for the reason given here.
 | `scan` of a local directory | `scan` | |
 | `scan` of a git URL or a running target | none | Scope is authorized by the operator, on a terminal. A model client cannot authorize itself |
 | `debug` | none | It always calls the model, on a test name or issue text the client would write, and writes fixes. Spend on free-form input stays with the operator |
-| `verify` | `verify_run` | |
+| `verify` | `verify_run`, for stored proofs | `verify_run` re-runs stored proofs only. The rescan `spackle verify` makes for the other findings, and its retest report, need the command line, where a running target's scope is authorized |
 | `report` | `get_report`, `get_finding`, `get_fix` | |
 | `runs` | `list_runs` | |
 | `runs compare` | `compare_runs` | |

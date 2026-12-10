@@ -239,13 +239,13 @@ Reports render as terminal text, Markdown, HTML, JSON, SARIF and a GitLab SAST r
 
 ## Verify a fix
 
-A scan that writes a fix leaves the patch in `findings/<id>/fix.patch` and, in a git repository, on a `spackle/<run-id>` branch. Your code is not changed, so the finding has status `patch-available`. After you apply the patch or merge the branch, re-run the stored proofs against the code as it is now:
+A scan that writes a fix leaves the patch in `findings/<id>/fix.patch` and, in a git repository, on a `spackle/<run-id>` branch. Your code is not changed, so the finding has status `patch-available`. After you apply the patch or merge the branch, retest the findings against the code as it is now:
 
 ```shell
 spackle verify latest
 ```
 
-Each proof runs in the sandbox again. A proof that no longer succeeds marks its finding `fixed`; one that still succeeds keeps it open. The command exits 1 when any proof still succeeds or could not be run to an answer, and 0 when none does. Run it from the scanned directory; it needs a container runtime and works for runs of a local directory only. The outcomes are added to the stored run and its reports are rewritten. See [docs/findings.md](docs/findings.md#verifying-a-fix).
+A finding the scan demonstrated has its stored proof run in the sandbox again. A finding a rule or check found, in code, infrastructure files or a running application, is retested by a rescan with the same rules and checks and no model. A finding that no longer shows is marked `fixed`; one that still shows stays open; one nothing can retest keeps its status, with the reason. Verify writes a dated retest report, in Markdown and HTML, to the run's `retests` folder. The command exits 1 when any finding is still open or could not be retested, and 0 when none is. Run it from the scanned directory; a running target needs its scope again (`--authorize`). See [docs/findings.md](docs/findings.md#verifying-a-fix).
 
 ## Running-target mode
 

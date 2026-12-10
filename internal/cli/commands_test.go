@@ -216,26 +216,25 @@ func TestReportUsageErrors(t *testing.T) {
 	}
 }
 
-// A deterministic run stores no proofs, so verify has nothing to re-run and
-// refuses with exit 2. Which refusal is given depends on the machine: with
-// a container engine it is "no stored proofs", without one it is the
-// missing runtime, which is checked first.
-func TestVerifyDeterministicRunIsRefused(t *testing.T) {
+// A deterministic run stores no proofs. Verify retests its findings by
+// rescanning the directory with the rules that found them, writes a dated
+// retest report, and says the finding is still there.
+func TestVerifyRetestsADeterministicRunByRescanning(t *testing.T) {
 	cfg, runDir := scanOnce(t, "auto")
 	chdirToTarget(t, runDir)
 
 	code, stdout, stderr := run("verify", "latest", "--config", cfg)
-	if code != ExitUsage {
-		t.Fatalf("exit = %d, want %d\nstderr: %s", code, ExitUsage, stderr)
+	if code != ExitFindings {
+		t.Fatalf("exit = %d, want %d\nstderr: %s", code, ExitFindings, stderr)
 	}
-	if stdout != "" {
-		t.Errorf("a refused verify printed outcomes: %q", stdout)
+	for _, want := range []string{"STILL REPRODUCES", "The rescan (run", "1 still open, 0 fixed, 0 could not be retested"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, stdout)
+		}
 	}
-	if !strings.Contains(stderr, "spackle verify: run refused") {
-		t.Errorf("stderr does not report a refusal:\n%s", stderr)
-	}
-	if !strings.Contains(stderr, "no stored proofs") && !strings.Contains(stderr, "no container runtime") {
-		t.Errorf("stderr names neither the missing proofs nor the missing runtime:\n%s", stderr)
+	reports, _ := filepath.Glob(filepath.Join(runDir, "retests", "*"))
+	if len(reports) != 2 || !strings.Contains(stderr, "Retest report: ") {
+		t.Errorf("retest reports = %v\nstderr: %s", reports, stderr)
 	}
 }
 
@@ -258,18 +257,15 @@ func TestVerifyFromAnotherDirectoryIsRefused(t *testing.T) {
 	}
 }
 
-func TestVerifyWithTheSandboxDisabledIsRefused(t *testing.T) {
+// With the sandbox turned off, a finding no proof covers is still retested
+// by a rescan, which runs nothing from the target.
+func TestVerifyWithTheSandboxDisabledRetestsByRescanning(t *testing.T) {
 	cfg, runDir := scanOnce(t, "none")
 	chdirToTarget(t, runDir)
 
 	code, stdout, stderr := run("verify", "--config", cfg) // no id: latest
-	if code != ExitUsage || stdout != "" {
-		t.Fatalf("code=%d (want %d) stdout=%q\nstderr: %s", code, ExitUsage, stdout, stderr)
-	}
-	for _, want := range []string{"spackle verify: run refused", "no container runtime", `set to "none"`} {
-		if !strings.Contains(stderr, want) {
-			t.Errorf("stderr lacks %q:\n%s", want, stderr)
-		}
+	if code != ExitFindings || !strings.Contains(stdout, "STILL REPRODUCES") || strings.Contains(stderr, "no container runtime") {
+		t.Fatalf("code=%d (want %d) stdout=%q\nstderr: %s", code, ExitFindings, stdout, stderr)
 	}
 }
 

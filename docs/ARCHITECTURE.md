@@ -145,7 +145,7 @@ Optional. It is skipped when the budget is gone, and it never fails the run. Cha
 - Writes: terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report.
 - Model: no.
 
-Rendering uses no clock, no environment and no map iteration order, so the same ledger always produces the same bytes. `spackle report` re-renders a stored run. `spackle verify` re-runs stored proofs in the sandbox against the current code, appends the outcomes to the same ledger, and rewrites the reports.
+Rendering uses no clock, no environment and no map iteration order, so the same ledger always produces the same bytes. `spackle report` re-renders a stored run. `spackle verify` retests the findings against the target as it is now (stored proofs in the sandbox, everything else a rule or check found by a deterministic rescan stored as a run of its own), appends the outcomes to the same ledger, writes a dated retest report to the run's `retests/` folder, and rewrites the reports.
 
 ### Budget caps across stages
 
