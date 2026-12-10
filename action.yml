@@ -190,10 +190,19 @@ runs:
           (sha256sum -c expected.txt 2>/dev/null || shasum -a 256 -c expected.txt))
         gh attestation verify "${dir}/${archive}" --repo TMHSDigital/Spackle \
           --signer-workflow TMHSDigital/Spackle/.github/workflows/release.yml
-        if [ "${ext}" = "zip" ]; then
+        # Windows runner images no longer ship unzip, and the tar Git Bash
+        # finds first is GNU tar, which cannot read zip. Use unzip where it
+        # exists and otherwise PowerShell's Expand-Archive, which every
+        # Windows runner has. RUNNER_TEMP is a Windows path there, so
+        # PowerShell reads it as it is; the paths go through the
+        # environment, not into the command string.
+        if [ "${ext}" != "zip" ]; then
+          tar -xzf "${dir}/${archive}" -C "${dir}"
+        elif command -v unzip > /dev/null; then
           unzip -q -o "${dir}/${archive}" -d "${dir}"
         else
-          tar -xzf "${dir}/${archive}" -C "${dir}"
+          ARCHIVE="${dir}/${archive}" DEST="${dir}" powershell.exe -NoProfile -NonInteractive -Command \
+            '$ErrorActionPreference = "Stop"; Expand-Archive -LiteralPath $env:ARCHIVE -DestinationPath $env:DEST -Force'
         fi
         echo "${dir}" >> "${GITHUB_PATH}"
 

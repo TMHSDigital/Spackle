@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- GitHub Action: installing a release on a Windows runner failed with `unzip: command not found` once the `windows-latest` image dropped `unzip`. The install step now uses `unzip` when the runner has it and PowerShell's `Expand-Archive` otherwise. (#262)
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

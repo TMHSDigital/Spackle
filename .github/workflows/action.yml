@@ -306,15 +306,35 @@ jobs:
           exit "${fail}"
 
   release-install:
-    name: install the latest release (${{ matrix.os }})
+    name: install the latest release (${{ matrix.os }}${{ matrix.unzip != '' && ', with unzip' || '' }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        unzip: ['']
+        # The Windows image has no unzip, so the plain windows-latest job
+        # unpacks the zip with PowerShell. This one installs unzip first, so
+        # the other branch of the install step runs too.
+        include:
+          - os: windows-latest
+            unzip: 'yes'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Put unzip on the runner
+        if: ${{ matrix.unzip != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          choco install unzip -y --no-progress
+          command -v unzip
+      - name: Say which unpacker the install step uses
+        if: ${{ runner.os == 'Windows' }}
+        shell: bash
+        run: |
+          if command -v unzip > /dev/null; then echo "unzip is on PATH: the install step uses it"
+          else echo "no unzip on PATH: the install step uses PowerShell's Expand-Archive"; fi
       # No spackle-dir: the action resolves the newest release, downloads
       # its archive for this runner, checks the archive's hash and build
       # provenance, and unpacks it. The scan that follows runs the released
