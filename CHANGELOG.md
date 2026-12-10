@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- GitHub Action: installing a release on a Windows runner failed with `unzip: command not found` once the `windows-latest` image dropped `unzip`. The install step now uses `unzip` when the runner has it and PowerShell's `Expand-Archive` otherwise. (#262)
 - Sandbox runs of one Spackle process now share the CPUs the container engine has (read from `docker info`, or from podman), and a run waits for its share before its timeout starts. With parallel investigations and `bench --jobs`, a dozen proofs that compile Go from a cold cache otherwise ran at once on the few cores of Docker Desktop's virtual machine and all timed out: in a benchmark run no Go finding was demonstrated or got a verified fix. With the limit the Go fixtures score 8 of 8 verified fixes again.
 - A model reply whose prose quotes code with a brace or a quote before the JSON answer is no longer refused as a cut-off object: when the object at one brace does not parse, the next brace is tried.
 

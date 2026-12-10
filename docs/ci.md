@@ -47,6 +47,8 @@ What the action does, in order:
 
 Release archives exist for Linux, macOS and Windows runners on x64 and arm64.
 
+On Windows runners, the action at v0.3.0 and earlier tags cannot install Spackle: it unpacks the release archive with `unzip`, which current `windows-latest` images do not have, so the job stops at the install step with `unzip: command not found`. Later tags use `unzip` when the runner has it and PowerShell's `Expand-Archive` otherwise. Linux and macOS runners are not affected.
+
 ### Inputs
 
 | Input | Default | Meaning |
