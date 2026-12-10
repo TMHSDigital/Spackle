@@ -55,6 +55,11 @@ const (
 	// for the host, not for the container) and tool caches. They can be most of a checkout,
 	// and /work is a tmpfs that counts against the memory limit. node_modules and vendor are
 	// copied, because a proof or a test suite may import from them.
+	//
+	// When the warmed Go build cache is mounted (read-only, see gocache.go), its entries are
+	// linked into the run's own GOCACHE, which stays writable because go test has to write
+	// there. A run reads the compiled standard library through the links and can change
+	// nothing a later run reads. If linking fails the run starts from an empty cache.
 	bootstrap = `fail() { echo "spackle-bootstrap: $1" >&2; exit 122; }; ` +
 		`if [ -d /src ]; then for f in /src/* /src/.[!.]* /src/..?*; do ` +
 		`if [ -e "$f" ] || [ -L "$f" ]; then case "${f##*/}" in ` +
@@ -62,6 +67,7 @@ const (
 		`*) cp -R "$f" /work/ || fail "could not copy the source into /work" ;; ` +
 		`esac; fi; done; fi; ` +
 		`if [ -d /spackle-in ]; then cp -R /spackle-in/. /work/ || fail "could not copy the staged files into /work"; fi; ` +
+		`if [ -d /spackle-gocache ]; then mkdir -p /tmp/gocache && cp -Rs /spackle-gocache/. /tmp/gocache/ 2>/dev/null && rm -f /tmp/gocache/trim.txt || rm -rf /tmp/gocache; fi; ` +
 		`if [ -n "${SPACKLE_SUBDIR:-}" ]; then cd "/work/${SPACKLE_SUBDIR}" || fail "the work subdirectory does not exist"; fi; ` +
 		`echo "spackle-bootstrap: ready" >&2; ` +
 		`exec "$@"`
@@ -97,6 +103,10 @@ type Profile struct {
 	CPUs     float64       // default 2
 	PIDs     int           // default 256
 	Timeout  time.Duration // default 2m; hard cap 15m
+	// GoCache gives runs of the go tool the image's compiled standard library, from a volume
+	// that is warmed once per image and mounted read-only. Off by default here; the
+	// configuration turns it on.
+	GoCache bool
 }
 
 // Spec is one execution.
@@ -344,6 +354,12 @@ func validateSpec(spec Spec) (validated, error) {
 // name is the container name. It is exported so the isolation defaults are unit-testable
 // without a runtime.
 func BuildArgs(spec Spec, stageDir, name string) ([]string, error) {
+	return buildArgs(spec, stageDir, name, "")
+}
+
+// buildArgs is BuildArgs with the name of the warmed Go build cache volume to mount
+// read-only, or "" for none.
+func buildArgs(spec Spec, stageDir, name, goCache string) ([]string, error) {
 	v, err := validateSpec(spec)
 	if err != nil {
 		return nil, err
@@ -404,6 +420,9 @@ func BuildArgs(spec Spec, stageDir, name string) ([]string, error) {
 	}
 	if stage != "" {
 		args = append(args, "--mount", "type=bind,source="+stage+",target=/spackle-in,readonly")
+	}
+	if goCache != "" {
+		args = append(args, "--mount", "type=volume,source="+goCache+",target="+goCacheMount+",readonly")
 	}
 	args = append(args, "--stop-timeout", "2", spec.Image, "sh", "-c", bootstrap, "sh")
 	return append(args, spec.Cmd...), nil

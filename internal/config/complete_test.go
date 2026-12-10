@@ -59,6 +59,7 @@ memory_mb = 2048
 cpus = 3.0
 pids = 300
 timeout = "3m"
+go_cache = false
 
 [sandbox.images]
 python = "python:3.12-slim"
@@ -137,6 +138,7 @@ var foundFileTreatment = map[string]string{
 	"sandbox.pids":               capped,
 	"sandbox.timeout":            capped,
 	"sandbox.images":             dropped,
+	"sandbox.go_cache":           kept,
 	"fix.enabled":                kept,
 	"fix.max_attempts":           kept,
 	"fix.pr":                     dropped,

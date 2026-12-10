@@ -75,6 +75,7 @@ memory_mb = 1024
 cpus = 2.0
 pids = 256
 timeout = "2m"          # one container run; values above 15m are refused
+go_cache = true         # keep the compiled Go standard library in a volume between runs
 
 [sandbox.images]
 go = "golang:1.27"
@@ -567,6 +568,7 @@ Proofs of concept, compile checks, test runs and fix checks run only in a contai
 | `cpus` | 2 | CPU limit |
 | `pids` | 256 | Process limit |
 | `timeout` | 2m | Wall-clock limit for one run, enforced by the host. Above 15m is refused |
+| `go_cache` | `true` | Keep the compiled Go standard library in a container volume, so only the first Go run of an image compiles it. `false` makes every Go run start from an empty build cache |
 | `[sandbox.images]` | see above | Image per language: `go`, `python`, `javascript`, `typescript` |
 
 Every run uses `--network none` (by default), `--cap-drop ALL`, `--security-opt no-new-privileges`, a read-only root filesystem, user `65534:65534`, and tmpfs mounts for `/work` and `/tmp`. Your source is mounted read-only and copied into `/work` inside the container, so the working tree cannot be changed. The copy leaves out top-level directories a run cannot need: `.git`, `.hg`, `.svn`, `.spackle`, `.venv`, `venv`, `.tox`, `.mypy_cache`, `.pytest_cache`, `.terraform`, `.idea` and `.vscode`. `node_modules` and `vendor` are copied, because a proof or a test suite may import from them. `/work` is held in memory and counts against `memory_mb`, so the limit has to cover the copied source as well as the program. A copy that fails or does not finish within `timeout` is reported as a setup failure, never as a proof result. Go module downloads are turned off when there is no network.
@@ -579,6 +581,7 @@ Things to know:
 - `network = "scope"` gives the container the runtime's ordinary bridge network. Spackle does not filter that traffic to your scope: only the container runtime's own networking applies. Leave it at `none` unless you have a specific reason.
 - An image that is not present is pulled on first use. `spackle doctor` shows which images are local.
 - Sandbox runs of one Spackle process share the CPUs the engine runs containers on (`docker info` reports them; Docker Desktop and podman machine use a virtual machine that often has fewer than the host). A run that would take more than are free waits for others to end, and its `timeout` starts only when it starts. With `[budget] parallel` and `bench --jobs` many investigations reach the sandbox together, and without this proofs that compile Go from a cold cache would share a few cores and run out of time.
+- A Go run (`go build`, `go test`, `go run`) starts in a fresh container. Without a build cache it compiles the parts of the standard library it needs every time, about 25 seconds of a small project's run on 2 CPUs. With `go_cache = true` Spackle compiles the standard library once per image into a volume named `spackle-gocache-<hash of the image id>` (one run of `go build std` with no network, no file of the target and nothing a model wrote in it; about a minute and a half on 2 CPUs, a few seconds when the volume is already warm) before the first Go run of a process. Every Go run then gets that volume mounted read-only and links its entries into its own build cache on `/tmp`, so a proof cannot change anything a later run reads, and what a run compiles itself is gone with its container. Four Go runs of a benchmark fixture (tests, vet, build, tests) took 81 to 158 seconds without the cache and 20 to 36 seconds with it. A volume is about 190 MB and is kept between scans; a new image gets a new one. `docker volume ls --filter label=spackle.purpose=go-build-cache` lists them and `docker volume rm` removes one. If the volume cannot be made or warmed, runs compile from an empty cache as before.
 - The default images are tags, which move as the upstream projects publish patches. For runs that must be repeatable, set `[sandbox.images]` to digests (`python:3.13-slim@sha256:...`). The defaults are built into each release, so an old release keeps its old defaults: set your own images there too once a default is past its end of life.
 
 ## Scan coverage

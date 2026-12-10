@@ -210,6 +210,9 @@ type Sandbox struct {
 	PIDs     int               `toml:"pids"`
 	Timeout  Duration          `toml:"timeout"`
 	Images   map[string]string `toml:"images"`
+	// GoCache keeps the compiled Go standard library in a container volume
+	// between runs (the default). False makes every Go run compile it again.
+	GoCache *bool `toml:"go_cache"`
 }
 
 // ExternalScanners are the names [scan] scanners accepts. A test in the
@@ -667,6 +670,9 @@ func (c *Config) merge(file Config) {
 	for lang, img := range sb.Images {
 		c.Sandbox.Images[lang] = img
 	}
+	if sb.GoCache != nil {
+		c.Sandbox.GoCache = sb.GoCache
+	}
 	if file.Fix.Enabled != nil {
 		c.Fix.Enabled = file.Fix.Enabled
 	}
@@ -962,5 +968,6 @@ func (s Sandbox) Profile() sandbox.Profile {
 	return sandbox.Profile{
 		Network: s.Network, MemoryMB: s.MemoryMB, CPUs: s.CPUs,
 		PIDs: s.PIDs, Timeout: s.Timeout.Duration,
+		GoCache: s.GoCache == nil || *s.GoCache,
 	}
 }

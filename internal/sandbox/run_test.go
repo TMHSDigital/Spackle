@@ -55,7 +55,12 @@ func main() {
 		}
 		fmt.Println("99.0.0")
 	case "image":
-		os.Exit(envInt("FAKE_IMAGE_EXIT"))
+		if n := envInt("FAKE_IMAGE_EXIT"); n != 0 {
+			os.Exit(n)
+		}
+		fmt.Println("sha256:fake-image-id")
+	case "volume":
+		os.Exit(envInt("FAKE_VOLUME_EXIT"))
 	case "container":
 		// Inspect after kill and rm: the container is gone.
 		os.Exit(1)
@@ -68,6 +73,12 @@ func main() {
 			os.Exit(n)
 		}
 	case "run":
+		// The run that warms the Go build cache is the only one started as root.
+		for i, a := range args {
+			if a == "--user" && i+1 < len(args) && args[i+1] == "0:0" {
+				os.Exit(envInt("FAKE_WARM_EXIT"))
+			}
+		}
 		staged := map[string]string{}
 		for _, a := range args {
 			root, ok := strings.CutPrefix(a, "type=bind,source=")
@@ -167,7 +178,7 @@ func fakeRuntime(t *testing.T) (*cliRuntime, string) {
 	_, path := fakeCLI(t)
 	log := filepath.Join(t.TempDir(), "calls.log")
 	t.Setenv("FAKE_LOG", log)
-	for _, k := range []string{"FAKE_EXIT", "FAKE_STDERR", "FAKE_BIG", "FAKE_SLEEP", "FAKE_IMAGE_EXIT", "FAKE_PULL_EXIT", "FAKE_VERSION_EXIT", "FAKE_IGNORE_KILL"} {
+	for _, k := range []string{"FAKE_EXIT", "FAKE_STDERR", "FAKE_BIG", "FAKE_SLEEP", "FAKE_IMAGE_EXIT", "FAKE_PULL_EXIT", "FAKE_VERSION_EXIT", "FAKE_IGNORE_KILL", "FAKE_VOLUME_EXIT", "FAKE_WARM_EXIT"} {
 		t.Setenv(k, "")
 	}
 	return newCLIRuntime("docker", path), log

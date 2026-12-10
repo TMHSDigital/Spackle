@@ -35,6 +35,9 @@ const (
 type cliRuntime struct {
 	name string // "docker" or "podman"
 	cli  string // path of the executable
+
+	goCacheMu sync.Mutex
+	goCaches  map[string]*goCacheEntry // by image, see gocache.go
 }
 
 // newCLIRuntime builds a runtime around an explicit CLI path. Detect uses it after probing;
@@ -202,8 +205,7 @@ func (r *cliRuntime) Run(ctx context.Context, spec Spec) (Result, error) {
 			return Result{}, err
 		}
 	}
-	args, err := BuildArgs(spec, stageDir, name)
-	if err != nil {
+	if _, err := BuildArgs(spec, stageDir, name); err != nil {
 		return Result{}, err
 	}
 
@@ -216,9 +218,22 @@ func (r *cliRuntime) Run(ctx context.Context, spec Spec) (Result, error) {
 		return Result{}, fmt.Errorf("sandbox: image %q is not available to %s (not pulled yet, or the engine stopped answering), so nothing was run. Pull it with `%s pull %s` and run again", spec.Image, r.name, r.name, spec.Image)
 	}
 
+	// Warmed before the run's own wait and timeout start, so the one run that compiles the
+	// standard library does not count against a proof.
+	goCache := ""
+	if usesGoCache(v.profile, spec.Cmd) {
+		goCache = r.goCacheVolume(ctx, spec.Image, v.profile)
+	}
+	args, err := buildArgs(spec, stageDir, name, goCache)
+	if err != nil {
+		return Result{}, err
+	}
 	res := Result{
 		Isolation: r.name + ", " + v.profile.Summary(),
 		Argv:      append([]string{r.cli}, args...),
+	}
+	if goCache != "" {
+		res.Isolation += ", Go standard library build cache mounted read-only"
 	}
 	// Wait for a share of the host's CPUs before the timeout starts: with
 	// many runs in parallel, a run that started anyway would spend its

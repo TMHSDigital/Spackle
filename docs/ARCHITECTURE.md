@@ -270,6 +270,8 @@ The limits are configurable under `[sandbox]`. The flags are not.
 
 The target is mounted read-only at `/src` and copied into `/work` inside the container, so the working tree cannot be modified. Proof files and patched files are staged in a private temporary directory, mounted read-only, and copied over the source. This form of copy-on-write works on Docker Desktop for Windows.
 
+A run of the `go` tool also gets the image's compiled standard library: a volume that one run of `go build std` warms per image (root in that container, no network, the same dropped capabilities and limits, nothing of the target or of a model present), mounted read-only at `/spackle-gocache`. The bootstrap links its entries into the run's own `GOCACHE` on `/tmp`, which stays writable because `go test` writes there. A proof can therefore not change a build output that a later run reads. `[sandbox] go_cache = false` turns it off.
+
 The only shell text Spackle ever runs in a container is a fixed bootstrap script. The command arrives as positional parameters, so nothing supplied by a model or a target is parsed as shell. A failed copy is reported as a sandbox error, never as "the proof no longer reproduces".
 
 `network = "scope"` attaches the runtime's default bridge network instead. Spackle does not filter that traffic. The profile actually used is recorded on each proof.
