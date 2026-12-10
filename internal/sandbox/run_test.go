@@ -41,6 +41,13 @@ func main() {
 	if len(args) == 0 {
 		os.Exit(2)
 	}
+	if p := os.Getenv("FAKE_CWD_LOG"); p != "" {
+		if f, err := os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+			wd, _ := os.Getwd()
+			fmt.Fprintln(f, args[0]+" "+wd)
+			f.Close()
+		}
+	}
 	if p := os.Getenv("FAKE_LOG"); p != "" {
 		if f, err := os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
 			fmt.Fprintln(f, strings.Join(args, " "))
@@ -278,6 +285,48 @@ func TestRunFakeResult(t *testing.T) {
 	calls := readLog(t, log)
 	if len(calls) != 2 || !strings.HasPrefix(calls[0], "image inspect") || !strings.HasPrefix(calls[1], "run --rm") {
 		t.Errorf("unexpected CLI calls: %q", calls)
+	}
+}
+
+// The container CLI never runs in the caller's directory, which is usually the
+// scanned target. A process the CLI leaves behind (a credential helper, a plugin)
+// would otherwise keep that directory as its working directory, and on Windows a
+// directory in use cannot be deleted (#261).
+func TestEngineCommandsRunOutsideTheCallersDirectory(t *testing.T) {
+	dir, _ := fakeCLI(t)
+	rt, _ := fakeRuntime(t)
+	t.Setenv("PATH", dir)
+	cwdLog := filepath.Join(t.TempDir(), "cwd.log")
+	t.Setenv("FAKE_CWD_LOG", cwdLog)
+	target := t.TempDir()
+	t.Chdir(target)
+
+	ctx := context.Background()
+	if _, err := Detect(ctx, "auto"); err != nil {
+		t.Fatal(err)
+	}
+	rt.ImagePresent(ctx, "img")
+	if _, err := rt.Run(ctx, baseSpec()); err != nil {
+		t.Fatal(err)
+	}
+
+	lines := readLog(t, cwdLog)
+	if len(lines) < 3 {
+		t.Fatalf("got %d CLI calls, want version, image and run: %q", len(lines), lines)
+	}
+	want, err := filepath.EvalSymlinks(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range lines {
+		verb, wd, _ := strings.Cut(line, " ")
+		got, err := filepath.EvalSymlinks(wd)
+		if err != nil {
+			got = wd
+		}
+		if strings.EqualFold(filepath.Clean(got), filepath.Clean(want)) {
+			t.Errorf("%s ran in the caller's directory %s", verb, wd)
+		}
 	}
 }
 

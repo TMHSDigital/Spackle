@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The container CLI (`docker` or `podman`) now runs from the system temporary directory, not from the directory Spackle was started in. A helper process the CLI left behind, after a slow engine made Spackle stop it, kept the scanned directory open, and on Windows that directory could then not be deleted or renamed until the helper exited. (#261)
 - Sandbox runs of one Spackle process now share the CPUs the container engine has (read from `docker info`, or from podman), and a run waits for its share before its timeout starts. With parallel investigations and `bench --jobs`, a dozen proofs that compile Go from a cold cache otherwise ran at once on the few cores of Docker Desktop's virtual machine and all timed out: in a benchmark run no Go finding was demonstrated or got a verified fix. With the limit the Go fixtures score 8 of 8 verified fixes again.
 - A model reply whose prose quotes code with a brace or a quote before the JSON answer is no longer refused as a cut-off object: when the object at one brace does not parse, the next brace is tried.
 

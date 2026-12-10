@@ -131,6 +131,7 @@ func runCLI(ctx context.Context, timeout time.Duration, cli string, args ...stri
 	var stdout, stderr capWriter
 	stdout.limit, stderr.limit = outputCap, outputCap
 	cmd := exec.CommandContext(ctx, cli, args...) //nolint:gosec // G204: cli is the docker or podman path from LookPath and args are fixed management verbs, never a shell
+	cmd.Dir = cliDir()
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	cmd.WaitDelay = waitDelay
 	if err := cmd.Run(); err != nil {
@@ -144,6 +145,15 @@ func runCLI(ctx context.Context, timeout time.Duration, cli string, args ...stri
 	}
 	return stdout.String(), nil
 }
+
+// cliDir is the working directory of every container CLI call: the system
+// temporary directory, never the caller's. The caller's directory is usually the
+// scanned target, and a process the CLI starts and leaves behind (a credential
+// helper, a CLI plugin) keeps its working directory open. On Windows a directory
+// in use cannot be deleted, so the target could not be removed or renamed while
+// it ran. Every path the CLI is given is absolute, so the directory does not
+// change what it does.
+func cliDir() string { return os.TempDir() }
 
 func tail(s string) string {
 	s = strings.TrimSpace(s)
@@ -248,6 +258,7 @@ func (r *cliRuntime) Run(ctx context.Context, spec Spec) (Result, error) {
 	stdout := &capWriter{limit: outputCap}
 	stderr := &capWriter{limit: outputCap}
 	cmd := exec.CommandContext(runCtx, r.cli, args...) //nolint:gosec // G204: cli is the docker or podman path; args come from BuildArgs, which validates every caller field and never builds shell text
+	cmd.Dir = cliDir()
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	// On timeout or cancel the CLI is deliberately not killed at once. Killing it does not
 	// stop the container, and it does not stop a create request that is still in flight: the
