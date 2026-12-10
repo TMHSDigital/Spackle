@@ -186,6 +186,7 @@ Every directory under `internal/`:
 | `cli` | Subcommand dispatch, flags, help with the authorized-use notice, exit codes |
 | `config` | `spackle.toml` loading over defaults, validation, per-stage model resolution |
 | `dast` | The scope-bound HTTP client, crawl, baseline probe, exchange capture, and the `http_request` tool |
+| `controls` | Maps every finding class to the CISA CPGs, the CIS Controls and NIST CSF 2.0, holds the questionnaire, and builds the CPG scorecard |
 | `diffx` | Unified diffs computed from old and new file content |
 | `engagement` | One client checkup: the authorization and scope of several runs, the check that a scan stays inside it, the merged report and the library of finding write-ups |
 | `engine` | The pipeline for one run: scan, running-target scan, prove and fix, verify, debug. Writes the ledger, the evidence folders and the reports |

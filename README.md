@@ -328,6 +328,8 @@ spackle engagement report acme-q1 --out acme-report.md
 
 [docs/engagements.md](docs/engagements.md) has the walkthrough and the write-up library.
 
+`spackle scorecard latest --answers answers.toml` scores a run, and your answers to a short questionnaire about what no scan can see, against CISA's Cybersecurity Performance Goals 2.0. Every finding class is also mapped to the CIS Controls v8.1 and NIST CSF 2.0. A goal is never scored as met on the scan alone. See [docs/scorecard.md](docs/scorecard.md).
+
 ## MCP
 
 `spackle mcp` serves Spackle's tools to an MCP client over stdin and stdout. You set the limits on the command line and the model chooses only within them: it can scan directories under `--root`, list, compare and check stored runs, read reports, findings and fixes, re-run stored proofs, list the built-in rules, show the cached exploitation data, and run `doctor`. Started with `--allow-write`, it can also add findings to the baseline file of a scanned directory. It cannot pick a provider, raise a budget or reach a live target.

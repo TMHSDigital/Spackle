@@ -95,6 +95,8 @@ func TestJSONOnEveryCommand(t *testing.T) {
 		{[]string{"engagement", "report", "acme", "--config", cfg}, "engagement report", "engagement-report", ExitOK},
 		{[]string{"engagement", "close", "acme", "--config", cfg}, "engagement close", "engagement-close", ExitOK},
 		{[]string{"report", "latest", "--config", cfg}, "report", "scan", ExitOK},
+		{[]string{"scorecard", "latest", "--config", cfg}, "scorecard", "scorecard", ExitOK},
+		{[]string{"scorecard", "--questionnaire"}, "scorecard", "scorecard-questionnaire", ExitOK},
 		{[]string{"report", "latest", "--config", cfg, "--format", "sarif"}, "report", "scan", ExitOK},
 		{[]string{"runs", "--config", cfg}, "runs", "runs", ExitOK},
 		{[]string{"runs", "compare", "latest", "latest", "--config", cfg}, "runs compare", "runs-compare", ExitOK},

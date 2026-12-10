@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/scorecard-questionnaire.schema.json",
+  "title": "Result of spackle scorecard --questionnaire --json",
+  "type": "object",
+  "required": [
+    "questions"
+  ],
+  "properties": {
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "mapping"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "mapping": {
+            "type": "object",
+            "required": [
+              "cpg",
+              "cis",
+              "csf"
+            ],
+            "properties": {
+              "cpg": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "cis": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "csf": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,312 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/scorecard.schema.json",
+  "title": "Result of spackle scorecard --json",
+  "type": "object",
+  "required": [
+    "generated",
+    "frameworks",
+    "run",
+    "answered",
+    "goals",
+    "gaps",
+    "counts"
+  ],
+  "properties": {
+    "generated": {
+      "type": "string"
+    },
+    "frameworks": {
+      "type": "object",
+      "required": [
+        "cpg",
+        "cis",
+        "csf"
+      ],
+      "properties": {
+        "cpg": {
+          "type": "string"
+        },
+        "cis": {
+          "type": "string"
+        },
+        "csf": {
+          "type": "string"
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "required": [
+        "id",
+        "target",
+        "started"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "started": {
+          "type": "string"
+        }
+      }
+    },
+    "answered": {
+      "type": "integer"
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "cost",
+          "impact",
+          "ease",
+          "status",
+          "findings",
+          "answers",
+          "scan_covers",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "cost": {
+            "enum": [
+              "Low",
+              "Moderate",
+              "High"
+            ]
+          },
+          "impact": {
+            "enum": [
+              "Low",
+              "Moderate",
+              "High"
+            ]
+          },
+          "ease": {
+            "enum": [
+              "Simple",
+              "Moderate",
+              "Complex"
+            ]
+          },
+          "status": {
+            "enum": [
+              "met",
+              "partly-met",
+              "not-met",
+              "not-assessed"
+            ]
+          },
+          "findings": {
+            "description": "Open findings of the run whose class maps to the goal.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "class",
+                "severity",
+                "location"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "class": {
+                  "type": "string"
+                },
+                "severity": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "question",
+                "id",
+                "answer"
+              ],
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "answer": {
+                  "enum": [
+                    "yes",
+                    "partly",
+                    "no"
+                  ]
+                },
+                "evidence": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "scan_covers": {
+            "description": "Whether the scan looks for flaws that map to the goal.",
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "gaps": {
+      "description": "The goals not met or partly met, by impact, then cost, then ease of implementation.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "cost",
+          "impact",
+          "ease",
+          "status",
+          "findings",
+          "answers",
+          "scan_covers",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "cost": {
+            "enum": [
+              "Low",
+              "Moderate",
+              "High"
+            ]
+          },
+          "impact": {
+            "enum": [
+              "Low",
+              "Moderate",
+              "High"
+            ]
+          },
+          "ease": {
+            "enum": [
+              "Simple",
+              "Moderate",
+              "Complex"
+            ]
+          },
+          "status": {
+            "enum": [
+              "met",
+              "partly-met",
+              "not-met",
+              "not-assessed"
+            ]
+          },
+          "findings": {
+            "description": "Open findings of the run whose class maps to the goal.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "class",
+                "severity",
+                "location"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "class": {
+                  "type": "string"
+                },
+                "severity": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "question",
+                "id",
+                "answer"
+              ],
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "answer": {
+                  "enum": [
+                    "yes",
+                    "partly",
+                    "no"
+                  ]
+                },
+                "evidence": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "scan_covers": {
+            "description": "Whether the scan looks for flaws that map to the goal.",
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    }
+  }
+}

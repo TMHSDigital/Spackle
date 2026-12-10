@@ -306,6 +306,8 @@ The JSON Schemas are in [`docs/schema`](https://github.com/TMHSDigital/Spackle/t
 | `doctor` | Every check with its status | `doctor` | 0, 2 a required check failed (the result is still there) |
 | `intel`, `intel update` | What the exploitation data cache holds | `intel` | 0, 2, 3 the download failed |
 | `engagement new` | The engagement | `engagement` | 0, 2 |
+| `scorecard` | The CPG scorecard of a run and a questionnaire | `scorecard` | 0, 2, 3 |
+| `scorecard --questionnaire` | The questions, with what each maps to | `scorecard-questionnaire` | 0, 2 |
 | `engagement list` | The engagements | `engagement-list` | 0, 2, 3 |
 | `engagement show`, `engagement report` | The merged report of the engagement's runs | `engagement-report` | 0, 2, 3 |
 | `engagement close` | The final state that was recorded | `engagement-close` | 0, 2, 3 |
