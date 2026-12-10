@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/baseline.schema.json",
+  "title": "Result of spackle baseline --json",
+  "type": "object",
+  "required": [
+    "file",
+    "run",
+    "entries",
+    "baseline"
+  ],
+  "properties": {
+    "file": {
+      "description": "Where the baseline was written; empty when --out is -.",
+      "type": "string"
+    },
+    "run": {
+      "type": "string"
+    },
+    "entries": {
+      "type": "integer"
+    },
+    "baseline": {
+      "type": "object",
+      "required": [
+        "version",
+        "entries"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "class",
+              "title",
+              "location"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "class": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "location": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "expires": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

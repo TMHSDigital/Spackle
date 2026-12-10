@@ -36,6 +36,9 @@ func runDoctor(env Env, args []string) int {
 	if _, err := parseInterleaved(fs, args); err != nil {
 		return flagExit(err)
 	}
+	if env.JSON {
+		*format = "json"
+	}
 	if *format != "text" && *format != "json" {
 		fmt.Fprintf(env.Stderr, "spackle doctor: unknown format %q: choose text or json\n", *format)
 		return ExitUsage
@@ -103,6 +106,10 @@ func doctorJSON(env Env, checks []check) int {
 		return ExitError
 	}
 	if !out.Ready {
+		if env.JSON {
+			// The reason goes into the document's error; the checks say which.
+			fmt.Fprintln(env.Stderr, "spackle doctor: a required check failed. The checks with status \"fail\" in the result say which.")
+		}
 		return ExitUsage
 	}
 	return ExitOK

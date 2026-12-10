@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/bench.schema.json",
+  "title": "Result of spackle bench --json",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "file": {
+      "description": "The results file that was written.",
+      "type": "string"
+    },
+    "results": {
+      "description": "The results, as the results file holds them. docs/benchmark.md describes the fields.",
+      "type": "object"
+    },
+    "table": {
+      "description": "With --table: the README table.",
+      "type": "string"
+    }
+  }
+}

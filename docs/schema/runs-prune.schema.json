@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/runs-prune.schema.json",
+  "title": "Result of spackle runs prune --json",
+  "type": "object",
+  "required": [
+    "stored",
+    "deleted",
+    "failed"
+  ],
+  "properties": {
+    "stored": {
+      "description": "How many runs there were before anything was deleted.",
+      "type": "integer"
+    },
+    "deleted": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "failed": {
+      "description": "Runs of which something could not be removed.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

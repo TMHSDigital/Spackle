@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/version.schema.json",
+  "title": "Result of spackle version --json",
+  "type": "object",
+  "required": [
+    "version",
+    "commit",
+    "date"
+  ],
+  "properties": {
+    "version": {
+      "type": "string"
+    },
+    "commit": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string"
+    }
+  }
+}

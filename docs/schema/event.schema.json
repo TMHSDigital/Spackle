@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/event.schema.json",
+  "title": "One line of spackle --events ndjson",
+  "description": "Every line but the last is a ledger event, exactly as the run's ledger.jsonl holds it. The last line has the type run.summary.",
+  "type": "object",
+  "required": [
+    "ts",
+    "type",
+    "data"
+  ],
+  "properties": {
+    "seq": {
+      "description": "The event's position in the ledger, from 1. Not on the run.summary line.",
+      "type": "integer"
+    },
+    "prev": {
+      "description": "SHA-256 of the previous ledger line.",
+      "type": "string"
+    },
+    "ts": {
+      "description": "UTC time, RFC 3339.",
+      "type": "string"
+    },
+    "parent": {
+      "description": "The seq of the event that caused this one.",
+      "type": "integer"
+    },
+    "type": {
+      "description": "run.start, map, seeder, lead, intent, model.call, tool.call, sandbox.run, finding.upsert, budget.skip, evidence, run.end and the other ledger event types, or run.summary.",
+      "type": "string"
+    },
+    "data": {
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/intel.schema.json",
+  "title": "Result of spackle intel and intel update --json",
+  "type": "object",
+  "required": [
+    "dir",
+    "cached",
+    "stale",
+    "data"
+  ],
+  "properties": {
+    "dir": {
+      "type": "string"
+    },
+    "cached": {
+      "description": "false when nothing was downloaded yet.",
+      "type": "boolean"
+    },
+    "stale": {
+      "type": "boolean"
+    },
+    "data": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "fetched_at",
+            "kev_count",
+            "epss_count"
+          ],
+          "properties": {
+            "fetched_at": {
+              "type": "string"
+            },
+            "kev_count": {
+              "type": "integer"
+            },
+            "epss_count": {
+              "type": "integer"
+            },
+            "kev_catalog_version": {
+              "type": "string"
+            },
+            "epss_score_date": {
+              "type": "string"
+            },
+            "epss_model_version": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

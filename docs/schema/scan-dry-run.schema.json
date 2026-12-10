@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/scan-dry-run.schema.json",
+  "title": "Result of spackle scan --dry-run --json",
+  "description": "What a scan would read and cost. Nothing was sent to a model and no run was stored.",
+  "type": "object",
+  "required": [
+    "target",
+    "target_kind",
+    "mode",
+    "files",
+    "languages",
+    "seeders",
+    "leads",
+    "estimate"
+  ],
+  "properties": {
+    "target": {
+      "type": "string"
+    },
+    "target_kind": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string"
+    },
+    "files": {
+      "type": "integer"
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "seeders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "available",
+          "leads"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "leads": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "leads": {
+      "type": "integer"
+    },
+    "estimate": {
+      "type": "string"
+    },
+    "not_read": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "leads_by_class": {
+      "type": "object"
+    },
+    "leads_by_severity": {
+      "type": "object"
+    },
+    "investigations": {
+      "type": "integer"
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

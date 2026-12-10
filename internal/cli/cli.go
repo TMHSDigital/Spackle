@@ -29,6 +29,15 @@ type Env struct {
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
+	// JSON is set by --json: standard output carries one JSON document
+	// (see machine.go) and text for people goes to standard error.
+	JSON bool
+	// Events is set by --events: standard output carries the event stream.
+	Events bool
+	// NoInput is set by --no-input and by --json: no command asks a
+	// question, whatever standard input is.
+	NoInput bool
+	m       *machine
 }
 
 // command is one subcommand.
@@ -57,14 +66,25 @@ func commands() []command {
 
 // Main runs the CLI and returns the process exit code.
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	env := Env{Stdin: stdin, Stdout: stdout, Stderr: stderr}
+	args, asJSON, noInput := splitGlobal(args)
+	if asJSON {
+		return runMachine(args, stdin, stdout, stderr, dispatch)
+	}
+	return dispatch(Env{Stdin: stdin, Stdout: stdout, Stderr: stderr, NoInput: noInput}, args)
+}
+
+// dispatch runs the command the arguments name.
+func dispatch(env Env, args []string) int {
+	stderr := env.Stderr
 	if len(args) == 0 {
 		usage(stderr)
+		fmt.Fprintln(stderr, "spackle: no command was given.")
 		return ExitUsage
 	}
 	switch args[0] {
 	case "-h", "--help", "help":
-		usage(stdout)
+		usage(env.human())
+		env.setResult(helpResult())
 		return ExitOK
 	case "-v", "--version":
 		return runVersion(env, nil)
@@ -97,13 +117,46 @@ func usage(w io.Writer) {
 	for _, c := range cmds {
 		fmt.Fprintf(w, "  %-*s  %s\n", width, c.name, c.summary)
 	}
+	fmt.Fprintln(w, "\nEvery command takes --json (one JSON document on standard output, text for people on standard\nerror, no questions asked) and --no-input (never ask a question; fail with exit code 2 instead).")
 	fmt.Fprintln(w, "\nRun \"spackle <command> --help\" for the flags of one command.")
 	fmt.Fprintln(w, "Live hosts and URLs require an authorized scope: see \"spackle scan --help\".")
 }
 
 func runVersion(env Env, _ []string) int {
-	fmt.Fprintf(env.Stdout, "spackle %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
+	fmt.Fprintf(env.human(), "spackle %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
+	env.setResult(struct {
+		Version string `json:"version"`
+		Commit  string `json:"commit"`
+		Date    string `json:"date"`
+	}{version.Version, version.Commit, version.Date})
 	return ExitOK
+}
+
+// helpResult is what "spackle help --json" prints: the commands and the
+// exit codes, so a program can find its way without reading prose.
+func helpResult() any {
+	type cmd struct {
+		Name    string `json:"name"`
+		Args    string `json:"args"`
+		Summary string `json:"summary"`
+	}
+	type exit struct {
+		Code    int    `json:"code"`
+		Meaning string `json:"meaning"`
+	}
+	out := struct {
+		Commands  []cmd  `json:"commands"`
+		ExitCodes []exit `json:"exit_codes"`
+	}{ExitCodes: []exit{
+		{ExitOK, "ran, nothing at or above the failure threshold"},
+		{ExitFindings, "ran, findings at or above the failure threshold"},
+		{ExitUsage, "bad flags, bad configuration, a refused target, or a question that could not be asked"},
+		{ExitError, "the run itself failed"},
+	}}
+	for _, c := range commands() {
+		out.Commands = append(out.Commands, cmd{c.name, c.args, c.summary})
+	}
+	return out
 }
 
 // parseInterleaved parses flags that may appear before, between or after
@@ -144,6 +197,10 @@ func newFlagSet(env Env, name, args, summary string) *flag.FlagSet {
 			}
 			lines = append(lines, line)
 		})
+		// Read by Main for every command, before the command's own flags.
+		lines = append(lines,
+			fmt.Sprintf("%-28s %s", "  --json", "print one JSON document on standard output (schema "+MachineSchema+", see docs/schema); text for people goes to standard error and no question is asked"),
+			fmt.Sprintf("%-28s %s", "  --no-input", "never ask a question: where one would be asked, stop with exit code 2"))
 		sort.Strings(lines)
 		fmt.Fprintln(w, strings.Join(lines, "\n"))
 	}

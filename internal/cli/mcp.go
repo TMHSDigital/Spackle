@@ -47,6 +47,10 @@ func runMCP(env Env, args []string) int {
 	if err != nil {
 		return flagExit(err)
 	}
+	if env.JSON {
+		fmt.Fprintln(env.Stderr, "spackle mcp: --json does not apply to the server: it already speaks MCP (JSON-RPC) on standard output. Start it without --json.")
+		return ExitUsage
+	}
 	if len(pos) > 0 {
 		fmt.Fprintf(env.Stderr, "spackle mcp: unexpected argument %q.\nThe server takes flags only. Name the directories a client may scan with --root.\n", pos[0])
 		return ExitUsage

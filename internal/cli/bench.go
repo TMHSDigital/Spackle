@@ -110,7 +110,7 @@ func runBench(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle bench: %v\n", err)
 		return ExitError
 	}
-	fmt.Fprint(env.Stdout, bench.Summary(res))
+	fmt.Fprint(env.human(), bench.Summary(res))
 	for _, n := range res.Notes {
 		fmt.Fprintf(env.Stderr, "Note: %s\n", n)
 	}
@@ -139,7 +139,8 @@ func runBench(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle bench: %v\n", err)
 		return ExitError
 	}
-	fmt.Fprintf(env.Stdout, "Results file:      %s\n", filepath.ToSlash(path))
+	fmt.Fprintf(env.human(), "Results file:      %s\n", filepath.ToSlash(path))
+	env.setResult(benchResult{File: filepath.ToSlash(path), Results: &res})
 	return ExitOK
 }
 
@@ -151,10 +152,11 @@ func benchTable(env Env, outDir string) int {
 		return ExitError
 	}
 	if len(rs) == 0 {
-		fmt.Fprintf(env.Stdout, "There are no committed results yet in %s. Run \"make bench\" to produce one.\n", filepath.ToSlash(outDir))
+		fmt.Fprintf(env.human(), "There are no committed results yet in %s. Run \"make bench\" to produce one.\n", filepath.ToSlash(outDir))
 		return ExitOK
 	}
-	fmt.Fprint(env.Stdout, bench.Table(rs))
+	fmt.Fprint(env.human(), bench.Table(rs))
+	env.setResult(benchResult{Table: bench.Table(rs)})
 	return ExitOK
 }
 
@@ -190,8 +192,8 @@ func benchConfirm(env Env, cfg config.Config, fixtures, jobs int, yes bool) bool
 	if yes {
 		return true
 	}
-	if !isTerminal(env.Stdin) {
-		fmt.Fprintln(env.Stderr, "This run would call a paid model and there is no terminal to confirm on.")
+	if !env.interactive() {
+		fmt.Fprintln(env.Stderr, "This run would call a paid model, and the question whether to proceed cannot be asked (no terminal, --no-input or --json).")
 		return false
 	}
 	fmt.Fprint(env.Stderr, "Proceed? [y/N] ")
@@ -199,4 +201,12 @@ func benchConfirm(env Env, cfg config.Config, fixtures, jobs int, yes bool) bool
 	line, _ := bufio.NewReader(env.Stdin).ReadString('\n')
 	answer := strings.ToLower(strings.TrimSpace(line))
 	return answer == "y" || answer == "yes"
+}
+
+// benchResult is what "bench --json" prints: the results that were written
+// and their file, or, with --table, the README table.
+type benchResult struct {
+	File    string         `json:"file,omitempty"`
+	Results *bench.Results `json:"results,omitempty"`
+	Table   string         `json:"table,omitempty"`
 }

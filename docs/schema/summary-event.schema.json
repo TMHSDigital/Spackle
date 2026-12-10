@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/summary-event.schema.json",
+  "title": "The last line of spackle --events ndjson",
+  "type": "object",
+  "required": [
+    "ts",
+    "type",
+    "data"
+  ],
+  "properties": {
+    "ts": {
+      "type": "string"
+    },
+    "type": {
+      "const": "run.summary"
+    },
+    "data": {
+      "description": "run_id, run_dir, outcome, findings and counts are left out when the command stopped before a run existed.",
+      "type": "object",
+      "required": [
+        "command",
+        "exit_code"
+      ],
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer",
+          "enum": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "run_dir": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "findings": {
+          "type": "integer"
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "error": {
+          "description": "Why the command exited with 2 or 3.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

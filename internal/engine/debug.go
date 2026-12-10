@@ -43,6 +43,8 @@ type DebugOptions struct {
 	Good     string
 	Config   config.Config
 	Progress io.Writer
+	// Events receives the run's ledger events, as Options.Events.
+	Events io.Writer
 	// Clock and RunID make runs reproducible in tests.
 	Clock func() time.Time
 	RunID string
@@ -199,7 +201,7 @@ func Debug(ctx context.Context, opts DebugOptions) (_ Result, err error) {
 		return Result{}, err
 	}
 	// The runner's options are the part of a scan's options debug has.
-	r, err := newRun(Options{Target: opts.Target, Config: cfg, Progress: opts.Progress}, cfg, runID, clock, provs)
+	r, err := newRun(Options{Target: opts.Target, Config: cfg, Progress: opts.Progress, Events: opts.Events}, cfg, runID, clock, provs)
 	if err != nil {
 		return Result{}, err
 	}

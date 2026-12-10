@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/runs-verify.schema.json",
+  "title": "Result of spackle runs verify --json",
+  "type": "object",
+  "required": [
+    "run_id",
+    "status",
+    "chained",
+    "events",
+    "evidence_files",
+    "head"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "chained": {
+      "type": "boolean"
+    },
+    "events": {
+      "type": "integer"
+    },
+    "evidence_files": {
+      "type": "integer"
+    },
+    "head": {
+      "type": "string"
+    },
+    "unlisted": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

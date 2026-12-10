@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/scan.schema.json",
+  "title": "Result of spackle scan, debug and report --json",
+  "description": "The JSON report of a run, the same document as report.json. docs/findings.md describes it.",
+  "type": "object",
+  "required": [
+    "schema",
+    "run",
+    "counts",
+    "findings",
+    "usage"
+  ],
+  "properties": {
+    "schema": {
+      "description": "The version of the report format.",
+      "type": "string"
+    },
+    "run": {
+      "type": "object",
+      "required": [
+        "id",
+        "target",
+        "target_kind",
+        "mode",
+        "outcome",
+        "started_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "target_kind": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "spackle_version": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "ended_at": {
+          "type": "string"
+        },
+        "chain_head": {
+          "type": "string"
+        },
+        "offline": {
+          "type": "boolean"
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "total",
+        "open",
+        "patch_available",
+        "fixed",
+        "dismissed",
+        "demonstrated",
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "none"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer"
+        },
+        "open": {
+          "type": "integer"
+        },
+        "patch_available": {
+          "type": "integer"
+        },
+        "fixed": {
+          "type": "integer"
+        },
+        "dismissed": {
+          "type": "integer"
+        },
+        "demonstrated": {
+          "type": "integer"
+        },
+        "critical": {
+          "type": "integer"
+        },
+        "high": {
+          "type": "integer"
+        },
+        "medium": {
+          "type": "integer"
+        },
+        "low": {
+          "type": "integer"
+        },
+        "none": {
+          "type": "integer"
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "description": "One finding. docs/findings.md describes every field.",
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "class",
+          "status",
+          "severity",
+          "confidence",
+          "proof"
+        ],
+        "properties": {
+          "id": {
+            "description": "SPK- and eight hex digits.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "class": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "patch-available",
+              "accepted",
+              "fixed",
+              "dismissed"
+            ]
+          },
+          "severity": {
+            "type": "object",
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low",
+                  "none"
+                ]
+              },
+              "cvss_vector": {
+                "type": "string"
+              },
+              "cvss_score": {
+                "type": "number"
+              },
+              "reasoning": {
+                "type": "string"
+              }
+            }
+          },
+          "confidence": {
+            "type": "object",
+            "required": [
+              "level"
+            ],
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "plausible",
+                  "high",
+                  "demonstrated"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          "proof": {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "surface": {
+            "type": "string"
+          },
+          "cwe": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "owasp": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "location": {
+            "type": "object"
+          },
+          "flaw": {
+            "type": "object"
+          },
+          "exploitation": {
+            "type": "object"
+          },
+          "blast_radius": {
+            "type": "object"
+          },
+          "remediation": {
+            "type": "object"
+          },
+          "origin": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "required": [
+        "model_calls",
+        "cost_usd",
+        "cost_known",
+        "sandbox_runs"
+      ],
+      "properties": {
+        "model_calls": {
+          "type": "integer"
+        },
+        "cost_usd": {
+          "type": "number"
+        },
+        "cost_known": {
+          "type": "boolean"
+        },
+        "sandbox_runs": {
+          "type": "integer"
+        }
+      }
+    },
+    "dismissed": {
+      "type": "array"
+    },
+    "skipped": {
+      "type": "array"
+    },
+    "rejected": {
+      "type": "array"
+    },
+    "notes": {
+      "type": "array"
+    },
+    "coverage": {
+      "type": "object"
+    }
+  }
+}

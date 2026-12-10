@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/verify.schema.json",
+  "title": "Result of spackle verify --json",
+  "type": "object",
+  "required": [
+    "outcomes",
+    "still",
+    "fixed",
+    "not_verified"
+  ],
+  "properties": {
+    "outcomes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "finding_id",
+          "title",
+          "state",
+          "note"
+        ],
+        "properties": {
+          "finding_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "still_reproduces",
+              "not_verified"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "still": {
+      "type": "integer"
+    },
+    "fixed": {
+      "type": "integer"
+    },
+    "not_verified": {
+      "type": "integer"
+    }
+  }
+}

@@ -121,15 +121,28 @@ func runBaseline(env Env, args []string) int {
 		return ExitError
 	}
 	data = append(data, '\n')
+	result := struct {
+		// File is where the baseline was written, or "" for standard output.
+		File     string           `json:"file"`
+		Run      string           `json:"run"`
+		Entries  int              `json:"entries"`
+		Baseline finding.Baseline `json:"baseline"`
+	}{Run: run.ID, Entries: len(b.Entries), Baseline: b}
 	if *out == "-" {
-		_, _ = env.Stdout.Write(data)
+		// With --json the baseline is in the result, not printed bare.
+		if !env.JSON {
+			_, _ = env.Stdout.Write(data)
+		}
+		env.setResult(result)
 		return ExitOK
 	}
 	if err := os.WriteFile(*out, data, 0o644); err != nil { //nolint:gosec // the operator chose the file, and it is meant to be committed
 		fmt.Fprintf(env.Stderr, "spackle baseline: %v\n", err)
 		return ExitError
 	}
-	fmt.Fprintf(env.Stdout, "%s.\nScan with --baseline %s, or set baseline under [scan] in spackle.toml.\n", summary, filepath.ToSlash(*out))
+	fmt.Fprintf(env.human(), "%s.\nScan with --baseline %s, or set baseline under [scan] in spackle.toml.\n", summary, filepath.ToSlash(*out))
+	result.File = filepath.ToSlash(*out)
+	env.setResult(result)
 	return ExitOK
 }
 

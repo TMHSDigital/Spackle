@@ -46,16 +46,18 @@ func runIntel(env Env, args []string) int {
 	meta, err := intel.ReadMeta(dir)
 	switch {
 	case errors.Is(err, intel.ErrMissing):
-		fmt.Fprintf(env.Stdout, "No exploitation data is cached in %s. Run %q to download the CISA KEV catalog and the EPSS scores.\n", filepath.ToSlash(dir), intel.UpdateCommand)
+		fmt.Fprintf(env.human(), "No exploitation data is cached in %s. Run %q to download the CISA KEV catalog and the EPSS scores.\n", filepath.ToSlash(dir), intel.UpdateCommand)
+		env.setResult(intelResult{Dir: filepath.ToSlash(dir)})
 		return ExitOK
 	case err != nil:
 		fmt.Fprintf(env.Stderr, "spackle intel: %v\n", err)
 		return ExitError
 	}
 	now := intelNow()
-	fmt.Fprintf(env.Stdout, "Exploitation data in %s: %s.\n", filepath.ToSlash(dir), intel.Describe(meta, now))
+	fmt.Fprintf(env.human(), "Exploitation data in %s: %s.\n", filepath.ToSlash(dir), intel.Describe(meta, now))
+	env.setResult(intelResult{Dir: filepath.ToSlash(dir), Cached: true, Stale: now.Sub(meta.FetchedAt) > intel.StaleAfter, Data: &meta})
 	if now.Sub(meta.FetchedAt) > intel.StaleAfter {
-		fmt.Fprintf(env.Stdout, "It is more than %d days old. Run %q to refresh it.\n", int(intel.StaleAfter.Hours()/24), intel.UpdateCommand)
+		fmt.Fprintf(env.human(), "It is more than %d days old. Run %q to refresh it.\n", int(intel.StaleAfter.Hours()/24), intel.UpdateCommand)
 	}
 	return ExitOK
 }
@@ -90,6 +92,17 @@ func runIntelUpdate(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle intel update: %v. The cache was not changed.\n", err)
 		return ExitError
 	}
-	fmt.Fprintf(env.Stdout, "Updated %s: %s.\n", filepath.ToSlash(dir), intel.Describe(meta, meta.FetchedAt))
+	fmt.Fprintf(env.human(), "Updated %s: %s.\n", filepath.ToSlash(dir), intel.Describe(meta, meta.FetchedAt))
+	env.setResult(intelResult{Dir: filepath.ToSlash(dir), Cached: true, Data: &meta})
 	return ExitOK
+}
+
+// intelResult is what "intel --json" and "intel update --json" print.
+type intelResult struct {
+	Dir string `json:"dir"`
+	// Cached is false when nothing was downloaded yet; Data is then null.
+	Cached bool `json:"cached"`
+	// Stale is true when the data is older than a scan accepts silently.
+	Stale bool        `json:"stale"`
+	Data  *intel.Meta `json:"data"`
 }

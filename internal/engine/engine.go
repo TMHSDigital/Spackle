@@ -38,6 +38,9 @@ type Options struct {
 	Config config.Config
 	// Progress receives one-line status messages. Nil discards them.
 	Progress io.Writer
+	// Events receives every ledger event of the run as it is written, one
+	// JSON object per line, exactly as the ledger holds it. Nil sends none.
+	Events io.Writer
 	// Seeders overrides the seeder set; nil means seed.All().
 	Seeders []seed.Seeder
 	// Clock and RunID make runs reproducible in tests.

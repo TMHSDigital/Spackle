@@ -103,6 +103,7 @@ func newRun(opts Options, cfg config.Config, runID string, clock func() time.Tim
 		_ = led.Close()
 		return nil, err
 	}
+	led.StreamTo(opts.Events)
 	return &runner{opts: opts, cfg: cfg, led: led, runDir: runDir, runID: runID, progress: lockWriter(opts.Progress), clock: clock, provs: provs, signer: signer}, nil
 }
 

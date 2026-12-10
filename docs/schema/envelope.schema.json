@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/envelope.schema.json",
+  "title": "The document every spackle command prints with --json",
+  "type": "object",
+  "required": [
+    "schema",
+    "command",
+    "exit_code",
+    "result",
+    "error"
+  ],
+  "properties": {
+    "schema": {
+      "const": "spackle.cli/v1"
+    },
+    "command": {
+      "description": "The command, with its subcommand where it has one: scan, runs compare, intel update.",
+      "type": "string"
+    },
+    "exit_code": {
+      "description": "0 ran clean, 1 findings at the threshold, 2 usage or refusal, 3 the run failed.",
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    "result": {
+      "description": "What the command produced, in the schema of that command, or null when it produced nothing."
+    },
+    "error": {
+      "description": "Why the command exited with 2 or 3, otherwise null.",
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "message"
+          ],
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

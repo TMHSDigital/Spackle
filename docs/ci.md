@@ -264,6 +264,67 @@ A finding is unresolved when its status is `open` or `patch-available`. A patch 
 
 `fail-on-confidence` (`--fail-on-confidence`, `[output] fail_on_confidence`) narrows the gate further: with `high`, only findings a model traced end to end or proved count, and unconfirmed leads are reported without failing the job; with `demonstrated`, only findings whose proof of concept ran. Without a model every finding is `plausible`, so `high` or `demonstrated` never fails a deterministic scan. SARIF levels still follow severity.
 
+## Scripts and agents
+
+Every command can be driven by a program. Three flags are for that, and they work on every command and in any position.
+
+**`--json`** makes standard output one JSON document and nothing else. Text for people, progress and warnings go to standard error. No question is asked. The document is the same for every command:
+
+```json
+{
+  "schema": "spackle.cli/v1",
+  "command": "runs compare",
+  "exit_code": 0,
+  "result": { "older": "...", "newer": "...", "new": [], "gone": [], "still_present": [] },
+  "error": null
+}
+```
+
+- `command` is the command with its subcommand, where it has one.
+- `exit_code` is the code the process exits with.
+- `result` is what the command produced, in the form of that command (the table below), or `null` when it was refused or failed before it produced anything.
+- `error` is `null`, or with exit code 2 or 3 an object whose `message` is the reason the command printed on standard error.
+- `schema` changes only when a field is removed or changes meaning. A new field does not change it, so read the fields you know and ignore the rest.
+
+The JSON Schemas are in [`docs/schema`](https://github.com/TMHSDigital/Spackle/tree/main/docs/schema): `envelope.schema.json` for the document, and one file per result. The tests validate the output of every command against them.
+
+| Command | `result` | Schema | Exit codes |
+| :--- | :--- | :--- | :--- |
+| `scan` | The JSON report, as `report.json` | `scan` | 0, 1 findings at the threshold, 2, 3 |
+| `scan --dry-run` | What would be read and what it would cost | `scan-dry-run` | 0, 2, 3 |
+| `debug` | The JSON report of the debug run | `scan` | 0, 1 the failure is still open or the run ended early, 2, 3 |
+| `report` | The JSON report of the stored run (with `--finding`, of those findings) | `scan` | 0, 2, 3 |
+| `verify` | Each proof's outcome and the counts | `verify` | 0, 1 a proof still succeeds or could not be verified, 2, 3 |
+| `runs` | The stored runs, newest first | `runs` | 0, 2, 3 |
+| `runs compare` | New, gone and still present findings | `runs-compare` | 0, 1 with `--fail-on` and a new finding at it, 2, 3 |
+| `runs verify` | The chain check of one run | `runs-verify` | 0, 1 the chain is broken, 2, 3 |
+| `runs prune` | The runs deleted and those that could not be | `runs-prune` | 0, 2 (also when `--yes` is missing), 3 |
+| `baseline` | The baseline and where it was written | `baseline` | 0, 2, 3 |
+| `rules` | The built-in rules | `rules` | 0, 2 |
+| `doctor` | Every check with its status | `doctor` | 0, 2 a required check failed (the result is still there) |
+| `intel`, `intel update` | What the exploitation data cache holds | `intel` | 0, 2, 3 the download failed |
+| `bench` | The results and their file, or with `--table` the table | `bench` | 0, 2, 3 |
+| `version` | Version, commit and build date | `version` | 0 |
+| `help` | The commands and the exit codes | `help` | 0 |
+
+Exit code 2 always means the command did not run: bad flags, bad configuration, a refused target, or a question that could not be asked. Exit code 3 means it ran and failed. `spackle mcp` is the exception to `--json`: the server already speaks JSON-RPC on standard output, and `mcp --json` is refused with exit code 2 (and a document that says so).
+
+With `--json`, `scan`, `debug` and `report` still write the formats named with `--format` to `--out`, or leave them in the run directory; none is printed. The commands that had `--format json` before keep it, and it prints the `result` alone, without the document around it.
+
+**`--events ndjson`**, on `scan`, `debug` and `verify`, writes the run's events to standard output as they happen, one JSON object per line:
+
+```shell
+spackle scan . --yes --events ndjson --out spackle-report --format sarif
+```
+
+Each line is a ledger event exactly as the run's `ledger.jsonl` holds it (`seq`, `prev`, `ts`, `type`, `data`, and `parent` where one event caused another), so secrets are redacted as in the ledger and the lines can be checked against the stored run. The types are the ledger's: `run.start`, `map`, `seeder`, `lead`, `intent`, `model.call`, `tool.call`, `sandbox.run`, `http.exchange`, `verdict`, `draft.reject`, `finding.upsert`, `budget.skip`, `note`, `evidence` and `run.end`. Events come in ledger order. Investigations that run in parallel are written to the ledger one investigation at a time, in plan order, so their events arrive when their investigation is committed, not interleaved.
+
+The last line is always a summary with the type `run.summary`, which is not in the ledger: `data` has `command`, `exit_code` and, once a run exists, `run_id`, `run_dir`, `outcome`, `findings` and `counts`; with exit code 2 or 3 it has `error`. A command refused before a run exists writes that one line. Reports are not printed with `--events`: name `--out`, or read them from `run_dir`. `--events` cannot be combined with `--json`, `--format json` or `--dry-run`. `event.schema.json` and `summary-event.schema.json` describe the lines.
+
+**`--no-input`** never asks a question, even on a terminal. Where one would be asked (the cost of a paid run, the typed confirmation of a running target, deleting runs) the command stops with exit code 2 and says which flag answers it: `--yes`, `--authorize`. `--json` implies it. `--yes` still means what it did: accept the cost estimate and delete without asking.
+
+Nothing else needs turning off for a headless run: color is written only to a terminal (and never with `NO_COLOR` set or `TERM=dumb`), there is no spinner, and progress is plain lines on standard error.
+
 ## Other CI systems
 
 Spackle is one static binary. Download a release archive, verify it, and run it.

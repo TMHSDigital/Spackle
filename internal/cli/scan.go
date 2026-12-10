@@ -22,7 +22,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/sshsig"
 )
 
-func runScan(env Env, args []string) int {
+func runScan(env Env, args []string) (code int) {
 	fs := newFlagSet(env, "scan", "[path|url]", "Find, demonstrate, explain and fix flaws in a target.\nThe target is a directory, a git URL, or the URL of an application you run.\nWith no target, the current directory is scanned.")
 	var g globalFlags
 	g.register(fs)
@@ -40,9 +40,20 @@ func runScan(env Env, args []string) int {
 	apiSpec := fs.String("api-spec", "", "for a running target: OpenAPI 3, Swagger 2.0 or Postman collection `file` on this machine; its operations are added to the crawl within the scope")
 	compareTo := fs.String("compare-to", "", "after the scan, write a change report against this earlier `run id`, or latest for the newest earlier run of the same target: what is new, fixed, changed and still open (changes.md, changes.html and changes.json beside the reports)")
 	notify := fs.String("notify", "", "with --compare-to: also write the Markdown change report to this `file`")
+	events := fs.String("events", "", "write the run's events to standard output as they happen, one JSON object per line, ending with a run.summary line; the one `format` is ndjson. Reports then go to --out or stay in the run directory")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return flagExit(err)
+	}
+	env, stream, err := startEvents(env, "scan", *events, g.format)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
+		return ExitUsage
+	}
+	defer func() { stream.finish(code) }()
+	if stream != nil && *dryRun {
+		fmt.Fprintln(env.Stderr, "spackle scan: --events cannot be used with --dry-run: a dry run stores no run and has no events.")
+		return ExitUsage
 	}
 	if len(pos) > 1 {
 		fmt.Fprintf(env.Stderr, "spackle scan: expected one target, got %d (%q).\nScan one target per run. Quote a path that contains spaces.\n", len(pos), pos)
@@ -80,8 +91,8 @@ func runScan(env Env, args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	res, err := runEngine(ctx, engine.Options{Target: tgt, Config: cfg, Progress: env.Stderr, Confirm: confirmer(env, g.yes),
-		ScopeFile: g.authorize, Yes: g.yes, Interactive: isTerminal(env.Stdin), Stdin: env.Stdin, Ref: *ref, Since: *since, Changed: *changedOnly, Staged: *staged, DiffScope: *diffScope, Resume: *resume, Force: *force, DryRun: *dryRun, RoutesFrom: *routesFrom, APISpec: *apiSpec,
+	res, err := runEngine(ctx, engine.Options{Target: tgt, Config: cfg, Progress: env.Stderr, Confirm: confirmer(env, g.yes), Events: stream.writer(),
+		ScopeFile: g.authorize, Yes: g.yes, Interactive: env.interactive(), Stdin: env.Stdin, Ref: *ref, Since: *since, Changed: *changedOnly, Staged: *staged, DiffScope: *diffScope, Resume: *resume, Force: *force, DryRun: *dryRun, RoutesFrom: *routesFrom, APISpec: *apiSpec,
 	})
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
@@ -89,6 +100,9 @@ func runScan(env Env, args []string) int {
 			return ExitUsage
 		}
 		return ExitError
+	}
+	if res.Plan == nil {
+		stream.ran(res.Run, res.RunDir)
 	}
 	if res.Plan != nil {
 		if err := printPlan(env, cfg, *res.Plan); err != nil {
@@ -123,7 +137,7 @@ func runScan(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "The run was interrupted. The report covers only what was investigated before that.\n")
 		return ExitError
 	}
-	code := exitFor(cfg, res.Run)
+	code = exitFor(cfg, res.Run)
 	if changes != nil {
 		if err := reportChanges(ctx, env, cfg, changes, res.Run, res.RunDir, signer); err != nil {
 			fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
@@ -154,8 +168,12 @@ func confirmer(env Env, yes bool) func(engine.Estimate) bool {
 		if est.Local {
 			return true
 		}
-		if !isTerminal(env.Stdin) {
-			fmt.Fprintln(env.Stderr, "This run would call a paid model and there is no terminal to confirm on.")
+		if !env.interactive() {
+			if env.NoInput {
+				fmt.Fprintln(env.Stderr, "This run would call a paid model, and with --no-input or --json the question whether to proceed is not asked. Pass --yes to accept the estimate.")
+			} else {
+				fmt.Fprintln(env.Stderr, "This run would call a paid model and there is no terminal to confirm on.")
+			}
 			return false
 		}
 		fmt.Fprint(env.Stderr, "Proceed? [y/N] ")
@@ -186,7 +204,11 @@ func emit(env Env, cfg config.Config, run report.Run, runDir string, signer *ssh
 	formats := cfg.Output.Formats
 	for _, format := range formats {
 		ext, _ := report.Ext(format)
+		// With --json or --events standard output is not for reports: a
+		// format that would be printed stays in the run directory.
+		held := env.JSON || env.Events
 		switch {
+		case ext == "txt" && held:
 		case ext == "txt":
 			if err := report.Terminal(run, env.Stdout, wantColor(env.Stdout)); err != nil {
 				return err
@@ -213,7 +235,7 @@ func emit(env Env, cfg config.Config, run report.Run, runDir string, signer *ssh
 				}
 			}
 			fmt.Fprintf(env.Stderr, "Wrote %s\n", path)
-		case len(formats) == 1:
+		case len(formats) == 1 && !held:
 			if err := report.Render(format, run, env.Stdout); err != nil {
 				return err
 			}
@@ -232,6 +254,10 @@ func emit(env Env, cfg config.Config, run report.Run, runDir string, signer *ssh
 			}
 			fmt.Fprintf(env.Stderr, "Wrote %s\n", path)
 		}
+	}
+	if env.JSON {
+		// The result of --json is the JSON report, whatever else was asked.
+		return report.Render("json", run, env.Stdout)
 	}
 	return nil
 }
@@ -285,7 +311,7 @@ func exitFor(cfg config.Config, run report.Run) int {
 // printPlan writes a dry run's plan: as JSON when json is the one requested
 // format, as text otherwise.
 func printPlan(env Env, cfg config.Config, p engine.Plan) error {
-	if len(cfg.Output.Formats) == 1 && cfg.Output.Formats[0] == "json" {
+	if env.JSON || len(cfg.Output.Formats) == 1 && cfg.Output.Formats[0] == "json" {
 		enc := json.NewEncoder(env.Stdout)
 		enc.SetIndent("", "  ")
 		return enc.Encode(p)

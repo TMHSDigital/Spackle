@@ -32,6 +32,9 @@ func runRunsVerify(env Env, args []string) int {
 	if err != nil {
 		return flagExit(err)
 	}
+	if env.JSON {
+		*format = "json"
+	}
 	if len(pos) > 1 {
 		fmt.Fprintf(env.Stderr, "spackle runs verify: expected one run id, got %d.\n", len(pos))
 		return ExitUsage

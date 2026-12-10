@@ -19,17 +19,24 @@ import (
 // description, not a log archive, and all of it is sent to a model.
 const maxIssueFile = 64 << 10
 
-func runDebug(env Env, args []string) int {
+func runDebug(env Env, args []string) (code int) {
 	fs := newFlagSet(env, "debug", "[path] --test <name> | --issue <file|text>", "Start from a failing test or an issue description: reproduce it in the sandbox, find the\nroot cause, write a fix and verify it. With --good, bisect git history for the commit that\nintroduced the failure. Nothing runs outside the sandbox and your working tree is not changed:\nthe fix is a patch file in the run folder, and a branch in a new worktree when the files are in git.\nA model and a container runtime are both required. With no path, the current directory is used.")
 	var g globalFlags
 	g.registerGroups(fs, flagsAll&^(flagsScope|flagsPR|flagsFailOn))
 	test := fs.String("test", "", "`name` of the failing test to debug")
 	issue := fs.String("issue", "", "issue description: a `file` to read, or the text itself")
 	good := fs.String("good", "", "`revision` known to be good; enables bisect up to HEAD")
+	events := fs.String("events", "", "write the run's events to standard output as they happen, one JSON object per line, ending with a run.summary line; the one `format` is ndjson")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return flagExit(err)
 	}
+	env, stream, err := startEvents(env, "debug", *events, g.format)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spackle debug: %v\n", err)
+		return ExitUsage
+	}
+	defer func() { stream.finish(code) }()
 	if len(pos) > 1 {
 		fmt.Fprintf(env.Stderr, "spackle debug: expected one path, got %d (%q).\nDebug one project per run. Quote a path, a test name or issue text that contains spaces.\n", len(pos), pos)
 		return ExitUsage
@@ -69,7 +76,7 @@ func runDebug(env Env, args []string) int {
 
 	res, err := engine.Debug(ctx, engine.DebugOptions{
 		Target: tgt, Test: *test, Issue: issueText, Good: *good,
-		Config: cfg, Progress: env.Stderr, Confirm: confirmer(env, g.yes),
+		Config: cfg, Progress: env.Stderr, Confirm: confirmer(env, g.yes), Events: stream.writer(),
 	})
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle debug: %v\n", err)
@@ -78,6 +85,7 @@ func runDebug(env Env, args []string) int {
 		}
 		return ExitError
 	}
+	stream.ran(res.Run, res.RunDir)
 	if err := emit(env, cfg, res.Run, res.RunDir, signer); err != nil {
 		fmt.Fprintf(env.Stderr, "spackle debug: %v\n", err)
 		return ExitError

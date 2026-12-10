@@ -24,17 +24,27 @@ type verifyOutcome struct {
 // without a container runtime.
 var verifyEngine = engine.Verify
 
-func runVerify(env Env, args []string) int {
+func runVerify(env Env, args []string) (code int) {
 	fs := newFlagSet(env, "verify", "[run-id]", "Re-run a run's stored proofs of concept against the code as it is now.\nA proof that no longer succeeds marks its finding fixed. Proofs run only in the sandbox,\nso a container runtime is required. The run id may be a unique prefix, or \"latest\" (the default).\n\nOnly a run of a local directory can be verified, not one of a git URL or a running target.\nProofs run against the directory that was scanned. The stored run is updated: outcomes are\nadded to its ledger and its reports are rewritten. Exit code 1 means a proof still succeeds\nor could not be verified.")
 	var g globalFlags
 	g.registerGroups(fs, flagsConfig|flagsOffline)
 	format := fs.String("format", "text", "output `format`: text or json")
 	var only listFlag
 	fs.Var(&only, "finding", "re-run only the proofs of the finding with this `id` (SPK-XXXXXXXX); may be repeated")
+	events := fs.String("events", "", "write the events verify adds to the run to standard output as they happen, one JSON object per line, ending with a run.summary line; the one `format` is ndjson")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return flagExit(err)
 	}
+	if env.JSON {
+		*format = "json"
+	}
+	env, stream, err := startEvents(env, "verify", *events, *format)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spackle verify: %v\n", err)
+		return ExitUsage
+	}
+	defer func() { stream.finish(code) }()
 	if len(pos) > 1 {
 		fmt.Fprintf(env.Stderr, "spackle verify: expected one run id, got %d.\n", len(pos))
 		return ExitUsage
@@ -82,7 +92,14 @@ func runVerify(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle verify: %v\n", err)
 		return ExitError
 	}
-	outcomes, err := verifyEngine(ctx, engine.VerifyOptions{Config: cfg, RunDir: runDir, Progress: env.Stderr, Findings: ids, Dir: cwd})
+	outcomes, err := verifyEngine(ctx, engine.VerifyOptions{Config: cfg, RunDir: runDir, Progress: env.Stderr, Events: stream.writer(), Findings: ids, Dir: cwd})
+	if stream != nil {
+		// The summary names the run as it stands after verify, or as it
+		// was when verify was refused.
+		if run, lerr := report.Load(runDir); lerr == nil {
+			stream.ran(run, runDir)
+		}
+	}
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle verify: %v\n", err)
 		if errors.Is(err, engine.ErrRefused) {
@@ -117,9 +134,9 @@ func runVerify(env Env, args []string) int {
 	} else {
 		labels := map[string]string{"fixed": "fixed", "still_reproduces": "STILL REPRODUCES", "not_verified": "NOT VERIFIED"}
 		for _, r := range rows {
-			fmt.Fprintf(env.Stdout, "%s  %-17s %s\n    %s\n", r.FindingID, labels[r.State], r.Title, r.Note)
+			fmt.Fprintf(env.human(), "%s  %-17s %s\n    %s\n", r.FindingID, labels[r.State], r.Title, r.Note)
 		}
-		fmt.Fprintf(env.Stdout, "\n%d proof(s) re-run: %d still reproduce, %d no longer do, %d could not be verified.\n", len(outcomes), still, len(outcomes)-still-unknown, unknown)
+		fmt.Fprintf(env.human(), "\n%d proof(s) re-run: %d still reproduce, %d no longer do, %d could not be verified.\n", len(outcomes), still, len(outcomes)-still-unknown, unknown)
 	}
 	// A proof that could not be verified is not a pass.
 	if still > 0 || unknown > 0 {

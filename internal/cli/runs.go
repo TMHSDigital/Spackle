@@ -53,6 +53,9 @@ func runRuns(env Env, args []string) int {
 	if err != nil {
 		return flagExit(err)
 	}
+	if env.JSON {
+		*format = "json"
+	}
 	if len(pos) > 0 {
 		fmt.Fprintf(env.Stderr, "spackle runs: unexpected argument %q. Use \"spackle runs\" to list, \"spackle runs compare\" to compare two runs, \"spackle runs verify\" to check one was not edited or \"spackle runs prune\" to delete.\n", pos[0])
 		return ExitUsage
@@ -95,7 +98,7 @@ func runRuns(env Env, args []string) int {
 
 func printRunRow(env Env, r runRow) {
 	if r.Error != "" {
-		fmt.Fprintf(env.Stdout, "%s  unreadable: %s\n", r.RunID, report.CleanText(r.Error))
+		fmt.Fprintf(env.human(), "%s  unreadable: %s\n", r.RunID, report.CleanText(r.Error))
 		return
 	}
 	// The target and the notes come from the stored run, which a scanned
@@ -104,7 +107,7 @@ func printRunRow(env Env, r runRow) {
 	if len(r.Extra) > 0 {
 		line += "  [" + report.CleanText(strings.Join(r.Extra, ", ")) + "]"
 	}
-	fmt.Fprintln(env.Stdout, line)
+	fmt.Fprintln(env.human(), line)
 }
 
 // storedRuns lists the run directories of a state directory, newest first.
@@ -236,17 +239,19 @@ func runRunsPrune(env Env, args []string) int {
 			doomed = append(doomed, r)
 		}
 	}
+	result := pruneResult{Stored: len(rows), Deleted: []string{}, Failed: []string{}}
 	if len(doomed) == 0 {
-		fmt.Fprintf(env.Stdout, "Nothing to delete: %d run(s) are stored and none is selected.\n", len(rows))
+		fmt.Fprintf(env.human(), "Nothing to delete: %d run(s) are stored and none is selected.\n", len(rows))
+		env.setResult(result)
 		return ExitOK
 	}
-	fmt.Fprintf(env.Stdout, "These %d of %d run(s) will be deleted, with their clones and fix worktrees:\n", len(doomed), len(rows))
+	fmt.Fprintf(env.human(), "These %d of %d run(s) will be deleted, with their clones and fix worktrees:\n", len(doomed), len(rows))
 	for _, r := range doomed {
 		printRunRow(env, r)
 	}
 	if !g.yes {
-		if !isTerminal(env.Stdin) {
-			fmt.Fprintln(env.Stderr, "spackle runs prune: nothing was deleted. There is no terminal to confirm on: pass --yes to delete the runs listed above.")
+		if !env.interactive() {
+			fmt.Fprintln(env.Stderr, "spackle runs prune: nothing was deleted. The question whether to delete cannot be asked (no terminal, --no-input or --json): pass --yes to delete the runs listed above.")
 			return ExitUsage
 		}
 		fmt.Fprint(env.Stderr, "Delete them? [y/N] ")
@@ -258,6 +263,7 @@ func runRunsPrune(env Env, args []string) int {
 	}
 	failed := 0
 	for _, r := range doomed {
+		before := failed
 		// r.RunID is a directory name read from the runs directory, so each
 		// path below stays inside the state directory.
 		for _, dir := range engine.RunDirs(cfg.StateDir, r.RunID) {
@@ -266,12 +272,27 @@ func runRunsPrune(env Env, args []string) int {
 				failed++
 			}
 		}
+		if failed > before {
+			result.Failed = append(result.Failed, r.RunID)
+		} else {
+			result.Deleted = append(result.Deleted, r.RunID)
+		}
 	}
+	env.setResult(result)
 	if failed > 0 {
 		return ExitError
 	}
-	fmt.Fprintf(env.Stdout, "Deleted %d run(s). A fix branch (spackle/<run-id>) stays in your repository; \"git worktree prune\" there clears the record of a deleted worktree.\n", len(doomed))
+	fmt.Fprintf(env.human(), "Deleted %d run(s). A fix branch (spackle/<run-id>) stays in your repository; \"git worktree prune\" there clears the record of a deleted worktree.\n", len(doomed))
 	return ExitOK
+}
+
+// pruneResult is what "runs prune --json" prints.
+type pruneResult struct {
+	// Stored is how many runs there were before anything was deleted.
+	Stored  int      `json:"stored"`
+	Deleted []string `json:"deleted"`
+	// Failed names the runs of which something could not be removed.
+	Failed []string `json:"failed"`
 }
 
 func runRunsCompare(env Env, args []string) int {
@@ -282,6 +303,9 @@ func runRunsCompare(env Env, args []string) int {
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return flagExit(err)
+	}
+	if env.JSON {
+		*format = "json"
 	}
 	if len(pos) != 2 {
 		fmt.Fprintf(env.Stderr, "spackle runs compare: expected two run ids (older, then newer), got %d.\n", len(pos))

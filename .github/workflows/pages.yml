@@ -8,6 +8,7 @@ on:
       - 'docs/404.html'
       - 'docs/*.md'
       - 'docs/assets/**'
+      - 'docs/schema/**'
       - 'tools/sitedocs/**'
       - 'go.mod'
       - 'go.sum'
@@ -34,6 +35,8 @@ jobs:
           mkdir -p _site
           cp docs/index.html docs/404.html _site/
           cp -r docs/assets _site/assets
+          # The JSON Schemas of --json and --events, at the address their $id gives.
+          cp -r docs/schema _site/schema
           # The documents in docs/*.md as pages, and sitemap.xml.
           go run ./tools/sitedocs -out _site
           touch _site/.nojekyll

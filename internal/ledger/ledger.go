@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -108,6 +109,8 @@ type Writer struct {
 	// until Commit writes them to the ledger.
 	buffered bool
 	pending  []pendingEvent
+	// observe, when set, gets every line as it is written (see Observe).
+	observe func(line []byte)
 }
 
 // pendingEvent is an event a buffer holds. Its parent may be provisional.
@@ -210,7 +213,34 @@ func (w *Writer) writeLocked(ts time.Time, parent int64, typ string, raw json.Ra
 	}
 	w.seq = ev.Seq
 	w.prev = hashLine(line)
+	if w.observe != nil {
+		w.observe(line)
+	}
 	return ev.Seq, nil
+}
+
+// Observe has fn called with every event from now on, as the line that was
+// written to the ledger, without its newline. It is called after the line
+// is in the file and in ledger order, under the writer's lock, so it must
+// not call the writer and should return quickly. Events of a buffer reach
+// it when the buffer is committed. It is how a caller follows a run live.
+func (w *Writer) Observe(fn func(line []byte)) {
+	w.mu.Lock()
+	w.observe = fn
+	w.mu.Unlock()
+}
+
+// StreamTo observes the ledger by writing each event to out as one line.
+// A nil out does nothing. A failed write is dropped: a reader that went
+// away must not stop the run.
+func (w *Writer) StreamTo(out io.Writer) {
+	if out == nil {
+		return
+	}
+	w.Observe(func(line []byte) {
+		buf := make([]byte, 0, len(line)+1)
+		_, _ = out.Write(append(append(buf, line...), '\n'))
+	})
 }
 
 // Buffer returns a writer for work that runs alongside other work: its

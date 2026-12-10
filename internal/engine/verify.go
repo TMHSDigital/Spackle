@@ -28,7 +28,9 @@ type VerifyOptions struct {
 	Config   config.Config
 	RunDir   string
 	Progress io.Writer
-	Clock    func() time.Time
+	// Events receives the ledger events verify appends, as Options.Events.
+	Events io.Writer
+	Clock  func() time.Time
 	// DetectRuntime overrides container runtime detection, for tests.
 	DetectRuntime func(ctx context.Context, preferred string) (sandbox.Runtime, error)
 	// Findings, when set, limits verify to the proofs of these finding ids.
@@ -214,6 +216,7 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	led.StreamTo(opts.Events)
 	// The proof output written below is listed in an evidence event, also
 	// when verify stops early, so the run's chain covers it.
 	defer func() {
