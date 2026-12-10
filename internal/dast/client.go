@@ -90,13 +90,20 @@ type AuthHeader struct {
 
 // Client sends requests inside an authorized scope and records them.
 type Client struct {
-	grant       *authz.Grant
-	http        *http.Client
-	onRecord    func(Exchange)
-	sleep       func(time.Duration)
-	headers     map[string]string
-	auth        []AuthHeader
-	scrub       *strings.Replacer // nil when no credential is configured
+	grant    *authz.Grant
+	http     *http.Client
+	onRecord func(Exchange)
+	sleep    func(time.Duration)
+	headers  map[string]string
+	auth     []AuthHeader
+	scrub    *strings.Replacer // nil when no credential is configured
+	// secrets are the values scrub hides: the operator's header values,
+	// and the passwords, session cookies and tokens of the identities.
+	secrets []string
+	// sessions holds the identities that logged in, by name, in login
+	// order; active is the one whose session ordinary requests carry.
+	sessions    []*session
+	active      *session
 	maxRequests int
 	refused     int // requests not sent because the cap was reached
 	interval    time.Duration
@@ -148,6 +155,10 @@ func NewClient(g *authz.Grant, opts ClientOptions) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	var secrets []string
+	for _, a := range auth {
+		secrets = append(secrets, a.Value)
+	}
 
 	hc := &http.Client{Timeout: defaultTimeout}
 	if opts.HTTP != nil {
@@ -167,6 +178,7 @@ func NewClient(g *authz.Grant, opts ClientOptions) (*Client, error) {
 		headers:     headers,
 		auth:        auth,
 		scrub:       scrub,
+		secrets:     secrets,
 		maxRequests: scope.MaxRequests,
 		interval:    time.Duration(float64(time.Second) / scope.RequestsPerSecond),
 	}, nil
@@ -224,14 +236,29 @@ func (c *Client) Do(ctx context.Context, method, rawURL string, headers map[stri
 	return cloneExchange(hops[len(hops)-1].ex), err
 }
 
-// roundTrips is Do that also returns every hop with its raw response.
+// roundTrips is Do that also returns every hop with its raw response. The
+// request carries the session of the active identity, if there is one.
 func (c *Client) roundTrips(ctx context.Context, method, rawURL string, headers map[string]string, body []byte) ([]hop, error) {
+	c.mu.Lock()
+	who := c.active
+	c.mu.Unlock()
+	return c.roundTripsAs(ctx, who, method, rawURL, headers, body)
+}
+
+// trips sends one request, and the redirects it leads to, with the session
+// of who (nil for none). login marks the one request that is an identity's
+// configured login, which is checked with PermitsLogin instead of Permits.
+func (c *Client) trips(ctx context.Context, who *session, login bool, method, rawURL string, headers map[string]string, body []byte) ([]hop, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("the URL %s could not be parsed, so nothing was sent. Give a full http or https URL", show(rawURL, 120))
 	}
 	u = sendable(u)
-	if err := c.grant.Permits(u, method); err != nil {
+	permit := c.grant.Permits(u, method)
+	if login {
+		permit = c.grant.PermitsLogin(u)
+	}
+	if err := permit; err != nil {
 		return nil, fmt.Errorf("the request was not sent: %w", err)
 	}
 	extra, err := cleanHeaders(headers)
@@ -247,7 +274,7 @@ func (c *Client) roundTrips(ctx context.Context, method, rawURL string, headers 
 
 	var hops []hop
 	for followed := 0; ; followed++ {
-		h, err := c.send(ctx, method, u, extra, body)
+		h, err := c.send(ctx, who, method, u, extra, body)
 		if errors.Is(err, ErrRequestCap) {
 			return hops, err
 		}
@@ -332,7 +359,7 @@ func (c *Client) atCap() bool {
 
 // send performs one round trip. The caller has already checked the scope.
 // The returned hop is not recorded yet.
-func (c *Client) send(ctx context.Context, method string, u *url.URL, extra map[string]string, body []byte) (hop, error) {
+func (c *Client) send(ctx context.Context, who *session, method string, u *url.URL, extra map[string]string, body []byte) (hop, error) {
 	c.mu.Lock()
 	if c.requests >= c.maxRequests {
 		c.refused++
@@ -365,11 +392,14 @@ func (c *Client) send(ctx context.Context, method string, u *url.URL, extra map[
 		}
 	}
 	maps.Copy(headers, extra)
+	// The identity's session, for its host only, after the caller's
+	// headers: a caller cannot send another session in its place.
+	authNames = append(authNames, who.apply(c.grant.HostOf(u), headers)...)
 	h := hop{url: u, ex: Exchange{
 		Method:     method,
-		URL:        redacted(u.String()),
+		URL:        redacted(c.hide(u.String())),
 		ReqHeaders: maskRequestHeaders(headers),
-		ReqBody:    storable(body, maxReqStored),
+		ReqBody:    storable([]byte(c.hide(string(body))), maxReqStored),
 	}}
 	for _, name := range authNames {
 		// Whatever the header is called, its value is not stored.
@@ -403,6 +433,11 @@ func (c *Client) send(ctx context.Context, method string, u *url.URL, extra map[
 	if readErr != nil {
 		// The status and headers arrived; what was read of the body is kept.
 		h.ex.Error = show("the response body was cut short: "+redacted(readErr.Error()), 300)
+	}
+	// A session the response starts or renews is taken in first, so its
+	// cookie or token is hidden in this very response as well.
+	for _, secret := range who.absorb(c.grant.HostOf(u), resp.Header, raw) {
+		c.addSecret(secret)
 	}
 	h.header, raw = c.scrubbed(resp.Header, raw)
 	h.body = raw

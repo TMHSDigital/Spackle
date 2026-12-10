@@ -52,6 +52,14 @@ host = "app.example.test"
 header = "Authorization"
 env = "APP_TOKEN"
 
+[[scope.identity]]
+name = "alice"
+host = "app.example.test"
+login = "form"
+path = "/login"
+username_env = "ALICE_USER"
+password_env = "ALICE_PASS"
+
 [sandbox]
 runtime = "docker"
 network = "scope"
@@ -132,6 +140,7 @@ var foundFileTreatment = map[string]string{
 	"scope.statement":            dropped,
 	"scope.api_spec":             dropped,
 	"scope.auth":                 dropped,
+	"scope.identity":             dropped,
 	"sandbox.runtime":            kept,
 	"sandbox.network":            dropped,
 	"sandbox.memory_mb":          capped,

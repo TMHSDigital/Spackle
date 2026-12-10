@@ -129,6 +129,152 @@ type Scope struct {
 	// APISpec is the path of an OpenAPI, Swagger or Postman file on this
 	// machine whose operations are added to the crawl (--api-spec).
 	APISpec string `toml:"api_spec"`
+	// Identities lists the users a scan of a running target logs in as
+	// ([[scope.identity]]). With them, the scan checks whether one user
+	// can read what the application shows only to another.
+	Identities []ScopeIdentity `toml:"identity"`
+}
+
+// Login kinds of a ScopeIdentity.
+const (
+	LoginForm  = "form"
+	LoginToken = "token"
+)
+
+// MaxIdentities bounds [[scope.identity]]: every identity crawls the target
+// and is compared with every other, so requests grow with the square.
+const MaxIdentities = 4
+
+// AnonymousIdentity is how a request without any identity's session is
+// named. No identity may take the name.
+const AnonymousIdentity = "anonymous"
+
+// ScopeIdentity is one [[scope.identity]] entry: a user of the running
+// target that Spackle logs in as. The user name and the password are read
+// from the environment variables UsernameEnv and PasswordEnv when the run
+// starts. There is deliberately no field for either value.
+type ScopeIdentity struct {
+	// Name is how reports call the identity, for example "alice".
+	Name string `toml:"name"`
+	// Host is the host of the scope the identity logs in to.
+	Host string `toml:"host"`
+	// Login is "form" (an HTML form; the session cookie is kept) or
+	// "token" (a JSON endpoint that returns a token).
+	Login string `toml:"login"`
+	// Path is the path of the login form's action, or of the token
+	// endpoint, on Host. It receives one POST request per login.
+	Path string `toml:"path"`
+	// UsernameField and PasswordField name the fields that carry the
+	// user name and the password. Empty means "username" and "password".
+	UsernameField string `toml:"username_field"`
+	PasswordField string `toml:"password_field"`
+	UsernameEnv   string `toml:"username_env"`
+	PasswordEnv   string `toml:"password_env"`
+	// Fields are further fields sent with every login, as written.
+	Fields map[string]string `toml:"fields"`
+	// SuccessCookie, for a form login, names a cookie the response must
+	// set. Empty accepts any cookie.
+	SuccessCookie string `toml:"success_cookie"`
+	// FailureText, for a form login, is text that shows in the response
+	// when the login was refused (many applications answer 200 either way).
+	FailureText string `toml:"failure_text"`
+	// TokenPath, for a token login, is where the token is in the JSON
+	// response, as keys joined by dots. Empty means "access_token".
+	TokenPath string `toml:"token_path"`
+	// Header and Scheme, for a token login, say how the token is sent:
+	// "<Header>: <Scheme> <token>". Empty means Authorization and Bearer;
+	// the scheme "none" sends the token alone.
+	Header string `toml:"header"`
+	Scheme string `toml:"scheme"`
+}
+
+// WithDefaults returns the identity with its empty optional fields filled.
+func (i ScopeIdentity) WithDefaults() ScopeIdentity {
+	if i.UsernameField == "" {
+		i.UsernameField = "username"
+	}
+	if i.PasswordField == "" {
+		i.PasswordField = "password"
+	}
+	if i.Login == LoginToken {
+		if i.TokenPath == "" {
+			i.TokenPath = "access_token"
+		}
+		if i.Header == "" {
+			i.Header = "Authorization"
+		}
+		if i.Scheme == "" {
+			i.Scheme = "Bearer"
+		}
+	}
+	return i
+}
+
+var identityName = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+
+// IdentityProblems returns what is wrong with the [[scope.identity]]
+// entries. inScope is as for AuthProblems.
+func IdentityProblems(ids []ScopeIdentity, inScope func(host string) bool) []string {
+	var out []string
+	add := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
+	if len(ids) > MaxIdentities {
+		add("[[scope.identity]] lists %d identities and at most %d are used in one run: every identity crawls the target and is compared with every other", len(ids), MaxIdentities)
+	}
+	plain := func(s string) bool {
+		return s != "" && !strings.ContainsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f })
+	}
+	seen := map[string]bool{}
+	for _, raw := range ids {
+		i := raw.WithDefaults()
+		who := fmt.Sprintf("[[scope.identity]] %q", i.Name)
+		switch {
+		case !identityName.MatchString(i.Name):
+			add("[[scope.identity]] name %q is not usable: start with a lower-case letter and use lower-case letters, digits, - and _, at most 32 characters, for example \"alice\"", i.Name)
+		case i.Name == AnonymousIdentity:
+			add("[[scope.identity]] name %q is taken: it names requests sent without any login", i.Name)
+		case seen[i.Name]:
+			add("%s is listed more than once: give each identity its own name", who)
+		}
+		seen[i.Name] = true
+		if !inScope(i.Host) {
+			add("%s has host %q, which is not one of the [scope] hosts, written the same way: a login is only sent to a host the scope authorizes", who, i.Host)
+		}
+		if i.Login != LoginForm && i.Login != LoginToken {
+			add("%s has login %q: choose \"form\" for an HTML login form or \"token\" for a JSON endpoint that returns a token", who, i.Login)
+		}
+		if !strings.HasPrefix(i.Path, "/") || strings.ContainsAny(i.Path, "\\?#") || !plain(i.Path) || slices.Contains(strings.Split(i.Path, "/"), "..") {
+			add("%s has path %q: give the path the login is posted to on the host, starting with / and with no query, for example \"/login\"", who, i.Path)
+		}
+		for what, env := range map[string]string{"username_env": i.UsernameEnv, "password_env": i.PasswordEnv} {
+			if !envName.MatchString(env) || looksLikeKey(env) {
+				add("%s: %s must be the NAME of an environment variable, not a value. Put the value in the environment and name the variable here", who, what)
+			}
+		}
+		if !plain(i.UsernameField) || !plain(i.PasswordField) || i.UsernameField == i.PasswordField {
+			add("%s: username_field and password_field must be two different field names", who)
+		}
+		for name := range i.Fields {
+			if !plain(name) || name == i.UsernameField || name == i.PasswordField {
+				add("%s: the extra field %q is empty, has a control character, or is the user name or password field", who, name)
+			}
+		}
+		if i.Login == LoginToken {
+			switch {
+			case !headerToken(i.Header):
+				add("%s: header %q is not a valid header name: use letters, digits and - only, for example \"Authorization\"", who, i.Header)
+			case reservedHeader(i.Header):
+				add("%s: header %q cannot carry the token: it describes the connection or the request itself, and Spackle sets it", who, i.Header)
+			}
+			if !headerToken(i.Scheme) {
+				add("%s: scheme %q is not one word: use \"Bearer\", another scheme name, or \"none\" to send the token alone", who, i.Scheme)
+			}
+			if !plain(i.TokenPath) || strings.Contains(i.TokenPath, "..") || strings.HasPrefix(i.TokenPath, ".") || strings.HasSuffix(i.TokenPath, ".") {
+				add("%s: token_path %q does not name a place in the response: write the keys joined by dots, for example \"access_token\" or \"data.token\"", who, i.TokenPath)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // ScopeAuth is one [[scope.auth]] entry: requests to Host carry the header
@@ -655,6 +801,7 @@ func (c *Config) merge(file Config) {
 	}
 	c.Scope.Statement = s.Statement
 	c.Scope.Auth = s.Auth
+	c.Scope.Identities = s.Identities
 	if s.APISpec != "" {
 		c.Scope.APISpec = s.APISpec
 	}
@@ -941,6 +1088,11 @@ func (c Config) Validate() error {
 		}
 	}
 	for _, p := range AuthProblems(c.Scope.Auth, func(host string) bool {
+		return slices.ContainsFunc(c.Scope.Hosts, func(h string) bool { return strings.EqualFold(h, host) })
+	}) {
+		add("%s", p)
+	}
+	for _, p := range IdentityProblems(c.Scope.Identities, func(host string) bool {
 		return slices.ContainsFunc(c.Scope.Hosts, func(h string) bool { return strings.EqualFold(h, host) })
 	}) {
 		add("%s", p)

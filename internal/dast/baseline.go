@@ -69,6 +69,12 @@ type scanner struct {
 	logoutSkipped  int
 	nonceFallback  int
 	specFound      int // operations in the API description, 0 without one
+
+	// as is the identity this scanner's requests are sent as when asSet is
+	// true (nil for no login at all); otherwise they go out as the
+	// client's active identity.
+	as    *session
+	asSet bool
 }
 
 // Baseline crawls from start within scope and runs the passive and active checks. It never
@@ -102,6 +108,10 @@ func Baseline(ctx context.Context, c *Client, start *url.URL, opts Options) (Res
 	s.seed(start, opts.Seeds)
 	s.seedSpec(start, opts.Spec)
 	s.crawl(first, maxPages)
+	// Before the probes: with identities, whether one can read another's
+	// pages is the question the logins were configured to answer, and it
+	// must not be the part a low request cap cuts off.
+	s.checkAccess(start.String(), maxPages)
 
 	if s.usable() {
 		s.checkCORS(start)
@@ -131,7 +141,13 @@ func (s *scanner) fetch(method, rawURL string, headers map[string]string, body [
 	if !s.usable() {
 		return nil, false
 	}
-	hops, err := s.c.roundTrips(s.ctx, method, rawURL, headers, body)
+	var hops []hop
+	var err error
+	if s.asSet {
+		hops, err = s.c.roundTripsAs(s.ctx, s.as, method, rawURL, headers, body)
+	} else {
+		hops, err = s.c.roundTrips(s.ctx, method, rawURL, headers, body)
+	}
 	for _, h := range hops {
 		s.observe(h)
 	}

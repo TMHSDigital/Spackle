@@ -20,7 +20,8 @@ These are intentions, in no fixed order. None of them is scheduled, and none of 
 
 Running targets:
 
-- Login flows for running-target scans. Today a scan can send a header you configure for a host (on `main`, see [docs/config.md](docs/config.md)), but it performs no login and keeps no session.
+- Login flows that need a browser, a CSRF token read from the form, or a second factor. Today (on `main`, see [docs/config.md](docs/config.md)) a scan logs in with a form post or a token endpoint, keeps the session per identity, and compares what two identities can read.
+- Comparing state-changing requests between identities. Today only GET requests are replayed as another identity.
 - Model-driven investigation of endpoints beyond the baseline probe's findings. Today a model assesses what the probe flagged and does not explore further.
 - Running-target proofs inside the sandbox. Today a running-target finding rests on recorded requests and responses.
 - Authenticated crawling with a browser engine.

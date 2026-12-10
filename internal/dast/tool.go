@@ -24,7 +24,8 @@ const httpToolSchema = `{"type":"object","properties":{` +
 	`"method":{"type":"string","description":"HTTP method in upper case. Defaults to GET. Methods that change state are refused unless the operator's scope allows them."},` +
 	`"url":{"type":"string","description":"A path relative to the target base (for example /search?q=1) or an absolute URL inside the authorized scope."},` +
 	`"headers":{"type":"object","additionalProperties":{"type":"string"},"description":"Extra request headers."},` +
-	`"body":{"type":"string","description":"Request body, sent as given."}` +
+	`"body":{"type":"string","description":"Request body, sent as given."},` +
+	`"as":{"type":"string","description":"Who sends the request: the name of an identity the operator configured, or anonymous for no login. Defaults to the first identity, or to no login when none is configured. Send the same request as two identities to see whether one can read what belongs to the other."}` +
 	`},"required":["url"],"additionalProperties":false}`
 
 type httpTool struct {
@@ -37,6 +38,7 @@ type httpArgs struct {
 	URL     string            `json:"url"`
 	Headers map[string]string `json:"headers"`
 	Body    string            `json:"body"`
+	As      string            `json:"as"`
 }
 
 // HTTPTool returns the investigator tool "http_request" bound to the client. Its arguments
@@ -54,7 +56,7 @@ func (t httpTool) Def() llm.ToolDef {
 		Name: "http_request",
 		Description: "Send one HTTP request to the running target and return the status, response headers and the start of the body. " +
 			"Only URLs inside the operator's authorized scope are sent; anything else is refused. " +
-			"Redirects are followed only while they stay in scope. Every request counts against a fixed request cap, so send only requests that test a specific hypothesis.",
+			"Redirects are followed only while they stay in scope. Every request counts against a fixed request cap, so send only requests that test a specific hypothesis." + t.identityNote(),
 		Schema: json.RawMessage(httpToolSchema),
 	}
 }
@@ -67,7 +69,7 @@ func (t httpTool) Run(ctx context.Context, args json.RawMessage) (string, error)
 	dec := json.NewDecoder(bytes.NewReader(args))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&a); err != nil {
-		return "", fmt.Errorf("invalid arguments (%s); send one JSON object with only the fields method, url, headers and body", show(err.Error(), 150))
+		return "", fmt.Errorf("invalid arguments (%s); send one JSON object with only the fields method, url, headers, body and as", show(err.Error(), 150))
 	}
 	if dec.More() {
 		return "", errors.New("invalid arguments (extra data after the JSON object); send exactly one JSON object")
@@ -88,7 +90,15 @@ func (t httpTool) Run(ctx context.Context, args json.RawMessage) (string, error)
 	if a.Body != "" {
 		body = []byte(a.Body)
 	}
-	ex, err := t.c.Do(ctx, a.Method, target.String(), a.Headers, body)
+	var ex Exchange
+	if a.As == "" {
+		ex, err = t.c.Do(ctx, a.Method, target.String(), a.Headers, body)
+	} else {
+		if _, werr := t.c.who(a.As); werr != nil {
+			return "", fmt.Errorf("%s. Nothing was sent", werr.Error())
+		}
+		ex, err = t.c.DoAs(ctx, a.As, a.Method, target.String(), a.Headers, body)
+	}
 	switch {
 	case errors.Is(err, authz.ErrNotAuthorized):
 		return "", fmt.Errorf("refused by the authorized scope, nothing was sent: %s. The scope is set by the operator and cannot be changed from here; work within it", show(redacted(err.Error()), 500))
@@ -100,6 +110,19 @@ func (t httpTool) Run(ctx context.Context, args json.RawMessage) (string, error)
 		return "", fmt.Errorf("the request got no response (recorded as exchange %s): %s", ex.ID, show(ex.Error, 300))
 	}
 	return renderExchange(ex), nil
+}
+
+// identityNote tells the model which identities it can send a request as.
+// The names are the operator's; no credential is part of it.
+func (t httpTool) identityNote() string {
+	if t.c == nil {
+		return ""
+	}
+	ids := t.c.Identities()
+	if len(ids) == 0 {
+		return ""
+	}
+	return " The operator logged in these identities: " + strings.Join(ids, ", ") + ". A request is sent as " + ids[0] + " unless \"as\" names another, or anonymous for no login. To test whether one user can read another's data, request a resource of one identity as the other, for example with the id in the path or a parameter swapped."
 }
 
 // renderExchange formats an exchange for the model. The text comes from the

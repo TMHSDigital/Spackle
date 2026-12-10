@@ -38,6 +38,8 @@ var observedClasses = map[string]bool{
 	"xss": true, "open-redirect": true, "path-traversal": true, "exposed-file": true,
 	"directory-listing": true, "missing-security-header": true, "insecure-cookie": true,
 	"cors-misconfiguration": true, "information-disclosure": true,
+	// The two exchanges show one identity receiving another's page.
+	"broken-access-control": true,
 }
 
 // liveMaxTurns is how many model turns the assessment of one running-target
@@ -52,7 +54,7 @@ const unauthenticatedNote = "Requests were sent without credentials: no login wa
 // variable name, never by value. A host of the scope without a credential
 // is named as unauthenticated.
 func authNote(s config.Scope) string {
-	if len(s.Auth) == 0 {
+	if len(s.Auth) == 0 && len(s.Identities) == 0 {
 		return unauthenticatedNote
 	}
 	var b strings.Builder
@@ -60,6 +62,10 @@ func authNote(s config.Scope) string {
 	for _, a := range s.Auth {
 		fmt.Fprintf(&b, "Requests to %s carried the %s header from $%s. ", a.Host, a.Header, a.Env)
 		with[a.Host] = true
+	}
+	for _, id := range s.Identities {
+		fmt.Fprintf(&b, "The identity %s logged in to %s with a %s login at %s (user name from $%s, password from $%s). ", id.Name, id.Host, id.Login, id.Path, id.UsernameEnv, id.PasswordEnv)
+		with[id.Host] = true
 	}
 	var without []string
 	for _, h := range s.Hosts {
@@ -70,8 +76,35 @@ func authNote(s config.Scope) string {
 	if len(without) > 0 {
 		fmt.Fprintf(&b, "Requests to %s were sent without credentials, so pages and endpoints behind a login there were not examined. ", strings.Join(without, ", "))
 	}
-	b.WriteString("No login was performed and no session cookie was kept, so a session that ended during the run was not renewed.")
+	if len(s.Identities) == 0 {
+		b.WriteString("No login was performed and no session cookie was kept, so a session that ended during the run was not renewed.")
+		return b.String()
+	}
+	fmt.Fprintf(&b, "The crawl and the probes ran as %s. A session that ended with status 401 was renewed by logging in again.", s.Identities[0].Name)
 	return b.String()
+}
+
+// identityLogins reads the user name and password of every
+// [[scope.identity]] entry from its environment variables. A variable that
+// is unset, or a password too short to be scrubbed safely, is an error
+// that names the variable, never a value.
+func identityLogins(s config.Scope, scheme string) ([]dast.Login, error) {
+	var out []dast.Login
+	for _, id := range s.Identities {
+		user, pass := os.Getenv(id.UsernameEnv), os.Getenv(id.PasswordEnv)
+		switch {
+		case user == "":
+			return nil, fmt.Errorf("the identity %s takes its user name from the environment variable %s, which is not set or is empty. Set it, or remove the [[scope.identity]] entry", id.Name, id.UsernameEnv)
+		case pass == "":
+			return nil, fmt.Errorf("the identity %s takes its password from the environment variable %s, which is not set or is empty. Set it, or remove the [[scope.identity]] entry", id.Name, id.PasswordEnv)
+		case len(pass) < redact.MinCredential:
+			return nil, fmt.Errorf("the password in %s, for the identity %s, is shorter than %d characters. A value that short cannot be hidden reliably in stored evidence and prompts, so it is not sent", id.PasswordEnv, id.Name, redact.MinCredential)
+		case strings.ContainsAny(user+pass, "\x00"):
+			return nil, fmt.Errorf("the user name or password of the identity %s contains a NUL byte", id.Name)
+		}
+		out = append(out, dast.Login{Identity: id, Scheme: scheme, Username: user, Password: pass})
+	}
+	return out, nil
 }
 
 // authHeaders reads the value of every [[scope.auth]] entry from its
@@ -140,6 +173,11 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	}
 
 	auth, err := authHeaders(grant.Scope())
+	if err != nil {
+		return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
+	}
+
+	logins, err := identityLogins(grant.Scope(), tgt.URL.Scheme)
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
 	}
@@ -252,6 +290,19 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	})
 	if err != nil {
 		return Result{}, err
+	}
+
+	// Each identity logs in before anything else is sent. A login that
+	// fails ends the run: a scan that was asked to compare users and ran
+	// as nobody would report an application as safe that it never saw.
+	for _, l := range logins {
+		r.say("Logging in as %s", l.Identity.Name)
+		if lerr := client.Login(ctx, l); lerr != nil {
+			if recordErr != nil {
+				return Result{}, fmt.Errorf("write evidence: %w", recordErr)
+			}
+			return Result{}, lerr
+		}
 	}
 
 	r.say("Probing %s within the authorized scope (%s)", tgt.Display, grant.Summary())

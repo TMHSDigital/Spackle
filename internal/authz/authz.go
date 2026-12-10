@@ -216,6 +216,32 @@ func (g *Grant) Permits(u *url.URL, method string) error {
 	return nil
 }
 
+// PermitsLogin reports whether the login request of an identity may be
+// sent to u. A login is a POST the operator wrote into the scope for one
+// identity, to one path, so it does not need allow_unsafe_methods; the
+// host and the path prefixes are checked exactly as for any request.
+// Nothing else may be sent on this check: it is for the identity's
+// configured login URL only.
+func (g *Grant) PermitsLogin(u *url.URL) error {
+	if err := g.Permits(u, "GET"); err != nil {
+		return err
+	}
+	ep, err := endpointOf(u)
+	if err != nil {
+		return err
+	}
+	p, err := requestPath(u)
+	if err != nil {
+		return err
+	}
+	for _, id := range g.scope.Identities {
+		if h, herr := parseScopeHost(id.Host); herr == nil && ep.matches(h) && id.Path == p {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s is not the login path of an identity of the scope, so no login is posted to it", ErrNotAuthorized, ep.String())
+}
+
 // Scope returns a copy of the authorized scope. A nil or zero Grant returns
 // the empty scope.
 func (g *Grant) Scope() config.Scope {
@@ -226,6 +252,7 @@ func (g *Grant) Scope() config.Scope {
 	s.Hosts = append([]string(nil), g.scope.Hosts...)
 	s.PathPrefixes = append([]string(nil), g.scope.PathPrefixes...)
 	s.Auth = append([]config.ScopeAuth(nil), g.scope.Auth...)
+	s.Identities = append([]config.ScopeIdentity(nil), g.scope.Identities...)
 	return s
 }
 

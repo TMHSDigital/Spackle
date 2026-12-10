@@ -54,15 +54,16 @@ func (h hostPort) String() string {
 // scopeFile is the on-disk form: the keys either at the top level or under
 // [scope], so a table copied from spackle.toml works unchanged.
 type scopeFile struct {
-	Hosts              []string           `toml:"hosts"`
-	PathPrefixes       []string           `toml:"path_prefixes"`
-	AllowUnsafeMethods bool               `toml:"allow_unsafe_methods"`
-	MaxRequests        int                `toml:"max_requests"`
-	RequestsPerSecond  float64            `toml:"requests_per_second"`
-	Statement          string             `toml:"statement"`
-	Auth               []config.ScopeAuth `toml:"auth"`
-	APISpec            string             `toml:"api_spec"`
-	Scope              *config.Scope      `toml:"scope"`
+	Hosts              []string               `toml:"hosts"`
+	PathPrefixes       []string               `toml:"path_prefixes"`
+	AllowUnsafeMethods bool                   `toml:"allow_unsafe_methods"`
+	MaxRequests        int                    `toml:"max_requests"`
+	RequestsPerSecond  float64                `toml:"requests_per_second"`
+	Statement          string                 `toml:"statement"`
+	Auth               []config.ScopeAuth     `toml:"auth"`
+	APISpec            string                 `toml:"api_spec"`
+	Identity           []config.ScopeIdentity `toml:"identity"`
+	Scope              *config.Scope          `toml:"scope"`
 }
 
 // LoadScopeFile reads a scope file (TOML). Keys may be at the top level or
@@ -85,7 +86,7 @@ func LoadScopeFile(file string) (config.Scope, error) {
 			keys = append(keys, k.String())
 		}
 		sort.Strings(keys)
-		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec", file, strings.Join(keys, ", "))
+		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity (see docs/config.md)", file, strings.Join(keys, ", "))
 	}
 	topLevel := false
 	for _, k := range md.Keys() {
@@ -97,7 +98,7 @@ func LoadScopeFile(file string) (config.Scope, error) {
 	scope := config.Scope{
 		Hosts: f.Hosts, PathPrefixes: f.PathPrefixes, AllowUnsafeMethods: f.AllowUnsafeMethods,
 		MaxRequests: f.MaxRequests, RequestsPerSecond: f.RequestsPerSecond, Statement: f.Statement,
-		Auth: f.Auth, APISpec: f.APISpec,
+		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity,
 	}
 	if f.Scope != nil {
 		if topLevel {
@@ -142,6 +143,16 @@ func normalize(s config.Scope) (config.Scope, []hostPort, []string, error) {
 	authErr := config.AuthProblems(out.Auth, func(host string) bool { return slices.Contains(out.Hosts, host) })
 	if len(authErr) > 0 {
 		return config.Scope{}, nil, nil, errors.New(strings.Join(authErr, "; "))
+	}
+	// An identity names its host the same way, and logs in nowhere else.
+	for _, id := range s.Identities {
+		if h, err := parseScopeHost(id.Host); err == nil && slices.Contains(hosts, h) {
+			id.Host = h.String()
+		}
+		out.Identities = append(out.Identities, id.WithDefaults())
+	}
+	if idErr := config.IdentityProblems(out.Identities, func(host string) bool { return slices.Contains(out.Hosts, host) }); len(idErr) > 0 {
+		return config.Scope{}, nil, nil, errors.New(strings.Join(idErr, "; "))
 	}
 	prefixes := s.PathPrefixes
 	if len(prefixes) == 0 {

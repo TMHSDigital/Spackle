@@ -63,6 +63,13 @@ max_requests = 400
 requests_per_second = 5.0
 statement = ""                 # your note on why you are authorized; recorded in the ledger
 # api_spec = "openapi.yaml"    # an OpenAPI, Swagger or Postman file whose operations are added to the crawl
+# [[scope.identity]]           # a user Spackle logs in as; see "Identities and login flows"
+# name = "alice"
+# host = "localhost:8081"
+# login = "form"               # form or token
+# path = "/login"
+# username_env = "ALICE_USER"
+# password_env = "ALICE_PASS"
 # [[scope.auth]]               # a header for one host, its value read from the environment
 # host = "localhost:8081"
 # header = "Authorization"
@@ -522,9 +529,69 @@ env = "SPACKLE_APP_TOKEN"   # for example: export SPACKLE_APP_TOKEN="Bearer ..."
 - **One host per entry.** `host` must be one of the scope's hosts, written the same way (`localhost` and `localhost:8081` are different entries). The header is sent only on requests to that host, so a redirect to another host of the scope arrives there without it. A host may have several entries with different headers.
 - **Header names.** A header name may hold letters, digits and `-` and similar token characters. `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `Keep-Alive`, `TE`, `Trailer`, the `Proxy-` headers and `User-Agent` cannot be set.
 - **The value is hidden everywhere.** Whatever the header is called, its value is masked in the recorded request. A target that echoes it back (a debug page, an error message, a redirect) gets it replaced by `[REDACTED:operator-credential:<hash>]` in the stored exchanges, in the response text the checks and findings quote, and in everything sent to a model. That is a literal replacement of the exact value, which is why a value shorter than 8 characters is refused: a short string would hide ordinary text and is easy to miss in pieces. A value the target transforms (encodes, splits, truncates) is not recognized.
-- **No session is kept.** Spackle does not log in and does not keep cookies a response sets, so a session cookie has to be given as a `Cookie` header, and a session that expires during the run is not renewed.
+- **No session is kept by a header.** With only `[[auth]]` entries Spackle does not log in and does not keep cookies a response sets, so a session cookie has to be given as a `Cookie` header, and a session that expires during the run is not renewed. [Identities](#identities-and-login-flows) do both.
 
 The report says which hosts got which header and from which variable, and names the hosts that were scanned without credentials.
+
+### Identities and login flows
+
+An `[[auth]]` header makes every request the same user. To let Spackle log in itself, keep the session, and test whether one user can read another user's data, give the scope identities: `[[identity]]` entries in a scope file, `[[scope.identity]]` in `spackle.toml`. A binary from before this feature refuses the key as unknown.
+
+```toml
+hosts = ["localhost:8081"]
+
+[[identity]]
+name = "alice"
+host = "localhost:8081"
+login = "form"                 # an HTML login form; the session cookie is kept
+path = "/login"                # where the form is posted
+username_env = "ALICE_USER"    # names of environment variables, never the values
+password_env = "ALICE_PASS"
+success_cookie = "session"     # optional: a cookie the login must set
+failure_text = "Invalid"       # optional: text that shows when the login was refused
+
+[[identity]]
+name = "bob"
+host = "localhost:8081"
+login = "token"                # a JSON endpoint that returns a token
+path = "/api/token"
+username_env = "BOB_USER"
+password_env = "BOB_PASS"
+token_path = "data.token"      # where the token is in the response; default access_token
+# header = "Authorization"     # how the token is sent: "<header>: <scheme> <token>"
+# scheme = "Bearer"            # "none" sends the token alone
+# username_field = "username"  # the names of the two fields; these are the defaults
+# password_field = "password"
+# [identity.fields]            # further fields sent with every login
+# grant_type = "password"
+```
+
+| Key | Default | Meaning |
+| :--- | :--- | :--- |
+| `name` | none | How reports call the identity. Lower-case letters, digits, `-` and `_`, at most 32 characters. `anonymous` is taken |
+| `host` | none | The host of the scope the identity logs in to, written as the scope writes it |
+| `login` | none | `form` or `token` |
+| `path` | none | The path the login is posted to on `host`. No query |
+| `username_env`, `password_env` | none | Names of the environment variables that hold the user name and the password |
+| `username_field`, `password_field` | `username`, `password` | The form fields, or JSON keys, that carry them |
+| `fields` | none | Further fields sent with every login, as written |
+| `success_cookie` | any cookie | `form` only: a cookie the response must set |
+| `failure_text` | none | `form` only: text in the response that means the login was refused. Many applications answer a wrong password with status 200 |
+| `token_path` | `access_token` | `token` only: the keys to the token in the JSON response, joined by dots |
+| `header`, `scheme` | `Authorization`, `Bearer` | `token` only: the header the token is sent in and the word before it. `scheme = "none"` sends the token alone |
+
+What a run with identities does:
+
+- **Each identity logs in first**, with one POST request to its `path`: form fields for `form`, a JSON object for `token`. That request is the one POST Spackle sends without `allow_unsafe_methods = true`, to that path only, because you wrote it into the scope. It counts against `max_requests` and is recorded like every other request. If a variable is unset, a password is shorter than 8 characters, or a login is refused, the run stops, and the message names the variable and the exchange, never a value. At most four identities are used.
+- **The session is kept per identity and per host.** Cookies the target sets for the identity are sent back on later requests to that host, and a token is sent in its header. Neither is ever sent to another host, also not across a redirect. When a request is answered with status 401 the identity is logged in again and the request repeated, at most three times in a run.
+- **The crawl and the probes run as the first identity.** Every other identity, and a visitor who is not logged in, then crawls the target too, without probes.
+- **Access control is compared.** A page that one identity's crawl reached and another's did not is a page the application shows only to the first. Each such page (at most 30 for each pair) is requested again as its owner and as the other identity, and with no session. When the other gets status 200 and the same content (at least 90% of the words, so a token or a timestamp may differ), that is a finding of class `broken-access-control` with confidence `demonstrated` and both exchanges as its proof: "bob can read a page shown only to alice", or "can be read without logging in". A refusal, a redirect to the login page or a different page is not a finding. Only GET requests are replayed, so nothing on the target is changed; with `allow_unsafe_methods = true` that is still so.
+- **A model can swap ids.** With a model, the `http_request` tool takes `"as"`: the name of an identity, or `anonymous`. The model is told the names, and can request one identity's resource as another, for example with the id in a path or a parameter changed, within the same scope and request cap. It never sees a password, a cookie or a token.
+- **Credentials are hidden everywhere.** Passwords, session cookies and tokens are masked in the recorded requests and replaced by `[REDACTED:operator-credential:<hash>]` wherever the target sends them back, in the stored exchanges, in findings and in everything sent to a model, as an `[[auth]]` value is. A session cookie shorter than 8 characters cannot be hidden reliably, so it is not kept; a login that sets no other cookie is then reported as failed.
+- **`[[auth]]` headers still apply**, to every identity and to the visitor who is not logged in: they are part of reaching the target, not a user's login.
+
+What it does not do: it does not find an id that no page links (give the model a chance at that, or list the routes with `--routes-from` or `--api-spec`), it does not compare POST, PUT or DELETE requests, it does not drive a login that needs JavaScript, a CSRF token fetched from the form, a second factor or a redirect to another host, and a page both users are shown is never compared, whatever it holds. The run notes say which identities logged in and how many pages were compared.
+
 
 The same rules bind the baseline probe and the `http_request` tool a model uses. The tool has no argument that reaches the scope, the request cap or the rate limit.
 
@@ -534,7 +601,7 @@ The same rules bind the baseline probe and the `http_request` tool a model uses.
 spackle scan http://localhost:8081 --authorize scope.toml --routes-from .
 ```
 
-**A running-target scan does not log in.** Without an `[[auth]]` entry it covers what an anonymous visitor can reach, and the report says so in its run notes. With one it sends the header you configured and nothing more: it performs no login flow, and a cookie the target sets is not sent back. See [Authenticated scans](#authenticated-scans).
+**A running-target scan logs in only when the scope has identities.** Without an `[[auth]]` or `[[identity]]` entry it covers what an anonymous visitor can reach, and the report says so in its run notes. With an `[[auth]]` entry it sends the header you configured and nothing more. With `[[identity]]` entries it logs in, keeps each session, and compares what the identities can read. See [Authenticated scans](#authenticated-scans) and [Identities and login flows](#identities-and-login-flows).
 
 ### API descriptions
 
