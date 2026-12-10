@@ -149,6 +149,8 @@ func TestJSONOnEveryCommand(t *testing.T) {
 		{"debug", target, "--test", "TestX", "--config", cfg, "--offline"},
 		{"intel", "update", "--config", cfg, "--offline"},
 		{"exposure", "breaches", "example.gov", "--breaches", "--config", cfg},
+		{"recon", "example.gov", "--offline", "--config", cfg},
+		{"scope", "add"},
 		{"mcp"},
 	} {
 		doc, _ := runJSON(t, args...)

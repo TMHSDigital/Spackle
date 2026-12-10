@@ -139,6 +139,10 @@ type Scope struct {
 	// in DNS: each name and the names under it. Its web checks still need
 	// the host in Hosts.
 	Domains []string `toml:"domains"`
+	// AllowActiveRecon lets "spackle recon --active" send DNS brute-force
+	// queries for names under Domains and probe the names it finds over
+	// HTTP and HTTPS. Without it recon is passive.
+	AllowActiveRecon bool `toml:"allow_active_recon"`
 }
 
 // Login kinds of a ScopeIdentity.
@@ -825,6 +829,7 @@ func (c *Config) merge(file Config) {
 	if len(s.Domains) > 0 {
 		c.Scope.Domains = s.Domains
 	}
+	c.Scope.AllowActiveRecon = s.AllowActiveRecon
 	if s.APISpec != "" {
 		c.Scope.APISpec = s.APISpec
 	}

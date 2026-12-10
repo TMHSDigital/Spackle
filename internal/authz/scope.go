@@ -64,6 +64,7 @@ type scopeFile struct {
 	APISpec            string                 `toml:"api_spec"`
 	Identity           []config.ScopeIdentity `toml:"identity"`
 	Domains            []string               `toml:"domains"`
+	AllowActiveRecon   bool                   `toml:"allow_active_recon"`
 	Scope              *config.Scope          `toml:"scope"`
 }
 
@@ -87,7 +88,7 @@ func LoadScopeFile(file string) (config.Scope, error) {
 			keys = append(keys, k.String())
 		}
 		sort.Strings(keys)
-		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity, domains (see docs/config.md)", file, strings.Join(keys, ", "))
+		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity, domains, allow_active_recon (see docs/config.md)", file, strings.Join(keys, ", "))
 	}
 	topLevel := false
 	for _, k := range md.Keys() {
@@ -99,7 +100,7 @@ func LoadScopeFile(file string) (config.Scope, error) {
 	scope := config.Scope{
 		Hosts: f.Hosts, PathPrefixes: f.PathPrefixes, AllowUnsafeMethods: f.AllowUnsafeMethods,
 		MaxRequests: f.MaxRequests, RequestsPerSecond: f.RequestsPerSecond, Statement: f.Statement,
-		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity, Domains: f.Domains,
+		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity, Domains: f.Domains, AllowActiveRecon: f.AllowActiveRecon,
 	}
 	if f.Scope != nil {
 		if topLevel {
@@ -117,10 +118,10 @@ func LoadScopeFile(file string) (config.Scope, error) {
 // normalize validates a scope and returns it with defaults and caps applied,
 // along with the parsed hosts and cleaned prefixes used for matching.
 func normalize(s config.Scope) (config.Scope, []hostPort, []string, error) {
-	if len(s.Hosts) == 0 {
+	if len(s.Hosts) == 0 && len(s.Domains) == 0 {
 		return config.Scope{}, nil, nil, errors.New("the scope lists no hosts, and a scope with no hosts authorizes nothing. Add hosts, for example hosts = [\"localhost:8081\"]")
 	}
-	out := config.Scope{AllowUnsafeMethods: s.AllowUnsafeMethods, Statement: s.Statement, APISpec: s.APISpec}
+	out := config.Scope{AllowUnsafeMethods: s.AllowUnsafeMethods, Statement: s.Statement, APISpec: s.APISpec, AllowActiveRecon: s.AllowActiveRecon}
 	hosts := make([]hostPort, 0, len(s.Hosts))
 	for _, raw := range s.Hosts {
 		h, err := parseScopeHost(raw)

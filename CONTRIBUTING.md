@@ -136,6 +136,7 @@ go test ./internal/report -update
 | `mcp` | The stdio MCP server |
 | `policy` | Tests only: repository-wide invariants such as no listener anywhere in the module |
 | `posture` | The outside of a domain: email authentication records, the website's transport security and its administration pages, each DNS query checked against the scope's domains |
+| `recon` | The inventory of a domain's internet-facing names from Certificate Transparency and DNS, with brute force and web probes only when the scope allows them; adding chosen hosts to a scope file |
 | `redact` | Secret detection and redaction, used by seeders, tools, evidence writers and the provider wrapper |
 | `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report |
 | `sandbox` | Runs untrusted code in a locked-down container through the `docker` or `podman` command line |

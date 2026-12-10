@@ -94,7 +94,7 @@ func commandName(args []string) string {
 	if len(args) == 0 {
 		return ""
 	}
-	subs := map[string][]string{"runs": {"prune", "compare", "verify"}, "intel": {"update", "status"}, "engagement": {"new", "list", "show", "report", "close"}, "exposure": {"dmarc", "lookalikes", "breaches"}}
+	subs := map[string][]string{"runs": {"prune", "compare", "verify"}, "intel": {"update", "status"}, "engagement": {"new", "list", "show", "report", "close"}, "exposure": {"dmarc", "lookalikes", "breaches"}, "scope": {"add"}}
 	name := args[0]
 	switch name {
 	case "-h", "--help":

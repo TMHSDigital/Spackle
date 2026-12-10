@@ -315,6 +315,10 @@ repos:
 
 [docs/ci.md](docs/ci.md#scan-only-what-a-pull-request-changed) has the details of each.
 
+## Recon
+
+`spackle recon example.gov --authorize scope.toml --out inventory.json` builds an inventory of the names under a domain from Certificate Transparency and DNS, sending nothing to them; with `--active` and `allow_active_recon = true` in the scope it also tries common names and probes what it finds over HTTP and HTTPS. Nothing it finds is in scope until you add it with `spackle scope add`. See [docs/recon.md](docs/recon.md).
+
 ## Posture mode
 
 For an organization that owns a domain and a website rather than code, `spackle scan domain:example.gov --authorize scope.toml` checks SPF, DMARC, MTA-STS and DKIM records, the website's certificate, TLS version and HTTP redirect, exposed administrator logins, and the running-target baseline, within a scope file that names the domain in `domains` and `hosts`. Every DNS answer and HTTP exchange is kept as evidence. See [docs/posture.md](docs/posture.md).

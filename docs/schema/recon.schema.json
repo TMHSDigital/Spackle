@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/recon.schema.json",
+  "title": "Result of spackle recon --json, and the inventory file of recon --out",
+  "type": "object",
+  "required": [
+    "domain",
+    "generated",
+    "mode",
+    "assets",
+    "notes"
+  ],
+  "properties": {
+    "domain": {
+      "type": "string"
+    },
+    "generated": {
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "passive",
+        "active"
+      ]
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "sources",
+          "addresses",
+          "resolves",
+          "services",
+          "notable"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "certificate-transparency",
+                "dns-mx",
+                "dns-ns",
+                "root-domain",
+                "dns-brute-force"
+              ]
+            }
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cname": {
+            "type": "string"
+          },
+          "resolves": {
+            "type": "boolean"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "url",
+                "status",
+                "tech"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "server": {
+                  "type": "string"
+                },
+                "tech": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tls": {
+                  "type": "string"
+                },
+                "certificate_subject": {
+                  "type": "string"
+                },
+                "certificate_not_after": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "notable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

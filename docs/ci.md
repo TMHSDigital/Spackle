@@ -307,6 +307,8 @@ The JSON Schemas are in [`docs/schema`](https://github.com/TMHSDigital/Spackle/t
 | `intel`, `intel update` | What the exploitation data cache holds | `intel` | 0, 2, 3 the download failed |
 | `engagement new` | The engagement | `engagement` | 0, 2 |
 | `scorecard` | The CPG scorecard of a run and a questionnaire | `scorecard` | 0, 2, 3 |
+| `recon` | The inventory of the domain | `recon` | 0, 2, 3 |
+| `scope add` | The scope file and the hosts added | `scope-add` | 0, 2 |
 | `exposure dmarc` | The senders of the DMARC reports and those a reject policy would refuse | `exposure-dmarc` | 0, 2 |
 | `exposure lookalikes` | The lookalike domains, and the registered ones with `--resolve` | `exposure-lookalikes` | 0, 2 |
 | `exposure breaches` | The domain's accounts in known breaches | `exposure-breaches` | 0, 2, 3 |
