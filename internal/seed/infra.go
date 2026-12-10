@@ -61,6 +61,8 @@ func (infraSeeder) checks() func(walk.File) func(string) []Lead {
 			check = gitlabLeads
 		case f.Lang == "yaml":
 			check = k8sLeads
+		case isNetdevPath(f.Rel):
+			check = netdevLeads
 		default:
 			return nil
 		}

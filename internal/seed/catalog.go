@@ -27,6 +27,7 @@ var infraChecks = []infraCheck{
 	tfPublicACL, tfPublicBlockOff, tfOpenIngress, tfUnencrypted, tfPublicDB, tfSecret,
 	wfPwnRequest, wfRunInjection, wfUnpinnedAction, wfWriteAll, wfNoPermissions,
 	glScriptInjection, glUnpinnedImage, glUnpinnedInclude, glMergeRequestCredential,
+	fwAdminWAN, fwAnyAny, fwPortForward, fwWeakVPN, fwPlainAdmin,
 }
 
 // infraLang names the files an infrastructure check reads, from its id.
@@ -42,6 +43,8 @@ func infraLang(id string) string {
 		return "github-actions"
 	case strings.HasPrefix(id, "gitlab-ci-"):
 		return "gitlab-ci"
+	case strings.HasPrefix(id, "fw-"):
+		return "firewall-config"
 	}
 	return ""
 }

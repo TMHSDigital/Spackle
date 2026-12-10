@@ -678,6 +678,24 @@ Things to know:
 
 Patterns are forward-slash globs relative to the target root. `*` and `?` match within one path segment and `**` matches any number of segments, so `bench/corpus/**` excludes that tree and `**/testdata/**` excludes every `testdata` directory. A pattern with no slash, such as `*.min.js`, is also matched against the file or directory name alone.
 
+### Firewall and router configurations
+
+A directory scan reads exported firewall and router configurations among the other infrastructure files, recognized by their content: pfSense and OPNsense `config.xml` backups, FortiGate configuration files (`show full-configuration` or a backup), and Cisco IOS running configurations, saved as `.xml`, `.conf`, `.cfg`, `.txt` or `.cli`. Put the exports in a folder and scan it.
+
+| Rule | Finds | Class |
+| :--- | :--- | :--- |
+| `fw-admin-on-wan` | Web, SSH or Telnet administration reachable on the internet side: a pfSense WAN rule to the firewall itself on port 80, 443, 22 or 23; a FortiGate WAN interface whose `allowaccess` has `http`, `https`, `ssh` or `telnet`; a Cisco `line vty` without an `access-class` | `network-exposure` |
+| `fw-any-any` | A rule that accepts any source to any destination on any service from the internet: a pfSense WAN pass rule from any to any; a FortiGate policy from a WAN interface with `srcaddr`, `dstaddr` and `service` all; a Cisco `permit ip any any` | `network-exposure` |
+| `fw-risky-port-forward` | A port forward of Remote Desktop, SMB, NetBIOS, Telnet, VNC or a database (SQL Server, MySQL, PostgreSQL, Oracle, MongoDB, Redis): pfSense NAT, FortiGate virtual IP, Cisco static NAT | `network-exposure` |
+| `fw-weak-vpn` | IPsec phase 1 with DES, 3DES, MD5 or Diffie-Hellman group 1, 2 or 5 | `weak-crypto` |
+| `fw-plaintext-admin` | Administration over HTTP or Telnet: pfSense webGUI protocol `http`, a FortiGate interface with `http` or `telnet` in `allowaccess`, Cisco `ip http server` or `transport input telnet` | `insecure-transport` |
+
+Each finding names the rule, policy, interface or line by its identifier in the configuration (`firewall policy 7`, `firewall rule 1700000001 "temporary allow all"`, `line vty 0 4`), and its fix is the change to make in that vendor's interface or CLI. The device is not contacted: only the exported file is read.
+
+Every secret in the configuration (administrator passwords and hashes, pre-shared keys, SNMP communities, `enable` passwords, ISAKMP keys) is hidden before a lead is built, in its snippet and wherever a model reads the file.
+
+Not checked yet: SonicWall, MikroTik and UniFi exports, default or shared administrator accounts, logging settings, rule hit counters, and firmware versions.
+
 Some directories are not read by default, and each one that is pruned is listed in the report as "Not read":
 
 - Dependency trees, caches and editor state, wherever they appear: `node_modules`, `.venv`, `venv`, `__pycache__`, `.tox`, `.mypy_cache`, `.pytest_cache`, `.next`, `.nuxt`, `.terraform`, `.idea`, `.vscode`.
