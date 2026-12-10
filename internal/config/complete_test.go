@@ -102,6 +102,9 @@ fail_on_confidence = "high"
 signing_key_env = "SPACKLE_SIGNING_KEY"
 notify_url_env = "SPACKLE_NOTIFY_URL"
 
+[exposure]
+breach_key_env = "MY_HIBP_KEY"
+
 [pricing."gpt-x"]
 input_per_mtok = 1.0
 output_per_mtok = 2.0
@@ -170,6 +173,7 @@ var foundFileTreatment = map[string]string{
 	"output.fail_on_confidence":  kept,
 	"output.signing_key_env":     dropped,
 	"output.notify_url_env":      dropped,
+	"exposure.breach_key_env":    dropped,
 	"pricing":                    dropped,
 	"offline":                    kept,
 	"state_dir":                  dropped,

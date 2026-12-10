@@ -65,6 +65,9 @@ func runJSON(t *testing.T, args ...string) (machineOut, string) {
 }
 
 func TestJSONOnEveryCommand(t *testing.T) {
+	// The breach lookup below must be refused for want of a key, never
+	// sent to the real service with one from the developer's environment.
+	t.Setenv("HIBP_API_KEY", "")
 	cfg, stateDir := stateConfig(t, "none")
 	target := plantedTarget(t, criticalFlaw)
 	baselineFile := filepath.Join(t.TempDir(), "baseline.json")
@@ -97,6 +100,8 @@ func TestJSONOnEveryCommand(t *testing.T) {
 		{[]string{"report", "latest", "--config", cfg}, "report", "scan", ExitOK},
 		{[]string{"scorecard", "latest", "--config", cfg}, "scorecard", "scorecard", ExitOK},
 		{[]string{"scorecard", "--questionnaire"}, "scorecard", "scorecard-questionnaire", ExitOK},
+		{[]string{"exposure", "dmarc", filepath.Join("..", "exposure", "testdata", "dmarc")}, "exposure dmarc", "exposure-dmarc", ExitOK},
+		{[]string{"exposure", "lookalikes", "example.gov"}, "exposure lookalikes", "exposure-lookalikes", ExitOK},
 		{[]string{"report", "latest", "--config", cfg, "--format", "sarif"}, "report", "scan", ExitOK},
 		{[]string{"runs", "--config", cfg}, "runs", "runs", ExitOK},
 		{[]string{"runs", "compare", "latest", "latest", "--config", cfg}, "runs compare", "runs-compare", ExitOK},
@@ -143,6 +148,7 @@ func TestJSONOnEveryCommand(t *testing.T) {
 		{"verify", "latest", "--config", cfg},
 		{"debug", target, "--test", "TestX", "--config", cfg, "--offline"},
 		{"intel", "update", "--config", cfg, "--offline"},
+		{"exposure", "breaches", "example.gov", "--breaches", "--config", cfg},
 		{"mcp"},
 	} {
 		doc, _ := runJSON(t, args...)

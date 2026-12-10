@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/exposure-dmarc.schema.json",
+  "title": "Result of spackle exposure dmarc --json",
+  "type": "object",
+  "required": [
+    "domains",
+    "policies",
+    "reports",
+    "reporters",
+    "messages",
+    "senders",
+    "would_fail_at_reject",
+    "skipped"
+  ],
+  "properties": {
+    "domains": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "policies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reports": {
+      "type": "integer"
+    },
+    "reporters": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "messages": {
+      "type": "integer"
+    },
+    "senders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_ip",
+          "header_from",
+          "messages",
+          "dkim_aligned_pass",
+          "spf_aligned_pass",
+          "dkim_domains",
+          "spf_domains",
+          "fails_at_reject"
+        ],
+        "properties": {
+          "source_ip": {
+            "type": "string"
+          },
+          "header_from": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "integer"
+          },
+          "dkim_aligned_pass": {
+            "type": "integer"
+          },
+          "spf_aligned_pass": {
+            "type": "integer"
+          },
+          "dkim_domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "spf_domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fails_at_reject": {
+            "description": "Messages that passed neither aligned DKIM nor aligned SPF.",
+            "type": "integer"
+          },
+          "hint": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "would_fail_at_reject": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_ip",
+          "header_from",
+          "messages",
+          "dkim_aligned_pass",
+          "spf_aligned_pass",
+          "dkim_domains",
+          "spf_domains",
+          "fails_at_reject"
+        ],
+        "properties": {
+          "source_ip": {
+            "type": "string"
+          },
+          "header_from": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "integer"
+          },
+          "dkim_aligned_pass": {
+            "type": "integer"
+          },
+          "spf_aligned_pass": {
+            "type": "integer"
+          },
+          "dkim_domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "spf_domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fails_at_reject": {
+            "description": "Messages that passed neither aligned DKIM nor aligned SPF.",
+            "type": "integer"
+          },
+          "hint": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

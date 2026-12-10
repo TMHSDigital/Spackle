@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/exposure-breaches.schema.json",
+  "title": "Result of spackle exposure breaches --json",
+  "type": "object",
+  "required": [
+    "domain",
+    "accounts",
+    "accounts_per_breach",
+    "emails_masked"
+  ],
+  "properties": {
+    "domain": {
+      "type": "string"
+    },
+    "accounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "email",
+          "breaches"
+        ],
+        "properties": {
+          "email": {
+            "description": "Masked as its first character and the domain unless --show-emails was given.",
+            "type": "string"
+          },
+          "breaches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "accounts_per_breach": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "emails_masked": {
+      "type": "boolean"
+    }
+  }
+}

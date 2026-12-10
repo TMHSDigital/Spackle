@@ -57,6 +57,7 @@ func commands() []command {
 		{"runs", "[prune|compare|verify]", "List stored runs, delete old ones, compare two, or check one was not edited", runRuns},
 		{"engagement", "<new|list|show|report|close>", "Group the scans of one client checkup and write one merged report", runEngagement},
 		{"baseline", "[run-id]", "Write a baseline file that accepts the findings of a stored run", runBaseline},
+		{"exposure", "<dmarc|lookalikes|breaches>", "Review an email domain: DMARC reports, lookalike domains, breached accounts", runExposure},
 		{"scorecard", "[run-id]", "Score a run and a questionnaire against CISA's Cybersecurity Performance Goals", runScorecard},
 		{"rules", "", "List the built-in rules that [scan] disable_rules can name", runRules},
 		{"intel", "[update|status]", "Download or show the CISA KEV and EPSS data that ranks CVE findings", runIntel},

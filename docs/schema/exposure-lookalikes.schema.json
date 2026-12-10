@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/exposure-lookalikes.schema.json",
+  "title": "Result of spackle exposure lookalikes --json",
+  "type": "object",
+  "required": [
+    "domain",
+    "variants",
+    "resolved",
+    "registered",
+    "notes"
+  ],
+  "properties": {
+    "domain": {
+      "type": "string"
+    },
+    "variants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "omission",
+              "repetition",
+              "transposition",
+              "replacement",
+              "homoglyph",
+              "bitsquatting",
+              "hyphenation",
+              "tld"
+            ]
+          }
+        }
+      }
+    },
+    "resolved": {
+      "type": "boolean"
+    },
+    "registered": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "addresses",
+          "mx"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mx": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

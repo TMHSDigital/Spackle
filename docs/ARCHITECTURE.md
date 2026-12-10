@@ -191,6 +191,7 @@ Every directory under `internal/`:
 | `engagement` | One client checkup: the authorization and scope of several runs, the check that a scan stays inside it, the merged report and the library of finding write-ups |
 | `engine` | The pipeline for one run: scan, running-target scan, prove and fix, verify, debug. Writes the ledger, the evidence folders and the reports |
 | `envelope` | Wraps untrusted content in nonce-delimited blocks and neutralizes forged delimiters |
+| `exposure` | Domain exposure: DMARC aggregate report analysis, deterministic lookalike domains, and the breach lookup that is sent only with a flag and a key |
 | `finding` | The finding schema, validation, CVSS 4.0 scoring, class defaults, deduplication and ranking |
 | `intel` | The exploitation data cache: downloads the CISA KEV catalog and the EPSS scores for `spackle intel update`, and looks up a run's CVEs in it |
 | `gitx` | Git through its command line, with hooks and other code-running features disabled: commit lookup, clone, worktree, commit, archive, draft pull request |

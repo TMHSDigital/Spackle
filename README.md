@@ -319,6 +319,8 @@ repos:
 
 For an organization that owns a domain and a website rather than code, `spackle scan domain:example.gov --authorize scope.toml` checks SPF, DMARC, MTA-STS and DKIM records, the website's certificate, TLS version and HTTP redirect, exposed administrator logins, and the running-target baseline, within a scope file that names the domain in `domains` and `hosts`. Every DNS answer and HTTP exchange is kept as evidence. See [docs/posture.md](docs/posture.md).
 
+`spackle exposure` reviews an email domain without scanning anything: `exposure dmarc <reports>` reads DMARC aggregate reports and lists the senders a reject policy would block, `exposure lookalikes <domain>` lists lookalike domains (and with `--resolve` the ones that exist), and `exposure breaches <domain> --breaches` asks Have I Been Pwned about the domain's accounts with your key, masking the addresses. See [docs/exposure.md](docs/exposure.md).
+
 ## Engagements
 
 For a client checkup of several targets under one authorization, create an engagement and scan for it. Each scan must stay inside the engagement's scope, and one report merges the findings of every run, with your own write-up of each finding class.

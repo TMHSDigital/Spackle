@@ -66,8 +66,10 @@ type Config struct {
 	Scan    Scan             `toml:"scan"`
 	Test    Test             `toml:"test"`
 	Output  Output           `toml:"output"`
-	Pricing map[string]Price `toml:"pricing"`
-	Offline bool             `toml:"offline"`
+	// Exposure configures spackle exposure.
+	Exposure Exposure         `toml:"exposure"`
+	Pricing  map[string]Price `toml:"pricing"`
+	Offline  bool             `toml:"offline"`
 	// StateDir is where runs and caches are stored.
 	StateDir string `toml:"state_dir"`
 	// Ignored lists the keys of an automatically found spackle.toml that
@@ -506,6 +508,13 @@ type Output struct {
 	NotifyURLEnv string `toml:"notify_url_env"`
 }
 
+// Exposure configures the domain exposure checks of spackle exposure.
+type Exposure struct {
+	// BreachKeyEnv names the environment variable that holds the Have I
+	// Been Pwned API key used by "spackle exposure breaches --breaches".
+	BreachKeyEnv string `toml:"breach_key_env"`
+}
+
 // Price is the cost of a model per million tokens, in USD.
 type Price struct {
 	InputPerMTok  float64 `toml:"input_per_mtok"`
@@ -555,6 +564,7 @@ func Default() Config {
 		Scan:     Scan{Semgrep: Semgrep{Config: slices.Clone(DefaultSemgrepConfig)}},
 		Fix:      Fix{MaxAttempts: 3},
 		Output:   Output{Formats: []string{"terminal"}, FailOn: "high", FailOnConfidence: "plausible"},
+		Exposure: Exposure{BreachKeyEnv: "HIBP_API_KEY"},
 		StateDir: ".spackle",
 	}
 }
@@ -731,6 +741,12 @@ func untrust(file *Config, md toml.MetaData) []string {
 	}
 	// It would send a list of findings wherever a variable of the scanned
 	// code's choosing points.
+	if file.Exposure.BreachKeyEnv != "" {
+		// A key variable chosen by the scanned project could send another
+		// key of the operator's environment to the breach service.
+		drop("exposure.breach_key_env")
+		file.Exposure.BreachKeyEnv = ""
+	}
 	if file.Output.NotifyURLEnv != "" {
 		drop("output.notify_url_env")
 		file.Output.NotifyURLEnv = ""
@@ -885,6 +901,9 @@ func (c *Config) merge(file Config) {
 	if file.Output.SigningKeyEnv != "" {
 		c.Output.SigningKeyEnv = file.Output.SigningKeyEnv
 	}
+	if file.Exposure.BreachKeyEnv != "" {
+		c.Exposure.BreachKeyEnv = file.Exposure.BreachKeyEnv
+	}
 	if file.Output.NotifyURLEnv != "" {
 		c.Output.NotifyURLEnv = file.Output.NotifyURLEnv
 	}
@@ -1034,6 +1053,9 @@ func (c Config) Validate() error {
 	}
 	if k := c.Output.SigningKeyEnv; strings.ContainsAny(k, " =\t/\\") || looksLikeKey(k) {
 		add("[output] signing_key_env must be the NAME of an environment variable that holds the path of the key file, not the path or the key itself")
+	}
+	if k := c.Exposure.BreachKeyEnv; k == "" || strings.ContainsAny(k, " =\t/\\:.") {
+		add("[exposure] breach_key_env must be the NAME of an environment variable that holds the key, not the key itself")
 	}
 	if k := c.Output.NotifyURLEnv; strings.ContainsAny(k, " =\t/\\:.") {
 		add("[output] notify_url_env must be the NAME of an environment variable that holds the address, not the address itself")

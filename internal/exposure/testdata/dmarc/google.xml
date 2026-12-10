@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<feedback>
+  <report_metadata>
+    <org_name>google.com</org_name>
+    <email>noreply-dmarc-support@google.com</email>
+    <report_id>1001</report_id>
+    <date_range><begin>1798761600</begin><end>1798847999</end></date_range>
+  </report_metadata>
+  <policy_published><domain>example.gov</domain><p>none</p><sp>none</sp><pct>100</pct></policy_published>
+  <record>
+    <row><source_ip>203.0.113.10</source_ip><count>120</count>
+      <policy_evaluated><disposition>none</disposition><dkim>pass</dkim><spf>pass</spf></policy_evaluated></row>
+    <identifiers><header_from>example.gov</header_from></identifiers>
+    <auth_results><dkim><domain>example.gov</domain><result>pass</result></dkim><spf><domain>example.gov</domain><result>pass</result></spf></auth_results>
+  </record>
+  <record>
+    <row><source_ip>198.51.100.25</source_ip><count>40</count>
+      <policy_evaluated><disposition>none</disposition><dkim>fail</dkim><spf>fail</spf></policy_evaluated></row>
+    <identifiers><header_from>example.gov</header_from></identifiers>
+    <auth_results><dkim><domain>newsletters.example-mailer.test</domain><result>pass</result></dkim><spf><domain>bounces.example-mailer.test</domain><result>pass</result></spf></auth_results>
+  </record>
+</feedback>

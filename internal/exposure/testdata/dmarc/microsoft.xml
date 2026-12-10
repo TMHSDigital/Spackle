@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<feedback>
+  <report_metadata><org_name>Outlook.com</org_name><report_id>2002</report_id><date_range><begin>1798761600</begin><end>1798847999</end></date_range></report_metadata>
+  <policy_published><domain>example.gov</domain><p>none</p></policy_published>
+  <record>
+    <row><source_ip>203.0.113.10</source_ip><count>30</count>
+      <policy_evaluated><disposition>none</disposition><dkim>pass</dkim><spf>fail</spf></policy_evaluated></row>
+    <identifiers><header_from>example.gov</header_from></identifiers>
+    <auth_results><dkim><domain>example.gov</domain><result>pass</result></dkim></auth_results>
+  </record>
+  <record>
+    <row><source_ip>192.0.2.77</source_ip><count>5</count>
+      <policy_evaluated><disposition>none</disposition><dkim>fail</dkim><spf>fail</spf></policy_evaluated></row>
+    <identifiers><header_from>example.gov</header_from></identifiers>
+    <auth_results><spf><domain>attacker.test</domain><result>fail</result></spf></auth_results>
+  </record>
+</feedback>
