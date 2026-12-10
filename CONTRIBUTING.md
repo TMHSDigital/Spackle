@@ -135,6 +135,7 @@ go test ./internal/report -update
 | `redact` | Secret detection and redaction, used by seeders, tools, evidence writers and the provider wrapper |
 | `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report |
 | `sandbox` | Runs untrusted code in a locked-down container through the `docker` or `podman` command line |
+| `schematest` | Checks JSON against the schemas in `docs/schema`; used only by tests, so the CLI's `--json` output and the MCP tools' results are checked against the same files |
 | `seed` | Lead producers: built-in rules for code, secrets, Dockerfile, Kubernetes, Terraform, and CI workflows, and external scanner adapters |
 | `sshsig` | Signs reports and the ledger in the SSH signature format with an OpenSSH ed25519 key, so `ssh-keygen -Y verify` checks them |
 | `target` | Classifies a target as a local path, git URL, or running URL |

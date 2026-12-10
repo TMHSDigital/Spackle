@@ -87,7 +87,7 @@ func runBaseline(env Env, args []string) int {
 			}
 		}
 		var added, updated int
-		b, added, updated = acceptFindings(old, named.Findings, *reason, *expires)
+		b, added, updated = finding.AcceptFindings(old, named.Findings, *reason, *expires)
 		summary = fmt.Sprintf("%s in %s from run %s; it now holds %d entries", addedAndUpdated(added, updated), filepath.ToSlash(*out), run.ID, len(b.Entries))
 	} else {
 		b = finding.NewBaseline(run.Findings, *reason)
@@ -98,7 +98,7 @@ func runBaseline(env Env, args []string) int {
 		// not open, so it is carried over from the existing file.
 		kept := 0
 		if haveOld {
-			b, kept = mergeBaseline(b, old, run.Findings)
+			b, kept = finding.MergeBaseline(b, old, run.Findings)
 			// A diff scan holds the findings of the changed files only.
 			// Entries for everything else match nothing in it, and a
 			// rewrite would drop them although their findings are still
@@ -174,71 +174,4 @@ func addedAndUpdated(added, updated int) string {
 		return "Updated " + entry(updated)
 	}
 	return "Added " + entry(added) + " and updated " + entry(updated)
-}
-
-// acceptFindings returns old with an entry for each finding of fs: the
-// entry that already matches it is updated in place, and a finding with
-// none gets a new one at the end. A reason or expiry that is given replaces
-// the entry's; one that is not given leaves it. Every other entry of old
-// is kept as it is.
-func acceptFindings(old finding.Baseline, fs []finding.Finding, reason, expires string) (b finding.Baseline, added, updated int) {
-	b = finding.Baseline{Version: finding.BaselineVersion, Entries: append([]finding.BaselineEntry{}, old.Entries...)}
-	for _, f := range fs {
-		at := -1
-		for i, e := range b.Entries {
-			if e.Matches(f) {
-				at = i
-				break
-			}
-		}
-		if at < 0 {
-			b.Entries = append(b.Entries, finding.BaselineEntry{})
-			at = len(b.Entries) - 1
-			added++
-		} else {
-			updated++
-		}
-		e := &b.Entries[at]
-		e.ID, e.Fingerprint, e.Class, e.Title, e.Location = f.ID, f.Fingerprint, f.Class, f.Title, f.Location.String()
-		if reason != "" {
-			e.Reason = reason
-		}
-		if expires != "" {
-			e.Expires = expires
-		}
-	}
-	return b, added, updated
-}
-
-// mergeBaseline adds to b the entries of old that still accept a finding
-// of the run (accepted ones are not in b, which holds only unresolved
-// findings), and gives entries of b that old already had old's reason and
-// expiry. Entries of old that match nothing in the run are dropped. It
-// returns the merged baseline and how many entries came from old.
-func mergeBaseline(b, old finding.Baseline, fs []finding.Finding) (finding.Baseline, int) {
-	kept := 0
-	for i, e := range b.Entries {
-		probe := finding.Finding{ID: e.ID, Fingerprint: e.Fingerprint}
-		for _, o := range old.Entries {
-			if o.Matches(probe) {
-				b.Entries[i].Reason, b.Entries[i].Expires = o.Reason, o.Expires
-				kept++
-				break
-			}
-		}
-	}
-	for _, f := range fs {
-		if f.Status != finding.StatusAccepted {
-			continue
-		}
-		for _, o := range old.Entries {
-			if o.Matches(f) {
-				o.ID, o.Fingerprint, o.Title, o.Location = f.ID, f.Fingerprint, f.Title, f.Location.String()
-				b.Entries = append(b.Entries, o)
-				kept++
-				break
-			}
-		}
-	}
-	return b, kept
 }

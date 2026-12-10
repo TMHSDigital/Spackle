@@ -466,6 +466,29 @@ func TestMCPStdinAtEOFExitsCleanly(t *testing.T) {
 	}
 }
 
+// --allow-write is what offers baseline_accept, the one tool that writes
+// into a scanned directory.
+func TestMCPAllowWriteOffersBaselineAccept(t *testing.T) {
+	cfg, _ := stateConfig(t, "none")
+	root := t.TempDir()
+	session := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}` + "\n" +
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n" +
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n"
+	for _, allow := range []bool{false, true} {
+		args := []string{"mcp", "--config", cfg, "--root", root, "--offline"}
+		if allow {
+			args = append(args, "--allow-write")
+		}
+		var out, errb bytes.Buffer
+		if code := Main(args, strings.NewReader(session), &out, &errb); code != ExitOK {
+			t.Fatalf("allow-write=%v: exit = %d\nstderr: %s", allow, code, errb.String())
+		}
+		if got := strings.Contains(out.String(), `"name":"baseline_accept"`); got != allow {
+			t.Errorf("allow-write=%v: baseline_accept listed = %v\n%s", allow, got, out.String())
+		}
+	}
+}
+
 func TestRootListCollectsEveryRoot(t *testing.T) {
 	var roots rootList
 	for _, v := range []string{"a", "b c"} {

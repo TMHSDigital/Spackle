@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/TMHSDigital/spackle/internal/ledger"
+	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/sshsig/sshsigtest"
 )
 
@@ -58,7 +59,7 @@ func TestRunsVerifyIntactRun(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, out)
 	}
 	code, out = runsVerify(t, cfg, "--format", "json")
-	var rep chainReport
+	var rep report.ChainReport
 	if err := json.Unmarshal([]byte(out), &rep); err != nil || code != ExitOK || rep.Status != "intact" || len(rep.Head) != 64 {
 		t.Fatalf("exit %d, %+v, %v: %s", code, rep, err, out)
 	}

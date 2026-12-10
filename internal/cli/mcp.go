@@ -37,11 +37,13 @@ func runMCP(env Env, args []string) int {
 		roots      rootList
 		configPath string
 		allowModel bool
+		allowWrite bool
 		offline    bool
 	)
 	fs.Var(&roots, "root", "`directory` the client may scan; repeat for more (default: the working directory)")
 	fs.StringVar(&configPath, "config", "", "`file` to read instead of ./spackle.toml")
 	fs.BoolVar(&allowModel, "allow-model", false, "let scans call the configured model and spend within its budgets")
+	fs.BoolVar(&allowWrite, "allow-write", false, "offer baseline_accept, which writes the baseline file into a scanned directory")
 	fs.BoolVar(&offline, "offline", false, "refuse any connection that would leave this machine")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
@@ -76,6 +78,7 @@ func runMCP(env Env, args []string) int {
 		Roots:      roots,
 		Config:     cfg,
 		AllowModel: allowModel,
+		AllowWrite: allowWrite,
 		Version:    version.Version,
 		Doctor:     mcpDoctor(cfg, allowModel),
 		Log:        env.Stderr,

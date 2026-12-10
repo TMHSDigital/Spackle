@@ -80,6 +80,10 @@ type Options struct {
 	// the deterministic stages only, so a client cannot spend the operator's
 	// money.
 	AllowModel bool
+	// AllowWrite offers the tools that write outside the state directory:
+	// baseline_accept, which writes the baseline file into a scanned
+	// directory. Without it those tools are not listed and cannot be called.
+	AllowWrite bool
 	// Version is reported to the client as the server version.
 	Version string
 	// Doctor runs the environment checks for the doctor tool. It is passed

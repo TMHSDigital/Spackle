@@ -95,6 +95,7 @@ type server struct {
 	roots      []string // absolute, symlinks resolved
 	cfg        config.Config
 	allowModel bool
+	allowWrite bool
 	version    string
 	doctorFn   func(ctx context.Context) []Check
 	scanFn     func(ctx context.Context, opts engine.Options) (engine.Result, error)
@@ -107,7 +108,7 @@ type server struct {
 
 func newServer(opts Options) (*server, error) {
 	s := &server{
-		cfg: opts.Config, allowModel: opts.AllowModel, version: opts.Version,
+		cfg: opts.Config, allowModel: opts.AllowModel, allowWrite: opts.AllowWrite, version: opts.Version,
 		doctorFn: opts.Doctor, scanFn: opts.Scan, detectFn: opts.DetectRuntime, log: opts.Log,
 	}
 	if s.scanFn == nil {
@@ -209,7 +210,7 @@ func (s *server) buildTools() []tool {
 		"With dry_run, it returns instead what the scan would read, the leads each seeder finds, the investigations it would plan and the cost estimate; a dry run calls no model and stores no run. " +
 		"URLs, git remotes and running applications are refused: those scans need the spackle command line, where the operator authorizes scope."
 
-	return []tool{
+	tools := []tool{
 		{
 			Name: "compare_runs", Title: "Compare two stored runs",
 			Description: "Join two stored runs on finding id and content fingerprint and list the findings that are new in the newer run, gone from it, and present in both (with any change of status or severity, or the location it moved from). Dismissed findings are left out.",
@@ -296,6 +297,9 @@ func (s *server) buildTools() []tool {
 			call:        s.verifyRun,
 		},
 	}
+	tools = append(tools, s.parityTools()...)
+	slices.SortFunc(tools, func(a, b tool) int { return strings.Compare(a.Name, b.Name) })
+	return tools
 }
 
 // compareRuns returns the comparison spackle runs compare prints as JSON.
@@ -814,23 +818,9 @@ func (s *server) verifyRun(ctx context.Context, raw json.RawMessage) result {
 	if run.ID == "" {
 		run.ID = filepath.Base(dir)
 	}
-	if run.TargetKind != "path" {
-		return errorf("verify_run refused: run %s scanned a %s target, not a local directory. Only a directory scan has proofs that can be re-run against its code", run.ID, run.TargetKind)
-	}
-	target := run.TargetPath
-	if target == "" {
-		target = run.Target
-	}
-	if !filepath.IsAbs(target) {
-		return errorf("verify_run refused: run %s recorded its target as %q, relative to where it was scanned, so it cannot be placed here. Run \"spackle verify %s\" on the command line from that directory", run.ID, target, run.ID)
-	}
-	resolved, err := filepath.EvalSymlinks(target)
+	resolved, root, err := s.localTarget("verify_run", "spackle verify", run)
 	if err != nil {
-		return errorf("verify_run refused: the target of run %s (%s) does not exist here any more. Scan the directory again", run.ID, target)
-	}
-	root := s.rootOf(resolved)
-	if root == "" {
-		return errorf("verify_run refused: run %s scanned %s, which is outside the directories this server may use. The operator sets them with --root when starting \"spackle mcp\"", run.ID, target)
+		return errorf("%v", err)
 	}
 	var ids []string
 	if a.FindingIDs != nil {
@@ -883,6 +873,32 @@ func (s *server) verifyRun(ctx context.Context, raw json.RawMessage) result {
 	}
 	summary := fmt.Sprintf("Run %s: %d proof(s) re-run: %d still reproduce, %d no longer do, %d could not be verified. The outcomes were added to the run's ledger.", run.ID, len(outcomes), out.Still, out.Fixed, out.NotVerified)
 	return result{text: dataNotice + "\n\n" + summary + "\n\n" + text.String(), structured: out}
+}
+
+// localTarget checks that a stored run scanned a local directory that still
+// exists and is inside a root, after its symbolic links are resolved, and
+// returns that directory and its root. tool names the calling tool and
+// command the CLI command an operator runs instead, for the messages.
+func (s *server) localTarget(tool, command string, run report.Run) (resolved, root string, err error) {
+	if run.TargetKind != "path" {
+		return "", "", fmt.Errorf("%s refused: run %s scanned a %s target, not a local directory. Only a directory scan can be used here", tool, run.ID, run.TargetKind)
+	}
+	target := run.TargetPath
+	if target == "" {
+		target = run.Target
+	}
+	if !filepath.IsAbs(target) {
+		return "", "", fmt.Errorf("%s refused: run %s recorded its target as %q, relative to where it was scanned, so it cannot be placed here. Run \"%s %s\" on the command line from that directory", tool, run.ID, target, command, run.ID)
+	}
+	resolved, err = filepath.EvalSymlinks(target)
+	if err != nil {
+		return "", "", fmt.Errorf("%s refused: the target of run %s (%s) does not exist here any more. Scan the directory again", tool, run.ID, target)
+	}
+	root = s.rootOf(resolved)
+	if root == "" {
+		return "", "", fmt.Errorf("%s refused: run %s scanned %s, which is outside the directories this server may use. The operator sets them with --root when starting \"spackle mcp\"", tool, run.ID, target)
+	}
+	return resolved, root, nil
 }
 
 var findingIDRe = regexp.MustCompile(`^SPK-[0-9A-F]{8}$`)
@@ -966,8 +982,12 @@ func (s *server) listRuns(_ context.Context, raw json.RawMessage) result {
 	return jsonResult(out)
 }
 
-type checkList struct {
-	Checks []Check `json:"checks"`
+// doctorResult is what "spackle doctor --json" prints: the server's version,
+// whether every required check passed, and the checks.
+type doctorResult struct {
+	Version string  `json:"version"`
+	Ready   bool    `json:"ready"`
+	Checks  []Check `json:"checks"`
 }
 
 func (s *server) doctor(ctx context.Context, raw json.RawMessage) result {
@@ -982,5 +1002,11 @@ func (s *server) doctor(ctx context.Context, raw json.RawMessage) result {
 	if checks == nil {
 		checks = []Check{}
 	}
-	return jsonResult(checkList{Checks: checks})
+	out := doctorResult{Version: s.version, Ready: true, Checks: checks}
+	for _, c := range checks {
+		if c.Status == "fail" {
+			out.Ready = false
+		}
+	}
+	return jsonResult(out)
 }

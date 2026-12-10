@@ -317,7 +317,7 @@ repos:
 
 ## MCP
 
-`spackle mcp` serves Spackle's tools to an MCP client over stdin and stdout. You set the limits on the command line and the model chooses only within them: it can scan directories under `--root`, list and compare stored runs, read reports and findings, and run `doctor`, and nothing else. It cannot pick a provider, raise a budget or reach a live target.
+`spackle mcp` serves Spackle's tools to an MCP client over stdin and stdout. You set the limits on the command line and the model chooses only within them: it can scan directories under `--root`, list, compare and check stored runs, read reports, findings and fixes, re-run stored proofs, list the built-in rules, show the cached exploitation data, and run `doctor`. Started with `--allow-write`, it can also add findings to the baseline file of a scanned directory. It cannot pick a provider, raise a budget or reach a live target.
 
 ```sh
 claude mcp add spackle -- spackle mcp --root /absolute/path/to/project

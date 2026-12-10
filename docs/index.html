@@ -567,7 +567,7 @@ repos:
 <section id="mcp" aria-labelledby="h-mcp-text">
   <h2 id="h-mcp"><span id="h-mcp-text">MCP <span class="cmd">spackle mcp</span></span><a class="anchor" href="#h-mcp" aria-label="Link to this section">#</a></h2>
   <div class="body">
-    <p><code>spackle mcp</code> serves Spackle's tools to an MCP client over stdin and stdout. You set the limits on the command line and the model chooses only within them: it can scan directories under <code class="nb">--root</code>, list and compare stored runs, read reports and findings, and run <code>doctor</code>, and nothing else. It cannot pick a provider, raise a budget or reach a live target.</p>
+    <p><code>spackle mcp</code> serves Spackle's tools to an MCP client over stdin and stdout. You set the limits on the command line and the model chooses only within them: it can scan directories under <code class="nb">--root</code>, list, compare and check stored runs, read reports, findings and fixes, re-run stored proofs, list the built-in rules, show the cached exploitation data, and run <code>doctor</code>. Started with <code class="nb">--allow-write</code>, it can also add findings to the baseline file of a scanned directory. It cannot pick a provider, raise a budget or reach a live target.</p>
 <pre tabindex="0"><code>claude mcp add spackle -- spackle mcp --root /absolute/path/to/project</code></pre>
     <p><a href="mcp.html">docs/mcp.md</a> has the tool list and client configuration.</p>
   </div>

@@ -15,123 +15,14 @@ import (
 	"github.com/TMHSDigital/spackle/internal/config"
 	"github.com/TMHSDigital/spackle/internal/engine"
 	"github.com/TMHSDigital/spackle/internal/ledger"
+	"github.com/TMHSDigital/spackle/internal/schematest"
 )
 
-// schemaDir holds the published JSON Schemas, from this package's directory.
-var schemaDir = filepath.Join("..", "..", "docs", "schema")
+// loadSchema reads one published schema from docs/schema.
+func loadSchema(t *testing.T, name string) map[string]any { return schematest.Load(t, name) }
 
-// loadSchema reads one published schema.
-func loadSchema(t *testing.T, name string) map[string]any {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(schemaDir, name+".schema.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var s map[string]any
-	if err := json.Unmarshal(b, &s); err != nil {
-		t.Fatalf("%s.schema.json: %v", name, err)
-	}
-	return s
-}
-
-// validate checks a decoded JSON value against a schema and returns what is
-// wrong with it. It knows the keywords the published schemas use: type,
-// properties, required, items, additionalProperties, enum, const and anyOf.
-// A keyword it does not know is an error, so a schema cannot gain a rule
-// the tests silently do not apply.
 func validate(schema map[string]any, v any, path string) []string {
-	var errs []string
-	bad := func(format string, args ...any) {
-		errs = append(errs, path+": "+fmt.Sprintf(format, args...))
-	}
-	for key, rule := range schema {
-		switch key {
-		case "$schema", "$id", "title", "description":
-		case "type":
-			if got := jsonType(v); got != rule && (rule != "number" || got != "integer") {
-				bad("is %s, want %s", got, rule)
-			}
-		case "const":
-			if !jsonEqual(v, rule) {
-				bad("is %v, want %v", v, rule)
-			}
-		case "enum":
-			if !slices.ContainsFunc(rule.([]any), func(e any) bool { return jsonEqual(v, e) }) {
-				bad("is %v, not one of %v", v, rule)
-			}
-		case "required":
-			if obj, ok := v.(map[string]any); ok {
-				for _, name := range rule.([]any) {
-					if _, has := obj[name.(string)]; !has {
-						bad("lacks %q", name)
-					}
-				}
-			}
-		case "properties":
-			if obj, ok := v.(map[string]any); ok {
-				for name, sub := range rule.(map[string]any) {
-					if val, has := obj[name]; has {
-						errs = append(errs, validate(sub.(map[string]any), val, path+"."+name)...)
-					}
-				}
-			}
-		case "additionalProperties":
-			if obj, ok := v.(map[string]any); ok {
-				known, _ := schema["properties"].(map[string]any)
-				for name, val := range obj {
-					if _, declared := known[name]; !declared {
-						errs = append(errs, validate(rule.(map[string]any), val, path+"."+name)...)
-					}
-				}
-			}
-		case "items":
-			if list, ok := v.([]any); ok {
-				for i, item := range list {
-					errs = append(errs, validate(rule.(map[string]any), item, fmt.Sprintf("%s[%d]", path, i))...)
-				}
-			}
-		case "anyOf":
-			ok := false
-			for _, alt := range rule.([]any) {
-				if len(validate(alt.(map[string]any), v, path)) == 0 {
-					ok = true
-				}
-			}
-			if !ok {
-				bad("matches none of anyOf")
-			}
-		default:
-			bad("schema keyword %q is not known to this test's validator", key)
-		}
-	}
-	return errs
-}
-
-func jsonType(v any) string {
-	switch x := v.(type) {
-	case nil:
-		return "null"
-	case bool:
-		return "boolean"
-	case string:
-		return "string"
-	case float64:
-		if x == float64(int64(x)) {
-			return "integer"
-		}
-		return "number"
-	case []any:
-		return "array"
-	case map[string]any:
-		return "object"
-	}
-	return "unknown"
-}
-
-func jsonEqual(a, b any) bool {
-	x, _ := json.Marshal(a)
-	y, _ := json.Marshal(b)
-	return bytes.Equal(x, y)
+	return schematest.Validate(schema, v, path)
 }
 
 // machineOut is a decoded --json document.
@@ -259,9 +150,9 @@ func TestJSONOnEveryCommand(t *testing.T) {
 
 // Every published schema is used by a test, so none can rot unnoticed.
 func TestEverySchemaIsValidJSON(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join(schemaDir, "*.schema.json"))
+	files, err := filepath.Glob(filepath.Join(schematest.Dir(t), "*.schema.json"))
 	if err != nil || len(files) == 0 {
-		t.Fatalf("no schemas in %s: %v", schemaDir, err)
+		t.Fatalf("no schemas in %s: %v", schematest.Dir(t), err)
 	}
 	for _, f := range files {
 		name := strings.TrimSuffix(filepath.Base(f), ".schema.json")
@@ -271,7 +162,7 @@ func TestEverySchemaIsValidJSON(t *testing.T) {
 		}
 		// Validating null exercises every keyword the validator must know.
 		for _, e := range validate(s, nil, "$") {
-			if strings.Contains(e, "not known to this test's validator") {
+			if strings.Contains(e, "not known to this validator") {
 				t.Errorf("%s: %s", name, e)
 			}
 		}

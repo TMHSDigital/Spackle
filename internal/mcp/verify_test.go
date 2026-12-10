@@ -21,6 +21,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/llm"
 	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/sandbox"
+	"github.com/TMHSDigital/spackle/internal/schematest"
 	"github.com/TMHSDigital/spackle/internal/seed"
 	"github.com/TMHSDigital/spackle/internal/walk"
 )
@@ -223,6 +224,7 @@ func TestVerifyRunReturnsTheOutcomesOfSpackleVerify(t *testing.T) {
 	if err := json.Unmarshal(tr.Structured, &got); err != nil {
 		t.Fatal(err)
 	}
+	schematest.Check(t, "verify", got)
 	if got.RunID != p.runID || got.Notice != dataNotice || len(got.Outcomes) != 1 || got.Still != 1 || got.Fixed != 0 || got.NotVerified != 0 {
 		t.Fatalf("verify_run = %+v", got)
 	}

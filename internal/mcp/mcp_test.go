@@ -422,7 +422,7 @@ func TestToolsListShape(t *testing.T) {
 			t.Errorf("%s: tool names are lowercase snake_case with no server prefix", tl.Name)
 		}
 	}
-	want := []string{"compare_runs", "doctor", "get_finding", "get_fix", "get_report", "list_runs", "scan", "verify_run"}
+	want := []string{"compare_runs", "doctor", "get_finding", "get_fix", "get_report", "intel_status", "list_rules", "list_runs", "scan", "verify_chain", "verify_run"}
 	if !slices.Equal(names, want) {
 		t.Errorf("tools = %v, want %v", names, want)
 	}

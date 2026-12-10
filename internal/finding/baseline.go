@@ -193,3 +193,70 @@ func (m *BaselineMatcher) Unused() (stale, expired []BaselineEntry) {
 	}
 	return stale, expired
 }
+
+// AcceptFindings returns old with an entry for each finding of fs: the
+// entry that already matches it is updated in place, and a finding with
+// none gets a new one at the end. A reason or expiry that is given replaces
+// the entry's; one that is not given leaves it. Every other entry of old
+// is kept as it is.
+func AcceptFindings(old Baseline, fs []Finding, reason, expires string) (b Baseline, added, updated int) {
+	b = Baseline{Version: BaselineVersion, Entries: append([]BaselineEntry{}, old.Entries...)}
+	for _, f := range fs {
+		at := -1
+		for i, e := range b.Entries {
+			if e.Matches(f) {
+				at = i
+				break
+			}
+		}
+		if at < 0 {
+			b.Entries = append(b.Entries, BaselineEntry{})
+			at = len(b.Entries) - 1
+			added++
+		} else {
+			updated++
+		}
+		e := &b.Entries[at]
+		e.ID, e.Fingerprint, e.Class, e.Title, e.Location = f.ID, f.Fingerprint, f.Class, f.Title, f.Location.String()
+		if reason != "" {
+			e.Reason = reason
+		}
+		if expires != "" {
+			e.Expires = expires
+		}
+	}
+	return b, added, updated
+}
+
+// MergeBaseline adds to b the entries of old that still accept a finding
+// of the run (accepted ones are not in b, which holds only unresolved
+// findings), and gives entries of b that old already had old's reason and
+// expiry. Entries of old that match nothing in the run are dropped. It
+// returns the merged baseline and how many entries came from old.
+func MergeBaseline(b, old Baseline, fs []Finding) (Baseline, int) {
+	kept := 0
+	for i, e := range b.Entries {
+		probe := Finding{ID: e.ID, Fingerprint: e.Fingerprint}
+		for _, o := range old.Entries {
+			if o.Matches(probe) {
+				b.Entries[i].Reason, b.Entries[i].Expires = o.Reason, o.Expires
+				kept++
+				break
+			}
+		}
+	}
+	for _, f := range fs {
+		if f.Status != StatusAccepted {
+			continue
+		}
+		for _, o := range old.Entries {
+			if o.Matches(f) {
+				o.ID, o.Fingerprint, o.Title, o.Location = f.ID, f.Fingerprint, f.Title, f.Location.String()
+				b.Entries = append(b.Entries, o)
+				kept++
+				break
+			}
+		}
+	}
+	return b, kept
+}
