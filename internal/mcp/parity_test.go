@@ -188,8 +188,10 @@ func TestBaselineAccept(t *testing.T) {
 	if len(b.Entries) != 1 || b.Entries[0].ID != sum.Findings[0].ID || b.Entries[0].Reason != "test fixture" || b.Entries[0].Expires != "2099-01-01" {
 		t.Errorf("baseline = %+v", b)
 	}
-	if got := filepath.FromSlash(doc["file"].(string)); got != file {
-		t.Errorf("file = %s, want %s", got, file)
+	// The file is named by the scanned directory with its links resolved,
+	// which on some systems is not the path the test built.
+	if real, err := filepath.EvalSymlinks(file); err != nil || !strings.EqualFold(filepath.FromSlash(doc["file"].(string)), real) {
+		t.Errorf("file = %s, want %s (%v)", doc["file"], real, err)
 	}
 
 	// The whole run: every unresolved finding, keeping the reason given before.
