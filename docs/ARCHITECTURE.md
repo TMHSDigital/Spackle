@@ -187,6 +187,7 @@ Every directory under `internal/`:
 | `config` | `spackle.toml` loading over defaults, validation, per-stage model resolution |
 | `dast` | The scope-bound HTTP client, crawl, baseline probe, exchange capture, and the `http_request` tool |
 | `diffx` | Unified diffs computed from old and new file content |
+| `engagement` | One client checkup: the authorization and scope of several runs, the check that a scan stays inside it, the merged report and the library of finding write-ups |
 | `engine` | The pipeline for one run: scan, running-target scan, prove and fix, verify, debug. Writes the ledger, the evidence folders and the reports |
 | `envelope` | Wraps untrusted content in nonce-delimited blocks and neutralizes forged delimiters |
 | `finding` | The finding schema, validation, CVSS 4.0 scoring, class defaults, deduplication and ranking |

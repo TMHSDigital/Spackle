@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/engagement.schema.json",
+  "title": "Result of spackle engagement new --json",
+  "type": "object",
+  "required": [
+    "engagement"
+  ],
+  "properties": {
+    "engagement": {
+      "type": "object",
+      "required": [
+        "name",
+        "client",
+        "contacts",
+        "created",
+        "authorization",
+        "directories",
+        "hosts",
+        "closed"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "client": {
+          "type": "string"
+        },
+        "contacts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "start": {
+          "description": "YYYY-MM-DD; absent when not given.",
+          "type": "string"
+        },
+        "end": {
+          "description": "YYYY-MM-DD; absent when not given.",
+          "type": "string"
+        },
+        "created": {
+          "type": "string"
+        },
+        "authorization": {
+          "type": "object",
+          "required": [
+            "file",
+            "sha256"
+          ],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          }
+        },
+        "directories": {
+          "description": "Local directories whose code may be scanned, absolute.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hosts": {
+          "description": "Hosts of the engagement's scope file.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "closed_at": {
+          "description": "Absent while the engagement is open.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

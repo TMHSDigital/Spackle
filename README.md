@@ -315,6 +315,19 @@ repos:
 
 [docs/ci.md](docs/ci.md#scan-only-what-a-pull-request-changed) has the details of each.
 
+## Engagements
+
+For a client checkup of several targets under one authorization, create an engagement and scan for it. Each scan must stay inside the engagement's scope, and one report merges the findings of every run, with your own write-up of each finding class.
+
+```sh
+spackle engagement new acme-q1 --client "Acme Ltd" --authorization sow.pdf --dir ./orders-api --scope-file acme-scope.toml
+spackle scan ./orders-api --engagement acme-q1
+spackle scan https://staging.acme.example --engagement acme-q1 --yes
+spackle engagement report acme-q1 --out acme-report.md
+```
+
+[docs/engagements.md](docs/engagements.md) has the walkthrough and the write-up library.
+
 ## MCP
 
 `spackle mcp` serves Spackle's tools to an MCP client over stdin and stdout. You set the limits on the command line and the model chooses only within them: it can scan directories under `--root`, list, compare and check stored runs, read reports, findings and fixes, re-run stored proofs, list the built-in rules, show the cached exploitation data, and run `doctor`. Started with `--allow-write`, it can also add findings to the baseline file of a scanned directory. It cannot pick a provider, raise a budget or reach a live target.

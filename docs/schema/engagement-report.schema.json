@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/engagement-report.schema.json",
+  "title": "Result of spackle engagement report and engagement show --json",
+  "type": "object",
+  "required": [
+    "engagement",
+    "generated",
+    "authorization_check",
+    "runs",
+    "findings",
+    "counts",
+    "write_ups"
+  ],
+  "properties": {
+    "engagement": {
+      "type": "object",
+      "required": [
+        "name",
+        "client",
+        "contacts",
+        "created",
+        "authorization",
+        "directories",
+        "hosts",
+        "closed"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "client": {
+          "type": "string"
+        },
+        "contacts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "start": {
+          "description": "YYYY-MM-DD; absent when not given.",
+          "type": "string"
+        },
+        "end": {
+          "description": "YYYY-MM-DD; absent when not given.",
+          "type": "string"
+        },
+        "created": {
+          "type": "string"
+        },
+        "authorization": {
+          "type": "object",
+          "required": [
+            "file",
+            "sha256"
+          ],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          }
+        },
+        "directories": {
+          "description": "Local directories whose code may be scanned, absolute.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hosts": {
+          "description": "Hosts of the engagement's scope file.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "closed_at": {
+          "description": "Absent while the engagement is open.",
+          "type": "string"
+        }
+      }
+    },
+    "generated": {
+      "type": "string"
+    },
+    "authorization_check": {
+      "description": "Whether the authorization document still has the hash recorded at creation.",
+      "enum": [
+        "matches",
+        "changed",
+        "missing"
+      ]
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "run_id"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "started": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "findings": {
+            "type": "integer"
+          },
+          "error": {
+            "description": "Set, and the rest empty, for a run that cannot be read.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "finding",
+          "status",
+          "evidence"
+        ],
+        "properties": {
+          "finding": {
+            "description": "The finding as the latest run that found it reports it, with the highest severity any run gave it.",
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "class",
+              "status"
+            ]
+          },
+          "status": {
+            "enum": [
+              "open",
+              "retest-pending",
+              "fixed",
+              "accepted"
+            ]
+          },
+          "fixed_in": {
+            "description": "The later full scan of the same target that no longer found it.",
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "run_id",
+                "finding_id",
+                "target",
+                "status"
+              ],
+              "properties": {
+                "run_id": {
+                  "type": "string"
+                },
+                "finding_id": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "counts": {
+      "description": "Findings in each status: open, retest-pending, fixed, accepted.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "write_ups": {
+      "description": "The write-up of each class of finding, by class.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "remediation",
+          "references",
+          "source"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "remediation": {
+            "type": "string"
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "description": "built-in, library, engagement, or library+engagement.",
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

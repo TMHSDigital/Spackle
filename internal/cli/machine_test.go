@@ -70,6 +70,10 @@ func TestJSONOnEveryCommand(t *testing.T) {
 	baselineFile := filepath.Join(t.TempDir(), "baseline.json")
 	benchOut := t.TempDir()
 	corpus := filepath.Join("..", "..", "bench", "corpus")
+	authorization := filepath.Join(t.TempDir(), "sow.pdf")
+	if err := os.WriteFile(authorization, []byte("signed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	// In order: the later commands read the run the scan stores.
 	cases := []struct {
@@ -84,6 +88,12 @@ func TestJSONOnEveryCommand(t *testing.T) {
 		{[]string{"scan", target, "--config", cfg, "--offline", "--dry-run"}, "scan", "scan-dry-run", ExitOK},
 		{[]string{"scan", target, "--config", cfg, "--offline"}, "scan", "scan", ExitFindings},
 		{[]string{"scan", target, "--config", cfg, "--offline", "--fail-on", "never", "--format", "markdown"}, "scan", "scan", ExitOK},
+		{[]string{"engagement", "new", "acme", "--client", "Acme", "--authorization", authorization, "--dir", target, "--config", cfg}, "engagement new", "engagement", ExitOK},
+		{[]string{"scan", target, "--config", cfg, "--offline", "--engagement", "acme"}, "scan", "scan", ExitFindings},
+		{[]string{"engagement", "list", "--config", cfg}, "engagement list", "engagement-list", ExitOK},
+		{[]string{"engagement", "show", "acme", "--config", cfg}, "engagement show", "engagement-report", ExitOK},
+		{[]string{"engagement", "report", "acme", "--config", cfg}, "engagement report", "engagement-report", ExitOK},
+		{[]string{"engagement", "close", "acme", "--config", cfg}, "engagement close", "engagement-close", ExitOK},
 		{[]string{"report", "latest", "--config", cfg}, "report", "scan", ExitOK},
 		{[]string{"report", "latest", "--config", cfg, "--format", "sarif"}, "report", "scan", ExitOK},
 		{[]string{"runs", "--config", cfg}, "runs", "runs", ExitOK},

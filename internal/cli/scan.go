@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/config"
+	"github.com/TMHSDigital/spackle/internal/engagement"
 	"github.com/TMHSDigital/spackle/internal/engine"
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/ledger"
@@ -40,6 +41,7 @@ func runScan(env Env, args []string) (code int) {
 	apiSpec := fs.String("api-spec", "", "for a running target: OpenAPI 3, Swagger 2.0 or Postman collection `file` on this machine; its operations are added to the crawl within the scope")
 	compareTo := fs.String("compare-to", "", "after the scan, write a change report against this earlier `run id`, or latest for the newest earlier run of the same target: what is new, fixed, changed and still open (changes.md, changes.html and changes.json beside the reports)")
 	notify := fs.String("notify", "", "with --compare-to: also write the Markdown change report to this `file`")
+	engName := fs.String("engagement", "", "scan for this `engagement`: the target must be in its scope, which replaces --authorize, and the run is added to it")
 	events := fs.String("events", "", "write the run's events to standard output as they happen, one JSON object per line, ending with a run.summary line; the one `format` is ndjson. Reports then go to --out or stay in the run directory")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
@@ -87,12 +89,22 @@ func runScan(env Env, args []string) (code int) {
 	if len(pos) == 1 {
 		tgt = pos[0]
 	}
+	scopeFile := g.authorize
+	var eng *engagement.Engagement
+	if *engName != "" {
+		e, file, err := engagementScope(&cfg, *engName, tgt, g.authorize)
+		if err != nil {
+			fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
+			return ExitUsage
+		}
+		eng, scopeFile = &e, file
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
 	res, err := runEngine(ctx, engine.Options{Target: tgt, Config: cfg, Progress: env.Stderr, Confirm: confirmer(env, g.yes), Events: stream.writer(),
-		ScopeFile: g.authorize, Yes: g.yes, Interactive: env.interactive(), Stdin: env.Stdin, Ref: *ref, Since: *since, Changed: *changedOnly, Staged: *staged, DiffScope: *diffScope, Resume: *resume, Force: *force, DryRun: *dryRun, RoutesFrom: *routesFrom, APISpec: *apiSpec,
+		ScopeFile: scopeFile, Yes: g.yes, Interactive: env.interactive(), Stdin: env.Stdin, Ref: *ref, Since: *since, Changed: *changedOnly, Staged: *staged, DiffScope: *diffScope, Resume: *resume, Force: *force, DryRun: *dryRun, RoutesFrom: *routesFrom, APISpec: *apiSpec,
 	})
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
@@ -116,6 +128,16 @@ func runScan(env Env, args []string) (code int) {
 		return ExitError
 	}
 	fmt.Fprintf(env.Stderr, "Run %s stored in %s\n", res.RunID, res.RunDir)
+	if eng != nil {
+		if err := eng.Attach(res.RunID, engagementNow()); err != nil {
+			fmt.Fprintf(env.Stderr, "spackle scan: the run could not be added to engagement %s: %v\n", eng.Name, err)
+			// The scan is stored, but the engagement does not know it:
+			// not a success whatever the scan found.
+			defer func() { code = ExitError }()
+		} else {
+			fmt.Fprintf(env.Stderr, "Added run %s to engagement %s.\n", res.RunID, eng.Name)
+		}
+	}
 	if engine.Resumable(res.Run) {
 		switch res.Run.Outcome {
 		case ledger.OutcomeProviderFailed:

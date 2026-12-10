@@ -248,3 +248,16 @@ func longestRun(s string, c byte) int {
 	}
 	return best
 }
+
+// MarkdownInline makes one line of text from a run safe to put in Markdown:
+// control characters are made visible and Markdown syntax is escaped, so a
+// title from the target cannot add links, images or structure. Other
+// packages that render run content, such as engagement reports, use it.
+func MarkdownInline(s string) string { return mdInline(cleanControl(s)) }
+
+// MarkdownPara is MarkdownInline for multi-line prose; line breaks are kept.
+func MarkdownPara(s string) string { return mdPara(cleanControl(s)) }
+
+// MarkdownCode is text from a run as a code span that is safe in a table
+// cell.
+func MarkdownCode(s string) string { return mdCodeCell(cleanControl(s)) }

@@ -74,6 +74,8 @@ Each run writes to the state directory, `.spackle/` in the working directory unl
 | Run summary | `runs/<run-id>/summary.json` | The target, start time, outcome and finding counts of the run, for listings |
 | Map cache | `cache/` | The target map, keyed by commit |
 | Exploitation data | `cache/intel/` | The CISA KEV catalog (reduced to CVE id, date added and ransomware use), the EPSS scores, and when they were fetched. Written only by `spackle intel update` |
+| Engagements | `engagements/<name>/` | What `spackle engagement new` was given: the client name, the contacts (often names and email addresses), dates, the authorization document's path and SHA-256 (not the document), the scope, the ids of the runs added, and the closeout. Never sent to a model or anywhere else. Delete the folder to remove it. See [engagements.md](engagements.md) |
+| Write-up library | `library/`, `engagements/<name>/library/` | The finding write-ups you wrote |
 | Clones | `clones/<run-id>/` | The shallow clone of a git URL target |
 | Fix worktrees | `worktrees/<run-id>/` | The checkout that holds the fix branch |
 | Staged exports | `staged/<run-id>/` | The staged files a `--staged` scan reads, removed when the scan ends |
