@@ -2,7 +2,7 @@
 
 ## Status
 
-Version 0.3.0 was released on 2026-12-09 and is the latest release. Version 0.1.0, of 2026-11-22, was the first, and every milestone below is in it. What each release since added is in [CHANGELOG.md](CHANGELOG.md), and work since 0.3.0 is on `main` and listed there under "Unreleased".
+Version 0.3.1 was released on 2026-12-10 and is the latest release: it is 0.3.0 with a fix to the GitHub Action's install step on Windows runners. Version 0.1.0, of 2026-11-22, was the first, and every milestone below is in it. What each release since added is in [CHANGELOG.md](CHANGELOG.md), and work since 0.3.0 is on `main` and listed there under "Unreleased".
 
 ## v0.1.0 milestones (done)
 

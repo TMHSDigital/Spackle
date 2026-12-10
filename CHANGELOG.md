@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-10
+
 ### Fixed
 
 - GitHub Action: installing a release on a Windows runner failed with `unzip: command not found` once the `windows-latest` image dropped `unzip`. The install step now uses `unzip` when the runner has it and PowerShell's `Expand-Archive` otherwise. (#262)
@@ -288,7 +290,8 @@ The first release.
 - A target directory that sits inside an unrelated git repository is no longer treated as part of it: fix branches are created only when the fixed files are tracked, and the recorded commit only when the target has tracked files.
 - `git show` is called with text conversion and external diff disabled, so a repository's own git configuration cannot run a program when history is read.
 
-[Unreleased]: https://github.com/TMHSDigital/Spackle/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/TMHSDigital/Spackle/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/TMHSDigital/Spackle/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/TMHSDigital/Spackle/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/TMHSDigital/Spackle/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/TMHSDigital/Spackle/compare/v0.2.0...v0.2.1

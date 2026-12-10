@@ -25,15 +25,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: TMHSDigital/Spackle@v0.3.0
+      - uses: TMHSDigital/Spackle@v0.3.1
         with:
-          version: v0.3.0
+          version: v0.3.1
           fail-on: high
 ```
 
 `contents: read` lets the job check out the code. `security-events: write` lets it upload the SARIF report to code scanning. Nothing else is needed.
 
-`uses: TMHSDigital/Spackle@v0.3.0` pins the action's own steps. The `version` input chooses which Spackle release those steps install, and its default is `latest`. Set both to the same tag when you want the run to be repeatable.
+`uses: TMHSDigital/Spackle@v0.3.1` pins the action's own steps. The `version` input chooses which Spackle release those steps install, and its default is `latest`. Set both to the same tag when you want the run to be repeatable.
 
 What the action does, in order:
 
@@ -47,14 +47,14 @@ What the action does, in order:
 
 Release archives exist for Linux, macOS and Windows runners on x64 and arm64.
 
-On Windows runners, the action at v0.3.0 and earlier tags cannot install Spackle: it unpacks the release archive with `unzip`, which current `windows-latest` images do not have, so the job stops at the install step with `unzip: command not found`. Later tags use `unzip` when the runner has it and PowerShell's `Expand-Archive` otherwise. Linux and macOS runners are not affected.
+On Windows runners, the action at v0.3.0 and earlier tags cannot install Spackle: it unpacks the release archive with `unzip`, which current `windows-latest` images do not have, so the job stops at the install step with `unzip: command not found`. From v0.3.1 on, the action uses `unzip` when the runner has it and PowerShell's `Expand-Archive` otherwise. Linux and macOS runners are not affected.
 
 ### Inputs
 
 | Input | Default | Meaning |
 | :--- | :--- | :--- |
 | `path` | `.` | Directory to scan, relative to the workspace |
-| `version` | `latest` | Spackle release to install, for example `v0.3.0`. `latest` resolves the newest release |
+| `version` | `latest` | Spackle release to install, for example `v0.3.1`. `latest` resolves the newest release |
 | `fail-on` | `high` | Lowest severity that fails the job: `critical`, `high`, `medium`, `low` or `never`, or `kev` (see [Fail on known exploited vulnerabilities](#fail-on-known-exploited-vulnerabilities)). It is always passed to the scan, so `fail_on` in a committed `spackle.toml` does not apply in the Action |
 | `fail-on-confidence` | empty | Lowest confidence a finding needs to count toward `fail-on`: `plausible` (every finding), `high` or `demonstrated`. Empty uses `fail_on_confidence` from a committed `spackle.toml`, whose default is `plausible` |
 | `upload-sarif` | `true` | Upload the SARIF report to code scanning. Needs `security-events: write`. With `false`, the findings are printed as annotations instead (up to ten of each level), which need no permission |
@@ -87,7 +87,7 @@ Give the step an `id` to read them:
 
 ```yaml
       - id: spackle
-        uses: TMHSDigital/Spackle@v0.3.0
+        uses: TMHSDigital/Spackle@v0.3.1
         with:
           fail-on: never
       - run: echo "Spackle exited ${{ steps.spackle.outputs.exit-code }}"
@@ -98,9 +98,9 @@ Give the step an `id` to read them:
 Set `provider` and `model`, and pass the key through `env` from a repository secret. The action never takes a key as an input: Spackle reads keys only from environment variables.
 
 ```yaml
-      - uses: TMHSDigital/Spackle@v0.3.0
+      - uses: TMHSDigital/Spackle@v0.3.1
         with:
-          version: v0.3.0
+          version: v0.3.1
           provider: anthropic
           model: claude-opus-5-5
           budget-usd: '2'
@@ -130,9 +130,9 @@ By default a scan reports on the whole path, so the first pull request on an exi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: TMHSDigital/Spackle@v0.3.0
+      - uses: TMHSDigital/Spackle@v0.3.1
         with:
-          version: v0.3.0
+          version: v0.3.1
           fail-on: high
           diff-base: ${{ github.event.pull_request.base.sha }}
 ```
@@ -166,7 +166,7 @@ With the [pre-commit](https://pre-commit.com) framework, add the hook from this 
 ```yaml
 repos:
   - repo: https://github.com/TMHSDigital/Spackle
-    rev: v0.3.0
+    rev: v0.3.1
     hooks:
       - id: spackle
 ```
@@ -227,9 +227,9 @@ Set `upload-sarif: false` to skip the upload and handle the file yourself throug
 Spackle runs Semgrep, gitleaks, osv-scanner, Trivy and hadolint when it finds them on `PATH`, and GitHub's hosted runners have none of them. The `scanners` input installs the ones you name, at the releases Spackle's adapters are tested against:
 
 ```yaml
-      - uses: TMHSDigital/Spackle@v0.3.0
+      - uses: TMHSDigital/Spackle@v0.3.1
         with:
-          version: v0.3.0
+          version: v0.3.1
           scanners: gitleaks,hadolint,osv-scanner
 ```
 
