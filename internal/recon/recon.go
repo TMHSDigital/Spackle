@@ -77,9 +77,12 @@ type Asset struct {
 	Addresses []string `json:"addresses"`
 	CNAME     string   `json:"cname,omitempty"`
 	// Resolves is false for a name a source lists that has no address now.
-	Resolves bool      `json:"resolves"`
-	Services []Service `json:"services"`
-	Notable  []string  `json:"notable"`
+	Resolves bool `json:"resolves"`
+	// LookupError says why the address lookup failed when DNS gave no
+	// answer (a timeout or a server failure) rather than "no such name".
+	LookupError string    `json:"lookup_error,omitempty"`
+	Services    []Service `json:"services"`
+	Notable     []string  `json:"notable"`
 }
 
 // Inventory is the result of recon.
@@ -187,12 +190,19 @@ func Run(ctx context.Context, o Options) (Inventory, error) {
 	}
 
 	// Resolve every name, and note dangling CNAMEs.
+	failed := 0
 	for _, a := range assets {
 		if ctx.Err() != nil {
 			inv.Notes = append(inv.Notes, "Stopped before every name was resolved.")
 			break
 		}
 		resolveAsset(ctx, o.Resolver, a)
+		if a.LookupError != "" {
+			failed++
+		}
+	}
+	if failed > 0 {
+		inv.Notes = append(inv.Notes, fmt.Sprintf("DNS gave no answer for %d names (a timeout or a server failure): they are listed without addresses, are not probed, and are not judged dangling. Run recon again to retry them.", failed))
 	}
 
 	if o.Active {
@@ -226,19 +236,33 @@ func clip(s string, n int) string {
 }
 
 func resolveAsset(ctx context.Context, r Resolver, a *Asset) {
-	qctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if cname, err := r.LookupCNAME(qctx, a.Name); err == nil {
+	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	cname, err := r.LookupCNAME(cctx, a.Name)
+	cancel()
+	if err == nil {
 		cname = strings.TrimSuffix(strings.ToLower(cname), ".")
 		if cname != "" && cname != a.Name {
 			a.CNAME = cname
 		}
 	}
-	addrs, err := r.LookupHost(qctx, a.Name)
-	if err == nil && len(addrs) > 0 {
+	hctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	addrs, err := r.LookupHost(hctx, a.Name)
+	switch {
+	case err == nil && len(addrs) > 0:
 		sort.Strings(addrs)
 		a.Addresses, a.Resolves = addrs, true
+	case err != nil && !isNotFound(err):
+		// A timeout or a server failure says nothing about the name: it is
+		// not reported as unresolved, and so not as a dangling CNAME.
+		a.LookupError = clip(err.Error(), 200)
 	}
+}
+
+// isNotFound reports whether a lookup error means the name has no record.
+func isNotFound(err error) bool {
+	var dnsErr *net.DNSError
+	return errors.As(err, &dnsErr) && dnsErr.IsNotFound
 }
 
 // bruteForce queries common names under the domain. A wildcard record,
@@ -393,7 +417,7 @@ func notable(a *Asset, domain string) {
 			a.Notable = append(a.Notable, s)
 		}
 	}
-	if a.CNAME != "" && !a.Resolves {
+	if a.CNAME != "" && !a.Resolves && a.LookupError == "" {
 		flag("dangling CNAME to " + a.CNAME + ": if that name can be claimed, whoever claims it controls " + a.Name)
 	}
 	if sub := strings.TrimSuffix(a.Name, "."+domain); sub != a.Name && internalName.MatchString(sub) && slices.Contains(a.Sources, SourceCT) {

@@ -63,6 +63,9 @@
           "resolves": {
             "type": "boolean"
           },
+          "lookup_error": {
+            "type": "string"
+          },
           "services": {
             "type": "array",
             "items": {

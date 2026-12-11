@@ -25,6 +25,8 @@ type recordingDNS struct {
 	hosts map[string][]string
 	cname map[string]string
 	asked []string
+	// timeout lists names whose address lookup times out.
+	timeout map[string]bool
 }
 
 func (d *recordingDNS) note(q string) {
@@ -37,6 +39,9 @@ func notFound(n string) error { return &net.DNSError{Err: "no such host", Name: 
 
 func (d *recordingDNS) LookupHost(_ context.Context, h string) ([]string, error) {
 	d.note(h)
+	if d.timeout[h] {
+		return nil, &net.DNSError{Err: "i/o timeout", Name: h, IsTimeout: true}
+	}
 	if v, ok := d.hosts[h]; ok {
 		return v, nil
 	}
@@ -269,5 +274,29 @@ func TestFingerprintAndTitle(t *testing.T) {
 	notable(a, "example.gov")
 	if len(a.Notable) != 1 || !strings.Contains(a.Notable[0], "administration page") {
 		t.Errorf("notable = %v", a.Notable)
+	}
+}
+
+// A name whose address lookup times out is not a dangling CNAME: DNS gave
+// no answer, and the inventory says so.
+func TestResolveTimeoutIsNotDangling(t *testing.T) {
+	d := &recordingDNS{cname: map[string]string{"shop.example.gov": "shop.saas.example.net"}, timeout: map[string]bool{"shop.example.gov": true}}
+	a := &Asset{Name: "shop.example.gov"}
+	resolveAsset(context.Background(), d, a)
+	notable(a, "example.gov")
+	if a.Resolves || a.LookupError == "" || a.CNAME != "shop.saas.example.net" {
+		t.Fatalf("asset %+v", a)
+	}
+	for _, n := range a.Notable {
+		if strings.Contains(n, "dangling") {
+			t.Fatalf("a timed-out lookup was flagged: %q", n)
+		}
+	}
+	d.timeout = nil
+	b := &Asset{Name: "shop.example.gov"}
+	resolveAsset(context.Background(), d, b)
+	notable(b, "example.gov")
+	if b.LookupError != "" || len(b.Notable) == 0 || !strings.Contains(b.Notable[0], "dangling CNAME") {
+		t.Fatalf("a name with no record must stay dangling: %+v", b)
 	}
 }
