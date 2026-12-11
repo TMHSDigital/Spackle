@@ -33,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The `go` directive in `go.mod` is now `1.26.12`, which fixes three `net/http` advisories (GO-2026-7049, GO-2026-7051, GO-2026-7052) that govulncheck reported against 1.26.11.
 - The fixer returns exact-match edits (`path`, `old`, `new`, with `old` found exactly once in the file as the model read it) instead of whole files, so its replies hold only the changed lines: a one-line fix in the demo app went from 3,148 bytes to 376. Spackle applies the edits to its copy, computes the patch and verifies it in the sandbox as before, and secrets the model saw as markers are restored the same way. A whole file is still accepted. A reply that fails a check needing no sandbox (an edit that does not match, a path outside the target, a reply that is not JSON) goes back to the model in the same conversation, up to twice, without using up a fix attempt.
 
 - Go sandbox runs no longer compile the standard library every time. Before the first Go run of a process, Spackle compiles it once per image into a container volume (`spackle-gocache-<hash>`, about 190 MB, kept between scans), and every `go build`, `go test` and `go run` in the sandbox gets that volume read-only, linked into its own build cache. A proof cannot write to it, so it cannot change what a later fix check reads. Four Go runs of a benchmark fixture took 81 to 158 seconds before and 20 to 36 seconds after. `[sandbox] go_cache = false` turns it off. (#259)
