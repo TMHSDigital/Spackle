@@ -1259,3 +1259,34 @@ func TestSARIFCodeFlowsAndRuleText(t *testing.T) {
 		t.Errorf("sarifRuleName = %q", got)
 	}
 }
+
+// A scanner that failed during the run is an error notification on the
+// SARIF invocation; one that is merely not installed is not.
+func TestSARIFNotesFailedScanners(t *testing.T) {
+	run := fixtureRun()
+	run.Seeders = []ledger.SeederStatus{
+		{Name: "semgrep", Available: true, Error: "semgrep exited with status 2"},
+		{Name: "trivy", Available: false, Note: "not installed"},
+		{Name: "builtin-code", Available: true},
+	}
+	out := render(t, "sarif", run)
+	var log struct {
+		Runs []struct {
+			Invocations []struct {
+				Notes []struct {
+					Level   string `json:"level"`
+					Message struct {
+						Text string `json:"text"`
+					} `json:"message"`
+				} `json:"toolExecutionNotifications"`
+			} `json:"invocations"`
+		} `json:"runs"`
+	}
+	if err := json.Unmarshal([]byte(out), &log); err != nil {
+		t.Fatal(err)
+	}
+	notes := log.Runs[0].Invocations[0].Notes
+	if len(notes) != 1 || notes[0].Level != "error" || !strings.Contains(notes[0].Message.Text, "semgrep failed") {
+		t.Fatalf("notifications %+v", notes)
+	}
+}

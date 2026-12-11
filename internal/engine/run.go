@@ -301,6 +301,13 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	if opts.DryRun {
 		return Result{Plan: buildPlan(opts, tgt, m, leads, statuses, scanNotes, agentic, defaultProv)}, nil
 	}
+	// A scanner that failed is coverage the run does not have: say so where
+	// a CI log shows it, not only in the report's coverage table.
+	for _, st := range statuses {
+		if st.Available && st.Error != "" {
+			say("Warning: %s failed, so its checks are missing from this run: %s", st.Name, st.Error)
+		}
+	}
 
 	if agentic {
 		est := estimate(opts.Config, defaultProv, llm.NewPricer(llm.PricesFromConfig(opts.Config.Pricing)), len(leads))

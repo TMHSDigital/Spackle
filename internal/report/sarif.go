@@ -98,6 +98,14 @@ type sarifText struct {
 
 type sarifInvocation struct {
 	ExecutionSuccessful bool `json:"executionSuccessful"`
+	// ToolExecutionNotifications names each scanner that failed during the
+	// run, so code scanning shows the analysis as degraded.
+	ToolExecutionNotifications []sarifNotification `json:"toolExecutionNotifications,omitempty"`
+}
+
+type sarifNotification struct {
+	Level   string    `json:"level"`
+	Message sarifText `json:"message"`
 }
 
 type sarifResult struct {
@@ -218,7 +226,7 @@ func renderSARIF(run Run, w io.Writer) error {
 				Version:        run.Version,
 				Rules:          rules,
 			}},
-			Invocations: []sarifInvocation{{ExecutionSuccessful: run.Outcome != ledger.OutcomeFailed}},
+			Invocations: []sarifInvocation{{ExecutionSuccessful: run.Outcome != ledger.OutcomeFailed, ToolExecutionNotifications: seederNotifications(run)}},
 			Results:     results,
 			Properties:  sarifRunProps{RunID: run.ID, ChainHead: chainHead(run)},
 		}},
@@ -445,4 +453,16 @@ func sarifCodeFlows(f finding.Finding, prefix string) []sarifCodeFlow {
 		return nil
 	}
 	return []sarifCodeFlow{{ThreadFlows: []sarifThreadFlow{{Locations: locs}}}}
+}
+
+// seederNotifications returns one error notification per scanner that was
+// available but failed during the run.
+func seederNotifications(run Run) []sarifNotification {
+	var out []sarifNotification
+	for _, st := range run.Seeders {
+		if st.Available && st.Error != "" {
+			out = append(out, sarifNotification{Level: "error", Message: sarifText{Text: st.Name + " failed, so its checks are missing from this run: " + st.Error}})
+		}
+	}
+	return out
 }

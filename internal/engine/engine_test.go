@@ -663,3 +663,17 @@ func TestConfiguredScanners(t *testing.T) {
 		t.Fatalf("key absent: findings = %d, err = %v", len(res.Run.Findings), err)
 	}
 }
+
+// A scanner that fails is named in the progress output, where a CI log
+// shows it.
+func TestFailedSeederIsAWarning(t *testing.T) {
+	o := opts(t, fakeSeeder{name: "brokentool", err: errors.New("exited with status 2")})
+	var progress strings.Builder
+	o.Progress = &progress
+	if _, err := Run(context.Background(), o); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(progress.String(), "Warning: brokentool failed") {
+		t.Fatalf("progress:\n%s", progress.String())
+	}
+}
