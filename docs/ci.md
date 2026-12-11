@@ -173,6 +173,8 @@ repos:
 
 `--staged` and the hooks file are new in v0.2.0. Since v0.3.0 the staged content is read from the index, and a hook started with `GIT_DIR` set acts on the right repository; earlier versions read the working-tree version of the staged files.
 
+The hooks run with `--offline`. When the repository's own `spackle.toml` names a model that would send requests to another machine (`anthropic` or `openai`), an offline scan drops that model with a note and runs the deterministic stages, so the hook keeps working in a repository that commits a `[model]` table for the Action. A config named with `--config` is still refused offline.
+
 Pull requests from forks do not receive repository secrets, so a model step has no key there. Keep the deterministic default for those runs.
 
 Proofs and fix checks need a container runtime on the runner. Without one, a model run still investigates and reports, and labels its findings as traced by reading the code.

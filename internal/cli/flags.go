@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"sort"
 	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/config"
@@ -45,6 +46,29 @@ func warnIgnored(w io.Writer, path string, ignored []string) {
 	}
 	fmt.Fprintf(w, "spackle: %s was found in the working directory, which is often the code being scanned, so these settings in it were not applied: %s. Pass --config %s to use them.\n",
 		path, strings.Join(ignored, ", "), path)
+}
+
+// dropRemoteModels removes the model and the stages whose provider always
+// leaves the machine, and names what it removed.
+func dropRemoteModels(cfg *config.Config) []string {
+	remote := func(p string) bool { return p == "anthropic" || p == "openai" }
+	var dropped []string
+	if remote(cfg.Model.Provider) {
+		dropped = append(dropped, "[model]")
+		cfg.Model = config.Model{}
+	}
+	names := make([]string, 0, len(cfg.Stages))
+	for name := range cfg.Stages {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if remote(cfg.Stages[name].Provider) {
+			dropped = append(dropped, "[stages."+name+"]")
+			delete(cfg.Stages, name)
+		}
+	}
+	return dropped
 }
 
 // listFlag collects the values of a flag that may be given more than once.
@@ -178,6 +202,15 @@ func (g *globalFlags) load(w io.Writer) (config.Config, error) {
 	}
 	if g.offline {
 		cfg.Offline = true
+	}
+	// A found spackle.toml is usually the code being scanned. Under
+	// --offline its remote model would only be refused, which made every
+	// offline scan of such a repository fail (the pre-commit hook among
+	// them); its deterministic stages run instead.
+	if g.offline && g.configPath == "" && path != "" && g.provider == "" {
+		if dropped := dropRemoteModels(&cfg); len(dropped) > 0 {
+			fmt.Fprintf(w, "spackle: --offline: the model in %s (%s) would send requests to another machine, so this run uses the deterministic stages only. Pass --config %s to make it an error instead.\n", path, strings.Join(dropped, ", "), path)
+		}
 	}
 	if g.noFix {
 		off := false
