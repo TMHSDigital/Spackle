@@ -5,6 +5,7 @@ package target
 
 import (
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"regexp"
@@ -18,9 +19,10 @@ type Kind string
 
 // Target kinds.
 const (
-	KindPath Kind = "path" // a directory on this machine
-	KindGit  Kind = "git"  // a repository to clone, then treated as a path
-	KindURL  Kind = "url"  // a live application: requires an authorized scope
+	KindPath Kind = "path"    // a directory on this machine
+	KindGit  Kind = "git"     // a repository to clone, then treated as a path
+	KindURL  Kind = "url"     // a live application: requires an authorized scope
+	KindNet  Kind = "network" // a range of addresses to scan for services: requires an authorized network scope
 )
 
 // Target is a classified target.
@@ -36,6 +38,8 @@ type Target struct {
 	// Domain is set for a posture scan (domain:<name>), a KindURL target
 	// whose URL is https://<name>/: its DNS records are checked as well.
 	Domain string
+	// Network is the range of a KindNet target (net:<address or CIDR>).
+	Network netip.Prefix
 }
 
 // Live reports whether the target is a running system that needs the
@@ -69,6 +73,24 @@ func Classify(arg string) (Target, error) {
 		return t, nil
 	}
 
+	if rest, ok := strings.CutPrefix(lower, "net:"); ok {
+		s := strings.TrimSpace(rest)
+		var p netip.Prefix
+		var err error
+		if strings.Contains(s, "/") {
+			p, err = netip.ParsePrefix(s)
+		} else {
+			var a netip.Addr
+			if a, err = netip.ParseAddr(s); err == nil {
+				p = netip.PrefixFrom(a, a.BitLen())
+			}
+		}
+		if err != nil {
+			return Target{}, fmt.Errorf("target %q is not a network: write net:192.0.2.10 or net:192.0.2.0/28", arg)
+		}
+		p = p.Masked()
+		return Target{Kind: KindNet, Raw: arg, Display: "net:" + p.String(), Network: p}, nil
+	}
 	if rest, ok := strings.CutPrefix(lower, "domain:"); ok {
 		name := strings.TrimSuffix(strings.TrimSpace(rest), ".")
 		if !domainRe.MatchString(name) {

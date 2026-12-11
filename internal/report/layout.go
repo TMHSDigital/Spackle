@@ -43,6 +43,12 @@ func ExchangeRef(id string) string { return "evidence/exchanges/" + id + ".json"
 // DNSDir is the directory of the recorded DNS queries of a posture scan.
 func DNSDir(runDir string) string { return filepath.Join(EvidenceDir(runDir), "dns") }
 
+// NetDir is the directory of the recorded banners of a network scan.
+func NetDir(runDir string) string { return filepath.Join(EvidenceDir(runDir), "net") }
+
+// NetRef is the stored reference to one recorded banner.
+func NetRef(id string) string { return "evidence/net/" + id + ".json" }
+
 // DNSRef is the stored reference to one recorded DNS query.
 func DNSRef(id string) string { return "evidence/dns/" + id + ".json" }
 

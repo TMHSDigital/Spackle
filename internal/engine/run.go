@@ -135,6 +135,12 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 		}
 		opts.baseline = finding.NewBaselineMatcher(b, clock())
 	}
+	if tgt.Kind == target.KindNet {
+		if opts.DryRun || diffBase(opts) != nil || opts.Resume != "" {
+			return Result{}, fmt.Errorf("%w: --dry-run, --since, --changed and --resume are for a directory, and %s is a network range", ErrRefused, tgt.Display)
+		}
+		return runNetwork(ctx, opts, tgt, clock)
+	}
 	if tgt.Live() {
 		if opts.DryRun {
 			return Result{}, fmt.Errorf("%w: --dry-run is for a directory or a git URL. For a running target, the scope file states what a scan may send", ErrRefused)

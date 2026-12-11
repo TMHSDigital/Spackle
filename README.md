@@ -316,6 +316,10 @@ repos:
 
 [docs/ci.md](docs/ci.md#scan-only-what-a-pull-request-changed) has the details of each.
 
+## Network scans
+
+`spackle scan net:192.0.2.0/28 --authorize scope.toml --vuln-feed vulns.json` finds the services on the addresses a scope file lists in `networks`, within its port policy and connection caps: their banners and versions, exposed remote access, file sharing and databases, and versions your own vulnerability feed lists with CVE ids. Spackle bundles no CVE data. See [docs/network.md](docs/network.md).
+
 ## Recon
 
 `spackle recon example.gov --authorize scope.toml --out inventory.json` builds an inventory of the names under a domain from Certificate Transparency and DNS, sending nothing to them; with `--active` and `allow_active_recon = true` in the scope it also tries common names and probes what it finds over HTTP and HTTPS. Nothing it finds is in scope until you add it with `spackle scope add`. See [docs/recon.md](docs/recon.md).

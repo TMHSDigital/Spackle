@@ -45,6 +45,9 @@ var observedClasses = map[string]bool{
 	"broken-access-control": true,
 	// The DNS answer, the connection or the login page is the observation.
 	"email-authentication": true, "insecure-transport": true, "exposed-admin-interface": true,
+	// The banner of the open port, or the version it reports, is the
+	// observation.
+	"network-exposure": true, "vulnerable-dependency": true,
 }
 
 // liveMaxTurns is how many model turns the assessment of one running-target
@@ -462,6 +465,11 @@ func liveFinding(l seed.Lead) finding.Finding {
 		if strings.HasPrefix(id, "D-") {
 			refs = append(refs, report.DNSRef(id))
 			kind = "dns-query"
+			continue
+		}
+		if strings.HasPrefix(id, "N-") {
+			refs = append(refs, report.NetRef(id))
+			kind = "tcp-banner"
 			continue
 		}
 		refs = append(refs, report.ExchangeRef(id))

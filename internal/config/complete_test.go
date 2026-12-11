@@ -48,6 +48,10 @@ statement = "my own application"
 api_spec = "openapi.yaml"
 domains = ["example.test"]
 allow_active_recon = true
+networks = ["192.0.2.0/28"]
+ports = "all"
+max_connections = 99
+connections_per_second = 7.0
 
 [[scope.auth]]
 host = "app.example.test"
@@ -123,62 +127,66 @@ const (
 )
 
 var foundFileTreatment = map[string]string{
-	"model.provider":             kept, // except openai-compatible and claude-code, which drop the whole table
-	"model.model":                kept,
-	"model.base_url":             dropped,
-	"model.api_key_env":          dropped,
-	"model.max_output_tokens":    kept,
-	"stages":                     kept, // per stage as [model]; a stage behind its own endpoint is dropped whole
-	"budget.tokens":              capped,
-	"budget.usd":                 capped,
-	"budget.wall_time":           capped,
-	"budget.sandbox_runs":        capped,
-	"budget.max_findings":        capped,
-	"budget.max_turns":           capped,
-	"budget.parallel":            capped, // more workers can pass a cap by more (one model call each)
-	"budget.allow_unpriced":      dropped,
-	"scope.hosts":                dropped,
-	"scope.path_prefixes":        dropped,
-	"scope.allow_unsafe_methods": dropped,
-	"scope.max_requests":         dropped,
-	"scope.requests_per_second":  dropped,
-	"scope.statement":            dropped,
-	"scope.api_spec":             dropped,
-	"scope.auth":                 dropped,
-	"scope.identity":             dropped,
-	"scope.domains":              dropped,
-	"scope.allow_active_recon":   dropped,
-	"sandbox.runtime":            kept,
-	"sandbox.network":            dropped,
-	"sandbox.memory_mb":          capped,
-	"sandbox.cpus":               capped,
-	"sandbox.pids":               capped,
-	"sandbox.timeout":            capped,
-	"sandbox.images":             dropped,
-	"sandbox.go_cache":           kept,
-	"fix.enabled":                kept,
-	"fix.max_attempts":           kept,
-	"fix.pr":                     dropped,
-	"scan.exclude":               kept,
-	"scan.include":               kept,
-	"scan.disable_rules":         kept,
-	"scan.scanners":              kept,
-	"scan.semgrep.config":        kept, // registry packs; a rule path inside the target is dropped
-	"scan.baseline":              kept,
-	"scan.secrets_history":       kept, // reads more, never less
-	"scan.ignore_earlier_runs":   kept, // investigates more, within the same budget
-	"test.command":               kept,
-	"test.single":                kept,
-	"output.formats":             kept,
-	"output.dir":                 dropped,
-	"output.fail_on":             kept,
-	"output.fail_on_confidence":  kept,
-	"output.signing_key_env":     dropped,
-	"output.notify_url_env":      dropped,
-	"exposure.breach_key_env":    dropped,
-	"pricing":                    dropped,
-	"offline":                    kept,
-	"state_dir":                  dropped,
+	"model.provider":               kept, // except openai-compatible and claude-code, which drop the whole table
+	"model.model":                  kept,
+	"model.base_url":               dropped,
+	"model.api_key_env":            dropped,
+	"model.max_output_tokens":      kept,
+	"stages":                       kept, // per stage as [model]; a stage behind its own endpoint is dropped whole
+	"budget.tokens":                capped,
+	"budget.usd":                   capped,
+	"budget.wall_time":             capped,
+	"budget.sandbox_runs":          capped,
+	"budget.max_findings":          capped,
+	"budget.max_turns":             capped,
+	"budget.parallel":              capped, // more workers can pass a cap by more (one model call each)
+	"budget.allow_unpriced":        dropped,
+	"scope.hosts":                  dropped,
+	"scope.path_prefixes":          dropped,
+	"scope.allow_unsafe_methods":   dropped,
+	"scope.max_requests":           dropped,
+	"scope.requests_per_second":    dropped,
+	"scope.statement":              dropped,
+	"scope.api_spec":               dropped,
+	"scope.auth":                   dropped,
+	"scope.identity":               dropped,
+	"scope.domains":                dropped,
+	"scope.allow_active_recon":     dropped,
+	"scope.networks":               dropped,
+	"scope.ports":                  dropped,
+	"scope.max_connections":        dropped,
+	"scope.connections_per_second": dropped,
+	"sandbox.runtime":              kept,
+	"sandbox.network":              dropped,
+	"sandbox.memory_mb":            capped,
+	"sandbox.cpus":                 capped,
+	"sandbox.pids":                 capped,
+	"sandbox.timeout":              capped,
+	"sandbox.images":               dropped,
+	"sandbox.go_cache":             kept,
+	"fix.enabled":                  kept,
+	"fix.max_attempts":             kept,
+	"fix.pr":                       dropped,
+	"scan.exclude":                 kept,
+	"scan.include":                 kept,
+	"scan.disable_rules":           kept,
+	"scan.scanners":                kept,
+	"scan.semgrep.config":          kept, // registry packs; a rule path inside the target is dropped
+	"scan.baseline":                kept,
+	"scan.secrets_history":         kept, // reads more, never less
+	"scan.ignore_earlier_runs":     kept, // investigates more, within the same budget
+	"test.command":                 kept,
+	"test.single":                  kept,
+	"output.formats":               kept,
+	"output.dir":                   dropped,
+	"output.fail_on":               kept,
+	"output.fail_on_confidence":    kept,
+	"output.signing_key_env":       dropped,
+	"output.notify_url_env":        dropped,
+	"exposure.breach_key_env":      dropped,
+	"pricing":                      dropped,
+	"offline":                      kept,
+	"state_dir":                    dropped,
 }
 
 // configLeaves returns the dotted TOML path of every setting of Config,

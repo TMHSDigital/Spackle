@@ -501,6 +501,10 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 | `statement` | empty | Your note on why you are authorized. Recorded in the ledger |
 | `auth` | none | Headers sent to one host, each with its value read from an environment variable. See [Authenticated scans](#authenticated-scans) |
 | `api_spec` | empty | An OpenAPI, Swagger or Postman file on this machine whose operations are added to the crawl, as with `--api-spec`. See [API descriptions](#api-descriptions) |
+| `networks` | none | IP addresses and CIDR ranges a network scan (`net:<range>`) may connect to, each at most 4096 addresses. See [network.md](network.md) |
+| `ports` | `"top"` | The port policy of a network scan: `top` (common service ports) or `all` (1 to 65535) |
+| `max_connections` | 2000 | TCP connections of one network scan |
+| `connections_per_second` | 20 | Rate of a network scan's connections. Values above 200 are lowered to 200 |
 | `allow_active_recon` | `false` | Lets `spackle recon --active` brute-force names under `domains` in DNS and probe the names it finds over HTTP and HTTPS. See [recon.md](recon.md) |
 | `domains` | none | Domains a posture scan (`domain:<name>`) may query in DNS: each domain and the names under it. A domain is a plain name with at least two labels, without wildcards. See [posture.md](posture.md) |
 

@@ -45,6 +45,7 @@ var docLabels = []struct{ file, label string }{
 	{"ci.md", "CI"},
 	{"mcp.md", "MCP"},
 	{"recon.md", "Recon"},
+	{"network.md", "Network"},
 	{"posture.md", "Posture"},
 	{"exposure.md", "Exposure"},
 	{"engagements.md", "Engagements"},

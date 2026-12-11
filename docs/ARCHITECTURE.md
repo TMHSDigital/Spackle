@@ -201,6 +201,7 @@ Every directory under `internal/`:
 | `llm` | The provider interface and its implementations (Anthropic, OpenAI-compatible, Ollama, Claude Code through the local `claude` CLI, a scripted fake), pricing, the redacting wrapper and the offline guard |
 | `mapper` | The target map, built with no model: languages, frameworks, entry points, trust boundaries, test command. Cached by commit |
 | `mcp` | The MCP server over standard input and output |
+| `netscan` | Network scans: TCP connect within an authz.NetGrant, banners and handshakes, service and version identification, exposures, and matching against an operator's vulnerability feed |
 | `policy` | Tests only. Enforces repository-wide invariants, such as no listener anywhere in the module |
 | `posture` | The outside of a domain: email authentication records, the website's transport security and its administration pages, each DNS query checked against the scope's domains |
 | `recon` | The inventory of a domain's internet-facing names from Certificate Transparency and DNS, with brute force and web probes only when the scope allows them; adding chosen hosts to a scope file |

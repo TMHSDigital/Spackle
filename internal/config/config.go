@@ -143,6 +143,16 @@ type Scope struct {
 	// queries for names under Domains and probe the names it finds over
 	// HTTP and HTTPS. Without it recon is passive.
 	AllowActiveRecon bool `toml:"allow_active_recon"`
+	// Networks lists the IP addresses and CIDR ranges a network scan
+	// (net:<range>) may connect to.
+	Networks []string `toml:"networks"`
+	// Ports is the port policy of a network scan: "top" (the default, a
+	// list of common service ports) or "all" (1 to 65535).
+	Ports string `toml:"ports"`
+	// MaxConnections caps the TCP connections of one network scan, and
+	// ConnectionsPerSecond their rate.
+	MaxConnections       int     `toml:"max_connections"`
+	ConnectionsPerSecond float64 `toml:"connections_per_second"`
 }
 
 // Login kinds of a ScopeIdentity.
@@ -830,6 +840,18 @@ func (c *Config) merge(file Config) {
 		c.Scope.Domains = s.Domains
 	}
 	c.Scope.AllowActiveRecon = s.AllowActiveRecon
+	if len(s.Networks) > 0 {
+		c.Scope.Networks = s.Networks
+	}
+	if s.Ports != "" {
+		c.Scope.Ports = s.Ports
+	}
+	if s.MaxConnections != 0 {
+		c.Scope.MaxConnections = s.MaxConnections
+	}
+	if s.ConnectionsPerSecond != 0 {
+		c.Scope.ConnectionsPerSecond = s.ConnectionsPerSecond
+	}
 	if s.APISpec != "" {
 		c.Scope.APISpec = s.APISpec
 	}

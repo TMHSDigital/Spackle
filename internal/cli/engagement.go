@@ -298,5 +298,8 @@ func engagementScope(cfg *config.Config, name, tgt, authorize string) (engagemen
 		cfg.Scope = config.Scope{}
 		return e, e.ScopeFile(), nil
 	}
+	if t.Kind == target.KindNet {
+		return e, "", fmt.Errorf("a network range cannot be scanned for engagement %q yet: engagements hold directories and running targets", e.Name)
+	}
 	return e, "", fmt.Errorf("a git URL cannot be scanned for engagement %q: clone it into one of the engagement's directories and scan that directory", e.Name)
 }

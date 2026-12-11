@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/TMHSDigital/spackle/internal/netscan"
 	"github.com/TMHSDigital/spackle/internal/posture"
 	"io"
 	"net/http"
@@ -77,6 +78,9 @@ type Options struct {
 	// target's host to the crawl (--archive). Only the host name is sent to
 	// the archive.
 	Archive bool
+	// VulnFeed is the operator's vulnerability feed for a network scan
+	// (--vuln-feed): JSON entries of product, affected versions and CVE ids.
+	VulnFeed string
 	// Documents reads the metadata of the PDF and Office documents the
 	// crawl of a running target finds (--documents).
 	Documents bool
@@ -87,6 +91,7 @@ type Options struct {
 	postureHTTPS, postureHTTP string
 	archiveBase               string
 	archiveHTTP               *http.Client
+	netDialer                 netscan.Dialer
 	// Since limits a scan of a directory to the files changed since this
 	// revision (see gitx.ChangedSince). Empty scans everything.
 	Since string

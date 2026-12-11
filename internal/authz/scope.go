@@ -29,6 +29,10 @@ const (
 	defaultMaxRequests       = 400
 	defaultRequestsPerSecond = 5
 	maxRequestsPerSecond     = 50
+
+	defaultMaxConnections       = 2000
+	defaultConnectionsPerSecond = 20
+	maxConnectionsPerSecond     = 200
 )
 
 const hostForm = `use a plain host or host:port, for example "localhost:8081", "staging.example.test" or "[::1]:8080"`
@@ -65,6 +69,10 @@ type scopeFile struct {
 	Identity           []config.ScopeIdentity `toml:"identity"`
 	Domains            []string               `toml:"domains"`
 	AllowActiveRecon   bool                   `toml:"allow_active_recon"`
+	Networks           []string               `toml:"networks"`
+	Ports              string                 `toml:"ports"`
+	MaxConnections     int                    `toml:"max_connections"`
+	ConnsPerSecond     float64                `toml:"connections_per_second"`
 	Scope              *config.Scope          `toml:"scope"`
 }
 
@@ -88,7 +96,7 @@ func LoadScopeFile(file string) (config.Scope, error) {
 			keys = append(keys, k.String())
 		}
 		sort.Strings(keys)
-		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity, domains, allow_active_recon (see docs/config.md)", file, strings.Join(keys, ", "))
+		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity, domains, allow_active_recon, networks, ports, max_connections, connections_per_second (see docs/config.md)", file, strings.Join(keys, ", "))
 	}
 	topLevel := false
 	for _, k := range md.Keys() {
@@ -101,6 +109,7 @@ func LoadScopeFile(file string) (config.Scope, error) {
 		Hosts: f.Hosts, PathPrefixes: f.PathPrefixes, AllowUnsafeMethods: f.AllowUnsafeMethods,
 		MaxRequests: f.MaxRequests, RequestsPerSecond: f.RequestsPerSecond, Statement: f.Statement,
 		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity, Domains: f.Domains, AllowActiveRecon: f.AllowActiveRecon,
+		Networks: f.Networks, Ports: f.Ports, MaxConnections: f.MaxConnections, ConnectionsPerSecond: f.ConnsPerSecond,
 	}
 	if f.Scope != nil {
 		if topLevel {
@@ -118,7 +127,7 @@ func LoadScopeFile(file string) (config.Scope, error) {
 // normalize validates a scope and returns it with defaults and caps applied,
 // along with the parsed hosts and cleaned prefixes used for matching.
 func normalize(s config.Scope) (config.Scope, []hostPort, []string, error) {
-	if len(s.Hosts) == 0 && len(s.Domains) == 0 {
+	if len(s.Hosts) == 0 && len(s.Domains) == 0 && len(s.Networks) == 0 {
 		return config.Scope{}, nil, nil, errors.New("the scope lists no hosts, and a scope with no hosts authorizes nothing. Add hosts, for example hosts = [\"localhost:8081\"]")
 	}
 	out := config.Scope{AllowUnsafeMethods: s.AllowUnsafeMethods, Statement: s.Statement, APISpec: s.APISpec, AllowActiveRecon: s.AllowActiveRecon}
@@ -165,6 +174,32 @@ func normalize(s config.Scope) (config.Scope, []hostPort, []string, error) {
 			out.Domains = append(out.Domains, name)
 		}
 	}
+	for _, n := range s.Networks {
+		pfx, err := ParseNetwork(n)
+		if err != nil {
+			return config.Scope{}, nil, nil, err
+		}
+		if !slices.Contains(out.Networks, pfx.String()) {
+			out.Networks = append(out.Networks, pfx.String())
+		}
+	}
+	switch s.Ports {
+	case "", "top":
+		out.Ports = "top"
+	case "all":
+		out.Ports = "all"
+	default:
+		return config.Scope{}, nil, nil, fmt.Errorf("scope ports %q is not top or all", s.Ports)
+	}
+	out.MaxConnections = s.MaxConnections
+	if out.MaxConnections <= 0 {
+		out.MaxConnections = defaultMaxConnections
+	}
+	out.ConnectionsPerSecond = s.ConnectionsPerSecond
+	if !(out.ConnectionsPerSecond > 0) { //nolint:staticcheck // written this way so NaN takes the default
+		out.ConnectionsPerSecond = defaultConnectionsPerSecond
+	}
+	out.ConnectionsPerSecond = math.Min(out.ConnectionsPerSecond, maxConnectionsPerSecond)
 	prefixes := s.PathPrefixes
 	if len(prefixes) == 0 {
 		prefixes = []string{"/"}

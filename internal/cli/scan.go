@@ -43,6 +43,7 @@ func runScan(env Env, args []string) (code int) {
 	notify := fs.String("notify", "", "with --compare-to: also write the Markdown change report to this `file`")
 	archive := fs.Bool("archive", false, "for a running target: add the paths a public web archive (the Wayback Machine) holds for its host to the crawl; only the host name is sent to the archive")
 	documents := fs.Bool("documents", false, "for a running target: read the metadata of the PDF and Office documents the crawl finds, and report names, internal paths and software they reveal")
+	vulnFeed := fs.String("vuln-feed", "", "for a network target: JSON `file` of known vulnerable versions (product, versions or below, cves); versions are matched to CVEs only from it")
 	engName := fs.String("engagement", "", "scan for this `engagement`: the target must be in its scope, which replaces --authorize, and the run is added to it")
 	events := fs.String("events", "", "write the run's events to standard output as they happen, one JSON object per line, ending with a run.summary line; the one `format` is ndjson. Reports then go to --out or stay in the run directory")
 	pos, err := parseInterleaved(fs, args)
@@ -106,7 +107,7 @@ func runScan(env Env, args []string) (code int) {
 	defer stop()
 
 	res, err := runEngine(ctx, engine.Options{Target: tgt, Config: cfg, Progress: env.Stderr, Confirm: confirmer(env, g.yes), Events: stream.writer(),
-		ScopeFile: scopeFile, Yes: g.yes, Interactive: env.interactive(), Stdin: env.Stdin, Ref: *ref, Since: *since, Changed: *changedOnly, Staged: *staged, DiffScope: *diffScope, Resume: *resume, Force: *force, DryRun: *dryRun, RoutesFrom: *routesFrom, APISpec: *apiSpec, Archive: *archive, Documents: *documents,
+		ScopeFile: scopeFile, Yes: g.yes, Interactive: env.interactive(), Stdin: env.Stdin, Ref: *ref, Since: *since, Changed: *changedOnly, Staged: *staged, DiffScope: *diffScope, Resume: *resume, Force: *force, DryRun: *dryRun, RoutesFrom: *routesFrom, APISpec: *apiSpec, Archive: *archive, Documents: *documents, VulnFeed: *vulnFeed,
 	})
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)

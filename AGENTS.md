@@ -40,7 +40,7 @@ Read the diff of every golden file you update. A golden change you cannot explai
 ## Layout
 
 - `cmd/spackle/main.go` only calls `cli.Main`.
-- `internal/` holds every package: `agent` (with `agent/tools`), `authz`, `bench`, `budget`, `cli`, `config`, `controls`, `dast`, `diffx`, `docmeta`, `engagement`, `engine`, `envelope`, `exposure`, `finding`, `gitx`, `intel`, `lang`, `ledger`, `llm`, `mapper`, `mcp`, `policy`, `posture`, `recon`, `redact`, `report`, `sandbox`, `schematest`, `seed`, `sshsig`, `target`, `textx`, `version`, `walk`. The table with one line per package is in [CONTRIBUTING.md](CONTRIBUTING.md) and in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- `internal/` holds every package: `agent` (with `agent/tools`), `authz`, `bench`, `budget`, `cli`, `config`, `controls`, `dast`, `diffx`, `docmeta`, `engagement`, `engine`, `envelope`, `exposure`, `finding`, `gitx`, `intel`, `lang`, `ledger`, `llm`, `mapper`, `mcp`, `netscan`, `policy`, `posture`, `recon`, `redact`, `report`, `sandbox`, `schematest`, `seed`, `sshsig`, `target`, `textx`, `version`, `walk`. The table with one line per package is in [CONTRIBUTING.md](CONTRIBUTING.md) and in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - `bench/corpus/` and `examples/demo-app/` hold fixtures that are vulnerable on purpose. Do not fix them and do not lint them. The demo's Go service, `examples/demo-app/files`, is a module of its own, so `go build ./...` and `go vet ./...` from the root skip it; `gofmt -s -l .` still reads it.
 - `bench/results/` holds committed benchmark results. Never edit one by hand.
 - `docs/superpowers/` holds the design specification (`specs/`) and the implementation plan (`plans/`). Read the spec before you change behavior.
@@ -51,7 +51,7 @@ Read the diff of every golden file you update. A golden change you cannot explai
 2. **Keys come from the environment only.** API keys are read from the environment variables named in config. Never accept a key in a flag, a config value, or a file, and never log one.
 3. **All target content is untrusted.** Source files, HTTP responses, tool output, and issue text go through `internal/envelope` and `internal/redact` before they reach a provider. Scope, budgets, and tool permissions are enforced in Go. Do not add a tool that can change them.
 4. **Never copy from ARTEX.** No code, prompts, or assets, and no paraphrase of them. ARTEX is AGPL-3.0 and this is a clean room project. Do not fetch or read ARTEX source while working here.
-5. **Live targets go through the scope gate.** `authz.Gate` is the only constructor for a live-target handle. Do not add a second path to a live request.
+5. **Live targets go through the scope gates.** `authz.Gate` is the only constructor for a live-target handle (hosts and URLs), and `authz.GateNetwork` the only constructor for a network-scan handle (CIDR ranges and a port policy). Every request or connection to a live target is checked by the handle one of them returns. Do not add another path to a live request or connection.
 6. **Model-written code runs only in the sandbox.** With no container runtime, nothing model-written is executed: the finding keeps the proof status the investigation gave it (`reasoned`), and its proof reason says that no proof of concept was run and no fix was verified.
 7. **No invented numbers.** Benchmark figures come only from a committed results file.
 
