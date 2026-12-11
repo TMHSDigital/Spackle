@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Under `--offline`, a `spackle.toml` found in the working directory whose model would send requests to another machine (`anthropic` or `openai`) is dropped with a note and the deterministic stages run. The pre-commit hooks, which scan with `--offline`, used to refuse every commit in a repository that commits a `[model]` table for the Action. A config named with `--config` is still refused offline. (#271)
 - Release archives and the container image ship `THIRD_PARTY_NOTICES`, with the license texts of the modules linked into the binary (BurntSushi/toml, go-cvss, go.yaml.in/yaml) and of the Go standard library; the image also carries `LICENSE` and `NOTICE` under `/usr/share/doc/spackle/`. A test keeps the file in step with the modules the binary links. (#274)
 - `ad passwords`, `ad review` and `m365 hunt` read exports saved as UTF-16 with a byte order mark, which Windows PowerShell 5.1 writes with `>` and `Out-File` and `ldifde -u` produces. A DSInternals export saved that way used to be refused as holding no hashes. (#275)
+- `m365 hunt` leaves log rows whose time could not be read out of the sign-in and download checks and says how many there were (`unreadable_times` in the JSON result). Such a row used to get the year-1 time and could raise impossible travel or password spraying that never happened. (#276)
 ## [0.4.0] - 2026-12-11
 
 ### Added

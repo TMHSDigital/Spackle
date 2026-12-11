@@ -33,6 +33,9 @@ type Report struct {
 	Countries  []string  `json:"expected_countries"`
 	Findings   []Finding `json:"findings"`
 	Result     string    `json:"result"`
+	// UnreadableTimes counts log rows whose time could not be read. They
+	// are left out of the sign-in and download checks, which compare times.
+	UnreadableTimes int `json:"unreadable_times,omitempty"`
 	Summary    string    `json:"summary,omitempty"`
 }
 
@@ -174,6 +177,7 @@ func Hunt(d *Data, opts Options) Report {
 	}
 	for _, e := range d.Events {
 		if e.Time.IsZero() {
+			r.UnreadableTimes++
 			continue
 		}
 		if r.From.IsZero() || e.Time.Before(r.From) {
@@ -204,6 +208,9 @@ func Hunt(d *Data, opts Options) Report {
 		r.Result += ". This is not proof that no account was taken over: logs outside these files and dates were not reviewed."
 	} else {
 		r.Result = fmt.Sprintf("%d indicator(s) found in the supplied logs.", len(r.Findings))
+	}
+	if r.UnreadableTimes > 0 {
+		r.Result += fmt.Sprintf(" %d log row(s) had a time in a form that could not be read; they were left out of the sign-in and download checks. Export with ISO 8601 times (for example 2026-12-01T09:30:00Z) to include them.", r.UnreadableTimes)
 	}
 	return r
 }
@@ -343,7 +350,7 @@ func (h *hunter) ual() {
 				Detail:   "Attackers register their own MFA method after a takeover so they can sign in again.",
 				Evidence: []string{evidence(e.Raw)},
 				Contain:  []string{"Confirm the change with the user; if they did not make it, remove the method, reset the password and revoke sessions."}})
-		case opIs(e.Op, "filedownloaded", "filesyncdownloadedfull"):
+		case opIs(e.Op, "filedownloaded", "filesyncdownloadedfull") && !e.Time.IsZero():
 			downloads[e.User] = append(downloads[e.User], e)
 		}
 	}
@@ -411,7 +418,9 @@ func (h *hunter) signInChecks(expected []string) {
 	failsByIP := map[string]map[string]bool{}
 	failEv := map[string][]Event{}
 	for _, e := range h.d.Events {
-		if e.Source != "signin" {
+		// A sign-in whose time could not be read cannot be placed among
+		// the others, so it would make travel and spraying up.
+		if e.Source != "signin" || e.Time.IsZero() {
 			continue
 		}
 		if !e.OK {

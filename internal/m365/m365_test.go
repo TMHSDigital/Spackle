@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf16"
 )
 
@@ -233,4 +234,24 @@ func asUTF16LE(b []byte) []byte {
 		out = append(out, byte(u), byte(u>>8))
 	}
 	return out
+}
+
+// A sign-in whose time could not be read raises no travel finding and is
+// counted in the report.
+func TestUnreadableTimeIsLeftOutOfTravel(t *testing.T) {
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	d := &Data{Events: []Event{
+		{Source: "signin", Time: at, User: "pat@example.test", IP: "198.51.100.7", Country: "US", OK: true},
+		{Source: "signin", User: "pat@example.test", IP: "203.0.113.9", Country: "RU", OK: true},
+		{Source: "signin", Time: at.Add(2 * time.Hour), User: "pat@example.test", IP: "198.51.100.7", Country: "US", OK: true},
+	}}
+	r := Hunt(d, Options{Countries: []string{"US", "RU"}})
+	for _, f := range r.Findings {
+		if f.Check == "impossible-travel" {
+			t.Fatalf("travel from a row with no readable time: %+v", f)
+		}
+	}
+	if r.UnreadableTimes != 1 || !strings.Contains(r.Result, "could not be read") {
+		t.Fatalf("unreadable %d, result %q", r.UnreadableTimes, r.Result)
+	}
 }
