@@ -344,3 +344,17 @@ func TestBuildKeepsFindingsOfOneRunApart(t *testing.T) {
 		}
 	}
 }
+
+// Names Windows cannot use as folder names are refused everywhere.
+func TestCheckNameRefusesWindowsReservedNames(t *testing.T) {
+	for _, bad := range []string{"con", "nul", "aux.2027", "com1", "lpt9", "acme."} {
+		if CheckName(bad) == nil {
+			t.Errorf("%q was allowed", bad)
+		}
+	}
+	for _, ok := range []string{"acme-2027-q1", "console", "com10", "lpt", "nul-results", "a.b"} {
+		if err := CheckName(ok); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+}

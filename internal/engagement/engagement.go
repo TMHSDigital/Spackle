@@ -105,7 +105,29 @@ func CheckName(name string) error {
 	if !nameRe.MatchString(name) {
 		return fmt.Errorf("engagement name %q is not allowed: use 1 to 63 lowercase letters, digits, dots, dashes and underscores, starting with a letter or digit, for example acme-2027-q1", name)
 	}
+	// Windows cannot make these folders: a trailing dot is dropped, and the
+	// device names are reserved with or without an extension. They are
+	// refused everywhere so engagement names stay portable.
+	if strings.HasSuffix(name, ".") {
+		return fmt.Errorf("engagement name %q is not allowed: it cannot end with a dot", name)
+	}
+	base, _, _ := strings.Cut(name, ".")
+	if reservedName(base) {
+		return fmt.Errorf("engagement name %q is not allowed: %s is a reserved device name on Windows", name, base)
+	}
 	return nil
+}
+
+// reservedName reports a Windows device name.
+func reservedName(s string) bool {
+	switch s {
+	case "con", "prn", "aux", "nul":
+		return true
+	}
+	if len(s) == 4 && (strings.HasPrefix(s, "com") || strings.HasPrefix(s, "lpt")) && s[3] >= '1' && s[3] <= '9' {
+		return true
+	}
+	return false
 }
 
 // New creates an engagement folder under the state directory.
@@ -182,6 +204,14 @@ func New(stateDir string, o NewOptions, now time.Time) (Engagement, error) {
 		}
 		return Engagement{}, err
 	}
+	// Until engagement.toml is written the folder is not an engagement:
+	// remove it on any error, so it does not block the name.
+	done := false
+	defer func() {
+		if !done {
+			_ = os.RemoveAll(e.dir)
+		}
+	}()
 	if scope != nil {
 		// A copy, so that editing the original file cannot widen the scope
 		// of the engagement afterwards.
@@ -195,6 +225,7 @@ func New(stateDir string, o NewOptions, now time.Time) (Engagement, error) {
 	if err := e.save(); err != nil {
 		return Engagement{}, err
 	}
+	done = true
 	return e, nil
 }
 

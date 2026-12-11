@@ -208,7 +208,17 @@ func (w *Writer) writeLocked(ts time.Time, parent int64, typ string, raw json.Ra
 	if err != nil {
 		return 0, fmt.Errorf("encode %s event: %w", typ, err)
 	}
+	// A write that fails part way would leave a partial line, and a
+	// ledger with one is rejected as damaged: cut the file back to the
+	// last whole line before reporting the error.
+	var size int64 = -1
+	if fi, serr := w.f.Stat(); serr == nil {
+		size = fi.Size()
+	}
 	if _, err := w.f.Write(append(line, '\n')); err != nil {
+		if size >= 0 {
+			_ = w.f.Truncate(size)
+		}
 		return 0, fmt.Errorf("append to ledger: %w", err)
 	}
 	w.seq = ev.Seq
