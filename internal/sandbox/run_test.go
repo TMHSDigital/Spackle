@@ -620,3 +620,36 @@ func TestWriteStage(t *testing.T) {
 		t.Error("writeStage must refuse a path that leaves the stage directory")
 	}
 }
+
+// Files are staged under the user cache directory, which runtimes in a
+// virtual machine share by default, and a mount the engine cannot see is
+// explained.
+func TestRunFakeStagesUnderTheCacheDir(t *testing.T) {
+	cache := t.TempDir()
+	for _, k := range []string{"LocalAppData", "XDG_CACHE_HOME"} {
+		t.Setenv(k, cache)
+	}
+	t.Setenv("HOME", cache)
+	rt, _ := fakeRuntime(t)
+	spec := baseSpec()
+	spec.Files = map[string]string{"proof.py": "print(1)\n"}
+	res, err := rt.Run(context.Background(), spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mount := ""
+	for _, a := range res.Argv {
+		if strings.Contains(a, "target=/spackle-in") {
+			mount = a
+		}
+	}
+	if !strings.Contains(mount, filepath.Join("spackle", "sandbox-stage")) {
+		t.Fatalf("staged outside the cache dir: %q", mount)
+	}
+
+	t.Setenv("FAKE_EXIT", "125")
+	t.Setenv("FAKE_STDERR", "docker: Error response from daemon: invalid mount config for type \"bind\": bind source path does not exist: /var/folders/x.\n")
+	if _, err := rt.Run(context.Background(), spec); err == nil || !strings.Contains(err.Error(), "share ") {
+		t.Fatalf("err = %v", err)
+	}
+}

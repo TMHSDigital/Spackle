@@ -202,7 +202,7 @@ func (r *cliRuntime) Run(ctx context.Context, spec Spec) (Result, error) {
 
 	stageDir := ""
 	if len(spec.Files) > 0 {
-		tmp, err := os.MkdirTemp("", "spackle-stage-")
+		tmp, err := os.MkdirTemp(stageParent(), "spackle-stage-")
 		if err != nil {
 			return Result{}, fmt.Errorf("sandbox: cannot create a staging directory for the run files: %w. Check that the temp directory is writable", err)
 		}
@@ -311,6 +311,8 @@ func (r *cliRuntime) Run(ctx context.Context, spec Spec) (Result, error) {
 	switch {
 	case res.ExitCode == bootstrapFailExit && strings.Contains(res.Stderr, bootstrapMarker):
 		return res, fmt.Errorf("sandbox: the work directory could not be prepared inside the container, so the command did not run: %s. Check that the source files are readable by other users and fit in the 1 GiB work directory", tail(res.Stderr))
+	case isEngineExit(res.ExitCode) && strings.Contains(res.Stderr, "bind source path does not exist"):
+		return res, fmt.Errorf("sandbox: %s cannot see a folder Spackle shares with the container (exit %d): %s. Runtimes that run in a virtual machine (Colima, Rancher Desktop, podman machine) see only the folders they share: share %s and the scanned directory with it", r.name, res.ExitCode, tail(res.Stderr), shareHint())
 	case isEngineExit(res.ExitCode) && hasEngineMessage(r.name, res.Stderr):
 		return res, fmt.Errorf("sandbox: %s could not run the container (exit %d): %s. Check that the engine is running with `%s info`, that image %q has a POSIX `sh`, and that it is present (`%s pull %s`)", r.name, res.ExitCode, tail(res.Stderr), r.name, spec.Image, r.name, spec.Image)
 	}
@@ -448,4 +450,30 @@ func (w *capWriter) String() string {
 		return w.buf.String() + truncatedNote
 	}
 	return w.buf.String()
+}
+
+// stageParent is where the files of a run are staged for the container:
+// a folder in the user cache directory, which is under the home directory
+// on macOS and Linux. Runtimes that run in a virtual machine share the
+// home directory by default but not the system temp directory (on macOS,
+// /var/folders), so staging there would fail. When the cache directory
+// cannot be used, the system temp directory is the fallback.
+func stageParent() string {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return ""
+	}
+	dir = filepath.Join(dir, "spackle", "sandbox-stage")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return ""
+	}
+	return dir
+}
+
+// shareHint names the folder to share with a runtime's virtual machine.
+func shareHint() string {
+	if p := stageParent(); p != "" {
+		return p
+	}
+	return os.TempDir()
 }

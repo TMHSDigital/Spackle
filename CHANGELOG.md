@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `ad passwords`, `ad review` and `m365 hunt` read exports saved as UTF-16 with a byte order mark, which Windows PowerShell 5.1 writes with `>` and `Out-File` and `ldifde -u` produces. A DSInternals export saved that way used to be refused as holding no hashes. (#275)
 - `m365 hunt` leaves log rows whose time could not be read out of the sign-in and download checks and says how many there were (`unreadable_times` in the JSON result). Such a row used to get the year-1 time and could raise impossible travel or password spraying that never happened. (#276)
 - A scan no longer fails when the user configuration directory cannot hold the run key (a read-only or missing home, as in the container image started with another user id). The run is made without an origin mark and says so, and `spackle verify` then refuses to run its stored proofs as before. The key is also created on file systems that have no hard links. (#278)
+- Sandbox runs stage their files under the user cache directory (`spackle/sandbox-stage`) instead of the system temp directory, so container runtimes that run in a virtual machine and share only the home directory by default (Colima, Rancher Desktop, podman machine) can mount them. When the engine still cannot see a folder, the error says which one to share. (#279)
 ## [0.4.0] - 2026-12-11
 
 ### Added
