@@ -28,6 +28,7 @@ LABEL org.opencontainers.image.title="spackle" \
       org.opencontainers.image.source="https://github.com/TMHSDigital/Spackle" \
       org.opencontainers.image.licenses="Apache-2.0"
 COPY --from=build /out/spackle /usr/local/bin/spackle
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES /usr/share/doc/spackle/
 USER nonroot:nonroot
 WORKDIR /work
 # No EXPOSE: Spackle does not listen on any port.
