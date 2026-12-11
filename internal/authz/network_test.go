@@ -11,7 +11,7 @@ import (
 )
 
 func TestParseNetwork(t *testing.T) {
-	for in, want := range map[string]string{"192.0.2.7": "192.0.2.7/32", "192.0.2.9/28": "192.0.2.0/28", "2001:db8::1": "2001:db8::1/128", " 198.51.100.0/20 ": "198.51.96.0/20"} {
+	for in, want := range map[string]string{"192.0.2.7": "192.0.2.7/32", "192.0.2.9/28": "192.0.2.0/28", "2001:db8::1": "2001:db8::1/128", "\t198.51.100.0/20": "198.51.96.0/20"} {
 		p, err := ParseNetwork(in)
 		if err != nil || p.String() != want {
 			t.Errorf("ParseNetwork(%q) = %s, %v; want %s", in, p, err, want)
@@ -93,7 +93,7 @@ func TestGateNetwork(t *testing.T) {
 }
 
 func TestParseDomainAndPermitsName(t *testing.T) {
-	for in, want := range map[string]string{"Example.GOV.": "example.gov", " mail.example.gov ": "mail.example.gov", "_dmarc.example.gov": "_dmarc.example.gov"} {
+	for in, want := range map[string]string{"Example.GOV.": "example.gov", "\tmail.example.gov": "mail.example.gov", "_dmarc.example.gov": "_dmarc.example.gov"} {
 		if got, err := ParseDomain(in); err != nil || got != want {
 			t.Errorf("ParseDomain(%q) = %q, %v", in, got, err)
 		}
