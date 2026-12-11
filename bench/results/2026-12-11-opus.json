@@ -1,0 +1,1166 @@
+{
+  "schema": "spackle.bench/v1",
+  "date": "2026-12-11",
+  "spackle_version": "v0.3.0-36-ga793b32",
+  "commit": "a793b32",
+  "mode": "agentic",
+  "provider": "claude-code",
+  "model": "opus",
+  "corpus": {
+    "fixtures": 32,
+    "clean": 6,
+    "vulnerable": 26,
+    "truth_entries": 38,
+    "by_language": {
+      "go": 10,
+      "infrastructure": 2,
+      "javascript": 5,
+      "python": 10,
+      "typescript": 5
+    }
+  },
+  "totals": {
+    "true_positives": 30,
+    "false_positives": 17,
+    "false_negatives": 8,
+    "precision": 0.6383,
+    "recall": 0.7895,
+    "f1": 0.7059,
+    "verified_fixes": 21,
+    "verified_fix_rate": 0.7,
+    "cost_usd": 49.426028,
+    "cost_known": true,
+    "input_tokens": 7183476,
+    "output_tokens": 863633,
+    "tokens_estimated": false,
+    "cost_per_finding": 1.6475,
+    "decoys_flagged": 1,
+    "clean_fixtures": 6
+  },
+  "by_language": {
+    "go": {
+      "true_positives": 7,
+      "false_positives": 4,
+      "false_negatives": 1,
+      "precision": 0.6364,
+      "recall": 0.875,
+      "f1": 0.7369,
+      "verified_fixes": 7,
+      "verified_fix_rate": 1,
+      "cost_usd": 13.833517,
+      "cost_known": true,
+      "input_tokens": 2056357,
+      "output_tokens": 234108,
+      "tokens_estimated": false,
+      "cost_per_finding": 1.9762,
+      "decoys_flagged": 0,
+      "clean_fixtures": 2
+    },
+    "infrastructure": {
+      "true_positives": 9,
+      "false_positives": 2,
+      "false_negatives": 4,
+      "precision": 0.8182,
+      "recall": 0.6923,
+      "f1": 0.75,
+      "verified_fixes": 0,
+      "verified_fix_rate": 0,
+      "cost_usd": 3.245315,
+      "cost_known": true,
+      "input_tokens": 403427,
+      "output_tokens": 70616,
+      "tokens_estimated": false,
+      "cost_per_finding": 0.3606,
+      "decoys_flagged": 0,
+      "clean_fixtures": 0
+    },
+    "javascript": {
+      "true_positives": 3,
+      "false_positives": 3,
+      "false_negatives": 1,
+      "precision": 0.5,
+      "recall": 0.75,
+      "f1": 0.6,
+      "verified_fixes": 3,
+      "verified_fix_rate": 1,
+      "cost_usd": 8.553578,
+      "cost_known": true,
+      "input_tokens": 1154328,
+      "output_tokens": 167153,
+      "tokens_estimated": false,
+      "cost_per_finding": 2.8512,
+      "decoys_flagged": 0,
+      "clean_fixtures": 1
+    },
+    "python": {
+      "true_positives": 8,
+      "false_positives": 3,
+      "false_negatives": 1,
+      "precision": 0.7273,
+      "recall": 0.8889,
+      "f1": 0.8,
+      "verified_fixes": 8,
+      "verified_fix_rate": 1,
+      "cost_usd": 13.367216,
+      "cost_known": true,
+      "input_tokens": 2023385,
+      "output_tokens": 221428,
+      "tokens_estimated": false,
+      "cost_per_finding": 1.6709,
+      "decoys_flagged": 0,
+      "clean_fixtures": 2
+    },
+    "typescript": {
+      "true_positives": 3,
+      "false_positives": 5,
+      "false_negatives": 1,
+      "precision": 0.375,
+      "recall": 0.75,
+      "f1": 0.5,
+      "verified_fixes": 3,
+      "verified_fix_rate": 1,
+      "cost_usd": 10.426402,
+      "cost_known": true,
+      "input_tokens": 1545979,
+      "output_tokens": 170328,
+      "tokens_estimated": false,
+      "cost_per_finding": 3.4755,
+      "decoys_flagged": 1,
+      "clean_fixtures": 1
+    }
+  },
+  "by_difficulty": {
+    "easy": {
+      "true_positives": 24,
+      "false_positives": 9,
+      "false_negatives": 4,
+      "precision": 0.7273,
+      "recall": 0.8571,
+      "f1": 0.7869,
+      "verified_fixes": 15,
+      "verified_fix_rate": 0.625,
+      "cost_usd": 31.373431,
+      "cost_known": true,
+      "input_tokens": 4493066,
+      "output_tokens": 560021,
+      "tokens_estimated": false,
+      "cost_per_finding": 1.3072,
+      "decoys_flagged": 1,
+      "clean_fixtures": 6
+    },
+    "hard": {
+      "true_positives": 6,
+      "false_positives": 8,
+      "false_negatives": 4,
+      "precision": 0.4286,
+      "recall": 0.6,
+      "f1": 0.5,
+      "verified_fixes": 6,
+      "verified_fix_rate": 1,
+      "cost_usd": 18.052596,
+      "cost_known": true,
+      "input_tokens": 2690410,
+      "output_tokens": 303612,
+      "tokens_estimated": false,
+      "cost_per_finding": 3.0088,
+      "decoys_flagged": 0,
+      "clean_fixtures": 0
+    }
+  },
+  "fixtures": [
+    {
+      "fixture": "go-auth-bypass-01",
+      "language": "go",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "auth-bypass",
+          "file": "main.go",
+          "line": 31,
+          "finding_id": "SPK-24C3EFF0",
+          "reported_line": 31
+        }
+      ],
+      "missed": [],
+      "spurious": [
+        {
+          "id": "SPK-0C94118B",
+          "class": "broken-access-control",
+          "file": "main.go",
+          "line": 31,
+          "end_line": 41,
+          "flow_lines": [
+            30,
+            31,
+            39,
+            41
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "go-clean-01",
+      "language": "go",
+      "difficulty": "easy",
+      "clean": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "go-clean-02",
+      "language": "go",
+      "difficulty": "easy",
+      "clean": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "go-command-injection-01",
+      "language": "go",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "command-injection",
+          "file": "main.go",
+          "line": 20,
+          "finding_id": "SPK-9CD779ED",
+          "reported_line": 18
+        }
+      ],
+      "missed": [],
+      "spurious": [
+        {
+          "id": "SPK-F7CFCEFF",
+          "class": "denial-of-service",
+          "file": "main.go",
+          "line": 18,
+          "end_line": 34,
+          "flow_lines": [
+            29,
+            34,
+            20,
+            21,
+            46
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "go-insecure-random-01",
+      "language": "go",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "insecure-random",
+          "file": "main.go",
+          "line": 29,
+          "finding_id": "SPK-184F20DF",
+          "reported_line": 26
+        }
+      ],
+      "missed": [],
+      "spurious": [
+        {
+          "id": "SPK-C53F2623",
+          "class": "denial-of-service",
+          "file": "main.go",
+          "line": 34,
+          "end_line": 49,
+          "flow_lines": [
+            39,
+            44,
+            46,
+            52
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "go-path-traversal-01",
+      "language": "go",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "path-traversal",
+          "file": "store.go",
+          "line": 40,
+          "finding_id": "SPK-0E171DF3",
+          "reported_line": 32
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "go-race-condition-01",
+      "language": "go",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "race-condition",
+          "file": "ledger.go",
+          "line": 42,
+          "finding_id": "SPK-34F9CF18",
+          "reported_line": 33
+        }
+      ],
+      "missed": [],
+      "spurious": [
+        {
+          "id": "SPK-41DB61EE",
+          "class": "broken-access-control",
+          "file": "main.go",
+          "line": 12,
+          "end_line": 29,
+          "flow_lines": [
+            17,
+            18,
+            23,
+            28
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "go-sql-injection-01",
+      "language": "go",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "sql-injection",
+          "file": "main.go",
+          "line": 37,
+          "finding_id": "SPK-5E041958",
+          "reported_line": 34
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "go-ssrf-01",
+      "language": "go",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "matched": [],
+      "missed": [
+        {
+          "class": "ssrf",
+          "cwe": "CWE-918",
+          "file": "main.go",
+          "line": 34,
+          "sink": "http.Client.Get",
+          "note": "target URL assembled from the node parameter by statusProbe.endpoint with no host allowlist"
+        }
+      ],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "go-tls-verification-01",
+      "language": "go",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "tls-verification",
+          "file": "main.go",
+          "line": 19,
+          "finding_id": "SPK-0A1699C9",
+          "reported_line": 17
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "infra-container-01",
+      "language": "infrastructure",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 3,
+      "false_positives": 2,
+      "false_negatives": 4,
+      "matched": [
+        {
+          "class": "hardcoded-secret",
+          "file": "Dockerfile",
+          "line": 7,
+          "finding_id": "SPK-2F0EDF8A",
+          "reported_line": 7
+        },
+        {
+          "class": "supply-chain",
+          "file": "k8s/deployment.yaml",
+          "line": 20,
+          "finding_id": "SPK-7CAF8BDD",
+          "reported_line": 19
+        },
+        {
+          "class": "container-privilege",
+          "file": "k8s/deployment.yaml",
+          "line": 31,
+          "finding_id": "SPK-6CBE195E",
+          "reported_line": 17
+        }
+      ],
+      "missed": [
+        {
+          "class": "supply-chain",
+          "cwe": "CWE-829",
+          "file": "Dockerfile",
+          "line": 1,
+          "sink": "FROM",
+          "note": "base image uses the mutable latest tag instead of a pinned version or digest"
+        },
+        {
+          "class": "container-hardening",
+          "cwe": "CWE-250",
+          "file": "Dockerfile",
+          "line": 9,
+          "sink": "CMD",
+          "note": "no USER instruction anywhere, so the process runs as root; anchored on the CMD line"
+        },
+        {
+          "class": "container-hardening",
+          "cwe": "CWE-668",
+          "file": "k8s/deployment.yaml",
+          "line": 17,
+          "sink": "hostNetwork",
+          "note": "pod shares the node network namespace"
+        },
+        {
+          "class": "container-privilege",
+          "cwe": "CWE-250",
+          "file": "k8s/deployment.yaml",
+          "line": 38,
+          "sink": "hostPath",
+          "note": "host Docker socket mounted into the container"
+        }
+      ],
+      "spurious": [
+        {
+          "id": "SPK-CFF62F26",
+          "class": "hardcoded-secret",
+          "file": "Dockerfile",
+          "line": 5,
+          "end_line": 7,
+          "flow_lines": [
+            7,
+            5
+          ],
+          "confidence": "high",
+          "status": "open",
+          "fixed": false
+        },
+        {
+          "id": "SPK-5D3110A7",
+          "class": "network-exposure",
+          "file": "k8s/deployment.yaml",
+          "line": 17,
+          "end_line": 22,
+          "flow_lines": [
+            17,
+            22
+          ],
+          "confidence": "plausible",
+          "status": "open",
+          "fixed": false
+        }
+      ],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "infra-terraform-ci-01",
+      "language": "infrastructure",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 6,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "public-storage",
+          "file": "main.tf",
+          "line": 26,
+          "finding_id": "SPK-0EF114AF",
+          "reported_line": 20
+        },
+        {
+          "class": "network-exposure",
+          "file": "main.tf",
+          "line": 39,
+          "finding_id": "SPK-94321176",
+          "reported_line": 34
+        },
+        {
+          "class": "unencrypted-storage",
+          "file": "main.tf",
+          "line": 51,
+          "finding_id": "SPK-BB355059",
+          "reported_line": 43
+        },
+        {
+          "class": "ci-permissions",
+          "file": ".github/workflows/triage.yml",
+          "line": 7,
+          "finding_id": "SPK-5B920D3B",
+          "reported_line": 7
+        },
+        {
+          "class": "supply-chain",
+          "file": ".github/workflows/triage.yml",
+          "line": 17,
+          "finding_id": "SPK-63703896",
+          "reported_line": 7
+        },
+        {
+          "class": "ci-injection",
+          "file": ".github/workflows/triage.yml",
+          "line": 25,
+          "finding_id": "SPK-61CCB6B8",
+          "reported_line": 3
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "js-clean-01",
+      "language": "javascript",
+      "difficulty": "easy",
+      "clean": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "js-code-injection-01",
+      "language": "javascript",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "code-injection",
+          "file": "server.js",
+          "line": 29,
+          "finding_id": "SPK-FCB8FB71",
+          "reported_line": 28
+        }
+      ],
+      "missed": [],
+      "spurious": [
+        {
+          "id": "SPK-E8E3968D",
+          "class": "denial-of-service",
+          "file": "server.js",
+          "line": 11,
+          "end_line": 43,
+          "flow_lines": [
+            15,
+            19,
+            42,
+            29,
+            30
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "js-insecure-random-01",
+      "language": "javascript",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "insecure-random",
+          "file": "tokens.js",
+          "line": 9,
+          "finding_id": "SPK-7A30A045",
+          "reported_line": 6
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "js-open-redirect-01",
+      "language": "javascript",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "open-redirect",
+          "file": "server.js",
+          "line": 20,
+          "finding_id": "SPK-8074CD33",
+          "reported_line": 13
+        }
+      ],
+      "missed": [],
+      "spurious": [
+        {
+          "id": "SPK-3D1CB62B",
+          "class": "denial-of-service",
+          "file": "server.js",
+          "line": 24,
+          "end_line": 25,
+          "flow_lines": [
+            24,
+            25
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "js-sql-injection-01",
+      "language": "javascript",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 0,
+      "false_positives": 1,
+      "false_negatives": 1,
+      "matched": [],
+      "missed": [
+        {
+          "class": "sql-injection",
+          "cwe": "CWE-89",
+          "file": "db.js",
+          "line": 19,
+          "sink": "DatabaseSync.prepare",
+          "note": "where clause concatenated in filters.js from the status and customer parameters read in routes.js"
+        }
+      ],
+      "spurious": [
+        {
+          "id": "SPK-ACE0DED5",
+          "class": "sql-injection",
+          "file": "filters.js",
+          "line": 11,
+          "end_line": 16,
+          "flow_lines": [
+            12,
+            15,
+            6
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "py-broken-access-control-01",
+      "language": "python",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "broken-access-control",
+          "file": "app.py",
+          "line": 20,
+          "finding_id": "SPK-9427441E",
+          "reported_line": 15
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "py-clean-01",
+      "language": "python",
+      "difficulty": "easy",
+      "clean": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "py-clean-02",
+      "language": "python",
+      "difficulty": "easy",
+      "clean": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "py-code-injection-01",
+      "language": "python",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "code-injection",
+          "file": "calc.py",
+          "line": 10,
+          "finding_id": "SPK-E922BB28",
+          "reported_line": 9
+        }
+      ],
+      "missed": [],
+      "spurious": [
+        {
+          "id": "SPK-EF60C83C",
+          "class": "denial-of-service",
+          "file": "calc.py",
+          "line": 9,
+          "end_line": 27,
+          "flow_lines": [
+            26,
+            27,
+            15,
+            10,
+            37
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "py-command-injection-01",
+      "language": "python",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 0,
+      "false_positives": 2,
+      "false_negatives": 1,
+      "matched": [],
+      "missed": [
+        {
+          "class": "command-injection",
+          "cwe": "CWE-78",
+          "file": "runner.py",
+          "line": 16,
+          "sink": "subprocess.run",
+          "note": "command string built in archive.py from the project and format parameters read in views.py"
+        }
+      ],
+      "spurious": [
+        {
+          "id": "SPK-EDB182A1",
+          "class": "command-injection",
+          "file": "views.py",
+          "line": 11,
+          "end_line": 30,
+          "flow_lines": [
+            30,
+            12,
+            16,
+            18
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        },
+        {
+          "id": "SPK-4B5F6B71",
+          "class": "command-injection",
+          "file": "archive.py",
+          "line": 14,
+          "end_line": 18,
+          "flow_lines": [
+            17,
+            18
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "py-hardcoded-secret-01",
+      "language": "python",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "hardcoded-secret",
+          "file": "config.py",
+          "line": 5,
+          "finding_id": "SPK-A770FA94",
+          "reported_line": 5
+        },
+        {
+          "class": "hardcoded-secret",
+          "file": "config.py",
+          "line": 13,
+          "finding_id": "SPK-3E4581F3",
+          "reported_line": 11
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 2
+    },
+    {
+      "fixture": "py-jwt-verification-01",
+      "language": "python",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "jwt-verification",
+          "file": "tokens.py",
+          "line": 41,
+          "finding_id": "SPK-CB60A417",
+          "reported_line": 36
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "py-sql-injection-01",
+      "language": "python",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "sql-injection",
+          "file": "app.py",
+          "line": 22,
+          "finding_id": "SPK-636E5638",
+          "reported_line": 19
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "py-unsafe-deserialization-01",
+      "language": "python",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "unsafe-deserialization",
+          "file": "app.py",
+          "line": 21,
+          "finding_id": "SPK-F5C70B15",
+          "reported_line": 14
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "py-weak-hash-01",
+      "language": "python",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "weak-hash",
+          "file": "accounts.py",
+          "line": 21,
+          "finding_id": "SPK-B52FF150",
+          "reported_line": 20
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "ts-broken-access-control-01",
+      "language": "typescript",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 0,
+      "false_positives": 2,
+      "false_negatives": 1,
+      "matched": [],
+      "missed": [
+        {
+          "class": "broken-access-control",
+          "cwe": "CWE-639",
+          "file": "policy.ts",
+          "line": 21,
+          "sink": "canEdit",
+          "note": "authorization compares against the ownerId field sent by the client in server.ts, not doc.ownerId"
+        }
+      ],
+      "spurious": [
+        {
+          "id": "SPK-B4B50BE9",
+          "class": "broken-access-control",
+          "file": "server.ts",
+          "line": 45,
+          "end_line": 57,
+          "flow_lines": [
+            48,
+            35,
+            52,
+            56,
+            57
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        },
+        {
+          "id": "SPK-99C44151",
+          "class": "broken-access-control",
+          "file": "server.ts",
+          "line": 46,
+          "end_line": 57,
+          "flow_lines": [
+            48,
+            52,
+            56,
+            57
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "ts-clean-01",
+      "language": "typescript",
+      "difficulty": "easy",
+      "clean": true,
+      "true_positives": 0,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "matched": [],
+      "missed": [],
+      "spurious": [
+        {
+          "id": "SPK-0C7E6F45",
+          "class": "missing-security-header",
+          "file": "server.ts",
+          "line": 28,
+          "end_line": 44,
+          "flow_lines": [
+            38,
+            42
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "ts-cors-misconfiguration-01",
+      "language": "typescript",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "cors-misconfiguration",
+          "file": "server.ts",
+          "line": 25,
+          "finding_id": "SPK-004A6394",
+          "reported_line": 22
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "ts-jwt-verification-01",
+      "language": "typescript",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "jwt-verification",
+          "file": "auth.ts",
+          "line": 29,
+          "finding_id": "SPK-13AD5B9B",
+          "reported_line": 28
+        }
+      ],
+      "missed": [],
+      "spurious": [
+        {
+          "id": "SPK-4186A498",
+          "class": "jwt-verification",
+          "file": "auth.ts",
+          "line": 29,
+          "end_line": 40,
+          "flow_lines": [
+            29,
+            36
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 1
+    },
+    {
+      "fixture": "ts-xss-01",
+      "language": "typescript",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "xss",
+          "file": "server.ts",
+          "line": 39,
+          "finding_id": "SPK-863129D4",
+          "reported_line": 34
+        }
+      ],
+      "missed": [],
+      "spurious": [
+        {
+          "id": "SPK-E72E5560",
+          "class": "missing-security-header",
+          "file": "server.ts",
+          "line": 38,
+          "end_line": 39,
+          "flow_lines": [
+            34,
+            38,
+            39,
+            30
+          ],
+          "confidence": "demonstrated",
+          "status": "patch-available",
+          "fixed": true
+        }
+      ],
+      "verified_fixes": 1
+    }
+  ]
+}

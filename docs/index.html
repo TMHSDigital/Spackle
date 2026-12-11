@@ -544,7 +544,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: TMHSDigital/Spackle@v0.3.1
+      - uses: TMHSDigital/Spackle@v0.4.0
         with:
           fail-on: high</code></pre>
     <p>The action installs a release, verifies its checksum and build provenance, runs the scan, and uploads SARIF so findings appear in GitHub code scanning. By default it runs the deterministic stages, which need no key and cost nothing; a <code>spackle.toml</code> committed with a <code>[model]</code> table changes that. <a href="ci.html">docs/ci.md</a> shows how to add a model and lists every input.</p>
@@ -557,7 +557,7 @@ jobs:
 <pre tabindex="0"><code><span class="c"># .pre-commit-config.yaml</span>
 repos:
   - repo: https://github.com/TMHSDigital/Spackle
-    rev: v0.3.1
+    rev: v0.4.0
     hooks:
       - id: spackle</code></pre>
     <p><a href="ci.html#scan-only-what-a-pull-request-changed">docs/ci.md</a> has the details of each.</p>
@@ -621,13 +621,14 @@ repos:
           <tr><th scope="col">Date</th><th scope="col">Version</th><th scope="col">Model</th><th scope="col">Mode</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">Verified-fix rate</th><th scope="col">Cost per finding</th></tr>
         </thead>
         <tbody>
+          <tr><td>2026-12-11</td><td>v0.3.0-36-ga793b32</td><td>opus</td><td>agentic</td><td>63.8%</td><td>79.0%</td><td>70.0%</td><td>$1.6475</td></tr>
           <tr><td>2026-12-09</td><td>v0.2.2-97-g35d177f</td><td>none</td><td>deterministic</td><td>74.3%</td><td>68.4%</td><td>n/a</td><td>n/a</td></tr>
           <tr><td>2026-12-09</td><td>v0.2.2-97-g35d177f</td><td>opus</td><td>agentic</td><td>68.1%</td><td>84.2%</td><td>71.9%</td><td>$1.4724</td></tr>
           <tr><td>2026-11-22</td><td>0.1.0</td><td>none</td><td>deterministic</td><td>83.9%</td><td>68.4%</td><td>n/a</td><td>n/a</td></tr>
         </tbody>
       </table>
     </div>
-    <p>The agentic row ran the same corpus with the model run through Claude Code (opus) and Docker as the sandbox: it finds 32 of the 38 planted flaws where the deterministic stages alone find 26, flags none of the six decoys, and 71.9% of the flaws it found have a fix that was verified in the sandbox. Both 2026-12-09 rows were scored with the matching rule that also counts a flaw inside the range a finding reports; the 0.1.0 row predates it.</p>
+    <p>The agentic rows ran the same corpus with the model run through Claude Code (opus) and Docker as the sandbox. The 2026-12-11 run, four fixtures at a time, finds 30 of the 38 planted flaws where the deterministic stages alone find 26, flags one of the six decoys, and 70.0% of the flaws it found have a fix that was verified in the sandbox. In two of its fixtures the flaw was found and demonstrated but reported in the file where the input arrives, not the file of the sink the ground truth names, so each scores as false positives and a miss. Runs of the same model vary: the 2026-12-09 run found 32 and flagged no decoy. Every row since 2026-12-09 was scored with the matching rule that also counts a flaw inside the range a finding reports; the 0.1.0 row predates it.</p>
     <p>Small synthetic fixtures are not your codebase, and these numbers will not transfer to it unchanged. <a href="benchmark.html">docs/benchmark.md</a> explains the scoring and how to run it with your own model.</p>
   </div>
 </section>

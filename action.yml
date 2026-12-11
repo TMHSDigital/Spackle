@@ -13,7 +13,7 @@ inputs:
     required: false
     default: '.'
   version:
-    description: Spackle release to install, for example v0.3.1. "latest" resolves the newest release.
+    description: Spackle release to install, for example v0.4.0. "latest" resolves the newest release.
     required: false
     default: latest
   fail-on:

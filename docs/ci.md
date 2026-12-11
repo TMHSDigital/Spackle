@@ -25,15 +25,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: TMHSDigital/Spackle@v0.3.1
+      - uses: TMHSDigital/Spackle@v0.4.0
         with:
-          version: v0.3.1
+          version: v0.4.0
           fail-on: high
 ```
 
 `contents: read` lets the job check out the code. `security-events: write` lets it upload the SARIF report to code scanning. Nothing else is needed.
 
-`uses: TMHSDigital/Spackle@v0.3.1` pins the action's own steps. The `version` input chooses which Spackle release those steps install, and its default is `latest`. Set both to the same tag when you want the run to be repeatable.
+`uses: TMHSDigital/Spackle@v0.4.0` pins the action's own steps. The `version` input chooses which Spackle release those steps install, and its default is `latest`. Set both to the same tag when you want the run to be repeatable.
 
 What the action does, in order:
 
@@ -54,7 +54,7 @@ On Windows runners, the action at v0.3.0 and earlier tags cannot install Spackle
 | Input | Default | Meaning |
 | :--- | :--- | :--- |
 | `path` | `.` | Directory to scan, relative to the workspace |
-| `version` | `latest` | Spackle release to install, for example `v0.3.1`. `latest` resolves the newest release |
+| `version` | `latest` | Spackle release to install, for example `v0.4.0`. `latest` resolves the newest release |
 | `fail-on` | `high` | Lowest severity that fails the job: `critical`, `high`, `medium`, `low` or `never`, or `kev` (see [Fail on known exploited vulnerabilities](#fail-on-known-exploited-vulnerabilities)). It is always passed to the scan, so `fail_on` in a committed `spackle.toml` does not apply in the Action |
 | `fail-on-confidence` | empty | Lowest confidence a finding needs to count toward `fail-on`: `plausible` (every finding), `high` or `demonstrated`. Empty uses `fail_on_confidence` from a committed `spackle.toml`, whose default is `plausible` |
 | `upload-sarif` | `true` | Upload the SARIF report to code scanning. Needs `security-events: write`. With `false`, the findings are printed as annotations instead (up to ten of each level), which need no permission |
@@ -87,7 +87,7 @@ Give the step an `id` to read them:
 
 ```yaml
       - id: spackle
-        uses: TMHSDigital/Spackle@v0.3.1
+        uses: TMHSDigital/Spackle@v0.4.0
         with:
           fail-on: never
       - run: echo "Spackle exited ${{ steps.spackle.outputs.exit-code }}"
@@ -98,9 +98,9 @@ Give the step an `id` to read them:
 Set `provider` and `model`, and pass the key through `env` from a repository secret. The action never takes a key as an input: Spackle reads keys only from environment variables.
 
 ```yaml
-      - uses: TMHSDigital/Spackle@v0.3.1
+      - uses: TMHSDigital/Spackle@v0.4.0
         with:
-          version: v0.3.1
+          version: v0.4.0
           provider: anthropic
           model: claude-opus-5-5
           budget-usd: '2'
@@ -130,9 +130,9 @@ By default a scan reports on the whole path, so the first pull request on an exi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: TMHSDigital/Spackle@v0.3.1
+      - uses: TMHSDigital/Spackle@v0.4.0
         with:
-          version: v0.3.1
+          version: v0.4.0
           fail-on: high
           diff-base: ${{ github.event.pull_request.base.sha }}
 ```
@@ -166,7 +166,7 @@ With the [pre-commit](https://pre-commit.com) framework, add the hook from this 
 ```yaml
 repos:
   - repo: https://github.com/TMHSDigital/Spackle
-    rev: v0.3.1
+    rev: v0.4.0
     hooks:
       - id: spackle
 ```
@@ -227,9 +227,9 @@ Set `upload-sarif: false` to skip the upload and handle the file yourself throug
 Spackle runs Semgrep, gitleaks, osv-scanner, Trivy and hadolint when it finds them on `PATH`, and GitHub's hosted runners have none of them. The `scanners` input installs the ones you name, at the releases Spackle's adapters are tested against:
 
 ```yaml
-      - uses: TMHSDigital/Spackle@v0.3.1
+      - uses: TMHSDigital/Spackle@v0.4.0
         with:
-          version: v0.3.1
+          version: v0.4.0
           scanners: gitleaks,hadolint,osv-scanner
 ```
 
@@ -268,7 +268,7 @@ A finding is unresolved when its status is `open` or `patch-available`. A patch 
 
 ## Scripts and agents
 
-Every command can be driven by a program. Three flags are for that, and they work on every command and in any position. They are on `main` and need a release after v0.3.1.
+Every command can be driven by a program. Three flags are for that, and they work on every command and in any position. They are new in v0.4.0.
 
 **`--json`** makes standard output one JSON document and nothing else. Text for people, progress and warnings go to standard error. No question is asked. The document is the same for every command:
 
@@ -396,7 +396,7 @@ spackle:
   stage: test
   image: debian:bookworm-slim
   variables:
-    SPACKLE_VERSION: "0.3.0"
+    SPACKLE_VERSION: "0.4.0"
   script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git >/dev/null
     - base="https://github.com/TMHSDigital/Spackle/releases/download/v${SPACKLE_VERSION}"
@@ -441,7 +441,7 @@ notify_url_env = "SPACKLE_NOTIFY_URL"
 
 When a scan with `--compare-to` finds that something is new, fixed or changed, Spackle sends one POST request to that address with a JSON body: `text`, the change report as plain lines (at most 20 findings per group), and `changes`, the content of `changes.json`. Nothing is posted when nothing changed, when no earlier run exists, without `--compare-to`, or with `--offline`. The address must be `https` (plain `http` only to this machine), a redirect is not followed, and the address is never printed, because such addresses usually hold a token. A variable that is unset or holds no usable address stops the scan before it starts with exit code 2; a receiver that does not answer with a 2xx status makes the command exit 3 when it would otherwise exit 0. The setting is not taken from a `spackle.toml` found in the working directory. There is no default destination. [PRIVACY.md](PRIVACY.md) says what the request holds.
 
-A scheduled GitHub Actions workflow, which keeps the state directory in the cache and puts the change report in the job summary (`--compare-to` needs a release after v0.3.1):
+A scheduled GitHub Actions workflow, which keeps the state directory in the cache and puts the change report in the job summary (`--compare-to` is new in v0.4.0):
 
 ```yaml
 name: spackle weekly
