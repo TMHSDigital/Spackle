@@ -85,9 +85,21 @@ The plan is validated against the real map and leads: references to files or lea
 
 ### Investigator
 
-- Reads: one intent, plus the target through read-only tools: `read_file`, `list_dir`, `grep`, `find_symbol`, `find_references`, `git_log`, `git_show`.
+- Reads: one intent, plus the target through read-only tools: `read_file`, `list_dir`, `grep`, `find_symbol`, `find_references`, `git_log`, `git_show`, and for Go `callers_of`, `callees_of`, `symbol_at` and `trace_to_sink`.
 - Writes: a typed draft, which becomes a finding only if it passes validation.
 - Model: yes (`investigator` stage).
+
+#### Code navigation
+
+Go files are parsed with the standard library (`go/parser`, `go/ast`), once per run, from the text the tools show (secrets already redacted). The index holds every function, method, type and package-level variable and constant, and every call in a function body by the called name.
+
+- `find_symbol` returns the parsed definitions of a name in Go files, and uses the regex definition patterns for Python, JavaScript, TypeScript and any Go file that does not parse.
+- `find_references` returns the identifiers with that name in parsed Go files, so a word in a comment or a string is not a reference, and whole-word matches outside definitions in every other file.
+- `callers_of(name)` lists every call of a function or method by its name, with the function it is in. `callees_of(name)` lists the calls made in the body of the functions with that name. Both match by name, without types: a method and a function of the same name are found together, and an interface call is not resolved to its implementations.
+- `symbol_at(file, line)` names the function that encloses a line, with its signature and line range.
+- `trace_to_sink(file, line)` starts from the variables a line defines (an assignment, a declaration, a `range`, or the parameters when the line is the function's first), follows them forward through the function body to a fixed point, by variable name, and follows a traced argument into a function of the target up to two calls deep. It reports each path that reaches a known sink: SQL queries and statements (`Query`, `Exec`, `Prepare` and their context forms on any receiver), `exec.Command`, `syscall.Exec`, file paths (`os.Open`, `os.ReadFile`, `os.WriteFile`, `os.Create`, `os.Remove`, `http.ServeFile`), outbound HTTP (`http.Get`, `http.Post`, `http.NewRequest`), `http.Redirect`, and `template.HTML`, `JS` and `URL`. It does not see through struct fields, closures, channels or interfaces, and it does not recognize sanitizers: a path it reports still needs reading, and a path it misses may exist.
+
+The four Go tools say so when asked about another language. Parsing Python, JavaScript and TypeScript the same way, and a call graph for them, are not done (#219).
 
 A draft is checked against the target: the class is known, the file exists, the lines are in range, every quoted line really appears in the file, and the CVSS vector is valid. A draft that fails is sent back once with the specific problems, then rejected and recorded as a `draft.reject` event. [findings.md](findings.md) lists the checks.
 

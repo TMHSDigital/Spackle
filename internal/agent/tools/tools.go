@@ -63,6 +63,8 @@ type Cache struct {
 	listErr error
 	files   map[string]scanned
 	scans   int // secret scans performed; read by tests
+	// goIdx is the parsed Go code, built once on first use.
+	goIdx goIdx
 }
 
 // scanned is the secret scan of one file as it was when scanned.
@@ -127,7 +129,8 @@ type Registry struct {
 }
 
 // NewRegistry returns the read-only code tools for env:
-// read_file, list_dir, grep, find_symbol, find_references, git_log, git_show.
+// read_file, list_dir, grep, find_symbol, find_references, git_log, git_show,
+// and for Go callers_of, callees_of, symbol_at and trace_to_sink.
 func NewRegistry(env Env) *Registry {
 	r := &Registry{env: env, tools: map[string]Tool{}, cache: env.Cache}
 	if r.cache == nil {
@@ -156,6 +159,7 @@ func NewRegistry(env Env) *Registry {
 	for _, t := range []builtin{
 		r.readFileTool(), r.listDirTool(), r.grepTool(), r.findSymbolTool(),
 		r.findReferencesTool(), r.gitLogTool(), r.gitShowTool(),
+		r.callersOfTool(), r.calleesOfTool(), r.symbolAtTool(), r.traceToSinkTool(),
 	} {
 		r.Add(t)
 	}

@@ -971,7 +971,7 @@ func TestCallErrors(t *testing.T) {
 	cases := []struct {
 		name, tool, args, want string
 	}{
-		{"unknown tool", "run_shell", `{"cmd":"id"}`, "unknown tool \"run_shell\"; the available tools are: find_references, find_symbol, git_log, git_show, grep, list_dir, read_file"},
+		{"unknown tool", "run_shell", `{"cmd":"id"}`, "unknown tool \"run_shell\"; the available tools are: callees_of, callers_of, find_references, find_symbol, git_log, git_show, grep, list_dir, read_file, symbol_at, trace_to_sink"},
 		{"empty tool name", "", `{}`, "unknown tool"},
 		{"array args", "read_file", `["app/db.py"]`, "must be a JSON object"},
 		{"string args", "read_file", `"app/db.py"`, "must be a JSON object"},
@@ -1114,7 +1114,7 @@ func TestTruncate(t *testing.T) {
 func TestDefsAndNames(t *testing.T) {
 	root, _ := newTarget(t)
 	r := newReg(t, root, 0)
-	want := []string{"find_references", "find_symbol", "git_log", "git_show", "grep", "list_dir", "read_file"}
+	want := []string{"callees_of", "callers_of", "find_references", "find_symbol", "git_log", "git_show", "grep", "list_dir", "read_file", "symbol_at", "trace_to_sink"}
 	if got := r.Names(); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("Names() = %v, want %v", got, want)
 	}
@@ -1184,7 +1184,7 @@ func TestAdd(t *testing.T) {
 	r.Add(fakeTool{"boom", func() (string, error) { panic("secret detail " + canary) }})
 	r.Add(fakeTool{"fails", func() (string, error) { return "", fmt.Errorf("upstream said %s", awsKey()) }})
 
-	if names := r.Names(); len(names) != 10 || names[0] != "boom" || names[6] != "grep" || names[7] != "http_request" {
+	if names := r.Names(); len(names) != 14 || names[0] != "boom" || names[8] != "grep" || names[9] != "http_request" {
 		t.Errorf("Names() after Add = %v", names)
 	}
 	res := call(r, "http_request", map[string]any{})

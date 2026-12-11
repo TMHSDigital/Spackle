@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/llm"
@@ -318,8 +319,30 @@ func (r *Registry) scan(ctx context.Context, name string, keep func(f walk.File,
 	return hits, nil
 }
 
+// definitions finds the definitions of name: from the parsed Go code for
+// Go files that parse, and by the regex patterns for every other file.
 func (r *Registry) definitions(ctx context.Context, name string) ([]hit, error) {
-	return r.scan(ctx, name, definesName(name))
+	idx, err := r.goIndex(ctx)
+	if err != nil {
+		return nil, err
+	}
+	parsed := idx.parsedSet()
+	isDef := definesName(name)
+	hits, err := r.scan(ctx, name, func(f walk.File, line string) bool { return !parsed[f.Rel] && isDef(f, line) })
+	if err != nil {
+		return nil, err
+	}
+	return sortHits(append(idx.definitionsOf(name), hits...)), nil
+}
+
+func sortHits(h []hit) []hit {
+	sort.SliceStable(h, func(i, j int) bool {
+		if h[i].rel != h[j].rel {
+			return h[i].rel < h[j].rel
+		}
+		return h[i].line < h[j].line
+	})
+	return h
 }
 
 // definesName returns a test for whether a line of a file defines name,
@@ -384,16 +407,23 @@ func (r *Registry) findReferencesTool() builtin {
 			if err != nil {
 				return "", "", err
 			}
-			// One pass over the files: a line that uses the word and does
-			// not define it is a reference.
+			// Parsed Go files: identifiers, not comments or strings.
+			// Every other file: a line that uses the word and does not
+			// define it is a reference.
+			idx, err := r.goIndex(ctx)
+			if err != nil {
+				return "", "", err
+			}
+			parsed := idx.parsedSet()
 			isDef := definesName(name)
 			word := regexp.MustCompile(`\b` + name + `\b`)
 			refs, err := r.scan(ctx, name, func(f walk.File, line string) bool {
-				return word.MatchString(line) && !isDef(f, line)
+				return !parsed[f.Rel] && word.MatchString(line) && !isDef(f, line)
 			})
 			if err != nil {
 				return "", "", err
 			}
+			refs = sortHits(append(idx.referencesOf(name), refs...))
 			var b strings.Builder
 			if len(refs) == 0 {
 				fmt.Fprintf(&b, "[no references to %s found outside its definitions]\n", name)
