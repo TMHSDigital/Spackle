@@ -14,8 +14,17 @@ env:
   IMAGE: ghcr.io/tmhsdigital/spackle
 
 jobs:
+  # The full CI matrix (every OS and Go version, race tests, lint, the
+  # sandbox integration) on the tagged commit. A tag on a commit CI never
+  # passed, such as a patch release cut off main, is gated the same way.
+  ci:
+    uses: ./.github/workflows/ci.yml
+    # ci.yml asks for read-all; a called workflow gets no more than this.
+    permissions: read-all
+
   binaries:
     name: binaries, checksums, SBOM, signature, provenance
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -31,8 +40,6 @@ jobs:
           go-version: '1.27'
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-      - name: Test before release
-        run: go test ./...
       - name: Load tool versions
         run: grep -E '^[A-Z_]+=v[0-9.]+$' .github/tool-versions.env >> "$GITHUB_ENV"
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0

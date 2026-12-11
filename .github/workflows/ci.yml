@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yml calls this workflow on the tagged commit, so a release is
+  # published only from a commit the whole matrix passed.
+  workflow_call:
 
 permissions: read-all
 

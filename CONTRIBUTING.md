@@ -215,7 +215,7 @@ The plastered wall behind every page, its cracks and patches, the putty knife an
 
 ## Cutting a release
 
-A release is a `v*` tag on `main`. The release workflow runs the tests, builds and signs the archives and the container image, and creates the GitHub release. Before you tag:
+A release is a `v*` tag on `main`. The release workflow first runs the whole `ci` workflow on the tagged commit (every OS and Go version, lint and the sandbox integration), and builds nothing unless it passes; then it builds and signs the archives and the container image, and creates the GitHub release. Before you tag:
 
 - [ ] `make lint`, `make test` and `make build` pass on `main`, and CI is green.
 - [ ] In `CHANGELOG.md`, the "Unreleased" entries are moved under a heading for the new version with today's date, and "Unreleased" is left empty.
