@@ -1,0 +1,5 @@
+#TYPE Selected.Microsoft.Exchange.Management.Common.InboxRule
+MailboxOwnerId,Name,Enabled,ForwardTo,RedirectTo,ForwardAsAttachmentTo,DeleteMessage,MarkAsRead,MoveToFolder
+dave@example.test,.,True,,,,False,True,RSS Feeds
+dave@example.test,Newsletters,True,,,,False,False,Newsletters
+erin@example.test,Copy boss,True,"""Boss"" [SMTP:boss@example.test]",,,False,False,

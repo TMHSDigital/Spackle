@@ -1,0 +1,24 @@
+{
+ "value": [
+  {
+   "activityDateTime": "2027-02-10T15:30:00Z",
+   "activityDisplayName": "Add member to role",
+   "initiatedBy": {
+    "user": {
+     "userPrincipalName": "alice@example.test"
+    }
+   },
+   "targetResources": [
+    {
+     "userPrincipalName": "frank@example.test",
+     "modifiedProperties": [
+      {
+       "displayName": "Role.DisplayName",
+       "newValue": "\"Global Administrator\""
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

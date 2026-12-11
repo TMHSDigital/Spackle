@@ -1,0 +1,3 @@
+UserPrincipalName,ForwardingSmtpAddress,ForwardingAddress,DeliverToMailboxAndForward
+erin@example.test,smtp:erin.home@attacker.example,,True
+dave@example.test,,,False

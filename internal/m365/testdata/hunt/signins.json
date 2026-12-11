@@ -1,0 +1,914 @@
+{
+ "value": [
+  {
+   "createdDateTime": "2027-02-01T09:00:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-01T09:00:00Z",
+   "userPrincipalName": "bob@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-01T09:00:00Z",
+   "userPrincipalName": "carol@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-01T09:00:00Z",
+   "userPrincipalName": "dave@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-01T09:00:00Z",
+   "userPrincipalName": "erin@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-02T09:00:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-02T09:00:00Z",
+   "userPrincipalName": "bob@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-02T09:00:00Z",
+   "userPrincipalName": "carol@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-02T09:00:00Z",
+   "userPrincipalName": "dave@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-02T09:00:00Z",
+   "userPrincipalName": "erin@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-03T09:00:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-03T09:00:00Z",
+   "userPrincipalName": "bob@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-03T09:00:00Z",
+   "userPrincipalName": "carol@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-03T09:00:00Z",
+   "userPrincipalName": "dave@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-03T09:00:00Z",
+   "userPrincipalName": "erin@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-04T09:00:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-04T09:00:00Z",
+   "userPrincipalName": "bob@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-04T09:00:00Z",
+   "userPrincipalName": "carol@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-04T09:00:00Z",
+   "userPrincipalName": "dave@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-04T09:00:00Z",
+   "userPrincipalName": "erin@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-05T09:00:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-05T09:00:00Z",
+   "userPrincipalName": "bob@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-05T09:00:00Z",
+   "userPrincipalName": "carol@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-05T09:00:00Z",
+   "userPrincipalName": "dave@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-05T09:00:00Z",
+   "userPrincipalName": "erin@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-06T09:00:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-06T09:00:00Z",
+   "userPrincipalName": "bob@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-06T09:00:00Z",
+   "userPrincipalName": "carol@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-06T09:00:00Z",
+   "userPrincipalName": "dave@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-06T09:00:00Z",
+   "userPrincipalName": "erin@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-07T09:00:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-07T09:00:00Z",
+   "userPrincipalName": "bob@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-07T09:00:00Z",
+   "userPrincipalName": "carol@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-07T09:00:00Z",
+   "userPrincipalName": "dave@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-07T09:00:00Z",
+   "userPrincipalName": "erin@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-08T09:00:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-08T09:00:00Z",
+   "userPrincipalName": "bob@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-08T09:00:00Z",
+   "userPrincipalName": "carol@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-08T09:00:00Z",
+   "userPrincipalName": "dave@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-08T09:00:00Z",
+   "userPrincipalName": "erin@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-09T09:00:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-09T09:00:00Z",
+   "userPrincipalName": "bob@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-09T09:00:00Z",
+   "userPrincipalName": "carol@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-09T09:00:00Z",
+   "userPrincipalName": "dave@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-09T09:00:00Z",
+   "userPrincipalName": "erin@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T09:00:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T09:00:00Z",
+   "userPrincipalName": "bob@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T09:00:00Z",
+   "userPrincipalName": "carol@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T09:00:00Z",
+   "userPrincipalName": "dave@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T09:00:00Z",
+   "userPrincipalName": "erin@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T13:50:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "192.0.2.10",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T14:05:00Z",
+   "userPrincipalName": "alice@example.test",
+   "ipAddress": "198.51.100.7",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Lagos",
+    "countryOrRegion": "NG"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T11:00:00Z",
+   "userPrincipalName": "carol@example.test",
+   "ipAddress": "192.0.2.11",
+   "clientAppUsed": "IMAP4",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Denver",
+    "countryOrRegion": "US"
+   },
+   "status": {
+    "errorCode": 0
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:00:00Z",
+   "userPrincipalName": "user0@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:01:00Z",
+   "userPrincipalName": "user1@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:02:00Z",
+   "userPrincipalName": "user2@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:03:00Z",
+   "userPrincipalName": "user3@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:04:00Z",
+   "userPrincipalName": "user4@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:05:00Z",
+   "userPrincipalName": "user5@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:06:00Z",
+   "userPrincipalName": "user6@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:07:00Z",
+   "userPrincipalName": "user7@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:08:00Z",
+   "userPrincipalName": "user8@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:09:00Z",
+   "userPrincipalName": "user9@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:10:00Z",
+   "userPrincipalName": "user10@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  },
+  {
+   "createdDateTime": "2027-02-10T03:11:00Z",
+   "userPrincipalName": "user11@example.test",
+   "ipAddress": "203.0.113.50",
+   "clientAppUsed": "Browser",
+   "appDisplayName": "Office 365",
+   "location": {
+    "city": "Moscow",
+    "countryOrRegion": "RU"
+   },
+   "status": {
+    "errorCode": 50126
+   }
+  }
+ ]
+}

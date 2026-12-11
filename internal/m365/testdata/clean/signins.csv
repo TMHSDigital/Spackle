@@ -1,0 +1,6 @@
+Date (UTC),Request ID,User,Username,IP address,Location,Status,Client app
+2027-02-01T09:00:00,r1,Alice,alice@example.test,192.0.2.10,"Denver, Colorado, US",Success,Browser
+2027-02-02T09:00:00,r2,Alice,alice@example.test,192.0.2.10,"Denver, Colorado, US",Success,Browser
+2027-02-03T09:00:00,r3,Alice,alice@example.test,192.0.2.10,"Denver, Colorado, US",Success,Browser
+2027-02-04T09:00:00,r4,Alice,alice@example.test,192.0.2.10,"Denver, Colorado, US",Success,Browser
+2027-02-05T09:00:00,r5,Alice,alice@example.test,192.0.2.10,"Denver, Colorado, US",Success,Browser

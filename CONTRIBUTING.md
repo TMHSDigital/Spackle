@@ -134,6 +134,7 @@ go test ./internal/report -update
 | `lang` | The table of languages with proof and fix support: the programs a proof may start, the default sandbox image, the compile check and the single-test command |
 | `ledger` | The append-only, hash-chained `ledger.jsonl` writer and reader, the check of the chain and the evidence hashes, and the event payload types |
 | `llm` | The provider interface and its implementations (`anthropic`, `openai`, `ollama`, `fake`), pricing, the redacting wrapper, the offline guard |
+| `m365` | Microsoft 365 takeover hunt from exported audit, sign-in, inbox rule and mailbox exports: deterministic checks, timeline, containment, and an optional summary from pseudonymized findings; no network or model code |
 | `mapper` | The target map, built with no model: languages, frameworks, entry points, trust boundaries, test command |
 | `mcp` | The stdio MCP server |
 | `netscan` | Network scans: TCP connect within an authz.NetGrant, banners and handshakes, service and version identification, exposures, and matching against an operator's vulnerability feed |

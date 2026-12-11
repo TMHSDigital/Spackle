@@ -308,6 +308,7 @@ The JSON Schemas are in [`docs/schema`](https://github.com/TMHSDigital/Spackle/t
 | `engagement new` | The engagement | `engagement` | 0, 2 |
 | `scorecard` | The CPG scorecard of a run and a questionnaire | `scorecard` | 0, 2, 3 |
 | `ad review` | The Active Directory review | `ad-review` | 0, 2, 3 |
+| `m365 hunt` | The takeover hunt | `m365-hunt` | 0, 2, 3 |
 | `recon` | The inventory of the domain | `recon` | 0, 2, 3 |
 | `scope add` | The scope file and the hosts added | `scope-add` | 0, 2 |
 | `exposure dmarc` | The senders of the DMARC reports and those a reject policy would refuse | `exposure-dmarc` | 0, 2 |
