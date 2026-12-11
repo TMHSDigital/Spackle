@@ -81,7 +81,7 @@ CI runs on Linux, macOS, and Windows with no API key. The macOS and Windows runn
 
 While you work, two faster forms help. `make test-short` (`.\make.ps1 test-short`) leaves out the tests that start containers, the full benchmark corpus run and the installed-scanner checks. To run one test: `go test -run TestName ./internal/<package>`.
 
-CI checks more than the three commands above, so a change that passes them can still fail there:
+`make ci` (`.\make.ps1 ci` on Windows) runs the checks below that need no other machine, all but the coverage floors: run it before you push. CI checks more than the three commands above, so a change that passes them can still fail there:
 
 - The tests run with the race detector on all three systems. `make test` does not use it. Run `make test-race` (it needs cgo and a C compiler) before you push a change that touches goroutines or shared state.
 - The fuzz targets (`func Fuzz...` in `internal/authz`, `redact`, `diffx`, `agent` and `seed`) run on their seed inputs as ordinary tests. The weekly `fuzz` workflow fuzzes each for five minutes. To fuzz one yourself: `go test -run='^$' -fuzz='^FuzzApply$' -fuzztime=1m ./internal/redact`. A failing input is written under the package's `testdata/fuzz/`; commit it with the fix and it stays a regression test.

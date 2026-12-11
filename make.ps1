@@ -8,7 +8,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('all', 'build', 'test', 'test-short', 'test-race', 'lint', 'fmt', 'tidy', 'bench', 'demo-assets', 'demo-check', 'clean', 'help')]
+    [ValidateSet('all', 'ci', 'build', 'test', 'test-short', 'test-race', 'lint', 'fmt', 'tidy', 'bench', 'demo-assets', 'demo-check', 'clean', 'help')]
     [string]$Target = 'help'
 )
 
@@ -61,6 +61,15 @@ function Invoke-Lint {
 
 switch ($Target) {
     'all' { Invoke-Lint; Invoke-Test; Invoke-Build }
+    'ci' {
+        Invoke-Checked 'go' @('mod', 'verify')
+        Invoke-Checked 'go' @('mod', 'tidy', '-diff')
+        $unformatted = & gofmt -s -l cmd internal tools
+        if ($unformatted) { $unformatted; throw 'gofmt -s: the files above need formatting' }
+        Invoke-Lint
+        Invoke-TestRace
+        Invoke-Checked 'go' @('run', './tools/demoassets', '-check')
+    }
     'build' { Invoke-Build }
     'test' { Invoke-Test }
     'test-short' { Invoke-TestShort }
@@ -92,6 +101,7 @@ switch ($Target) {
             'test-short Run unit tests without the slow ones (containers, full corpus)'
             'test-race  Run unit tests with the race detector (needs cgo)'
             'lint       go vet and golangci-lint'
+            'ci         What CI checks: mod verify and tidy, gofmt, lint, race tests, demo check'
             'fmt        gofmt -s'
             'tidy       go mod tidy'
             'bench      Run the benchmark corpus and write bench/results/<date>-<model>.json'

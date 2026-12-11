@@ -12,7 +12,7 @@ endif
 
 export CGO_ENABLED := 0
 
-.PHONY: all build test test-short test-race lint fmt tidy bench demo-assets demo-check clean help
+.PHONY: all ci build test test-short test-race lint fmt tidy bench demo-assets demo-check clean help
 
 all: lint test build
 
@@ -34,6 +34,14 @@ test-race:
 lint:
 	go vet ./...
 	golangci-lint run
+
+# The checks the ci workflow runs, short of the coverage floors and the
+# other operating systems: run it before pushing.
+ci:
+	go mod verify
+	go mod tidy -diff
+	@test -z "$$(gofmt -s -l cmd internal tools)" || { gofmt -s -l cmd internal tools; echo "gofmt -s: the files above need formatting"; exit 1; }
+	$(MAKE) lint test-race demo-check
 
 fmt:
 	gofmt -s -w cmd internal
@@ -65,6 +73,7 @@ help:
 	@echo "test-short Run unit tests without the slow ones (containers, full corpus)"
 	@echo "test-race  Run unit tests with the race detector (needs cgo)"
 	@echo "lint       go vet and golangci-lint"
+	@echo "ci         What CI checks: mod verify and tidy, gofmt, lint, race tests, demo check"
 	@echo "fmt        gofmt -s"
 	@echo "tidy       go mod tidy"
 	@echo "bench      Run the benchmark corpus and write bench/results/<date>-<model>.json"

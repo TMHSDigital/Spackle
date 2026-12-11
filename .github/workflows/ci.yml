@@ -10,9 +10,11 @@ on:
 
 permissions: read-all
 
+# A newer push supersedes an older run of a pull request. On main every
+# commit keeps its run, so each one gets a verdict.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -65,7 +67,12 @@ jobs:
           PACKAGE_FLOOR: '75.0'
           NO_TESTS_OK: internal/version
         run: |
-          go test -short -coverprofile=coverage.out -coverpkg=./internal/... ./... > /dev/null
+          # The output is kept in a file, not thrown away, so a test that
+          # fails only here still shows why.
+          if ! go test -short -coverprofile=coverage.out -coverpkg=./internal/... ./... > coverage-run.txt 2>&1; then
+            grep -E -A20 -- '--- FAIL|^FAIL|panic:' coverage-run.txt || tail -50 coverage-run.txt
+            exit 1
+          fi
           total="$(go tool cover -func=coverage.out | awk '/^total:/ { sub(/%/, "", $NF); print $NF }')"
           {
             echo "## Test coverage"
@@ -78,7 +85,10 @@ jobs:
             exit 1
           fi
           # Each package by its own tests: no -coverpkg here.
-          go test -short -cover ./internal/... > coverage-packages.txt
+          if ! go test -short -cover ./internal/... > coverage-packages.txt 2>&1; then
+            grep -E -A20 -- '--- FAIL|^FAIL|panic:' coverage-packages.txt || tail -50 coverage-packages.txt
+            exit 1
+          fi
           {
             echo
             echo "Coverage of each package from its own tests (the floor is ${PACKAGE_FLOOR}%):"
