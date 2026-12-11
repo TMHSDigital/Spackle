@@ -279,6 +279,11 @@ func (r *runner) agentic(ctx context.Context, root string, m mapper.Map, leads [
 			st.fates[l.ID] = leadFate{kind: fateCarried}
 			continue
 		}
+		// A secret whose issuer said it works or does not is settled:
+		// a model reading the code could add nothing.
+		if l.SecretCheck != nil && l.SecretCheck.Status != "unknown" {
+			continue
+		}
 		if l.Source != seed.HistorySource {
 			planLeads = append(planLeads, l)
 		}

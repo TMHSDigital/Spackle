@@ -53,6 +53,20 @@ type Lead struct {
 	// CVEs among Advisories. The engine sets them after seeding.
 	KEV  *finding.KEV  `json:"kev,omitempty"`
 	EPSS *finding.EPSS `json:"epss,omitempty"`
+
+	// SecretCheck is what the issuer said about a secret, when the
+	// operator asked for identity checks. The engine sets it.
+	SecretCheck *SecretCheck `json:"secret_check,omitempty"`
+}
+
+// SecretCheck is the result of an identity check of a found secret. It
+// names the account the issuer reported, never the value.
+type SecretCheck struct {
+	Status   string `json:"status"` // live, revoked or unknown
+	Kind     string `json:"kind,omitempty"`
+	Account  string `json:"account,omitempty"`
+	Endpoint string `json:"endpoint,omitempty"`
+	Detail   string `json:"detail"`
 }
 
 // Finalize sets the stable ID from the lead's identity. Seeders call it on

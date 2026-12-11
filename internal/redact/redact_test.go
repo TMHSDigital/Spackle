@@ -82,7 +82,7 @@ func TestRulePositiveAndNegative(t *testing.T) {
 		{"gitlab-token", "t=" + gitlabToken, gitlabToken, "t=gl" + "pat-abc"},
 		{"slack-token", "s=" + slackToken, slackToken, "s=xo" + "xz-123456789012-abcdefgh"},
 		{"slack-webhook", "hook: " + slackWebhook, slackWebhook, "hook: https://hooks.slack" + ".com/docs"},
-		{"stripe-key", "stripe " + stripeKey, stripeKey, "stripe sk" + "_test_" + strings.Repeat("4eC3", 6)},
+		{"stripe-key", "stripe " + stripeKey, stripeKey, "stripe sk" + "_test_" + "4eC3short"},
 		{"google-api-key", "g=" + googleKey, googleKey, "g=AI" + "za" + "short"},
 		{"openai-key", "o=" + openaiKey, openaiKey, "o=sk" + "-short"},
 		{"anthropic-key", "a=" + anthropicKey, anthropicKey, "a=sk" + "-ant-x"},

@@ -160,6 +160,12 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 		return Result{}, fmt.Errorf("%w: --api-spec adds the operations of an API description to the crawl of a running application, and %s is not one. Give the URL of the running application as the target", ErrRefused, tgt.Display)
 	}
 
+	if opts.VerifySecrets {
+		if err := secretVerifyAllowed(opts); err != nil {
+			return Result{}, err
+		}
+	}
+
 	// Everything that can refuse the run is checked before a run directory
 	// exists, so a refused run has no run directory and no ledger. The
 	// clone of a git URL target is removed again; the map cache can stay.
@@ -254,7 +260,15 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	for i := range leads {
 		leads[i].Snippet, _ = redact.ApplyIn(leads[i].File, leads[i].Snippet)
 	}
+	var secretNote string
+	if opts.VerifySecrets && !opts.DryRun {
+		say("Checking found secrets with their issuers")
+		secretNote = verifySecrets(ctx, leads)
+	}
 	leads, scanNotes := applyScanConfig(leads, opts.Config.Scan)
+	if secretNote != "" {
+		scanNotes = append(scanNotes, secretNote)
+	}
 	if note := applyIntel(ctx, stateDir, leads, clock()); note != "" {
 		scanNotes = append(scanNotes, note)
 	}

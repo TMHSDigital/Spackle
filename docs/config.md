@@ -139,7 +139,7 @@ Stored runs accumulate under `state_dir`. `spackle runs` lists them, newest firs
 
 There is no flag for `state_dir`, the sandbox settings, `wall_time`, `sandbox_runs` or `max_turns`: set those in the file.
 
-Every command takes `--json` and `--no-input`, and `scan`, `debug` and `verify` take `--events ndjson`: see [ci.md](ci.md#scripts-and-agents). Each command otherwise accepts only the flags it reads, and any other flag is a usage error (exit code 2). `scan` takes all of them. The scan-only flags are `--authorize`, `--parallel`, `--pr`, `--fail-on`, `--fail-on-confidence`, `--baseline`, `--ref`, `--since`, `--changed`, `--staged`, `--diff-scope`, `--secrets-history`, `--ignore-earlier-runs`, `--resume` (with `--force` to continue although the commit changed), `--routes-from`, `--compare-to` (with `--notify`) and `--dry-run`. `bench` and `debug` take the shared ones: `--config`, the three model flags, `--budget-tokens`, `--budget-usd`, `--allow-unpriced`, `--max-findings`, `--offline`, `--fix`, `--no-fix`, `--exclude`, `--out` and `--yes`. `bench` adds its own `--corpus`, `--jobs`, `--table` and `--force`, and its `--out` is the directory for the results file; `debug` adds `--format`, `--test`, `--issue` and `--good`. `baseline` takes `--config`, `--out` (a file, or `-` for standard output), `--reason`, `--expires` and `--finding` (repeatable: accept only that finding and keep the rest of the file). `report` takes `--config`, `--format`, `--out` and `--finding`. `verify` takes `--config`, `--offline`, `--format` (`text` or `json`) and `--finding` (repeatable: re-run only that finding's proofs; an id not in the run exits 2). `doctor` takes `--config`, `--offline`, `--format` and the three model flags. `runs` and `rules` take `--format` (`runs` also `--config`); `runs prune` takes `--config`, `--keep`, `--older-than` and `--yes`; `runs compare` takes `--config`, `--format`, `--fail-on` and `--fail-on-confidence`; `runs verify` takes `--config` and `--format`. `intel` takes `--config`; `intel update` takes `--config` and `--offline`. `spackle <command> --help` lists them.
+Every command takes `--json` and `--no-input`, and `scan`, `debug` and `verify` take `--events ndjson`: see [ci.md](ci.md#scripts-and-agents). Each command otherwise accepts only the flags it reads, and any other flag is a usage error (exit code 2). `scan` takes all of them. The scan-only flags are `--authorize`, `--parallel`, `--pr`, `--fail-on`, `--fail-on-confidence`, `--baseline`, `--ref`, `--since`, `--changed`, `--staged`, `--diff-scope`, `--secrets-history`, `--ignore-earlier-runs`, `--resume` (with `--force` to continue although the commit changed), `--routes-from`, `--compare-to` (with `--notify`), `--verify-secrets` and `--dry-run`. `bench` and `debug` take the shared ones: `--config`, the three model flags, `--budget-tokens`, `--budget-usd`, `--allow-unpriced`, `--max-findings`, `--offline`, `--fix`, `--no-fix`, `--exclude`, `--out` and `--yes`. `bench` adds its own `--corpus`, `--jobs`, `--table` and `--force`, and its `--out` is the directory for the results file; `debug` adds `--format`, `--test`, `--issue` and `--good`. `baseline` takes `--config`, `--out` (a file, or `-` for standard output), `--reason`, `--expires` and `--finding` (repeatable: accept only that finding and keep the rest of the file). `report` takes `--config`, `--format`, `--out` and `--finding`. `verify` takes `--config`, `--offline`, `--format` (`text` or `json`) and `--finding` (repeatable: re-run only that finding's proofs; an id not in the run exits 2). `doctor` takes `--config`, `--offline`, `--format` and the three model flags. `runs` and `rules` take `--format` (`runs` also `--config`); `runs prune` takes `--config`, `--keep`, `--older-than` and `--yes`; `runs compare` takes `--config`, `--format`, `--fail-on` and `--fail-on-confidence`; `runs verify` takes `--config` and `--format`. `intel` takes `--config`; `intel update` takes `--config` and `--offline`. `spackle <command> --help` lists them.
 
 ## Providers
 
@@ -505,6 +505,7 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 | `ports` | `"top"` | The port policy of a network scan: `top` (common service ports) or `all` (1 to 65535) |
 | `max_connections` | 2000 | TCP connections of one network scan |
 | `connections_per_second` | 20 | Rate of a network scan's connections. Values above 200 are lowered to 200 |
+| `allow_secret_verification` | `false` | Lets `spackle scan --verify-secrets` send each found credential of a known kind to its issuer's identity call. See [Secret identity checks](#secret-identity-checks) |
 | `allow_active_recon` | `false` | Lets `spackle recon --active` brute-force names under `domains` in DNS and probe the names it finds over HTTP and HTTPS. See [recon.md](recon.md) |
 | `domains` | none | Domains a posture scan (`domain:<name>`) may query in DNS: each domain and the names under it. A domain is a plain name with at least two labels, without wildcards. See [posture.md](posture.md) |
 
@@ -639,6 +640,38 @@ Two flags widen what a scan of a running target covers. Both are off by default,
 
 - **`--archive`** asks the Wayback Machine's index (`web.archive.org`) which URLs it holds under the target's host, and adds the in-scope paths among them to the crawl, at most 300, leaving out images, scripts, style sheets and fonts. Only the host name is sent to the archive; the target receives nothing more than the crawl of those paths. The run notes say how many URLs the archive holds, how many paths were added, and how many of them still answer today with a page or a redirect: a page that answers but that no page links to any more is often a forgotten one, such as an old admin tool or a backup. `--offline` refuses `--archive`.
 - **`--documents`** fetches the PDF, DOCX, XLSX and PPTX files the crawl is linked to, at most 20 and 1 MiB each, and reads their metadata in Go, without external tools: author and last editor, the software and version that made the file, the organization, and internal paths (`C:\Users\...`, `\\server\share\...`, home directories), file server names and email addresses left in the file. A document that reveals any of these is an `information-disclosure` finding with the request as evidence. People's names and email addresses are always masked in findings and reports (`J***`, `j***@example.gov`), as is the user name in a home directory path, because a list of staff names is what password spraying needs.
+
+## Secret identity checks
+
+Every secret finding says what its format shows it is, with no network involved. Examples:
+- a Stripe test-mode key (`sk_test_`, reported at medium severity, because it reaches no live data);
+- an AWS long-term (`AKIA`) or temporary (`ASIA`) access key ID;
+- a GitHub fine-grained token or app installation token.
+
+`spackle scan --verify-secrets` also asks the issuer whether each found credential still works, using one read-only identity call per credential:
+
+| Provider | Call | Live | Revoked |
+| :--- | :--- | :--- | :--- |
+| GitHub tokens (`ghp_`, `github_pat_`, `gho_`, `ghu_`, `ghs_`) | `GET https://api.github.com/user` | 200 (with the login), or 403 for a valid token that may not read the user | 401 |
+| Slack bot and user tokens (`xoxb-`, `xoxp-`) | `POST https://slack.com/api/auth.test` | `ok` (with the workspace and user) | `invalid_auth`, `token_revoked`, `token_expired`, `account_inactive`, `not_authed` |
+| Stripe secret and restricted keys | `GET https://api.stripe.com/v1/balance` | 200 (with live or test mode), or 403 for a restricted key | 401 |
+
+These rules apply to every check:
+- **Fixed hosts.** The hosts are fixed in Spackle's code, never taken from the target. A redirect is not followed.
+- **No other key leaves the machine.** A key of any other kind is not sent anywhere: AWS (it needs request signing; planned), Google, GitLab, Anthropic, OpenAI, Slack webhooks, and generic secrets.
+- **Each credential is checked once** per run, and at most 50 per run.
+- **Only names are recorded.** The result names the account the issuer returned, never the value, and the response body is not stored.
+
+What each result does to the finding:
+- **Live:** the finding becomes critical (unless it is a test-mode key) with confidence `demonstrated`.
+- **Revoked:** it becomes low, as housekeeping.
+- **Either way,** the finding is not given to a model to investigate.
+
+The report's notes list every host contacted and how many requests each received.
+
+**Both switches are needed.** Pass `--verify-secrets` on the command line. Then state in writing that found credentials may be used: put `allow_secret_verification = true` in the `[scope]` of a spackle.toml you pass with `--config` or that sits in the working directory, or in the `--authorize` scope file. A spackle.toml found in a scanned repository cannot set it. `--offline` refuses the flag.
+
+Using a credential found in someone's code is use of that credential, not reading code. The client's written authorization should say so. The call lands in the key owner's audit logs, and it can set off their alerting. GitHub and others may revoke a token automatically when it is used from an unexpected place. Tell the client before you run it.
 
 ## Sandbox
 

@@ -151,8 +151,8 @@ var rules = []rule{
 	},
 	{
 		name: "stripe-key",
-		any:  []string{"k_live_"},
-		re:   regexp.MustCompile(`\b[sr]k_live_[A-Za-z0-9]{24,}`),
+		any:  []string{"k_live_", "k_test_"},
+		re:   regexp.MustCompile(`\b[sr]k_(?:live|test)_[A-Za-z0-9]{24,}`),
 	},
 	{
 		name: "google-api-key",

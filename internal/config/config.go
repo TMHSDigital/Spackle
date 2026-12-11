@@ -143,6 +143,10 @@ type Scope struct {
 	// queries for names under Domains and probe the names it finds over
 	// HTTP and HTTPS. Without it recon is passive.
 	AllowActiveRecon bool `toml:"allow_active_recon"`
+	// AllowSecretVerification lets "spackle scan --verify-secrets" send
+	// each found credential of a known kind to its issuer's read-only
+	// identity call. Both this and the flag are needed.
+	AllowSecretVerification bool `toml:"allow_secret_verification"`
 	// Networks lists the IP addresses and CIDR ranges a network scan
 	// (net:<range>) may connect to.
 	Networks []string `toml:"networks"`
@@ -840,6 +844,7 @@ func (c *Config) merge(file Config) {
 		c.Scope.Domains = s.Domains
 	}
 	c.Scope.AllowActiveRecon = s.AllowActiveRecon
+	c.Scope.AllowSecretVerification = s.AllowSecretVerification
 	if len(s.Networks) > 0 {
 		c.Scope.Networks = s.Networks
 	}

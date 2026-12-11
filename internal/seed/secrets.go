@@ -3,10 +3,13 @@ package seed
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/redact"
+	"github.com/TMHSDigital/spackle/internal/secretcheck"
 	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
@@ -66,6 +69,12 @@ func secretLeads(rel, text string) []Lead {
 		if criticalSecretRules[m.Rule] {
 			sev = "critical"
 		}
+		value := text[m.Start:m.End]
+		kind := secretcheck.Classify(m.Rule, value)
+		if kind.Test {
+			// A test-mode key reaches no real money or data.
+			sev = "medium"
+		}
 		l := Lead{
 			RuleID:   m.Rule,
 			Title:    "Hardcoded secret (" + m.Rule + ")",
@@ -77,12 +86,13 @@ func secretLeads(rel, text string) []Lead {
 			File:     rel,
 			Line:     m.Line,
 			Snippet:  truncate(strings.TrimSpace(redactedLine(text, matches, i)), maxSnippet),
-			Detail:   fmt.Sprintf("Rule %s matched a value with fingerprint %s. A credential stored in the repository is readable by everyone with access to the code and its history.", m.Rule, m.Hash),
+			Detail:   fmt.Sprintf("Rule %s matched a value with fingerprint %s.%s A credential stored in the repository is readable by everyone with access to the code and its history.", m.Rule, m.Hash, kindNote(kind)),
 			Fix:      "Revoke and rotate this credential, then load the new one from the environment or a secret manager. Removing the line is not enough because the value stays in version control history.",
 		}
 		if end := m.Line + strings.Count(text[m.Start:m.End], "\n"); end > m.Line {
 			l.EndLine = end
 		}
+		holdSecret(rel, m.Line, m.Rule, value)
 		leads = append(leads, l)
 	}
 	return leads
@@ -124,4 +134,39 @@ func redactedLine(text string, matches []redact.Match, idx int) string {
 		b.WriteString(text[pos:le])
 	}
 	return b.String()
+}
+
+// kindNote says what the format shows the secret is.
+func kindNote(k secretcheck.Kind) string {
+	if k.Type == "" {
+		return ""
+	}
+	note := " Its format is that of a " + k.Type + "."
+	if k.Test {
+		note += " A test-mode key reaches no live data, so this is housekeeping rather than an incident."
+	}
+	return note
+}
+
+// secretValues holds the value of each secret lead in memory only, for an
+// identity check the operator asked for. It is never written anywhere.
+var secretValues sync.Map
+
+func secretKey(file string, line int, rule string) string {
+	return file + "\x00" + strconv.Itoa(line) + "\x00" + rule
+}
+
+func holdSecret(file string, line int, rule, value string) {
+	secretValues.Store(secretKey(file, line, rule), value)
+}
+
+// SecretValue returns the value of a built-in secret lead, held in memory
+// since the scan found it.
+func SecretValue(l Lead) (string, bool) {
+	v, ok := secretValues.Load(secretKey(l.File, l.Line, l.RuleID))
+	if !ok {
+		return "", false
+	}
+	s, ok := v.(string)
+	return s, ok
 }

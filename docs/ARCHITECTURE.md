@@ -223,6 +223,7 @@ Every directory under `internal/`:
 | `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report |
 | `sandbox` | Runs untrusted code in a locked-down container by driving the `docker` or `podman` command line |
 | `schematest` | Checks JSON against the schemas in `docs/schema`; used only by tests, so the CLI's `--json` output and the MCP tools' results are checked against the same files |
+| `secretcheck` | What a found secret is, from its format, and the opt-in read-only identity calls to GitHub, Slack and Stripe at fixed hosts (live, revoked or unknown) |
 | `seed` | Lead producers: built-in rules for code, secrets and infrastructure files, and adapters for external scanners |
 | `sshsig` | Signs reports and the ledger in the SSH signature format with an OpenSSH ed25519 key, so `ssh-keygen -Y verify` checks them |
 | `target` | Classifies a target as a path, a git remote or a running URL |

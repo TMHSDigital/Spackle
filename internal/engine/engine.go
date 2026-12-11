@@ -84,6 +84,10 @@ type Options struct {
 	// Documents reads the metadata of the PDF and Office documents the
 	// crawl of a running target finds (--documents).
 	Documents bool
+	// VerifySecrets sends each found credential of a known kind to its
+	// issuer's read-only identity call (--verify-secrets). It also needs
+	// allow_secret_verification in the trusted config or scope file.
+	VerifySecrets bool
 
 	// Test hooks: the HTTP client of a running-target scan, the website a
 	// posture scan checks in place of https://<domain>/, and the archive.
@@ -473,6 +477,9 @@ func FromLead(l seed.Lead, notRunReason string) finding.Finding {
 	}
 	if l.Snippet != "" {
 		f.Flaw.Flow = []finding.FlowStep{{Role: "sink", File: l.File, Line: l.Line, Quote: l.Snippet}}
+	}
+	if l.SecretCheck != nil {
+		applySecretCheck(&f, l.SecretCheck)
 	}
 	if f.Remediation.Summary == "" {
 		f.Remediation.Summary = info.Fix
