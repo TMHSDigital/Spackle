@@ -1282,7 +1282,7 @@ func TestSARIFNotesFailedScanners(t *testing.T) {
 			} `json:"invocations"`
 		} `json:"runs"`
 	}
-	if err := json.Unmarshal([]byte(out), &log); err != nil {
+	if err := json.Unmarshal(out, &log); err != nil {
 		t.Fatal(err)
 	}
 	notes := log.Runs[0].Invocations[0].Notes
