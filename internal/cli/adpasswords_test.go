@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 var hex32 = regexp.MustCompile(`(?i)[0-9a-f]{32}`)
@@ -73,5 +74,25 @@ func TestADPasswordsWritesNoHash(t *testing.T) {
 		if m := hex32.FindString(s); m != "" {
 			t.Errorf("%s holds a hash-like value %s", name, m)
 		}
+	}
+}
+
+// Two audits started in the same second keep two consent records.
+func TestADPasswordsSameSecondKeepsBothRecords(t *testing.T) {
+	old := adNow
+	adNow = func() time.Time { return time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { adNow = old })
+	cfg, state := stateConfig(t, "none")
+	export := filepath.Join("..", "pwaudit", "testdata", "sample.txt")
+	for _, by := range []string{"Pat Example", "Lee Example"} {
+		code, _, stderr := run("ad", "passwords", export, "--config", cfg, "--out", filepath.Join(t.TempDir(), "a.md"),
+			"--authorized-by", by, "--authorization-date", "2026-01-01", "--domain", "corp.example.test")
+		if code != ExitOK {
+			t.Fatalf("exit %d\n%s", code, stderr)
+		}
+	}
+	dirs, err := os.ReadDir(filepath.Join(state, "password-audits"))
+	if err != nil || len(dirs) != 2 {
+		t.Fatalf("%d audit folders (%v)", len(dirs), err)
 	}
 }

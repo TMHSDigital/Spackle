@@ -3,7 +3,9 @@ package cli
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -90,8 +92,8 @@ func runADPasswords(env Env, args []string) int {
 	}
 	// The consent record is kept for every run, with the counts and no
 	// hash or account name.
-	dir := filepath.Join(cfg.StateDir, "password-audits", now.UTC().Format("20060102-150405"))
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	dir, err := newAuditDir(filepath.Join(cfg.StateDir, "password-audits"), now.UTC().Format("20060102-150405"))
+	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle ad passwords: %v\n", err)
 		return ExitError
 	}
@@ -131,4 +133,28 @@ func runADPasswords(env Env, args []string) int {
 		_, _ = env.Stdout.Write(body)
 	}
 	return ExitOK
+}
+
+// newAuditDir creates a new folder for one audit's consent record under
+// parent, named by stamp. A second audit in the same second gets a
+// numbered folder instead of overwriting the first one's record.
+func newAuditDir(parent, stamp string) (string, error) {
+	if err := os.MkdirAll(parent, 0o700); err != nil {
+		return "", err
+	}
+	for i := 1; i < 1000; i++ {
+		name := stamp
+		if i > 1 {
+			name = fmt.Sprintf("%s-%d", stamp, i)
+		}
+		dir := filepath.Join(parent, name)
+		err := os.Mkdir(dir, 0o700)
+		if err == nil {
+			return dir, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", err
+		}
+	}
+	return "", fmt.Errorf("too many password audits started at %s", stamp)
 }

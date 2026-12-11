@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SIGTERM now stops a command the way Ctrl-C does, so a cancelled CI job, `docker stop` or a closed Windows console reaps the sandbox containers and ends the run, instead of exiting at once and leaving proof containers running. A container that cannot be removed after a stopped run is now reported by name with the command that removes it, and every sandbox container carries the label `spackle.sandbox=1`. (#264)
 - `mailtest send` writes the test record before the first message goes out and again afterwards, prints the test id first, and stops between messages on Ctrl-C or SIGTERM, so a send that is stopped or fails half way still leaves the record `mailtest results` needs. A state directory that cannot hold the record now stops the test before anything is sent. (#265)
 - `spackle recon` no longer reports a name as a dangling CNAME when the address lookup timed out or the DNS server failed: only "no such name" counts as unresolved. Such names carry `lookup_error`, are not probed, and the inventory notes how many lookups failed. Each lookup also has its own 5 second limit instead of sharing one. (#266)
+- Two `ad passwords` audits started in the same second keep separate consent records; the second used to overwrite the first one's `consent.json`. (#267)
 ## [0.4.0] - 2026-12-11
 
 ### Added
