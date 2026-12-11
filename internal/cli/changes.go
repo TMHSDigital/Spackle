@@ -196,7 +196,7 @@ func writeChanges(path, ext string, ch report.Changes) error {
 	if err := report.RenderChanges(ext, ch, &buf); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	if err := os.WriteFile(path, buf.Bytes(), 0o600); err != nil {

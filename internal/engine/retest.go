@@ -238,7 +238,7 @@ func (r RetestReport) HTML() ([]byte, error) {
 // it. It returns the paths written.
 func writeRetest(runDir string, r RetestReport) ([]string, error) {
 	dir := filepath.Join(runDir, RetestDir)
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
 	stamp := r.Retested.UTC().Format("20060102-150405")

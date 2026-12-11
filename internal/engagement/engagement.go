@@ -172,11 +172,11 @@ func New(stateDir string, o NewOptions, now time.Time) (Engagement, error) {
 	}
 
 	root := Root(stateDir)
-	if err := os.MkdirAll(root, 0o750); err != nil {
+	if err := os.MkdirAll(root, 0o700); err != nil {
 		return Engagement{}, err
 	}
 	e.dir = filepath.Join(root, e.Name)
-	if err := os.Mkdir(e.dir, 0o750); err != nil {
+	if err := os.Mkdir(e.dir, 0o700); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return Engagement{}, fmt.Errorf("engagement %q exists already in %s: choose another name, or use it", e.Name, filepath.ToSlash(root))
 		}
@@ -189,7 +189,7 @@ func New(stateDir string, o NewOptions, now time.Time) (Engagement, error) {
 			return Engagement{}, err
 		}
 	}
-	if err := os.Mkdir(filepath.Join(e.dir, libraryDir), 0o750); err != nil {
+	if err := os.Mkdir(filepath.Join(e.dir, libraryDir), 0o700); err != nil {
 		return Engagement{}, err
 	}
 	if err := e.save(); err != nil {

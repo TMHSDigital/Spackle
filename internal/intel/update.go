@@ -113,7 +113,7 @@ func Update(ctx context.Context, client *http.Client, dir string, now time.Time)
 	if err != nil {
 		return Meta{}, err
 	}
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return Meta{}, fmt.Errorf("create the cache directory: %w", err)
 	}
 	// The metadata is written last: a cache is read only when it is

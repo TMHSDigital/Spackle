@@ -240,11 +240,11 @@ func emit(env Env, cfg config.Config, run report.Run, runDir string, signer *ssh
 				return err
 			}
 		case cfg.Output.Dir != "":
-			if err := os.MkdirAll(cfg.Output.Dir, 0o750); err != nil {
+			if err := os.MkdirAll(cfg.Output.Dir, 0o700); err != nil {
 				return fmt.Errorf("create output directory %s: %w", cfg.Output.Dir, err)
 			}
 			path := filepath.Join(cfg.Output.Dir, "report."+ext)
-			f, err := os.Create(path) //nolint:gosec // the operator chose the output directory
+			f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600) //nolint:gosec // the operator chose the output directory; reports can hold code and evidence, so owner-only like every other --out
 			if err != nil {
 				return fmt.Errorf("write %s: %w", path, err)
 			}
