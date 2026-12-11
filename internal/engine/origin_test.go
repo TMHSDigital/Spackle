@@ -2,8 +2,11 @@ package engine
 
 import (
 	"bytes"
+	"context"
+	"github.com/TMHSDigital/spackle/internal/seed"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -63,5 +66,31 @@ func TestRunKeyBeingWrittenIsWaitedFor(t *testing.T) {
 	k, err := loadOrCreateKey(p)
 	if err != nil || !bytes.Equal(k, want) {
 		t.Fatalf("key = %x, %v", k, err)
+	}
+}
+
+// A run key that cannot be kept does not stop the scan: the run has no
+// origin mark, the progress says so, and verify refuses the run.
+func TestRunWithoutAWritableConfigDir(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bad := filepath.Join(blocker, "config")
+	for _, k := range []string{"APPDATA", "XDG_CONFIG_HOME", "HOME"} {
+		t.Setenv(k, bad)
+	}
+	o := opts(t, fakeSeeder{name: "fake", leads: []seed.Lead{sqlLead()}})
+	var progress strings.Builder
+	o.Progress = &progress
+	res, err := Run(context.Background(), o)
+	if err != nil {
+		t.Fatalf("the scan stopped: %v", err)
+	}
+	if !strings.Contains(progress.String(), "no origin mark") {
+		t.Fatalf("progress:\n%s", progress.String())
+	}
+	if _, err := os.Stat(filepath.Join(RunsDir(o.Config.StateDir), res.RunID, originFile)); !os.IsNotExist(err) {
+		t.Fatalf("origin file: %v", err)
 	}
 }

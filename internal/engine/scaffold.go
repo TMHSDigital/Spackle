@@ -99,9 +99,11 @@ func newRun(opts Options, cfg config.Config, runID string, clock func() time.Tim
 	if err != nil {
 		return nil, err
 	}
+	// The origin mark matters only to verify, which refuses a run without
+	// one. A key that cannot be kept (a read-only or missing home, as in a
+	// container started with another user id) must not stop the scan.
 	if err := markOrigin(runDir, runID); err != nil {
-		_ = led.Close()
-		return nil, err
+		progressf(opts.Progress, "Warning: this run has no origin mark, so spackle verify will not run its stored proofs: %v. Make the user configuration directory writable, or set XDG_CONFIG_HOME (APPDATA on Windows) to a writable folder", err)
 	}
 	led.StreamTo(opts.Events)
 	return &runner{opts: opts, cfg: cfg, led: led, runDir: runDir, runID: runID, progress: lockWriter(opts.Progress), clock: clock, provs: provs, signer: signer}, nil

@@ -92,7 +92,29 @@ func loadOrCreateKey(p string) ([]byte, error) {
 		if errors.Is(err, os.ErrExist) {
 			return loadOrCreateKey(p) // another process made it first
 		}
+		// A file system without hard links: create the file exclusively
+		// instead. A reader that finds it half written waits, as readKey
+		// reports it incomplete until its line ends.
+		return createKeyExclusive(p, k)
+	}
+	return k, nil
+}
+
+// createKeyExclusive writes k to p, which must not exist yet.
+func createKeyExclusive(p string, k []byte) ([]byte, error) {
+	f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // fixed path under the user's config directory
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return loadOrCreateKey(p)
+		}
 		return nil, fmt.Errorf("create the run key: %w", err)
+	}
+	_, werr := f.WriteString(hex.EncodeToString(k) + "\n")
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr != nil {
+		return nil, fmt.Errorf("write the run key: %w", werr)
 	}
 	return k, nil
 }
