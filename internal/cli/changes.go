@@ -205,8 +205,14 @@ func writeChanges(path, ext string, ch report.Changes) error {
 	return nil
 }
 
+// notifySchema is the format of the notification body;
+// docs/schema/notify.schema.json describes it.
+const notifySchema = "spackle.notify/v1"
+
 // notification is the JSON document posted to the configured address.
 type notification struct {
+	// Schema names the format of the body: notifySchema.
+	Schema string `json:"schema"`
 	// Text is the change report as plain lines, for receivers that show
 	// a message.
 	Text string `json:"text"`
@@ -218,7 +224,7 @@ type notification struct {
 // not followed, so the report goes to the configured address or nowhere.
 // An error never holds the address.
 func postChanges(ctx context.Context, hook *url.URL, ch report.Changes) error {
-	body, err := json.Marshal(notification{Text: ch.Text(notifyListLimit), Changes: ch})
+	body, err := json.Marshal(notification{Schema: notifySchema, Text: ch.Text(notifyListLimit), Changes: ch})
 	if err != nil {
 		return err
 	}

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The change report (`changes.json`) and the body posted to `[output] notify_url_env` now carry a `schema` field (`spackle.changes/v1` and `spackle.notify/v1`) and are described by `docs/schema/changes.schema.json` and `docs/schema/notify.schema.json`; `docs/ci.md` says how their groups relate to `spackle runs compare`. (#273)
+
 ### Changed
 
 - `spackle verify` no longer exits 1 for findings accepted in a baseline, as `scan` does not; they are still reported. The command's summary, the `docs/ci.md` row, the MCP `verify_run` description and `verify.schema.json` (which gains `method` and `evidence`) now describe the retest that 0.4.0 introduced. Since 0.4.0, `verify` retests every finding, not only those with a stored proof, and exits 1 when a finding still reproduces or could not be retested. (#272)

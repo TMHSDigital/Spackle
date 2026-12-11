@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/TMHSDigital/spackle/internal/schematest"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -272,6 +273,11 @@ func TestScanCompareToPostsChangesToTheConfiguredAddress(t *testing.T) {
 	if err := json.Unmarshal(posts[0], &got); err != nil {
 		t.Fatalf("%v: %s", err, posts[0])
 	}
+	var body any
+	if err := json.Unmarshal(posts[0], &body); err != nil {
+		t.Fatal(err)
+	}
+	schematest.Check(t, "notify", body)
 	if !strings.Contains(got.Text, "1 new, 1 fixed") || changedFiles(got.Changes.New) != "c.py" || changedFiles(got.Changes.Fixed) != "a.py" {
 		t.Errorf("posted document: %s", posts[0])
 	}

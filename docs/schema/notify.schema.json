@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/notify.schema.json",
+  "title": "Body that spackle scan --compare-to posts to [output] notify_url_env",
+  "type": "object",
+  "required": [
+    "schema",
+    "text",
+    "changes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "spackle.notify/v1"
+    },
+    "text": {
+      "type": "string"
+    },
+    "changes": {
+      "type": "object",
+      "required": [
+        "schema"
+      ],
+      "properties": {
+        "schema": {
+          "const": "spackle.changes/v1"
+        }
+      },
+      "description": "The change report, as changes.schema.json describes it."
+    }
+  }
+}

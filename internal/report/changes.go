@@ -17,6 +17,9 @@ import (
 // from Compare and holds no finding detail beyond a table row: the full
 // report of the newer run has the rest.
 type Changes struct {
+	// Schema names the format, ChangesSchema, so a reader can tell
+	// versions apart; docs/schema/changes.schema.json describes it.
+	Schema string `json:"schema"`
 	Target string `json:"target"`
 	Older  string `json:"older"`
 	Newer  string `json:"newer"`
@@ -38,11 +41,16 @@ type Changes struct {
 	StillOpen []ComparedFinding `json:"still_open"`
 }
 
+// ChangesSchema is the format of a change report. Its buckets relate to
+// spackle runs compare as follows: new is new, fixed is gone, and changed
+// plus still_open together are still_present.
+const ChangesSchema = "spackle.changes/v1"
+
 // NewChanges compares an earlier run with a newer one.
 func NewChanges(older, newer Run) Changes {
 	c := Compare(older, newer)
 	ch := Changes{
-		Target: newer.Target, Older: c.Older, Newer: c.Newer,
+		Schema: ChangesSchema, Target: newer.Target, Older: c.Older, Newer: c.Newer,
 		OlderStarted: older.StartedAt.UTC(), NewerStarted: newer.StartedAt.UTC(),
 		TargetsDiffer: older.Target != newer.Target,
 		New:           c.New, Fixed: c.Gone,

@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/TMHSDigital/spackle/internal/schematest"
 	"strings"
 	"testing"
 	"time"
@@ -62,6 +63,11 @@ func TestRenderChangesJSON(t *testing.T) {
 	if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
+	var doc any
+	if err := json.Unmarshal(buf.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	schematest.Check(t, "changes", doc)
 	for _, key := range []string{"target", "older", "newer", "older_started", "newer_started", "new", "fixed", "changed", "still_open"} {
 		if _, ok := got[key]; !ok {
 			t.Errorf("changes.json lacks %q: %s", key, buf.String())
