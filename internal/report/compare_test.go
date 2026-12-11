@@ -143,3 +143,24 @@ func TestCompareMatchesAMovedFindingByFingerprint(t *testing.T) {
 		t.Errorf("gone = %v", goneIDs)
 	}
 }
+
+// A run stored before 0.4.1 has the prior form of a newer run's fingerprint:
+// the two still join, in either order. SARIF keeps the form code scanning
+// already follows.
+func TestCompareJoinsPriorFingerprints(t *testing.T) {
+	at := func(id, fp string, prior []string, line int) finding.Finding {
+		f := cmpFinding(id, finding.StatusOpen, "high")
+		f.Fingerprint, f.PriorFingerprints, f.Location = fp, prior, finding.Location{File: "app/keys.py", StartLine: line}
+		return f
+	}
+	older := Run{ID: "old", Findings: []finding.Finding{at("SPK-0000000A", "oldform", nil, 10)}}
+	newer := Run{ID: "new", Findings: []finding.Finding{at("SPK-000000AA", "newform", []string{"oldform"}, 12)}}
+	for _, c := range []Comparison{Compare(older, newer), Compare(newer, older)} {
+		if len(c.StillPresent) != 1 || len(c.New) != 0 || len(c.Gone) != 0 {
+			t.Fatalf("comparison %+v", c)
+		}
+	}
+	if fp := sarifFingerprints(newer.Findings[0]); fp["spackle/content/v1"] != "oldform" {
+		t.Fatalf("SARIF fingerprints %v", fp)
+	}
+}

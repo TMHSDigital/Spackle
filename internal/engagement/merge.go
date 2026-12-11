@@ -110,21 +110,30 @@ func Build(e Engagement, stateDir string, load LoadRun, now time.Time) (Report, 
 			free := func(m *Merged) bool {
 				return m != nil && (len(m.Evidence) == 0 || m.Evidence[len(m.Evidence)-1].RunID != run.ID)
 			}
-			k := key(f)
+			ks := keys(f)
 			m := byID[f.Class+"\x00"+f.ID]
 			if !free(m) {
 				m = nil
-				for _, c := range byKey[k] {
-					if free(c) {
-						m = c
-						break
+			search:
+				for _, k := range ks {
+					for _, c := range byKey[k] {
+						if free(c) {
+							m = c
+							break search
+						}
 					}
 				}
 			}
 			if m == nil {
 				m = &Merged{Finding: f, Evidence: []Evidence{}}
 				merged = append(merged, m)
-				byKey[k] = append(byKey[k], m)
+			}
+			// Under every form of the fingerprint, so a run stored before
+			// 0.4.1 joins a newer run's finding.
+			for _, k := range ks {
+				if !slices.Contains(byKey[k], m) {
+					byKey[k] = append(byKey[k], m)
+				}
 			}
 			if _, ok := byID[f.Class+"\x00"+f.ID]; !ok {
 				byID[f.Class+"\x00"+f.ID] = m
@@ -179,11 +188,18 @@ func Build(e Engagement, stateDir string, load LoadRun, now time.Time) (Report, 
 	return rep, nil
 }
 
-func key(f finding.Finding) string {
-	if f.Fingerprint != "" {
-		return "fp\x00" + f.Class + "\x00" + f.Fingerprint
+// keys are the content keys of f: one per form of its fingerprint, or its
+// location when it has none.
+func keys(f finding.Finding) []string {
+	fps := f.Fingerprints()
+	if len(fps) == 0 {
+		return []string{"loc\x00" + f.Class + "\x00" + f.Location.String()}
 	}
-	return "loc\x00" + f.Class + "\x00" + f.Location.String()
+	out := make([]string, len(fps))
+	for i, fp := range fps {
+		out[i] = "fp\x00" + f.Class + "\x00" + fp
+	}
+	return out
 }
 
 func statusOf(s string) string {

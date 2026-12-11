@@ -8,6 +8,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -56,13 +58,19 @@ type Finding struct {
 	ID string `json:"id"`
 	// Fingerprint identifies the flaw by the text of the flagged code, not
 	// its line number, so a finding that only moved keeps it. See
-	// MakeFingerprint. Empty in runs stored before it existed.
-	Fingerprint string   `json:"fingerprint,omitempty"`
-	Title       string   `json:"title"`
-	Surface     string   `json:"surface"`
-	Class       string   `json:"class"`
-	CWE         []string `json:"cwe,omitempty"`
-	OWASP       []string `json:"owasp,omitempty"`
+	// MakeFingerprints. Empty in runs stored before it existed.
+	Fingerprint string `json:"fingerprint,omitempty"`
+	// PriorFingerprints are earlier forms of the fingerprint that differ
+	// from Fingerprint: the form before 0.4.1, which hashed the names of
+	// the redaction rules that masked a secret in the flagged lines.
+	// Baselines, dismissals, comparisons and retests accept them too, so
+	// what matched before still matches.
+	PriorFingerprints []string `json:"prior_fingerprints,omitempty"`
+	Title             string   `json:"title"`
+	Surface           string   `json:"surface"`
+	Class             string   `json:"class"`
+	CWE               []string `json:"cwe,omitempty"`
+	OWASP             []string `json:"owasp,omitempty"`
 	// Advisories are the public advisory ids the flaw is known by (CVE,
 	// GHSA and the like), for a finding about a known-vulnerable
 	// component. A scanner's aliases of one advisory are all kept.
@@ -221,6 +229,48 @@ func MakeRuleID(class string, loc Location, rule string) string {
 	}
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return "SPK-" + strings.ToUpper(hex.EncodeToString(sum[:4]))
+}
+
+// redactionMarker is what redact.Mask leaves in place of a secret. The
+// rule name in it changes when a redaction rule is added, renamed or
+// widened, so a fingerprint replaces it with a constant.
+var redactionMarker = regexp.MustCompile(`\[REDACTED:[A-Za-z0-9_.-]+\]`)
+
+// MakeFingerprints returns the fingerprint of a finding (see
+// MakeFingerprint), computed with every redaction marker in the flagged
+// lines made the same, and the prior forms that differ from it: the
+// fingerprint of the lines with their markers as they are, which earlier
+// versions stored. Lines without a marker have no prior form.
+func MakeFingerprints(class string, loc Location, lines []string) (string, []string) {
+	plain, copied := lines, false
+	for i, l := range lines {
+		if !redactionMarker.MatchString(l) {
+			continue
+		}
+		if !copied {
+			plain, copied = append([]string(nil), lines...), true
+		}
+		plain[i] = redactionMarker.ReplaceAllString(l, "[REDACTED]")
+	}
+	fp := MakeFingerprint(class, loc, plain)
+	if old := MakeFingerprint(class, loc, lines); old != fp {
+		return fp, []string{old}
+	}
+	return fp, nil
+}
+
+// Fingerprints returns the fingerprint of f and its prior forms.
+func (f Finding) Fingerprints() []string {
+	if f.Fingerprint == "" {
+		return f.PriorFingerprints
+	}
+	return append([]string{f.Fingerprint}, f.PriorFingerprints...)
+}
+
+// HasFingerprint reports whether fp is the fingerprint of f or one of its
+// prior forms.
+func (f Finding) HasFingerprint(fp string) bool {
+	return fp != "" && slices.Contains(f.Fingerprints(), fp)
 }
 
 // maxFingerprintLines bounds how many flagged lines a fingerprint reads.

@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"context"
+	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/seed"
 	"os"
 	"path/filepath"
@@ -92,5 +93,20 @@ func TestRunWithoutAWritableConfigDir(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(RunsDir(o.Config.StateDir), res.RunID, originFile)); !os.IsNotExist(err) {
 		t.Fatalf("origin file: %v", err)
+	}
+}
+
+// A rescan and an earlier dismissal find a finding by either form of its
+// fingerprint, so runs stored before 0.4.1 keep working with newer ones.
+func TestPriorFingerprintsInRetestAndDismissals(t *testing.T) {
+	stored := finding.Finding{ID: "SPK-00000001", Class: "hardcoded-secret", Fingerprint: "oldform"}
+	rs := rescanResult{runID: "r2", ids: map[string]bool{}, fps: map[string]bool{"hardcoded-secret\x00newform": true, "hardcoded-secret\x00oldform": true}}
+	if o, decided := judgeRescan(stored, rs, false); !decided || !o.Reproduces {
+		t.Fatalf("a stored finding with the prior form was not found again: %+v", o)
+	}
+	r := &runner{earlier: map[string]earlierDismissal{"oldform": {runID: "r1", reason: "test fixture"}}}
+	current := finding.Finding{Class: "hardcoded-secret", Fingerprint: "newform", PriorFingerprints: []string{"oldform"}}
+	if d, ok := r.dismissalFor(current); !ok || d.runID != "r1" {
+		t.Fatalf("the earlier dismissal was not found by the prior form: %+v %v", d, ok)
 	}
 }

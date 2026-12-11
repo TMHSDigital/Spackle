@@ -62,8 +62,8 @@ func rescanFor(ctx context.Context, opts VerifyOptions, target string) (rescanRe
 	out := rescanResult{runID: res.RunID, ids: map[string]bool{}, fps: map[string]bool{}, seeders: map[string]ledger.SeederStatus{}}
 	for _, f := range res.Run.Findings {
 		out.ids[f.ID] = true
-		if f.Fingerprint != "" {
-			out.fps[f.Class+"\x00"+f.Fingerprint] = true
+		for _, fp := range f.Fingerprints() {
+			out.fps[f.Class+"\x00"+fp] = true
 		}
 	}
 	for _, s := range res.Run.Seeders {
@@ -96,7 +96,11 @@ func ruleSources(f finding.Finding) []string {
 // where the rescan looked, or not decidable.
 func judgeRescan(f finding.Finding, rs rescanResult, live bool) (VerifyOutcome, bool) {
 	out := VerifyOutcome{FindingID: f.ID, Title: f.Title, Method: RetestRescan, Evidence: "retest run " + rs.runID}
-	if rs.ids[f.ID] || (f.Fingerprint != "" && rs.fps[f.Class+"\x00"+f.Fingerprint]) {
+	found := rs.ids[f.ID]
+	for _, fp := range f.Fingerprints() {
+		found = found || rs.fps[f.Class+"\x00"+fp]
+	}
+	if found {
 		out.Reproduces = true
 		out.Note = fmt.Sprintf("The rescan (run %s) reports it again.", rs.runID)
 		return out, true

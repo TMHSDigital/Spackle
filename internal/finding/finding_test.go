@@ -244,3 +244,36 @@ func TestValidateAcceptsDotsInsideAFileName(t *testing.T) {
 		}
 	}
 }
+
+// The fingerprint does not depend on which redaction rule masked a secret,
+// and the form earlier versions stored is kept as a prior form. Lines with
+// no secret keep the fingerprint they always had.
+func TestMakeFingerprintsIgnoresRedactionRuleNames(t *testing.T) {
+	loc := Location{File: "app.py", StartLine: 2}
+	plain := []string{"import os", "db = connect(os.environ['DB'])"}
+	fp, prior := MakeFingerprints("sql-injection", loc, plain)
+	if fp != MakeFingerprint("sql-injection", loc, plain) || prior != nil {
+		t.Fatalf("a line without a secret changed: %s %v", fp, prior)
+	}
+
+	old := []string{"import os", "key = '[REDACTED:stripe-key]'"}
+	renamed := []string{"import os", "key = '[REDACTED:payment-key]'"}
+	fpOld, priorOld := MakeFingerprints("hardcoded-secret", loc, old)
+	fpNew, priorNew := MakeFingerprints("hardcoded-secret", loc, renamed)
+	if fpOld != fpNew {
+		t.Fatalf("a renamed redaction rule changed the fingerprint: %s %s", fpOld, fpNew)
+	}
+	if len(priorOld) != 1 || priorOld[0] != MakeFingerprint("hardcoded-secret", loc, old) || priorOld[0] == fpOld {
+		t.Fatalf("prior forms %v", priorOld)
+	}
+	if len(priorNew) != 1 || priorNew[0] == priorOld[0] {
+		t.Fatalf("each rule set keeps its own prior form: %v %v", priorOld, priorNew)
+	}
+	if old[1] != "key = '[REDACTED:stripe-key]'" {
+		t.Fatal("MakeFingerprints changed the caller's lines")
+	}
+	f := Finding{Fingerprint: fpOld, PriorFingerprints: priorOld}
+	if !f.HasFingerprint(fpOld) || !f.HasFingerprint(priorOld[0]) || f.HasFingerprint("") || f.HasFingerprint("other") {
+		t.Fatalf("HasFingerprint: %v", f.Fingerprints())
+	}
+}

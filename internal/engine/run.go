@@ -91,7 +91,7 @@ func (r *runner) fingerprint(f *finding.Finding) {
 			r.sources[file] = lines
 		}
 	}
-	f.Fingerprint = finding.MakeFingerprint(f.Class, f.Location, lines)
+	f.Fingerprint, f.PriorFingerprints = finding.MakeFingerprints(f.Class, f.Location, lines)
 }
 
 // readSourceLines returns the redacted lines of file under root, or nil
@@ -786,6 +786,17 @@ func (r *runner) noteBaseline(seq int64) error {
 			names[i] = e.String()
 		}
 		note := fmt.Sprintf(group.text, len(group.entries), filepath.ToSlash(r.cfg.Scan.Baseline), strings.Join(names, "; "))
+		if _, err := r.led.Append(seq, ledger.TypeNote, note); err != nil {
+			return err
+		}
+	}
+	if prior := r.opts.baseline.Prior(); len(prior) > 0 {
+		names := make([]string, len(prior))
+		for i, e := range prior {
+			names[i] = e.String()
+		}
+		note := fmt.Sprintf("%d baseline entries in %s matched their findings by the fingerprint form used before 0.4.1, which changes when a redaction rule changes. They still accept them; run spackle baseline latest --out %s to update them: %s.",
+			len(prior), filepath.ToSlash(r.cfg.Scan.Baseline), filepath.ToSlash(r.cfg.Scan.Baseline), strings.Join(names, "; "))
 		if _, err := r.led.Append(seq, ledger.TypeNote, note); err != nil {
 			return err
 		}

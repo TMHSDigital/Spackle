@@ -211,6 +211,12 @@
           "fingerprint": {
             "type": "string"
           },
+          "prior_fingerprints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "surface": {
             "type": "string"
           },

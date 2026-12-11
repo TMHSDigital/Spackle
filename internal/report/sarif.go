@@ -320,7 +320,12 @@ func cweNumber(s string) (int, bool) {
 // output does not depend on map order.
 func sarifFingerprints(f finding.Finding) map[string]string {
 	fp := map[string]string{"spackle/v1": f.ID}
-	if f.Fingerprint != "" {
+	// Code scanning follows an alert by this value, so it keeps the form
+	// earlier versions sent: the prior form when the finding has one.
+	switch {
+	case len(f.PriorFingerprints) > 0:
+		fp["spackle/content/v1"] = f.PriorFingerprints[0]
+	case f.Fingerprint != "":
 		fp["spackle/content/v1"] = f.Fingerprint
 	}
 	return fp

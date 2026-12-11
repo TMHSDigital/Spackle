@@ -87,7 +87,13 @@ func loadEarlierDismissals(stateDir, root, runID string) map[string]earlierDismi
 			if len(out) >= maxEarlierDecisions {
 				return out
 			}
-			out[f.Fingerprint] = earlierDismissal{runID: run.ID, reason: reason}
+			// Each form of the fingerprint finds the dismissal, so a run
+			// stored before 0.4.1 still carries it.
+			for _, fp := range f.Fingerprints() {
+				if _, seen := out[fp]; !seen {
+					out[fp] = earlierDismissal{runID: run.ID, reason: reason}
+				}
+			}
 		}
 	}
 	return out
@@ -109,7 +115,7 @@ func (r *runner) carryEarlier(root string, leads []seed.Lead) string {
 		}
 		f := FromLead(l, "")
 		r.fingerprint(&f)
-		d, ok := r.earlier[f.Fingerprint]
+		d, ok := r.dismissalFor(f)
 		if !ok {
 			continue
 		}
@@ -153,9 +159,20 @@ func (r *runner) earlierFor(f finding.Finding) string {
 		}
 		parts = append(parts, fmt.Sprintf("Accepted in the operator's baseline file (entry %s): %s", e.ID, textx.Clip(reason, 600)))
 	}
-	if d, ok := r.earlier[f.Fingerprint]; ok {
+	if d, ok := r.dismissalFor(f); ok {
 		parts = append(parts, fmt.Sprintf("Dismissed in run %s: %s", d.runID, textx.Clip(d.reason, 600)))
 	}
 	text, _ := redact.Apply(strings.Join(parts, "\n"))
 	return text
+}
+
+// dismissalFor returns the earlier dismissal of f, found by any form of its
+// fingerprint.
+func (r *runner) dismissalFor(f finding.Finding) (earlierDismissal, bool) {
+	for _, fp := range f.Fingerprints() {
+		if d, ok := r.earlier[fp]; ok {
+			return d, true
+		}
+	}
+	return earlierDismissal{}, false
 }

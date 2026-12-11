@@ -60,8 +60,8 @@ func (e BaselineEntry) expired(now time.Time) bool {
 
 // Matches reports whether the entry accepts f, whether or not it expired.
 func (e BaselineEntry) Matches(f Finding) bool {
-	if e.Fingerprint != "" && f.Fingerprint != "" {
-		return e.Fingerprint == f.Fingerprint
+	if e.Fingerprint != "" && len(f.Fingerprints()) > 0 {
+		return f.HasFingerprint(e.Fingerprint)
 	}
 	return e.ID != "" && e.ID == f.ID
 }
@@ -133,11 +133,14 @@ type BaselineMatcher struct {
 	b    Baseline
 	now  time.Time
 	used []bool
+	// prior marks the entries that matched a finding only by a prior form
+	// of its fingerprint: they still accept it, and should be re-keyed.
+	prior []bool
 }
 
 // NewBaselineMatcher prepares b for a run on day now.
 func NewBaselineMatcher(b Baseline, now time.Time) *BaselineMatcher {
-	return &BaselineMatcher{b: b, now: now, used: make([]bool, len(b.Entries))}
+	return &BaselineMatcher{b: b, now: now, used: make([]bool, len(b.Entries)), prior: make([]bool, len(b.Entries))}
 }
 
 // Apply sets f to accepted when an entry that has not expired matches it.
@@ -152,6 +155,9 @@ func (m *BaselineMatcher) Apply(f *Finding) bool {
 			continue
 		}
 		m.used[i] = true
+		if e.Fingerprint != "" && e.Fingerprint != f.Fingerprint {
+			m.prior[i] = true
+		}
 		f.Status, f.AcceptReason = StatusAccepted, e.Reason
 		if f.AcceptReason == "" {
 			f.AcceptReason = "accepted in the baseline file"
@@ -166,15 +172,31 @@ func (m *BaselineMatcher) Apply(f *Finding) bool {
 // on the fingerprint only: an id names a place, and changed code at the
 // same place must not match.
 func (m *BaselineMatcher) Lookup(f Finding) (BaselineEntry, bool) {
-	if m == nil || f.Fingerprint == "" {
+	if m == nil || len(f.Fingerprints()) == 0 {
 		return BaselineEntry{}, false
 	}
 	for _, e := range m.b.Entries {
-		if e.Fingerprint == f.Fingerprint && !e.expired(m.now) {
+		if f.HasFingerprint(e.Fingerprint) && !e.expired(m.now) {
 			return e, true
 		}
 	}
 	return BaselineEntry{}, false
+}
+
+// Prior returns the entries that accepted a finding only by a prior form of
+// its fingerprint. They keep working; spackle baseline latest rewrites them
+// with the current form.
+func (m *BaselineMatcher) Prior() []BaselineEntry {
+	if m == nil {
+		return nil
+	}
+	var out []BaselineEntry
+	for i, e := range m.b.Entries {
+		if m.prior[i] {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // Unused returns the entries that matched no finding and have not expired

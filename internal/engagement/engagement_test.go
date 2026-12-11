@@ -358,3 +358,31 @@ func TestCheckNameRefusesWindowsReservedNames(t *testing.T) {
 		}
 	}
 }
+
+// A finding of a run stored before 0.4.1, with only the prior form of the
+// fingerprint, merges with the same finding of a newer run.
+func TestMergeJoinsPriorFingerprints(t *testing.T) {
+	s := newSetup(t)
+	e := s.create(t)
+	t0 := time.Date(2027, 1, 5, 10, 0, 0, 0, time.UTC)
+	oldF := f("SPK-00000001", "hardcoded-secret", "oldform", "open", 7.0, "keys.go")
+	newF := f("SPK-00000002", "hardcoded-secret", "newform", "open", 7.0, "keys.go")
+	newF.PriorFingerprints = []string{"oldform"}
+	runs := map[string]report.Run{
+		"r1": {ID: "r1", Target: "/code", TargetKind: "path", Mode: "deterministic", Outcome: "completed", StartedAt: t0, Findings: []finding.Finding{oldF}},
+		"r2": {ID: "r2", Target: "/code", TargetKind: "path", Mode: "deterministic", Outcome: "completed", StartedAt: t0.Add(time.Hour), Findings: []finding.Finding{newF}},
+	}
+	now := t0.Add(2 * time.Hour)
+	for _, id := range []string{"r1", "r2"} {
+		if err := e.Attach(id, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rep, err := Build(e, s.state, func(id string) (report.Run, error) { return runs[id], nil }, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Findings) != 1 || len(rep.Findings[0].Evidence) != 2 {
+		t.Fatalf("%d merged findings: %+v", len(rep.Findings), rep.Findings)
+	}
+}

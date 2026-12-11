@@ -53,19 +53,29 @@ func Compare(older, newer Run) Comparison {
 			pair[i], used[j] = j, true
 		}
 	}
+	// Every form of a fingerprint joins: a run stored before 0.4.1 has only
+	// the prior form of a newer run's fingerprint.
 	byPrint := map[string][]int{}
 	for j, f := range olds {
-		if !used[j] && f.Fingerprint != "" {
-			byPrint[f.Fingerprint] = append(byPrint[f.Fingerprint], j)
+		if used[j] {
+			continue
+		}
+		for _, fp := range f.Fingerprints() {
+			byPrint[fp] = append(byPrint[fp], j)
 		}
 	}
 	for i, f := range news {
-		if pair[i] >= 0 || f.Fingerprint == "" {
+		if pair[i] >= 0 {
 			continue
 		}
-		if js := byPrint[f.Fingerprint]; len(js) > 0 {
-			pair[i], used[js[0]] = js[0], true
-			byPrint[f.Fingerprint] = js[1:]
+	search:
+		for _, fp := range f.Fingerprints() {
+			for _, j := range byPrint[fp] {
+				if !used[j] {
+					pair[i], used[j] = j, true
+					break search
+				}
+			}
 		}
 	}
 

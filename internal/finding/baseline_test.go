@@ -159,3 +159,44 @@ func TestBaselineLookup(t *testing.T) {
 		t.Fatal("a nil matcher matched")
 	}
 }
+
+// A baseline written before 0.4.1 holds the prior form of a fingerprint. It
+// still accepts the finding, the matcher reports it for re-keying, and
+// writing the baseline again stores the current form.
+func TestBaselineAcceptsPriorFingerprints(t *testing.T) {
+	now := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+	f := Finding{ID: "SPK-00000001", Class: "hardcoded-secret", Status: StatusOpen, Fingerprint: "newform", PriorFingerprints: []string{"oldform"}}
+	old := Baseline{Version: BaselineVersion, Entries: []BaselineEntry{{ID: "SPK-0000000A", Fingerprint: "oldform", Reason: "test key, rotated"}}}
+	m := NewBaselineMatcher(old, now)
+	g := f
+	if !m.Apply(&g) || g.Status != StatusAccepted || g.AcceptReason != "test key, rotated" {
+		t.Fatalf("an entry with the prior form did not accept the finding: %+v", g)
+	}
+	if prior := m.Prior(); len(prior) != 1 || prior[0].Fingerprint != "oldform" {
+		t.Fatalf("Prior() = %+v", prior)
+	}
+	if stale, _ := m.Unused(); len(stale) != 0 {
+		t.Fatalf("a matched entry was reported stale: %+v", stale)
+	}
+	if _, ok := m.Lookup(f); !ok {
+		t.Fatal("Lookup missed the prior form")
+	}
+
+	// The current form matches without being reported.
+	cur := NewBaselineMatcher(Baseline{Version: BaselineVersion, Entries: []BaselineEntry{{Fingerprint: "newform"}}}, now)
+	h := f
+	if !cur.Apply(&h) || len(cur.Prior()) != 0 {
+		t.Fatalf("current form: accepted %v, prior %+v", h.Status, cur.Prior())
+	}
+
+	// Writing the baseline again re-keys the entry and keeps its reason.
+	g.Status = StatusAccepted
+	merged, kept := MergeBaseline(Baseline{Version: BaselineVersion, Entries: []BaselineEntry{}}, old, []Finding{g})
+	if kept != 1 || len(merged.Entries) != 1 || merged.Entries[0].Fingerprint != "newform" || merged.Entries[0].Reason != "test key, rotated" {
+		t.Fatalf("merged %+v", merged.Entries)
+	}
+	updated, added, changed := AcceptFindings(old, []Finding{f}, "", "")
+	if added != 0 || changed != 1 || updated.Entries[0].Fingerprint != "newform" {
+		t.Fatalf("AcceptFindings: %+v added %d updated %d", updated.Entries, added, changed)
+	}
+}
