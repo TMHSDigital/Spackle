@@ -48,7 +48,9 @@ func newProviders(cfg config.Config, factory func(config.Model) (llm.Provider, e
 
 func (p *providers) forStage(stage string) (llm.Provider, error) {
 	m := p.cfg.ForStage(stage)
-	key := m.Provider + "|" + m.Model + "|" + m.BaseURL
+	// The key variable is part of the key: a stage with its own api_key_env
+	// must not get a provider built with another stage's key.
+	key := m.Provider + "|" + m.Model + "|" + m.BaseURL + "|" + m.APIKeyEnv
 	if prov, ok := p.cache[key]; ok {
 		return prov, nil
 	}

@@ -245,6 +245,11 @@ func validateRelPath(kind, p string) error {
 	return nil
 }
 
+// ValidateImage checks an image reference before anything runs: config
+// validation uses it so a bad image stops the run at load, not after a
+// paid proof.
+func ValidateImage(image string) error { return validateImage(image) }
+
 func validateImage(image string) error {
 	switch {
 	case image == "":

@@ -729,3 +729,24 @@ func TestEstimateN(t *testing.T) {
 		t.Fatalf("estimateN under a $0.01 cap = %+v, want the cap", got)
 	}
 }
+
+// A stage with its own key variable gets its own provider, even with the
+// same provider, model and address as another stage.
+func TestStageWithItsOwnKeyGetsItsOwnProvider(t *testing.T) {
+	cfg := config.Default()
+	cfg.Model = config.Model{Provider: "anthropic", Model: "m", APIKeyEnv: "TEAM_KEY"}
+	cfg.Stages = map[string]config.Model{"fixer": {Provider: "anthropic", Model: "m", APIKeyEnv: "FIXER_KEY"}}
+	var made []string
+	p := newProviders(cfg, func(m config.Model) (llm.Provider, error) {
+		made = append(made, m.APIKeyEnv)
+		return nil, nil
+	})
+	for _, stage := range []string{"planner", "fixer", "investigator"} {
+		if _, err := p.forStage(stage); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(made) != 2 || made[0] != "TEAM_KEY" || made[1] != "FIXER_KEY" {
+		t.Fatalf("providers made with %v", made)
+	}
+}

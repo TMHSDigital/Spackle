@@ -63,6 +63,15 @@ max_requests = 400
 requests_per_second = 5.0
 statement = ""                 # your note on why you are authorized; recorded in the ledger
 # api_spec = "openapi.yaml"    # an OpenAPI, Swagger or Postman file whose operations are added to the crawl
+# domains = ["example.gov"]    # root domains for posture, recon and exposure
+# allow_active_recon = false   # true lets recon --active query and probe the names it finds
+# allow_secret_verification = false # true lets scan --verify-secrets ask issuers whether found keys work
+# networks = ["192.0.2.0/28"]  # addresses and CIDR ranges a network scan may connect to
+# ports = "top"                # "top" or "all"
+# max_connections = 2000       # TCP connections of one network scan
+# connections_per_second = 20  # at most 200
+# mail_test_recipient = ""     # the one address mailtest send may send to
+# mail_test_lookalike = ""     # an operator-owned lookalike domain for the lookalike test
 # [[scope.identity]]           # a user Spackle logs in as; see "Identities and login flows"
 # name = "alice"
 # host = "localhost:8081"
@@ -677,7 +686,7 @@ What each result does to the finding:
 
 The report's notes list every host contacted and how many requests each received.
 
-**Both switches are needed.** Pass `--verify-secrets` on the command line. Then state in writing that found credentials may be used: put `allow_secret_verification = true` in the `[scope]` of a spackle.toml you pass with `--config` or that sits in the working directory, or in the `--authorize` scope file. A spackle.toml found in a scanned repository cannot set it. `--offline` refuses the flag.
+**Both switches are needed.** Pass `--verify-secrets` on the command line. Then state in writing that found credentials may be used: put `allow_secret_verification = true` in the `[scope]` of a spackle.toml you pass with `--config` (a spackle.toml found in the working directory is not trusted with `[scope]`), or in the `--authorize` scope file. A spackle.toml found in a scanned repository cannot set it. `--offline` refuses the flag.
 
 Using a credential found in someone's code is use of that credential, not reading code. The client's written authorization should say so. The call lands in the key owner's audit logs, and it can set off their alerting. GitHub and others may revoke a token automatically when it is used from an unexpected place. Tell the client before you run it.
 

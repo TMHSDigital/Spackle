@@ -1116,6 +1116,20 @@ func (c Config) Validate() error {
 			add("[sandbox] %s", strings.TrimPrefix(err.Error(), "sandbox: "))
 		}
 	}
+	imageLangs := make([]string, 0, len(c.Sandbox.Images))
+	for l := range c.Sandbox.Images {
+		imageLangs = append(imageLangs, l)
+	}
+	sort.Strings(imageLangs)
+	for _, l := range imageLangs {
+		if !lang.Supported(l) {
+			add("[sandbox.images] %q is not a language Spackle runs: use one of %s", l, strings.Join(lang.Names(), ", "))
+			continue
+		}
+		if err := sandbox.ValidateImage(c.Sandbox.Images[l]); err != nil {
+			add("[sandbox.images] %s: %s", l, strings.TrimPrefix(err.Error(), "sandbox: "))
+		}
+	}
 	if c.Scope.MaxRequests < 0 || c.Scope.RequestsPerSecond < 0 {
 		add("[scope] max_requests and requests_per_second cannot be negative")
 	}

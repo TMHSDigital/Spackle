@@ -310,6 +310,8 @@ func TestValidationProblems(t *testing.T) {
 		"[budget]\nusd = -1\n":                                                                              "cannot be negative",
 		"[budget]\nparallel = 17\n":                                                                         "parallel must be from 1 to 16",
 		"[budget]\nparallel = -2\n":                                                                         "parallel must be from 1 to 16",
+		"[sandbox.images]\ngolang = \"golang:1.27\"\n":                                                      "is not a language Spackle runs",
+		"[sandbox.images]\ngo = \"-v\"\n":                                                                   "starts with a dash",
 		"[scan]\nexclude = [\"../other/**\"]\n":                                                             ".. segment",
 		"[scan]\ninclude = [\"/abs\"]\n":                                                                    "relative to the target root",
 		"[scan]\ndisable_rules = [\"\"]\n":                                                                  "empty rule id",
