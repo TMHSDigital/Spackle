@@ -320,6 +320,21 @@ func loadLDIF(d *Directory, r io.Reader) error {
 	for _, e := range entries {
 		dnToID[strings.ToUpper(e.dn)] = normID(e.dn)
 	}
+	accounts, computers := 0, 0
+	seen := map[string]bool{}
+	defer func() {
+		// An attribute no account carries was left out of the export.
+		if accounts > 0 {
+			for _, a := range []string{"useraccountcontrol", "pwdlastset", "lastlogontimestamp"} {
+				if !seen[a] {
+					d.Missing[a] = true
+				}
+			}
+		}
+		if computers > 0 && !seen["laps"] {
+			d.Missing["laps"] = true
+		}
+	}()
 	for _, e := range entries {
 		classes := strings.ToLower(strings.Join(e.attrs["objectclass"], " "))
 		first := func(k string) string {
@@ -346,6 +361,14 @@ func loadLDIF(d *Directory, r io.Reader) error {
 			continue
 		}
 		p := d.principal(e.dn, kind)
+		if kind == "user" || kind == "computer" {
+			accounts++
+			for _, a := range []string{"useraccountcontrol", "pwdlastset", "lastlogontimestamp"} {
+				if len(e.attrs[a]) > 0 {
+					seen[a] = true
+				}
+			}
+		}
 		p.Name = first("samaccountname")
 		if p.Name == "" {
 			p.Name = first("cn")
@@ -368,10 +391,12 @@ func loadLDIF(d *Directory, r io.Reader) error {
 		p.LastLogon = filetime(ll)
 		if kind == "computer" {
 			p.IsDC = uac&0x2000 != 0 // SERVER_TRUST_ACCOUNT
+			computers++
 			if first("ms-mcs-admpwdexpirationtime") != "" || first("mslaps-passwordexpirationtime") != "" {
 				p.LAPS = true
+				seen["laps"] = true
+				d.Has["laps"] = true
 			}
-			d.Has["laps"] = true
 		}
 		for _, m := range e.attrs["member"] {
 			p.Members = append(p.Members, normID(m))

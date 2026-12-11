@@ -32,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sandbox runs stage their files under the user cache directory (`spackle/sandbox-stage`) instead of the system temp directory, so container runtimes that run in a virtual machine and share only the home directory by default (Colima, Rancher Desktop, podman machine) can mount them. When the engine still cannot see a folder, the error says which one to share. (#279)
 - Reports that `scan` and `report` write with `--out` are created owner-only (0600 in a 0700 folder), like every other `--out` writer; they were world-readable under the usual umask. The engagement, intel, retest and change-report folders in the state directory are created 0700 too, as `docs/PRIVACY.md` says. (#283)
 - A failed `engagement new` removes the folder it started, so the name is not left blocked by an engagement that cannot be loaded; engagement names that are reserved device names on Windows (`con`, `nul`, `com1` and so on) or end with a dot are refused on every system; and a ledger write that fails part way is cut back to the last whole line, so the run stays readable instead of being rejected as damaged. (#280)
+- `ad review` of an LDIF export that leaves out `userAccountControl`, `pwdLastSet`, `lastLogonTimestamp` or the LAPS attributes lists the checks that need them as not assessed, instead of reporting every account as enabled with no flags and every computer as having LAPS checked. (#287)
 ## [0.4.0] - 2026-12-11
 
 ### Added

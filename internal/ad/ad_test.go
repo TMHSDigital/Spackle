@@ -214,3 +214,31 @@ func asUTF16LE(b []byte) []byte {
 	}
 	return out
 }
+
+// An LDIF export without userAccountControl or LAPS attributes lists the
+// checks that need them as not assessed instead of reporting them clean.
+func TestLDIFWithoutAttributesIsNotAssessed(t *testing.T) {
+	ldif := "dn: DC=corp,DC=example,DC=test\nobjectClass: domainDNS\n\n" +
+		"dn: CN=Pat,CN=Users,DC=corp,DC=example,DC=test\nobjectClass: user\nsAMAccountName: pat\n\n" +
+		"dn: CN=WS1,CN=Computers,DC=corp,DC=example,DC=test\nobjectClass: computer\nsAMAccountName: WS1$\n\n"
+	p := filepath.Join(t.TempDir(), "thin.ldf")
+	if err := os.WriteFile(p, []byte(ldif), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d, _, err := Load([]string{p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := Analyze(d, time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC))
+	notAssessed := strings.Join(r.NotAssessed, "\n")
+	for _, want := range []string{"password-not-required (the export has no useraccountcontrol", "LAPS coverage", "stale-accounts"} {
+		if !strings.Contains(notAssessed, want) {
+			t.Errorf("not assessed lacks %q:\n%s", want, notAssessed)
+		}
+	}
+	for _, f := range r.Findings {
+		if f.Check == "laps-missing" || f.Check == "password-not-required" {
+			t.Errorf("reported %s from missing data", f.Check)
+		}
+	}
+}

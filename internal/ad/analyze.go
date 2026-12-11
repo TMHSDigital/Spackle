@@ -154,26 +154,33 @@ func Analyze(d *Directory, now time.Time) Review {
 		check, cat, sev, title, detail, fix string
 		test                                func(p *Principal) bool
 		kinds                               []string
+		// needs is the account attribute the check reads, when the export
+		// may leave it out.
+		needs string
 	}
 	checks := []acct{
 		{"password-never-expires", "accounts", "medium", "Enabled accounts whose password never expires", "A password that never expires is never changed after a leak.", "Clear the setting and let the password policy apply; use group managed service accounts for services.",
-			func(p *Principal) bool { return p.PwdNever }, []string{"user"}},
+			func(p *Principal) bool { return p.PwdNever }, []string{"user"}, "useraccountcontrol"},
 		{"password-not-required", "accounts", "high", "Enabled accounts that may have an empty password", "PASSWD_NOTREQD lets the account have an empty password whatever the policy says.", "Clear PASSWD_NOTREQD and set a password.",
-			func(p *Principal) bool { return p.PwdNotReq }, []string{"user", "computer"}},
+			func(p *Principal) bool { return p.PwdNotReq }, []string{"user", "computer"}, "useraccountcontrol"},
 		{"reversible-encryption", "accounts", "high", "Passwords stored with reversible encryption", "The password is stored in a form that can be decrypted to clear text by anyone who obtains the directory database.", "Clear the setting and have the users change their passwords.",
-			func(p *Principal) bool { return p.Reversible }, []string{"user"}},
+			func(p *Principal) bool { return p.Reversible }, []string{"user"}, "useraccountcontrol"},
 		{"kerberoastable", "kerberos", "high", "User accounts with service principal names (Kerberoastable)", "Any domain user can request a service ticket for these accounts and guess their passwords offline.", "Use group managed service accounts, or give the accounts long random passwords (25+ characters) and AES-only encryption.",
-			func(p *Principal) bool { return len(p.SPNs) > 0 && !strings.EqualFold(p.Name, "krbtgt") }, []string{"user"}},
+			func(p *Principal) bool { return len(p.SPNs) > 0 && !strings.EqualFold(p.Name, "krbtgt") }, []string{"user"}, ""},
 		{"asrep-roastable", "kerberos", "high", "Accounts that do not require Kerberos pre-authentication (AS-REP roastable)", "Anyone on the network can request authentication data for these accounts and guess their passwords offline, without an account of their own.", "Require pre-authentication.",
-			func(p *Principal) bool { return p.NoPreauth }, []string{"user"}},
+			func(p *Principal) bool { return p.NoPreauth }, []string{"user"}, "useraccountcontrol"},
 		{"unconstrained-delegation", "delegation", "high", "Unconstrained delegation outside the domain controllers", "Whoever controls such an account or computer receives the Kerberos tickets of everyone who authenticates to it, including administrators, and can use them anywhere.", "Remove unconstrained delegation; use constrained or resource-based delegation to named services.",
-			func(p *Principal) bool { return p.Unconstr && !p.IsDC }, []string{"user", "computer"}},
+			func(p *Principal) bool { return p.Unconstr && !p.IsDC }, []string{"user", "computer"}, "useraccountcontrol"},
 		{"constrained-delegation-any-protocol", "delegation", "medium", "Constrained delegation with protocol transition", "The account can obtain tickets to its delegated services as any user, without that user authenticating.", "Turn off protocol transition (use Kerberos only) unless the service needs it, and review the delegated services.",
-			func(p *Principal) bool { return p.T2A4D }, []string{"user", "computer"}},
+			func(p *Principal) bool { return p.T2A4D }, []string{"user", "computer"}, "useraccountcontrol"},
 		{"stale-accounts", "hygiene", "low", "Enabled accounts not used for 90 days", "Unused accounts keep working credentials that nobody watches.", "Disable the accounts, and delete them after a waiting period.",
-			func(p *Principal) bool { return !p.LastLogon.IsZero() && now.Sub(p.LastLogon) > staleAfter }, []string{"user", "computer"}},
+			func(p *Principal) bool { return !p.LastLogon.IsZero() && now.Sub(p.LastLogon) > staleAfter }, []string{"user", "computer"}, "lastlogontimestamp"},
 	}
 	for _, c := range checks {
+		if c.needs != "" && d.Missing[c.needs] {
+			r.NotAssessed = append(r.NotAssessed, fmt.Sprintf("%s (the export has no %s attribute)", c.check, c.needs))
+			continue
+		}
 		var names []string
 		privHit := false
 		for _, kind := range c.kinds {
@@ -196,6 +203,12 @@ func Analyze(d *Directory, now time.Time) Review {
 			title += ", including privileged accounts"
 		}
 		r.add(Finding{Check: c.check, Category: c.cat, Severity: sev, Title: title, Detail: c.detail, Accounts: names, Fix: c.fix})
+	}
+	if d.Missing["pwdlastset"] {
+		r.NotAssessed = append(r.NotAssessed, "krbtgt password age (the export has no pwdLastSet attribute)")
+	}
+	if d.Missing["laps"] {
+		r.NotAssessed = append(r.NotAssessed, "LAPS coverage (no computer in the export has a LAPS attribute; export ms-Mcs-AdmPwdExpirationTime or msLAPS-PasswordExpirationTime to assess it)")
 	}
 	if k := d.byName("krbtgt"); k != nil && !k.PwdLastSet.IsZero() && now.Sub(k.PwdLastSet) > krbtgtMaxAge {
 		r.add(Finding{Check: "krbtgt-password-age", Category: "kerberos", Severity: "medium",

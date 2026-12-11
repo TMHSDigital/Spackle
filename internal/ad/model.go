@@ -63,10 +63,14 @@ type Directory struct {
 	// Sources names the files read, and Has what kinds of data they held.
 	Sources []string
 	Has     map[string]bool // "acl", "sessions", "localadmins", "laps"
+	// Missing names account attributes an export left out (an LDIF export
+	// made without them), so the checks that need them are not assessed
+	// rather than reported clean.
+	Missing map[string]bool
 }
 
 func newDirectory() *Directory {
-	return &Directory{Principals: map[string]*Principal{}, Has: map[string]bool{}}
+	return &Directory{Principals: map[string]*Principal{}, Has: map[string]bool{}, Missing: map[string]bool{}}
 }
 
 func (d *Directory) principal(id, kind string) *Principal {
