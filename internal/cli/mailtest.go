@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"time"
@@ -113,22 +114,38 @@ func runMailTestSend(env Env, args []string) int {
 	if k := cfg.MailTest.PasswordEnv; k != "" {
 		relay.Password = os.Getenv(k)
 	}
-	sent, err := mailtest.Send(context.Background(), relay, recipient, typed, msgs, mailNow)
-	if err != nil {
-		return refuse("%v", err)
-	}
+	// The manifest is the only record mailtest results accepts, so it is
+	// written before the first message goes out and again afterwards: a
+	// send that is stopped or fails half way still leaves the test id and
+	// the markers of what was delivered.
 	dir := filepath.Join(mailTestDir(cfg), p.TestID)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		fmt.Fprintf(env.Stderr, "spackle mailtest send: %v\n", err)
-		return ExitError
+		return refuse("%v; nothing was sent.", err)
 	}
-	m := mailtest.Manifest{TestID: p.TestID, Recipient: recipient, Relay: cfg.MailTest.Relay, SentAt: now.UTC().Truncate(time.Second), Messages: sent}
-	b, _ := json.MarshalIndent(m, "", "  ")
 	manifest := filepath.Join(dir, "manifest.json")
-	if err := os.WriteFile(manifest, append(b, '\n'), 0o600); err != nil {
-		fmt.Fprintf(env.Stderr, "spackle mailtest send: %v\n", err)
+	m := mailtest.Manifest{TestID: p.TestID, Recipient: recipient, Relay: cfg.MailTest.Relay, SentAt: now.UTC().Truncate(time.Second), Messages: pendingMessages(msgs, nil, "not sent yet")}
+	if err := writeManifest(manifest, m); err != nil {
+		_ = os.RemoveAll(dir)
+		return refuse("%v; nothing was sent.", err)
+	}
+	fmt.Fprintf(env.Stderr, "Sending test %s; its record is %s\n", p.TestID, filepath.ToSlash(manifest))
+	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
+	defer stop()
+	sent, err := mailtest.Send(ctx, relay, recipient, typed, msgs, mailNow)
+	if err != nil && len(sent) == 0 && ctx.Err() == nil {
+		_ = os.RemoveAll(dir)
+		return refuse("%v", err)
+	}
+	m.Messages = pendingMessages(msgs, sent, "not sent: the send was stopped")
+	if werr := writeManifest(manifest, m); werr != nil {
+		fmt.Fprintf(env.Stderr, "spackle mailtest send: test %s: %v\n", p.TestID, werr)
 		return ExitError
 	}
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spackle mailtest send: stopped after %d of %d messages (%v); %s records what was sent.\n", len(sent), len(msgs), err, filepath.ToSlash(manifest))
+		return ExitError
+	}
+	sent = m.Messages
 	accepted := 0
 	for _, s := range sent {
 		if s.Accepted {
@@ -219,4 +236,25 @@ func runMailTestResults(env Env, args []string) int {
 		_, _ = env.Stdout.Write(body)
 	}
 	return ExitOK
+}
+
+// pendingMessages lists every planned message: those in sent as the relay
+// answered, the rest as not accepted with reason.
+func pendingMessages(msgs []mailtest.Outgoing, sent []mailtest.Sent, reason string) []mailtest.Sent {
+	out := append([]mailtest.Sent(nil), sent...)
+	for _, m := range msgs[len(sent):] {
+		out = append(out, mailtest.Sent{Test: m.Test.ID, Title: m.Test.Title, Marker: m.Marker, Error: reason})
+	}
+	return out
+}
+
+// writeManifest replaces the manifest through a temporary file, so a reader
+// never sees half of one.
+func writeManifest(path string, m mailtest.Manifest) error {
+	b, _ := json.MarshalIndent(m, "", "  ")
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }

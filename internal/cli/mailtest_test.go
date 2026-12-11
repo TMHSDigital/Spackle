@@ -133,6 +133,44 @@ func TestMailTestSendRefusals(t *testing.T) {
 	}
 }
 
+// A state directory that cannot hold the record stops the test before any
+// message is sent, and a relay that refuses every message still leaves a
+// record of the test.
+func TestMailTestSendRecordsBeforeSending(t *testing.T) {
+	sink := newSMTPSink(t)
+	cfg, state, scope := mailConfig(t, sink.ln.Addr().String())
+	if err := os.WriteFile(state, []byte("not a folder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := run("mailtest", "send", "--config", cfg, "--authorize", scope, "--recipient", "filter-test@client.example"); code != ExitUsage || !strings.Contains(stderr, "nothing was sent") {
+		t.Fatalf("exit %d\n%s", code, stderr)
+	}
+	if conns, _ := sink.counts(); conns != 0 {
+		t.Fatalf("%d connections to the relay", conns)
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed := ln.Addr().String()
+	_ = ln.Close()
+	cfg, state, scope = mailConfig(t, closed)
+	code, _, stderr := run("mailtest", "send", "--config", cfg, "--authorize", scope, "--recipient", "filter-test@client.example")
+	if code != ExitError {
+		t.Fatalf("exit %d\n%s", code, stderr)
+	}
+	dirs, _ := os.ReadDir(filepath.Join(state, "mailtests"))
+	if len(dirs) != 1 || !strings.Contains(stderr, "Sending test "+dirs[0].Name()) {
+		t.Fatalf("%d records; stderr:\n%s", len(dirs), stderr)
+	}
+	var m mailtest.Manifest
+	b, _ := os.ReadFile(filepath.Join(state, "mailtests", dirs[0].Name(), "manifest.json"))
+	if err := json.Unmarshal(b, &m); err != nil || len(m.Messages) != 6 || m.Messages[0].Accepted || m.Messages[0].Error == "" {
+		t.Fatalf("manifest %+v (%v)", m, err)
+	}
+}
+
 func TestMailTestSendAndResults(t *testing.T) {
 	sink := newSMTPSink(t)
 	cfg, state, scope := mailConfig(t, sink.ln.Addr().String())
