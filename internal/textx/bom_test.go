@@ -26,8 +26,8 @@ func utf16Bytes(s string, little bool) []byte {
 func TestDecodeBOM(t *testing.T) {
 	want := "CORP\\jos\u00e9:1104:aad3b435:31d6cfe0:::\r\n"
 	for name, in := range map[string][]byte{
-		"utf-16le": utf16Bytes(want, true),
-		"utf-16be": utf16Bytes(want, false),
+		"utf-16le":  utf16Bytes(want, true),
+		"utf-16be":  utf16Bytes(want, false),
 		"utf-8 bom": append([]byte{0xEF, 0xBB, 0xBF}, want...),
 		"plain":     []byte(want),
 	} {

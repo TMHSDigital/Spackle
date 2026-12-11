@@ -35,8 +35,8 @@ type Report struct {
 	Result     string    `json:"result"`
 	// UnreadableTimes counts log rows whose time could not be read. They
 	// are left out of the sign-in and download checks, which compare times.
-	UnreadableTimes int `json:"unreadable_times,omitempty"`
-	Summary    string    `json:"summary,omitempty"`
+	UnreadableTimes int    `json:"unreadable_times,omitempty"`
+	Summary         string `json:"summary,omitempty"`
 }
 
 // Options tune a hunt.
