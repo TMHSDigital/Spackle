@@ -320,6 +320,10 @@ repos:
 
 `spackle ad review <export>` reviews a domain from BloodHound CE collector JSON or an `ldifde` LDIF export, never connecting to a domain controller: password, Kerberos and delegation settings, stale accounts, privileged membership, and attack paths to Domain Admins with every hop named. `--script` writes a PowerShell remediation script in which every command has `-WhatIf`. `spackle ad passwords` audits password quality from an impacket or DSInternals hash export, with a consent record every run, and reports empty, shared, breached and weak passwords as counts and names, never hashes. See [docs/active-directory.md](docs/active-directory.md).
 
+## Mail filter test
+
+`spackle mailtest send` sends a fixed set of harmless test messages (a spoof of the client's own domain, a lookalike sender, the EICAR test file plain and zipped, Safe Browsing test links) through your relay to the one recipient the scope names, typed again to confirm. `spackle mailtest results` reports from the exported messages which were delivered, sent to junk or stopped. Tell the client's IT in writing first. See [docs/mailtest.md](docs/mailtest.md).
+
 ## Microsoft 365
 
 `spackle m365 hunt <export>` looks for signs of an account takeover in logs exported from Microsoft 365 and Entra ID, never connecting to the tenant: forwarding and hiding inbox rules, mailbox forwarding, risky consents, admin role and MFA changes, mass downloads, sign-ins from unexpected countries, impossible travel, legacy authentication and password spraying. A clean result says which logs and dates it covered. See [docs/m365.md](docs/m365.md).

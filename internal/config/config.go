@@ -67,7 +67,9 @@ type Config struct {
 	Test    Test             `toml:"test"`
 	Output  Output           `toml:"output"`
 	// Exposure configures spackle exposure.
-	Exposure Exposure         `toml:"exposure"`
+	Exposure Exposure `toml:"exposure"`
+	// MailTest configures the relay of spackle mailtest send.
+	MailTest MailTest         `toml:"mailtest"`
 	Pricing  map[string]Price `toml:"pricing"`
 	Offline  bool             `toml:"offline"`
 	// StateDir is where runs and caches are stored.
@@ -147,6 +149,11 @@ type Scope struct {
 	// each found credential of a known kind to its issuer's read-only
 	// identity call. Both this and the flag are needed.
 	AllowSecretVerification bool `toml:"allow_secret_verification"`
+	// MailTestRecipient is the one address "spackle mailtest send" may
+	// send its test messages to. MailTestLookalike is a lookalike of the
+	// client's domain the operator owns, for the lookalike test.
+	MailTestRecipient string `toml:"mail_test_recipient"`
+	MailTestLookalike string `toml:"mail_test_lookalike"`
 	// Networks lists the IP addresses and CIDR ranges a network scan
 	// (net:<range>) may connect to.
 	Networks []string `toml:"networks"`
@@ -526,6 +533,18 @@ type Output struct {
 	NotifyURLEnv string `toml:"notify_url_env"`
 }
 
+// MailTest configures the SMTP relay the mail filter test sends through.
+type MailTest struct {
+	// Relay is the relay's host:port.
+	Relay string `toml:"relay"`
+	// From is the operator's own sender address on the relay.
+	From string `toml:"from"`
+	// UsernameEnv and PasswordEnv name the environment variables that
+	// hold the relay login. Empty usernames mean no login.
+	UsernameEnv string `toml:"username_env"`
+	PasswordEnv string `toml:"password_env"`
+}
+
 // Exposure configures the domain exposure checks of spackle exposure.
 type Exposure struct {
 	// BreachKeyEnv names the environment variable that holds the Have I
@@ -583,6 +602,7 @@ func Default() Config {
 		Fix:      Fix{MaxAttempts: 3},
 		Output:   Output{Formats: []string{"terminal"}, FailOn: "high", FailOnConfidence: "plausible"},
 		Exposure: Exposure{BreachKeyEnv: "HIBP_API_KEY"},
+		MailTest: MailTest{UsernameEnv: "SPACKLE_SMTP_USERNAME", PasswordEnv: "SPACKLE_SMTP_PASSWORD"}, //nolint:gosec // names of environment variables, not credentials
 		StateDir: ".spackle",
 	}
 }
@@ -765,6 +785,15 @@ func untrust(file *Config, md toml.MetaData) []string {
 		drop("exposure.breach_key_env")
 		file.Exposure.BreachKeyEnv = ""
 	}
+	// The relay and its login would send mail, and the operator's relay
+	// password, wherever the scanned project chose.
+	for key, v := range map[string]*string{"mailtest.relay": &file.MailTest.Relay, "mailtest.from": &file.MailTest.From,
+		"mailtest.username_env": &file.MailTest.UsernameEnv, "mailtest.password_env": &file.MailTest.PasswordEnv} {
+		if *v != "" {
+			drop(key)
+			*v = ""
+		}
+	}
 	if file.Output.NotifyURLEnv != "" {
 		drop("output.notify_url_env")
 		file.Output.NotifyURLEnv = ""
@@ -845,6 +874,12 @@ func (c *Config) merge(file Config) {
 	}
 	c.Scope.AllowActiveRecon = s.AllowActiveRecon
 	c.Scope.AllowSecretVerification = s.AllowSecretVerification
+	if s.MailTestRecipient != "" {
+		c.Scope.MailTestRecipient = s.MailTestRecipient
+	}
+	if s.MailTestLookalike != "" {
+		c.Scope.MailTestLookalike = s.MailTestLookalike
+	}
 	if len(s.Networks) > 0 {
 		c.Scope.Networks = s.Networks
 	}
@@ -935,6 +970,18 @@ func (c *Config) merge(file Config) {
 	}
 	if file.Exposure.BreachKeyEnv != "" {
 		c.Exposure.BreachKeyEnv = file.Exposure.BreachKeyEnv
+	}
+	if m := file.MailTest; m.Relay != "" {
+		c.MailTest.Relay = m.Relay
+	}
+	if m := file.MailTest; m.From != "" {
+		c.MailTest.From = m.From
+	}
+	if m := file.MailTest; m.UsernameEnv != "" {
+		c.MailTest.UsernameEnv = m.UsernameEnv
+	}
+	if m := file.MailTest; m.PasswordEnv != "" {
+		c.MailTest.PasswordEnv = m.PasswordEnv
 	}
 	if file.Output.NotifyURLEnv != "" {
 		c.Output.NotifyURLEnv = file.Output.NotifyURLEnv
@@ -1088,6 +1135,11 @@ func (c Config) Validate() error {
 	}
 	if k := c.Exposure.BreachKeyEnv; k == "" || strings.ContainsAny(k, " =\t/\\:.") {
 		add("[exposure] breach_key_env must be the NAME of an environment variable that holds the key, not the key itself")
+	}
+	for _, k := range []string{c.MailTest.UsernameEnv, c.MailTest.PasswordEnv} {
+		if strings.ContainsAny(k, " =\t/\\:.@") {
+			add("[mailtest] username_env and password_env must be the NAMES of environment variables that hold the relay login, not the login itself")
+		}
 	}
 	if k := c.Output.NotifyURLEnv; strings.ContainsAny(k, " =\t/\\:.") {
 		add("[output] notify_url_env must be the NAME of an environment variable that holds the address, not the address itself")

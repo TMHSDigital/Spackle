@@ -13,7 +13,7 @@ Three layers, strongest first:
 Rules worth knowing:
 
 - A missing `./spackle.toml` is fine: the defaults apply. A missing file named with `--config` is an error.
-- A `spackle.toml` that is found in the working directory, not named with `--config`, is not trusted, because the working directory is usually the code being scanned. These settings in it are not applied: `base_url` and `api_key_env` (of `[model]` and of every stage), a model or stage with the `openai-compatible` or `claude-code` provider, `[pricing]`, `[scope]`, `[sandbox] images`, a `[sandbox] network` other than `none`, sandbox limits above the defaults, `pr` under `[fix]`, `state_dir`, `[output] dir`, `[output] signing_key_env`, `[output] notify_url_env`, `[exposure] breach_key_env`, `allow_unpriced`, rule paths in `[scan.semgrep] config` (registry packs are kept), and any `[budget]` cap above its default (a lower cap is kept). Spackle names the settings it left out on standard error. Pass `--config spackle.toml` to apply the file in full.
+- A `spackle.toml` that is found in the working directory, not named with `--config`, is not trusted, because the working directory is usually the code being scanned. These settings in it are not applied: `base_url` and `api_key_env` (of `[model]` and of every stage), a model or stage with the `openai-compatible` or `claude-code` provider, `[pricing]`, `[scope]`, `[sandbox] images`, a `[sandbox] network` other than `none`, sandbox limits above the defaults, `pr` under `[fix]`, `state_dir`, `[output] dir`, `[output] signing_key_env`, `[output] notify_url_env`, `[exposure] breach_key_env`, `[mailtest]`, `allow_unpriced`, rule paths in `[scan.semgrep] config` (registry packs are kept), and any `[budget]` cap above its default (a lower cap is kept). Spackle names the settings it left out on standard error. Pass `--config spackle.toml` to apply the file in full.
 - An unknown key in the file is an error, so a typo cannot silently do nothing.
 - Every problem in the file is reported at once, with the table it is in.
 - A flag overrides one value. The exception is `--provider`: naming a provider that differs from the one in `[model]` replaces the whole `[model]` table, so a stale model name or base URL is never sent to the new provider. Pass `--model` (and `--base-url` where needed) along with it.
@@ -122,6 +122,12 @@ notify_url_env = ""     # name of the variable that holds the https address a ch
 
 [exposure]
 breach_key_env = "HIBP_API_KEY"  # name of the variable that holds the Have I Been Pwned key for exposure breaches (see exposure.md)
+
+[mailtest]
+relay = ""                              # host:port of the SMTP relay spackle mailtest send uses (see mailtest.md)
+from = ""                               # your own sender address on that relay
+username_env = "SPACKLE_SMTP_USERNAME"  # names of the variables that hold the relay login
+password_env = "SPACKLE_SMTP_PASSWORD"
 
 # Prices in USD per million tokens, for models Spackle has no price for.
 # [pricing."<model name>"]
@@ -505,6 +511,8 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 | `ports` | `"top"` | The port policy of a network scan: `top` (common service ports) or `all` (1 to 65535) |
 | `max_connections` | 2000 | TCP connections of one network scan |
 | `connections_per_second` | 20 | Rate of a network scan's connections. Values above 200 are lowered to 200 |
+| `mail_test_recipient` | empty | The one address `spackle mailtest send` may send its test messages to. See [mailtest.md](mailtest.md) |
+| `mail_test_lookalike` | empty | A lookalike of the client's domain that you own, for the lookalike-sender test |
 | `allow_secret_verification` | `false` | Lets `spackle scan --verify-secrets` send each found credential of a known kind to its issuer's identity call. See [Secret identity checks](#secret-identity-checks) |
 | `allow_active_recon` | `false` | Lets `spackle recon --active` brute-force names under `domains` in DNS and probe the names it finds over HTTP and HTTPS. See [recon.md](recon.md) |
 | `domains` | none | Domains a posture scan (`domain:<name>`) may query in DNS: each domain and the names under it. A domain is a plain name with at least two labels, without wildcards. See [posture.md](posture.md) |

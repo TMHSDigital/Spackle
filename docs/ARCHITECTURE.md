@@ -213,6 +213,7 @@ Every directory under `internal/`:
 | `ledger` | The append-only, hash-chained `ledger.jsonl` writer and reader, the check of the chain and the evidence hashes, and the event payload types |
 | `llm` | The provider interface and its implementations (Anthropic, OpenAI-compatible, Ollama, Claude Code through the local `claude` CLI, a scripted fake), pricing, the redacting wrapper and the offline guard |
 | `m365` | Microsoft 365 takeover hunt from exported audit, sign-in, inbox rule and mailbox exports: deterministic checks, timeline, containment, and an optional summary from pseudonymized findings; no network or model code |
+| `mailtest` | Mail filter test: the fixed set of harmless test messages (spoof, display-name mismatch, lookalike, EICAR plain and zipped, Safe Browsing test links), sent through the operator's relay with net/smtp to the one recipient in scope, and results judged from exported messages by marker |
 | `mapper` | The target map, built with no model: languages, frameworks, entry points, trust boundaries, test command. Cached by commit |
 | `mcp` | The MCP server over standard input and output |
 | `netscan` | Network scans: TCP connect within an authz.NetGrant, banners and handshakes, service and version identification, exposures, and matching against an operator's vulnerability feed |

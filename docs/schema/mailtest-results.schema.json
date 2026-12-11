@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/mailtest-results.schema.json",
+  "title": "Result of spackle mailtest results --json",
+  "type": "object",
+  "required": [
+    "test_id",
+    "recipient",
+    "sent_at",
+    "files_read",
+    "results",
+    "summary"
+  ],
+  "properties": {
+    "test_id": {
+      "type": "string"
+    },
+    "recipient": {
+      "type": "string"
+    },
+    "sent_at": {
+      "type": "string"
+    },
+    "files_read": {
+      "type": "integer"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "test",
+          "title",
+          "marker",
+          "outcome",
+          "verdict",
+          "detail"
+        ],
+        "properties": {
+          "test": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "marker": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "delivered",
+              "junk",
+              "not-received"
+            ]
+          },
+          "verdict": {
+            "enum": [
+              "gap",
+              "partial",
+              "stopped",
+              "control-ok",
+              "control-missing",
+              "not-sent"
+            ]
+          },
+          "severity": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

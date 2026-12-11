@@ -58,6 +58,7 @@ func commands() []command {
 		{"engagement", "<new|list|show|report|close>", "Group the scans of one client checkup and write one merged report", runEngagement},
 		{"baseline", "[run-id]", "Write a baseline file that accepts the findings of a stored run", runBaseline},
 		{"ad", "review", "Review an Active Directory domain from exported BloodHound or LDIF files", runAD},
+		{"mailtest", "send|results", "Test a client's mail filter with harmless test messages to one recipient in scope", runMailTest},
 		{"m365", "hunt", "Look for signs of a Microsoft 365 account takeover in exported logs", runM365},
 		{"recon", "<domain>", "Map an organization's internet-facing assets under a domain the scope names", runRecon},
 		{"scope", "add", "Add hosts you name from a recon inventory to a scope file", runScope},

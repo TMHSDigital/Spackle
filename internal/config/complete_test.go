@@ -49,6 +49,8 @@ api_spec = "openapi.yaml"
 domains = ["example.test"]
 allow_active_recon = true
 allow_secret_verification = true
+mail_test_recipient = "filter-test@client.example"
+mail_test_lookalike = "c1ient.example"
 networks = ["192.0.2.0/28"]
 ports = "all"
 max_connections = 99
@@ -110,6 +112,12 @@ notify_url_env = "SPACKLE_NOTIFY_URL"
 
 [exposure]
 breach_key_env = "MY_HIBP_KEY"
+
+[mailtest]
+relay = "smtp.operator.example:587"
+from = "tester@operator.example"
+username_env = "MY_SMTP_USER"
+password_env = "MY_SMTP_PASS"
 
 [pricing."gpt-x"]
 input_per_mtok = 1.0
@@ -186,6 +194,12 @@ var foundFileTreatment = map[string]string{
 	"output.signing_key_env":          dropped,
 	"output.notify_url_env":           dropped,
 	"exposure.breach_key_env":         dropped,
+	"mailtest.relay":                  dropped,
+	"mailtest.from":                   dropped,
+	"mailtest.username_env":           dropped,
+	"mailtest.password_env":           dropped,
+	"scope.mail_test_recipient":       dropped,
+	"scope.mail_test_lookalike":       dropped,
 	"pricing":                         dropped,
 	"offline":                         kept,
 	"state_dir":                       dropped,

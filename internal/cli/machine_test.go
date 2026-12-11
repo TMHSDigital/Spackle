@@ -16,6 +16,8 @@ import (
 	"github.com/TMHSDigital/spackle/internal/engine"
 	"github.com/TMHSDigital/spackle/internal/ledger"
 	"github.com/TMHSDigital/spackle/internal/schematest"
+
+	"github.com/TMHSDigital/spackle/internal/mailtest"
 )
 
 // loadSchema reads one published schema from docs/schema.
@@ -69,6 +71,7 @@ func TestJSONOnEveryCommand(t *testing.T) {
 	// sent to the real service with one from the developer's environment.
 	t.Setenv("HIBP_API_KEY", "")
 	cfg, stateDir := stateConfig(t, "none")
+	mailJunk := mailTestFixture(t, stateDir)
 	target := plantedTarget(t, criticalFlaw)
 	baselineFile := filepath.Join(t.TempDir(), "baseline.json")
 	benchOut := t.TempDir()
@@ -104,6 +107,7 @@ func TestJSONOnEveryCommand(t *testing.T) {
 		{[]string{"exposure", "lookalikes", "example.gov"}, "exposure lookalikes", "exposure-lookalikes", ExitOK},
 		{[]string{"ad", "review", filepath.Join("..", "ad", "testdata", "bloodhound")}, "ad review", "ad-review", ExitOK},
 		{[]string{"ad", "passwords", filepath.Join("..", "pwaudit", "testdata", "sample.txt"), "--config", cfg, "--authorized-by", "Pat Example", "--authorization-date", "2026-01-01", "--domain", "corp.example.test"}, "ad passwords", "ad-passwords", ExitOK},
+		{[]string{"mailtest", "results", "0a1b2c3d", "--config", cfg, "--junk", mailJunk}, "mailtest results", "mailtest-results", ExitOK},
 		{[]string{"m365", "hunt", filepath.Join("..", "m365", "testdata", "hunt")}, "m365 hunt", "m365-hunt", ExitOK},
 		{[]string{"report", "latest", "--config", cfg, "--format", "sarif"}, "report", "scan", ExitOK},
 		{[]string{"runs", "--config", cfg}, "runs", "runs", ExitOK},
@@ -154,6 +158,7 @@ func TestJSONOnEveryCommand(t *testing.T) {
 		{"exposure", "breaches", "example.gov", "--breaches", "--config", cfg},
 		{"recon", "example.gov", "--offline", "--config", cfg},
 		{"scope", "add"},
+		{"mailtest", "send", "--config", cfg},
 		{"mcp"},
 	} {
 		doc, _ := runJSON(t, args...)
@@ -472,4 +477,27 @@ func TestHelpNamesTheSharedFlags(t *testing.T) {
 			t.Errorf("spackle %s --help does not list --json and --no-input", name)
 		}
 	}
+}
+
+// mailTestFixture writes the manifest of a sent mail filter test into the
+// state directory, and a junk folder export holding one of its messages.
+func mailTestFixture(t *testing.T, stateDir string) string {
+	t.Helper()
+	m := mailtest.Manifest{TestID: "0a1b2c3d", Recipient: "filter-test@client.example", Relay: "127.0.0.1:25"}
+	for _, test := range mailtest.Tests {
+		m.Messages = append(m.Messages, mailtest.Sent{Test: test.ID, Title: test.Title, Marker: mailtest.Marker("0a1b2c3d", test.ID), Accepted: true})
+	}
+	dir := filepath.Join(stateDir, "mailtests", "0a1b2c3d")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(m)
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	junk := t.TempDir()
+	if err := os.WriteFile(filepath.Join(junk, "1.eml"), []byte("X-Spackle-Test: "+mailtest.Marker("0a1b2c3d", "control")+"\r\n\r\nx\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return junk
 }

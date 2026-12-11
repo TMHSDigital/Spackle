@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/mail"
 	"net/netip"
 	"net/url"
 	"os"
@@ -70,6 +71,8 @@ type scopeFile struct {
 	Domains            []string               `toml:"domains"`
 	AllowActiveRecon   bool                   `toml:"allow_active_recon"`
 	AllowSecretVerify  bool                   `toml:"allow_secret_verification"`
+	MailTestRecipient  string                 `toml:"mail_test_recipient"`
+	MailTestLookalike  string                 `toml:"mail_test_lookalike"`
 	Networks           []string               `toml:"networks"`
 	Ports              string                 `toml:"ports"`
 	MaxConnections     int                    `toml:"max_connections"`
@@ -97,7 +100,7 @@ func LoadScopeFile(file string) (config.Scope, error) {
 			keys = append(keys, k.String())
 		}
 		sort.Strings(keys)
-		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity, domains, allow_active_recon, allow_secret_verification, networks, ports, max_connections, connections_per_second (see docs/config.md)", file, strings.Join(keys, ", "))
+		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity, domains, allow_active_recon, allow_secret_verification, mail_test_recipient, mail_test_lookalike, networks, ports, max_connections, connections_per_second (see docs/config.md)", file, strings.Join(keys, ", "))
 	}
 	topLevel := false
 	for _, k := range md.Keys() {
@@ -110,6 +113,7 @@ func LoadScopeFile(file string) (config.Scope, error) {
 		Hosts: f.Hosts, PathPrefixes: f.PathPrefixes, AllowUnsafeMethods: f.AllowUnsafeMethods,
 		MaxRequests: f.MaxRequests, RequestsPerSecond: f.RequestsPerSecond, Statement: f.Statement,
 		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity, Domains: f.Domains, AllowActiveRecon: f.AllowActiveRecon, AllowSecretVerification: f.AllowSecretVerify,
+		MailTestRecipient: f.MailTestRecipient, MailTestLookalike: f.MailTestLookalike,
 		Networks: f.Networks, Ports: f.Ports, MaxConnections: f.MaxConnections, ConnectionsPerSecond: f.ConnsPerSecond,
 	}
 	if f.Scope != nil {
@@ -128,10 +132,23 @@ func LoadScopeFile(file string) (config.Scope, error) {
 // normalize validates a scope and returns it with defaults and caps applied,
 // along with the parsed hosts and cleaned prefixes used for matching.
 func normalize(s config.Scope) (config.Scope, []hostPort, []string, error) {
-	if len(s.Hosts) == 0 && len(s.Domains) == 0 && len(s.Networks) == 0 {
+	if len(s.Hosts) == 0 && len(s.Domains) == 0 && len(s.Networks) == 0 && s.MailTestRecipient == "" {
 		return config.Scope{}, nil, nil, errors.New("the scope lists no hosts, and a scope with no hosts authorizes nothing. Add hosts, for example hosts = [\"localhost:8081\"]")
 	}
 	out := config.Scope{AllowUnsafeMethods: s.AllowUnsafeMethods, Statement: s.Statement, APISpec: s.APISpec, AllowActiveRecon: s.AllowActiveRecon, AllowSecretVerification: s.AllowSecretVerification}
+	if r := strings.TrimSpace(s.MailTestRecipient); r != "" {
+		a, err := mail.ParseAddress(r)
+		if err != nil || a.Name != "" || a.Address != r {
+			return config.Scope{}, nil, nil, fmt.Errorf("mail_test_recipient %q must be one plain address, such as \"filter-test@client.example\"", r)
+		}
+		out.MailTestRecipient = r
+	}
+	if l := strings.ToLower(strings.TrimSpace(s.MailTestLookalike)); l != "" {
+		if !strings.Contains(l, ".") || strings.ContainsAny(l, " /@:*") {
+			return config.Scope{}, nil, nil, fmt.Errorf("mail_test_lookalike %q must be a domain name the operator owns", l)
+		}
+		out.MailTestLookalike = l
+	}
 	hosts := make([]hostPort, 0, len(s.Hosts))
 	for _, raw := range s.Hosts {
 		h, err := parseScopeHost(raw)
