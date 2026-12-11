@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/TMHSDigital/spackle/internal/textx"
 	"io"
 	"os"
 	"path/filepath"
@@ -73,7 +74,8 @@ func Load(paths []string) (*Directory, []string, error) {
 }
 
 func loadOne(d *Directory, raw []byte) (string, error) {
-	trim := strings.TrimSpace(strings.TrimPrefix(string(raw), "\ufeff"))
+	// ldifde -u and Windows PowerShell 5.1 write UTF-16.
+	trim := strings.TrimSpace(strings.TrimPrefix(string(textx.DecodeBOM(raw)), "\ufeff"))
 	switch {
 	case strings.HasPrefix(trim, "{"):
 		return loadBloodHound(d, []byte(trim))

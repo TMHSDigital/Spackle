@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 )
 
 var now = time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
@@ -183,4 +184,33 @@ func TestLoadRefusesOtherFiles(t *testing.T) {
 	if _, skipped, err := Load([]string{dir}); err == nil || len(skipped) != 2 {
 		t.Errorf("err %v skipped %v", err, skipped)
 	}
+}
+
+// An ldifde -u export is UTF-16.
+func TestLoadLDIFUTF16(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "ldif", "domain.ldf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "domain.ldf")
+	if err := os.WriteFile(p, asUTF16LE(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want, _, err := Load([]string{filepath.Join("testdata", "ldif", "domain.ldf")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, skipped, err := Load([]string{p})
+	if err != nil || len(skipped) != 0 || len(got.Principals) != len(want.Principals) || len(got.Principals) == 0 {
+		t.Fatalf("utf-16: %d principals, skipped %v (%v); utf-8: %d", len(got.Principals), skipped, err, len(want.Principals))
+	}
+}
+
+// asUTF16LE writes b as Windows PowerShell 5.1 does with > and Out-File.
+func asUTF16LE(b []byte) []byte {
+	out := []byte{0xFF, 0xFE}
+	for _, u := range utf16.Encode([]rune(string(b))) {
+		out = append(out, byte(u), byte(u>>8))
+	}
+	return out
 }

@@ -1,6 +1,7 @@
 package pwaudit
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 )
 
 var now = time.Date(2027, 3, 1, 12, 0, 0, 0, time.UTC)
@@ -200,4 +202,29 @@ func TestNoNetworkCode(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A DSInternals export saved by Windows PowerShell 5.1 is UTF-16.
+func TestLoadUTF16(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "sample.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := Load(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(bytes.NewReader(asUTF16LE(raw)))
+	if err != nil || len(got.Accounts) != len(want.Accounts) || got.Unreadable != 0 {
+		t.Fatalf("utf-16: %d accounts, %d unreadable (%v); utf-8: %d", len(got.Accounts), got.Unreadable, err, len(want.Accounts))
+	}
+}
+
+// asUTF16LE writes b as Windows PowerShell 5.1 does with > and Out-File.
+func asUTF16LE(b []byte) []byte {
+	out := []byte{0xFF, 0xFE}
+	for _, u := range utf16.Encode([]rune(string(b))) {
+		out = append(out, byte(u), byte(u>>8))
+	}
+	return out
 }

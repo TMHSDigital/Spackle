@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/TMHSDigital/spackle/internal/textx"
 	"io"
 	"os"
 	"regexp"
@@ -50,7 +51,12 @@ type Export struct {
 // lines (domain\user:rid:lm:nt:::), or user:nt lines.
 func Load(r io.Reader) (*Export, error) {
 	e := &Export{}
-	sc := bufio.NewScanner(r)
+	// Windows PowerShell 5.1 saves with > and Out-File as UTF-16.
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	sc := bufio.NewScanner(bytes.NewReader(textx.DecodeBOM(raw)))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for sc.Scan() {
 		line := strings.TrimSpace(strings.TrimPrefix(sc.Text(), "\ufeff"))

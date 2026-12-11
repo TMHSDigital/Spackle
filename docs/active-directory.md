@@ -88,6 +88,8 @@ spackle ad passwords hashes.txt --authorized-by "Pat Example, IT Director" --aut
 - impacket `secretsdump.py` output (`domain\user:rid:lmhash:nthash:::`, with or without `-user-status`);
 - DSInternals `Get-ADDBAccount -All -DatabasePath ntds.dit -BootKey ... | Format-Custom -View PWDump` (the same format), or `-View HashcatNT` (`user:nthash`).
 
+The file may be UTF-8 or UTF-16 (Windows PowerShell 5.1 writes `>` and `Out-File` as UTF-16); both are read. The same holds for `ldifde -u` exports given to `ad review` and for the Microsoft 365 exports of `m365 hunt`.
+
 Spackle does not read `ntds.dit` or decrypt anything, so the `spackle` binary carries no credential-dumping code. Computer accounts and password history entries are left out, and so are disabled accounts when the export marks them (`-user-status`).
 
 **What it finds:**

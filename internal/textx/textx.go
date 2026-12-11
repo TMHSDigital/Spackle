@@ -1,5 +1,6 @@
-// Package textx holds the one helper that bounds a string before it goes
-// into a ledger event, a prompt, a report field or an error message.
+// Package textx holds small text helpers: bounding a string before it goes
+// into a ledger event, a prompt, a report field or an error message, and
+// decoding a file that has a byte order mark.
 package textx
 
 import "unicode/utf8"

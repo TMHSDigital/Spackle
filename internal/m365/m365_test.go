@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf16"
 )
 
 func hunt(t *testing.T, dir string, opts Options) (*Data, Report) {
@@ -196,4 +197,40 @@ func TestLoadRefusesOtherFiles(t *testing.T) {
 	if _, skipped, err := Load([]string{dir}); err == nil || len(skipped) != 3 {
 		t.Errorf("err %v skipped %v", err, skipped)
 	}
+}
+
+// Exports saved by Windows PowerShell 5.1 are UTF-16.
+func TestLoadUTF16(t *testing.T) {
+	src := filepath.Join("testdata", "hunt")
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for _, e := range entries {
+		raw, err := os.ReadFile(filepath.Join(src, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, e.Name()), asUTF16LE(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, _, err := Load([]string{src})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, skipped, err := Load([]string{dir})
+	if err != nil || len(skipped) != 0 || len(got.Files) != len(want.Files) {
+		t.Fatalf("utf-16: files %v, skipped %v (%v); utf-8: %v", got.Files, skipped, err, want.Files)
+	}
+}
+
+// asUTF16LE writes b as Windows PowerShell 5.1 does with > and Out-File.
+func asUTF16LE(b []byte) []byte {
+	out := []byte{0xFF, 0xFE}
+	for _, u := range utf16.Encode([]rune(string(b))) {
+		out = append(out, byte(u), byte(u>>8))
+	}
+	return out
 }

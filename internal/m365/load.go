@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/TMHSDigital/spackle/internal/textx"
 	"os"
 	"path/filepath"
 	"sort"
@@ -97,7 +98,7 @@ func Load(paths []string) (*Data, []string, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		kind, err := d.loadOne(bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF}))
+		kind, err := d.loadOne(textx.DecodeBOM(raw))
 		if err != nil {
 			skipped = append(skipped, filepath.Base(f)+": "+err.Error())
 			continue
