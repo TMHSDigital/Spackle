@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime/debug"
 	"slices"
 	"sync"
 
@@ -332,7 +333,7 @@ func (ss *session) handle(ctx context.Context, req request) (result any, rerr *r
 	// client waiting, so it becomes an internal error reply.
 	defer func() {
 		if r := recover(); r != nil {
-			ss.srv.logf("spackle mcp: internal error in %s: %v", req.Method, r)
+			ss.srv.logf("spackle mcp: internal error in %s: %v\n%s", req.Method, r, debug.Stack())
 			result, rerr = nil, &rpcError{codeInternal, "internal error: the request could not be completed. Run \"spackle doctor\" and report this if it repeats"}
 		}
 	}()

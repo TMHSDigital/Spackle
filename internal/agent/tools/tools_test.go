@@ -1196,7 +1196,16 @@ func TestAdd(t *testing.T) {
 		t.Errorf("an added tool's output must be redacted and truncated:\n%s", body)
 	}
 
+	var stack strings.Builder
+	old := PanicLog
+	PanicLog = &stack
 	refused(t, call(r, "boom", map[string]any{}), "failed unexpectedly")
+	PanicLog = old
+	// The stack reaches standard error for a bug report; the panic value,
+	// which could hold target content, does not.
+	if !strings.Contains(stack.String(), "internal error in tool boom") || !strings.Contains(stack.String(), "goroutine") || strings.Contains(stack.String(), canary) {
+		t.Errorf("panic log:\n%s", stack.String())
+	}
 	res = call(r, "fails", map[string]any{})
 	refused(t, res, "fails: upstream said [REDACTED:")
 	if strings.Contains(res.Content, awsKey()) {

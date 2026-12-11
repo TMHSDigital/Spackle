@@ -15,9 +15,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -195,6 +197,9 @@ func (r *Registry) Defs() []llm.ToolDef {
 	return defs
 }
 
+// PanicLog receives the stack of a tool that panicked. Tests replace it.
+var PanicLog io.Writer = os.Stderr
+
 // Call runs one tool call and always returns a result (never an error): unknown tool, invalid
 // JSON arguments, unknown argument fields, and tool failures all become IsError results whose
 // text tells the model what to do differently.
@@ -205,9 +210,12 @@ func (r *Registry) Call(ctx context.Context, call llm.ToolCall) (res llm.ToolRes
 		return llm.ToolResult{CallID: call.ID, Name: call.Name, Content: msg, IsError: true}
 	}
 	// A bug in one tool must not take down the run. The panic value is not
-	// shown: it could carry target content outside an envelope.
+	// shown anywhere: it could carry target content outside an envelope. The
+	// stack holds only code locations, so it goes to standard error for a
+	// bug report; the model gets the generic message.
 	defer func() {
 		if p := recover(); p != nil {
+			fmt.Fprintf(PanicLog, "spackle: internal error in tool %s; please report it with this stack:\n%s\n", call.Name, debug.Stack())
 			res = fail("the tool failed unexpectedly; try a different request")
 		}
 	}()
