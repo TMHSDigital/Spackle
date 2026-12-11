@@ -65,31 +65,42 @@ func scripted(n int, unit time.Duration) func(context.Context, engine.Options) (
 	}
 }
 
+// Several jobs scan fixtures at the same time. The test counts how many
+// scans are in flight at once rather than comparing wall times, which a
+// loaded CI runner (Windows with the race detector) can make fail.
 func TestRunJobsIsFaster(t *testing.T) {
 	corpus := wideCorpus(t, 12)
-	sleep := func(ctx context.Context, _ engine.Options) (engine.Result, error) {
-		select {
-		case <-time.After(60 * time.Millisecond):
-		case <-ctx.Done():
+	peak := func(jobs int) int32 {
+		var inFlight, most atomic.Int32
+		scan := func(ctx context.Context, _ engine.Options) (engine.Result, error) {
+			n := inFlight.Add(1)
+			for {
+				m := most.Load()
+				if n <= m || most.CompareAndSwap(m, n) {
+					break
+				}
+			}
+			select {
+			case <-time.After(30 * time.Millisecond):
+			case <-ctx.Done():
+			}
+			inFlight.Add(-1)
+			return engine.Result{}, nil
 		}
-		return engine.Result{}, nil
-	}
-	timed := func(jobs int) time.Duration {
-		start := time.Now()
-		res, err := Run(context.Background(), Options{CorpusDir: corpus, Config: config.Default(), Jobs: jobs, Scan: sleep})
+		res, err := Run(context.Background(), Options{CorpusDir: corpus, Config: config.Default(), Jobs: jobs, Scan: scan})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(res.Fixtures) != 12 {
 			t.Fatalf("jobs %d scored %d fixtures", jobs, len(res.Fixtures))
 		}
-		return time.Since(start)
+		return most.Load()
 	}
-	serial, parallel := timed(1), timed(4)
-	// Four jobs should take about a quarter of the serial time; half is a
-	// bound a loaded CI runner still meets.
-	if parallel > serial/2 {
-		t.Fatalf("4 jobs took %v, serial took %v", parallel, serial)
+	if got := peak(1); got != 1 {
+		t.Fatalf("1 job ran %d scans at once", got)
+	}
+	if got := peak(4); got < 2 || got > 4 {
+		t.Fatalf("4 jobs ran at most %d scans at once, want 2 to 4", got)
 	}
 }
 
