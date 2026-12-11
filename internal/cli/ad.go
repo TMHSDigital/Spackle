@@ -17,15 +17,18 @@ func runAD(env Env, args []string) int {
 	if len(args) > 0 && args[0] == "review" {
 		return runADReview(env, args[1:])
 	}
-	fs := newFlagSet(env, "ad", "review", "Review an Active Directory domain from exported files. \"spackle ad review <files|dir>\" reads\nBloodHound CE collector JSON or an ldifde LDIF export; nothing connects to a domain controller.")
+	if len(args) > 0 && args[0] == "passwords" {
+		return runADPasswords(env, args[1:])
+	}
+	fs := newFlagSet(env, "ad", "review|passwords", "Review an Active Directory domain from exported files. \"spackle ad review <files|dir>\" reads\nBloodHound CE collector JSON or an ldifde LDIF export; nothing connects to a domain controller.")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return flagExit(err)
 	}
 	if len(pos) > 0 {
-		fmt.Fprintf(env.Stderr, "spackle ad: unknown subcommand %q: use review.\n", pos[0])
+		fmt.Fprintf(env.Stderr, "spackle ad: unknown subcommand %q: use review or passwords.\n", pos[0])
 	} else {
-		fmt.Fprintln(env.Stderr, "spackle ad: name a subcommand: review.")
+		fmt.Fprintln(env.Stderr, "spackle ad: name a subcommand: review or passwords.")
 	}
 	return ExitUsage
 }

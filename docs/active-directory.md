@@ -69,3 +69,39 @@ Up to 25 paths are listed, shortest first.
 - The exports hold account names, group membership and computer names: personal data, and a map of the network. Keep them where the engagement agreement says, and delete them when the engagement ends.
 - Spackle reads them in memory and writes only the report and script you ask for. It stores no run, and calls no model.
 - Account names appear in the report and the script, because the fix needs them.
+
+## Password audit
+
+Weak, shared and breached passwords are behind most domain takeovers, and the review above can see the password policy but not the passwords. `spackle ad passwords` audits actual password quality from a hash export:
+
+```shell
+spackle ad passwords hashes.txt --authorized-by "Pat Example, IT Director" --authorization-date 2027-02-20 \
+  --domain corp.example.test --breached pwned-passwords-ntlm-ordered-by-hash.txt --word Acme --word Springfield \
+  --ad ./bloodhound-export/ --out password-audit.md
+```
+
+**Get written authorization first.** NT hashes can be used to log on as their accounts (pass-the-hash), so a hash export is as sensitive as the passwords themselves. The client's written authorization should name the password audit.
+
+**Consent record.** Every run needs `--authorized-by`, `--authorization-date` and `--domain`, or it is refused. The record is kept in `<state_dir>/password-audits/<time>/consent.json`, with the counts per check and no hash or account name.
+
+**Input.** A hash export made with an established tool, on a machine the client controls:
+- impacket `secretsdump.py` output (`domain\user:rid:lmhash:nthash:::`, with or without `-user-status`);
+- DSInternals `Get-ADDBAccount -All -DatabasePath ntds.dit -BootKey ... | Format-Custom -View PWDump` (the same format), or `-View HashcatNT` (`user:nthash`).
+
+Spackle does not read `ntds.dit` or decrypt anything, so the `spackle` binary carries no credential-dumping code. Computer accounts and password history entries are left out, and so are disabled accounts when the export marks them (`-user-status`).
+
+**What it finds:**
+
+| Check | How |
+| :--- | :--- |
+| Empty password | The NT hash of the empty password |
+| Password equal to the account name | The account name as written, in lower case, capitalized and in upper case, alone or followed by `1`, `123` or `!` |
+| Common or organization-specific password | A built-in list of common passwords; the words you give with `--word` (the organization's name, town, products) and seasons, each with common suffixes and the years around this one; and your own list with `--wordlist` |
+| Breached password | The Have I Been Pwned NTLM list you download yourself (the version ordered by hash), given with `--breached`. It is searched in place by binary search: never loaded whole, never sent anywhere. Without it the check is reported as not assessed |
+| Shared password | Accounts with the same hash, grouped. With `--ad` (the export `spackle ad review` reads), privileged accounts are called out, and groups holding them come first |
+| LM hash stored | A non-empty LM hash, which is cracked in minutes |
+
+**Output** is counts and account names per check, with the fix for each. It never holds a hash or a password.
+- Hashes are compared in memory and are never written, logged or sent to a model. No model is called at all.
+- Tests scan the report, standard output and the state directory for any 32-digit hex value.
+- Delete the hash export when the audit is done. Spackle does not delete files it did not make.

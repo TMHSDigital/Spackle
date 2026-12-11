@@ -318,7 +318,7 @@ repos:
 
 ## Active Directory
 
-`spackle ad review <export>` reviews a domain from BloodHound CE collector JSON or an `ldifde` LDIF export, never connecting to a domain controller: password, Kerberos and delegation settings, stale accounts, privileged membership, and attack paths to Domain Admins with every hop named. `--script` writes a PowerShell remediation script in which every command has `-WhatIf`. See [docs/active-directory.md](docs/active-directory.md).
+`spackle ad review <export>` reviews a domain from BloodHound CE collector JSON or an `ldifde` LDIF export, never connecting to a domain controller: password, Kerberos and delegation settings, stale accounts, privileged membership, and attack paths to Domain Admins with every hop named. `--script` writes a PowerShell remediation script in which every command has `-WhatIf`. `spackle ad passwords` audits password quality from an impacket or DSInternals hash export, with a consent record every run, and reports empty, shared, breached and weak passwords as counts and names, never hashes. See [docs/active-directory.md](docs/active-directory.md).
 
 ## Microsoft 365
 

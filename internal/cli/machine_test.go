@@ -103,6 +103,7 @@ func TestJSONOnEveryCommand(t *testing.T) {
 		{[]string{"exposure", "dmarc", filepath.Join("..", "exposure", "testdata", "dmarc")}, "exposure dmarc", "exposure-dmarc", ExitOK},
 		{[]string{"exposure", "lookalikes", "example.gov"}, "exposure lookalikes", "exposure-lookalikes", ExitOK},
 		{[]string{"ad", "review", filepath.Join("..", "ad", "testdata", "bloodhound")}, "ad review", "ad-review", ExitOK},
+		{[]string{"ad", "passwords", filepath.Join("..", "pwaudit", "testdata", "sample.txt"), "--config", cfg, "--authorized-by", "Pat Example", "--authorization-date", "2026-01-01", "--domain", "corp.example.test"}, "ad passwords", "ad-passwords", ExitOK},
 		{[]string{"m365", "hunt", filepath.Join("..", "m365", "testdata", "hunt")}, "m365 hunt", "m365-hunt", ExitOK},
 		{[]string{"report", "latest", "--config", cfg, "--format", "sarif"}, "report", "scan", ExitOK},
 		{[]string{"runs", "--config", cfg}, "runs", "runs", ExitOK},

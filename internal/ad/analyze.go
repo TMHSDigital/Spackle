@@ -332,3 +332,26 @@ func (d *Directory) attackPaths(privUsers map[string]bool) []Path {
 	}
 	return paths
 }
+
+// PrivilegedAccounts returns the lower-case names of the enabled users who
+// are effective members of a privileged group or have adminCount set.
+func PrivilegedAccounts(d *Directory) map[string]bool {
+	out := map[string]bool{}
+	for _, g := range d.sortedPrincipals("group") {
+		if !d.isPrivilegedGroup(g) {
+			continue
+		}
+		members, _ := d.effectiveMembers(g)
+		for id := range members {
+			if p := d.Principals[id]; p != nil && p.Kind == "user" && p.Name != "" {
+				out[strings.ToLower(p.Name)] = true
+			}
+		}
+	}
+	for _, p := range d.Principals {
+		if p.Kind == "user" && p.AdminCnt && p.Name != "" {
+			out[strings.ToLower(p.Name)] = true
+		}
+	}
+	return out
+}
