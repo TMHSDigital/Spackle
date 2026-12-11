@@ -253,6 +253,38 @@ func TestLoadRejectsUnknownKeys(t *testing.T) {
 	}
 }
 
+// A key pasted where a variable name belongs is refused, in every setting
+// that names a variable, and the error never repeats it.
+func TestEnvSettingsRefuseKeys(t *testing.T) {
+	hexKey := "0123456789abcdef" + "0123456789abcdef"
+	for _, body := range []string{
+		"[model]\nprovider = \"openai\"\nmodel = \"x\"\napi_key_env = \"" + hexKey + "\"\n",
+		"[model]\nprovider = \"openai-compatible\"\nmodel = \"x\"\nbase_url = \"https://h/v1\"\napi_key_env = \"gsk_" + hexKey + "\"\n",
+		"[exposure]\nbreach_key_env = \"" + hexKey + "\"\n",
+		"[output]\nnotify_url_env = \"" + hexKey + "\"\n",
+		"[output]\nsigning_key_env = \"my key\"\n",
+		"[mailtest]\npassword_env = \"hunter2-" + hexKey + "\"\n",
+	} {
+		path := filepath.Join(t.TempDir(), "spackle.toml")
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, _, err := Load(path)
+		if err == nil || !strings.Contains(err.Error(), "NAME") {
+			t.Errorf("%q: err = %v", body, err)
+			continue
+		}
+		if strings.Contains(err.Error(), hexKey) {
+			t.Errorf("the error repeats the key: %v", err)
+		}
+	}
+	for _, ok := range []string{"MY_API_KEY", "groq_key", "HIBP_API_KEY_2"} {
+		if badEnvName(ok) {
+			t.Errorf("%s is a variable name", ok)
+		}
+	}
+}
+
 func TestValidationProblems(t *testing.T) {
 	cases := map[string]string{
 		"[model]\nprovider = \"gemini\"\nmodel = \"x\"\n":                                                   "unknown provider",

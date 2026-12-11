@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Two `ad passwords` audits started in the same second keep separate consent records; the second used to overwrite the first one's `consent.json`. (#267)
 - An external scanner that fails during a scan (semgrep, gitleaks, osv-scanner, trivy, hadolint) is now a warning on standard error and an error notification on the SARIF invocation, so a CI log and code scanning show the missing coverage instead of a clean, successful run. (#268)
 - A tool that panics during an investigation now writes its stack to standard error for a bug report (the panic value, which could hold target content, is still not shown, and the model still gets only the generic message), and the MCP server's internal-error log line includes the stack. (#269)
+- Every setting that names an environment variable (`api_key_env`, `breach_key_env`, `signing_key_env`, `notify_url_env`, `[mailtest] username_env` and `password_env`) must now be a variable name, and a value that looks like a key (a common key prefix such as `gsk_` or `hf_`, or a long run of lower-case letters and digits such as a 32-character hex key) is refused at load without being repeated. A pasted key used to pass and could then be printed in a "variable is not set" error. (#270)
 ## [0.4.0] - 2026-12-11
 
 ### Added

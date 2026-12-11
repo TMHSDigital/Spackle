@@ -1068,7 +1068,7 @@ func (c Config) Validate() error {
 			// The value is not repeated: a key may have been put in it.
 			add("%s base_url is not an absolute http or https URL with a host and no spaces or control characters", where)
 		}
-		if strings.ContainsAny(m.APIKeyEnv, " =\t") || looksLikeKey(m.APIKeyEnv) {
+		if badEnvName(m.APIKeyEnv) {
 			add("%s api_key_env must be the NAME of an environment variable, not a key. Put the key in the environment and name the variable here", where)
 		}
 	}
@@ -1130,18 +1130,18 @@ func (c Config) Validate() error {
 			add("[stages.%s] max_output_tokens cannot be negative", name)
 		}
 	}
-	if k := c.Output.SigningKeyEnv; strings.ContainsAny(k, " =\t/\\") || looksLikeKey(k) {
+	if badEnvName(c.Output.SigningKeyEnv) {
 		add("[output] signing_key_env must be the NAME of an environment variable that holds the path of the key file, not the path or the key itself")
 	}
-	if k := c.Exposure.BreachKeyEnv; k == "" || strings.ContainsAny(k, " =\t/\\:.") {
+	if k := c.Exposure.BreachKeyEnv; k == "" || badEnvName(k) {
 		add("[exposure] breach_key_env must be the NAME of an environment variable that holds the key, not the key itself")
 	}
 	for _, k := range []string{c.MailTest.UsernameEnv, c.MailTest.PasswordEnv} {
-		if strings.ContainsAny(k, " =\t/\\:.@") {
+		if badEnvName(k) {
 			add("[mailtest] username_env and password_env must be the NAMES of environment variables that hold the relay login, not the login itself")
 		}
 	}
-	if k := c.Output.NotifyURLEnv; strings.ContainsAny(k, " =\t/\\:.") {
+	if badEnvName(c.Output.NotifyURLEnv) {
 		add("[output] notify_url_env must be the NAME of an environment variable that holds the address, not the address itself")
 	}
 	switch c.Output.FailOn {
@@ -1213,10 +1213,36 @@ func (c Config) Validate() error {
 	return errors.Join(errs...)
 }
 
+// keyPrefixes start the keys of common providers and services. A setting
+// that names an environment variable and starts with one of them holds a
+// key instead.
+var keyPrefixes = []string{"sk-", "sk_", "gsk_", "hf_", "xai-", "fw_", "ghp_", "gho_", "github_pat_", "glpat-", "xox", "AKIA", "AIza"}
+
 // looksLikeKey catches the common mistake of pasting a key where the name
-// of an environment variable belongs.
+// of an environment variable belongs: a known key prefix, a very long
+// value, or a long run of lower-case letters and digits with no underscore
+// (such as a 32-character hex key), which an environment variable name
+// almost never is.
 func looksLikeKey(s string) bool {
-	return strings.HasPrefix(s, "sk-") || strings.HasPrefix(s, "sk_") || len(s) > 64
+	for _, p := range keyPrefixes {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	if len(s) > 64 {
+		return true
+	}
+	lower := strings.IndexFunc(s, unicode.IsLower) >= 0
+	digit := strings.IndexFunc(s, unicode.IsDigit) >= 0
+	return len(s) >= 20 && lower && digit && !strings.Contains(s, "_")
+}
+
+// badEnvName reports whether a setting that must name an environment
+// variable holds something else. An empty value is fine (the setting is
+// off or has a default). The value itself is never repeated in an error,
+// since it may be a key.
+func badEnvName(s string) bool {
+	return s != "" && (!envName.MatchString(s) || looksLikeKey(s))
 }
 
 func contains(list []string, s string) bool {
