@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/TMHSDigital/spackle/internal/engine"
+	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/report"
 )
 
@@ -97,6 +98,16 @@ func runVerify(env Env, args []string) (code int) {
 		fmt.Fprintf(env.Stderr, "spackle verify: %v\n", err)
 		return ExitError
 	}
+	// Findings the operator accepted do not fail verify, as they do not fail
+	// scan: they are reported, but not counted against the exit code.
+	accepted := map[string]bool{}
+	if before, lerr := report.Load(runDir); lerr == nil {
+		for _, f := range before.Findings {
+			if f.Status == finding.StatusAccepted {
+				accepted[f.ID] = true
+			}
+		}
+	}
 	var retestFiles []string
 	outcomes, err := verifyEngine(ctx, engine.VerifyOptions{Config: cfg, RunDir: runDir, Progress: env.Stderr, Events: stream.writer(), Findings: ids, Dir: cwd,
 		Retest: true, ScopeFile: g.authorize, Yes: g.yes, Interactive: env.interactive(), Stdin: env.Stdin,
@@ -115,15 +126,22 @@ func runVerify(env Env, args []string) (code int) {
 		}
 		return ExitError
 	}
-	still, unknown := 0, 0
+	still, unknown, acceptedStill, acceptedUnknown := 0, 0, 0, 0
 	rows := make([]verifyOutcome, 0, len(outcomes))
 	for _, o := range outcomes {
 		row := verifyOutcome{FindingID: o.FindingID, Title: o.Title, State: o.State(), Note: o.Note, Method: o.Method, Evidence: o.Evidence}
 		switch row.State {
 		case engine.VerifyNotVerified:
 			unknown++
+			if accepted[o.FindingID] {
+				acceptedUnknown++
+			}
 		case engine.VerifyStillReproduces:
-			still++
+			if accepted[o.FindingID] {
+				acceptedStill++
+			} else {
+				still++
+			}
 		}
 		rows = append(rows, row)
 	}
@@ -135,7 +153,7 @@ func runVerify(env Env, args []string) (code int) {
 			Still       int             `json:"still"`
 			Fixed       int             `json:"fixed"`
 			NotVerified int             `json:"not_verified"`
-		}{rows, still, len(outcomes) - still - unknown, unknown}); err != nil {
+		}{rows, still + acceptedStill, len(outcomes) - still - acceptedStill - unknown, unknown}); err != nil {
 			fmt.Fprintf(env.Stderr, "spackle verify: %v\n", err)
 			return ExitError
 		}
@@ -144,13 +162,17 @@ func runVerify(env Env, args []string) (code int) {
 		for _, r := range rows {
 			fmt.Fprintf(env.human(), "%s  %-17s %s\n    %s\n", r.FindingID, labels[r.State], r.Title, r.Note)
 		}
-		fmt.Fprintf(env.human(), "\n%d finding(s) retested: %d still open, %d fixed, %d could not be retested.\n", len(outcomes), still, len(outcomes)-still-unknown, unknown)
+		fmt.Fprintf(env.human(), "\n%d finding(s) retested: %d still open, %d fixed, %d could not be retested.\n", len(outcomes), still+acceptedStill, len(outcomes)-still-acceptedStill-unknown, unknown)
+		if n := acceptedStill + acceptedUnknown; n > 0 {
+			fmt.Fprintf(env.human(), "%d of them are accepted in a baseline and do not fail verify.\n", n)
+		}
 	}
 	for _, p := range retestFiles {
 		fmt.Fprintf(env.Stderr, "Retest report: %s\n", filepath.ToSlash(p))
 	}
-	// A proof that could not be verified is not a pass.
-	if still > 0 || unknown > 0 {
+	// A finding that could not be retested is not a pass. Accepted findings
+	// that still reproduce do not fail verify, as they do not fail scan.
+	if still > 0 || unknown-acceptedUnknown > 0 {
 		return ExitFindings
 	}
 	return ExitOK

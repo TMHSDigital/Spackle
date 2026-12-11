@@ -797,3 +797,47 @@ func TestVerifyJSONAndFinding(t *testing.T) {
 		t.Errorf("--format xml: exit = %d", code)
 	}
 }
+
+// A finding accepted in a baseline that still reproduces is reported but
+// does not make verify exit 1, as it does not fail scan.
+func TestVerifyAcceptedFindingDoesNotFail(t *testing.T) {
+	cfg, stateDir := stateConfig(t, "none")
+	target := plantedTarget(t, criticalFlaw)
+	if code, _, stderr := run("scan", target, "--config", cfg, "--offline", "--format", "json"); code != ExitFindings {
+		t.Fatalf("scan: exit = %d\nstderr: %s", code, stderr)
+	}
+	bl := filepath.Join(t.TempDir(), "baseline.json")
+	if code, _, stderr := run("baseline", "latest", "--config", cfg, "--out", bl, "--reason", "known and tracked"); code != ExitOK {
+		t.Fatalf("baseline: exit = %d\nstderr: %s", code, stderr)
+	}
+	if code, _, stderr := run("scan", target, "--config", cfg, "--offline", "--format", "json", "--baseline", bl); code != ExitOK {
+		t.Fatalf("rescan: exit = %d\nstderr: %s", code, stderr)
+	}
+	runs, _ := os.ReadDir(filepath.Join(stateDir, "runs"))
+	var stored struct {
+		Findings []struct {
+			ID     string `json:"id"`
+			Status string `json:"status"`
+		} `json:"findings"`
+	}
+	latest := filepath.Join(stateDir, "runs", runs[len(runs)-1].Name())
+	if err := json.Unmarshal(mustRead(t, filepath.Join(latest, "reports", "report.json")), &stored); err != nil || len(stored.Findings) == 0 {
+		t.Fatalf("stored findings %+v (%v)", stored.Findings, err)
+	}
+	var outcomes []engine.VerifyOutcome
+	for _, f := range stored.Findings {
+		if f.Status != "accepted" {
+			t.Fatalf("finding %s is %s after the baseline", f.ID, f.Status)
+		}
+		outcomes = append(outcomes, engine.VerifyOutcome{FindingID: f.ID, Title: "t", Reproduces: true, Note: "the rescan found it again"})
+	}
+	old := verifyEngine
+	verifyEngine = func(context.Context, engine.VerifyOptions) ([]engine.VerifyOutcome, error) {
+		return outcomes, nil
+	}
+	t.Cleanup(func() { verifyEngine = old })
+	code, stdout, stderr := run("verify", "latest", "--config", cfg)
+	if code != ExitOK || !strings.Contains(stdout+stderr, "accepted in a baseline") {
+		t.Fatalf("exit = %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+}

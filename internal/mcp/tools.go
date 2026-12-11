@@ -284,7 +284,7 @@ func (s *server) buildTools() []tool {
 		},
 		{
 			Name: "verify_run", Title: "Re-run a run's stored proofs",
-			Description: "Re-run the stored proofs of concept of a run against the code as it is now, as \"spackle verify\" does, and return each finding's outcome: fixed (the proof no longer succeeds), still_reproduces, or not_verified (the proof could not be run to an answer). " +
+			Description: "Re-run the stored proofs of concept of a run against the code as it is now, and return each finding's outcome (spackle verify also rescans findings that have no proof; this tool re-runs proofs only): fixed (the proof no longer succeeds), still_reproduces, or not_verified (the proof could not be run to an answer). " +
 				"Proofs run only in the container sandbox, so a container runtime is needed; without one the call is refused. " +
 				"Only a run of a local directory inside a root the operator allowed can be verified. Only findings the scan demonstrated have a proof to re-run. " +
 				"The outcomes are added to the run's ledger and its reports are rewritten. No model is called.",

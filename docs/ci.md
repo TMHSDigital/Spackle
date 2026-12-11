@@ -298,7 +298,7 @@ The JSON Schemas are in [`docs/schema`](https://github.com/TMHSDigital/Spackle/t
 | `scan --dry-run` | What would be read and what it would cost | `scan-dry-run` | 0, 2, 3 |
 | `debug` | The JSON report of the debug run | `scan` | 0, 1 the failure is still open or the run ended early, 2, 3 |
 | `report` | The JSON report of the stored run (with `--finding`, of those findings) | `scan` | 0, 2, 3 |
-| `verify` | Each proof's outcome and the counts | `verify` | 0, 1 a proof still succeeds or could not be verified, 2, 3 |
+| `verify` | Each finding's retest outcome (by its stored proof, a rescan, or none) and the counts | `verify` | 0, 1 a finding still reproduces or could not be retested (findings accepted in a baseline do not count), 2, 3 |
 | `runs` | The stored runs, newest first | `runs` | 0, 2, 3 |
 | `runs compare` | New, gone and still present findings | `runs-compare` | 0, 1 with `--fail-on` and a new finding at it, 2, 3 |
 | `runs verify` | The chain check of one run | `runs-verify` | 0, 1 the chain is broken, 2, 3 |

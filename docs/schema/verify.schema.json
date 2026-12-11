@@ -37,6 +37,17 @@
           },
           "note": {
             "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "proof",
+              "rescan",
+              "none"
+            ]
+          },
+          "evidence": {
+            "type": "string"
           }
         }
       }

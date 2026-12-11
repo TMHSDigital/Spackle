@@ -52,7 +52,7 @@ func commands() []command {
 	return []command{
 		{"scan", "[path|url]", "Find, demonstrate, explain and fix flaws in a target", runScan},
 		{"debug", "[path] --test <name> | --issue <file|text>", "Reproduce a failure, find the root cause, fix and verify", runDebug},
-		{"verify", "[run-id]", "Re-run stored proofs against the current target", runVerify},
+		{"verify", "[run-id]", "Retest a run's findings: re-run stored proofs and rescan with the rules that found them", runVerify},
 		{"report", "[run-id]", "Render a stored run in any format", runReport},
 		{"runs", "[prune|compare|verify]", "List stored runs, delete old ones, compare two, or check one was not edited", runRuns},
 		{"engagement", "<new|list|show|report|close>", "Group the scans of one client checkup and write one merged report", runEngagement},

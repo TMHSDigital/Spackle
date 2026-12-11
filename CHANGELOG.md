@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- `spackle verify` no longer exits 1 for findings accepted in a baseline, as `scan` does not; they are still reported. The command's summary, the `docs/ci.md` row, the MCP `verify_run` description and `verify.schema.json` (which gains `method` and `evidence`) now describe the retest that 0.4.0 introduced. Since 0.4.0, `verify` retests every finding, not only those with a stored proof, and exits 1 when a finding still reproduces or could not be retested. (#272)
+
 ### Fixed
 
 - A sandbox image pull is bounded: it stops after 15 minutes or when the run's wall time runs out, whichever comes first, and the finding keeps the reason. A registry that stopped sending in the middle of a layer used to hold the scan forever, past `[budget] wall_time`. (#263)
