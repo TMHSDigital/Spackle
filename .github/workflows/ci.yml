@@ -26,6 +26,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ matrix.go }}
+          # The runner's cached patch release can be older than the go
+          # directive, and GOTOOLCHAIN=local would refuse it.
+          check-latest: true
       - name: Verify modules
         run: go mod verify
       - name: Vet
