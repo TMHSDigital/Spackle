@@ -18,6 +18,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Account is one account of the export. Its hashes stay in this struct.
@@ -126,11 +128,12 @@ func (c Consent) Check(now time.Time) error {
 	if len(missing) > 0 {
 		return fmt.Errorf("a password audit needs a consent record every run; missing: %s", strings.Join(missing, ", "))
 	}
-	d, err := time.Parse("2006-01-02", c.Date)
-	if err != nil {
+	if _, err := time.Parse(time.DateOnly, c.Date); err != nil {
 		return fmt.Errorf("--authorization-date %q is not YYYY-MM-DD", c.Date)
 	}
-	if d.After(now) {
+	// Compare calendar days in the operator's own time zone: today's date
+	// is not in the future, wherever the operator is.
+	if c.Date > now.Format(time.DateOnly) {
 		return fmt.Errorf("--authorization-date %s is in the future", c.Date)
 	}
 	return nil
@@ -193,7 +196,8 @@ func capitalize(s string) string {
 	if s == "" {
 		return s
 	}
-	return strings.ToUpper(s[:1]) + strings.ToLower(s[1:])
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + strings.ToLower(s[n:])
 }
 
 // candidates are the weak passwords tried: the built-in list, the

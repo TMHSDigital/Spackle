@@ -14,6 +14,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/TMHSDigital/spackle/internal/authz"
 	"github.com/TMHSDigital/spackle/internal/config"
@@ -298,5 +299,13 @@ func TestResolveTimeoutIsNotDangling(t *testing.T) {
 	notable(b, "example.gov")
 	if b.LookupError != "" || len(b.Notable) == 0 || !strings.Contains(b.Notable[0], "dangling CNAME") {
 		t.Fatalf("a name with no record must stay dangling: %+v", b)
+	}
+}
+
+// A page title cut to length stays valid UTF-8.
+func TestClipKeepsUTF8(t *testing.T) {
+	got := clip("Société générale", 4)
+	if !utf8.ValidString(got) || got != "Soci..." {
+		t.Fatalf("clip = %q", got)
 	}
 }

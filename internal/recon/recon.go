@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/TMHSDigital/spackle/internal/textx"
 	"io"
 	"net"
 	"net/http"
@@ -228,12 +229,8 @@ func underAny(name string, domains []string) bool {
 	return false
 }
 
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "..."
-}
+// clip bounds s to n bytes without splitting a UTF-8 character.
+func clip(s string, n int) string { return textx.Clip(s, n) }
 
 func resolveAsset(ctx context.Context, r Resolver, a *Asset) {
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)

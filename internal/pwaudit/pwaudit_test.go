@@ -228,3 +228,26 @@ func asUTF16LE(b []byte) []byte {
 	}
 	return out
 }
+
+func TestCapitalizeNonASCII(t *testing.T) {
+	for in, want := range map[string]string{"éclair": "Éclair", "WINTER": "Winter", "a": "A", "": ""} {
+		if got := capitalize(in); got != want {
+			t.Errorf("capitalize(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Today's date is not in the future for an operator east of UTC, between
+// local midnight and the UTC date change.
+func TestConsentTodayEastOfUTC(t *testing.T) {
+	sydney := time.FixedZone("AEDT", 11*3600)
+	now := time.Date(2026, 12, 12, 1, 0, 0, 0, sydney) // still 11 December in UTC
+	c := Consent{AuthorizedBy: "Pat Example", Date: "2026-12-12", Domain: "corp.example.test"}
+	if err := c.Check(now); err != nil {
+		t.Fatalf("today was refused: %v", err)
+	}
+	c.Date = "2026-12-13"
+	if err := c.Check(now); err == nil {
+		t.Fatal("tomorrow was accepted")
+	}
+}

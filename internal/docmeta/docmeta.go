@@ -11,6 +11,7 @@ import (
 	hexpkg "encoding/hex"
 	"encoding/xml"
 	"errors"
+	"github.com/TMHSDigital/spackle/internal/textx"
 	"io"
 	"regexp"
 	"slices"
@@ -277,10 +278,7 @@ func clean(s string) string {
 		return r
 	}, s)
 	s = strings.Join(strings.Fields(s), " ")
-	if len(s) > 200 {
-		s = s[:200]
-	}
-	return s
+	return textx.Cut(s, 200)
 }
 
 func (m Meta) finish() Meta {

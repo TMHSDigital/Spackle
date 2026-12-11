@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/TMHSDigital/spackle/internal/textx"
 	"io"
 	"strings"
 	"sync"
@@ -188,9 +189,7 @@ func (r *errRecorder) message() string {
 		text = lines[0]
 	}
 	const limit = 4 << 10
-	if len(text) > limit {
-		text = text[:limit]
-	}
+	text = textx.Cut(text, limit)
 	return report.CleanText(strings.TrimSpace(text))
 }
 

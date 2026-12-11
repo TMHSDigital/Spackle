@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/TMHSDigital/spackle/internal/textx"
 	"net"
 	"net/url"
 	"slices"
@@ -170,12 +171,8 @@ func (c *checker) dnsLead(rule, class, severity, title, detail, fix string, q Qu
 	c.res.Leads = append(c.res.Leads, l)
 }
 
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "..."
-}
+// clip bounds s to n bytes without splitting a UTF-8 character.
+func clip(s string, n int) string { return textx.Clip(s, n) }
 
 // checkEmail checks SPF, DMARC, MX, MTA-STS and, for the two large hosted
 // mail providers, DKIM.

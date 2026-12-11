@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/TMHSDigital/spackle/internal/textx"
 	"io"
 	"os"
 	"path/filepath"
@@ -297,8 +298,5 @@ func clip(s string, n int) string {
 		}
 		return r
 	}, s)
-	if len(s) > n {
-		s = s[:n]
-	}
-	return s
+	return textx.Cut(s, n)
 }

@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/TMHSDigital/spackle/internal/textx"
 	"net"
 	"net/netip"
 	"os"
@@ -280,12 +281,8 @@ func exposureWhy(name string) string {
 	return "A data store reachable from an untrusted network can be read or changed by anyone who gets past, or around, its authentication."
 }
 
-func clip(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "..."
-}
+// clip bounds s to n bytes without splitting a UTF-8 character.
+func clip(s string, n int) string { return textx.Clip(s, n) }
 
 // --- The vulnerability feed ------------------------------------------------
 

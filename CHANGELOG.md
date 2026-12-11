@@ -33,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Reports that `scan` and `report` write with `--out` are created owner-only (0600 in a 0700 folder), like every other `--out` writer; they were world-readable under the usual umask. The engagement, intel, retest and change-report folders in the state directory are created 0700 too, as `docs/PRIVACY.md` says. (#283)
 - A failed `engagement new` removes the folder it started, so the name is not left blocked by an engagement that cannot be loaded; engagement names that are reserved device names on Windows (`con`, `nul`, `com1` and so on) or end with a dot are refused on every system; and a ledger write that fails part way is cut back to the last whole line, so the run stays readable instead of being rejected as damaged. (#280)
 - `ad review` of an LDIF export that leaves out `userAccountControl`, `pwdLastSet`, `lastLogonTimestamp` or the LAPS attributes lists the checks that need them as not assessed, instead of reporting every account as enabled with no flags and every computer as having LAPS checked. (#287)
+- Text cut to length in recon, network and posture results, document metadata, intel notes, claude CLI errors and `--json` error messages no longer splits a UTF-8 character; the password audit tries capitalized variants of words that start with a non-ASCII letter; and `--authorization-date` set to today is no longer refused as in the future for operators east of UTC. (#284)
 ## [0.4.0] - 2026-12-11
 
 ### Added

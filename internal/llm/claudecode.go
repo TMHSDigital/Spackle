@@ -329,10 +329,7 @@ func stderrNote(stderr []byte) string {
 	if s == "" {
 		return ""
 	}
-	if len(s) > 300 {
-		s = s[:300]
-	}
-	return ": " + s
+	return ": " + textx.Cut(s, 300)
 }
 
 // headBuffer keeps the first max bytes written to it and drops the rest.
