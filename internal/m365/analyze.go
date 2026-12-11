@@ -25,15 +25,16 @@ type Finding struct {
 
 // Report is the result of a hunt.
 type Report struct {
-	Files      []string  `json:"files"`
-	Covered    []string  `json:"covered"`
-	NotCovered []string  `json:"not_covered"`
-	From       time.Time `json:"from"`
-	To         time.Time `json:"to"`
-	Countries  []string  `json:"expected_countries"`
-	Findings   []Finding `json:"findings"`
-	Result     string    `json:"result"`
-	Summary    string    `json:"summary,omitempty"`
+	Files           []string  `json:"files"`
+	Covered         []string  `json:"covered"`
+	NotCovered      []string  `json:"not_covered"`
+	From            time.Time `json:"from"`
+	To              time.Time `json:"to"`
+	Countries       []string  `json:"expected_countries"`
+	UnreadableTimes int       `json:"unreadable_times,omitempty"`
+	Findings        []Finding `json:"findings"`
+	Result          string    `json:"result"`
+	Summary         string    `json:"summary,omitempty"`
 }
 
 // Options tune a hunt.
@@ -139,7 +140,7 @@ func (h *hunter) add(f Finding) {
 
 // Hunt runs every check over the data.
 func Hunt(d *Data, opts Options) Report {
-	r := Report{Files: d.Files, Findings: []Finding{}, Covered: []string{}, NotCovered: []string{}, Countries: []string{}}
+	r := Report{Files: d.Files, Findings: []Finding{}, Covered: []string{}, NotCovered: []string{}, Countries: []string{}, UnreadableTimes: d.UnreadableTimes}
 	h := &hunter{d: d, own: map[string]bool{}, r: &r, expectC: map[string]bool{}}
 	for _, dm := range opts.Domains {
 		h.own[lower(strings.TrimPrefix(dm, "@"))] = true
@@ -415,7 +416,7 @@ func (h *hunter) signInChecks(expected []string) {
 			continue
 		}
 		if !e.OK {
-			if e.IP != "" {
+			if e.IP != "" && !e.Time.IsZero() {
 				if failsByIP[e.IP] == nil {
 					failsByIP[e.IP] = map[string]bool{}
 				}
@@ -460,7 +461,7 @@ func (h *hunter) signInChecks(expected []string) {
 			unusual[k] = append(unusual[k], e)
 		}
 		if prev, seen := last[e.User]; seen && c != "" && prev.Country != "" && !strings.EqualFold(prev.Country, c) &&
-			e.Time.Sub(prev.Time) < travelWindow && !travelSeen[e.User+prev.Country+c] {
+			!e.Time.IsZero() && e.Time.Sub(prev.Time) < travelWindow && !travelSeen[e.User+prev.Country+c] {
 			travelSeen[e.User+prev.Country+c] = true
 			mins := int(e.Time.Sub(prev.Time).Minutes())
 			h.add(Finding{Check: "impossible-travel", Severity: "high", User: e.User, Time: e.Time,
@@ -469,7 +470,7 @@ func (h *hunter) signInChecks(expected []string) {
 					"The countries are those Entra recorded for each sign-in; a VPN or a mobile network can also cause this.",
 				Evidence: []string{evidence(prev.Raw), evidence(e.Raw)}, Contain: signinContain(e.User)})
 		}
-		if c != "" {
+		if c != "" && !e.Time.IsZero() {
 			last[e.User] = e
 		}
 		if isLegacy(e.Client) {

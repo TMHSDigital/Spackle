@@ -57,6 +57,9 @@ type Data struct {
 	Rules    []Rule
 	Forwards []Forward
 	Files    []string // "name (kind)"
+	// UnreadableTimes counts rows whose timestamp did not parse; those
+	// events carry the zero time and stay out of the time-window checks.
+	UnreadableTimes int
 }
 
 // Load reads every export among paths (files, or folders one level deep).
@@ -177,7 +180,10 @@ func (d *Data) loadOne(raw []byte) (string, error) {
 		return "mailbox forwarding", nil
 	case has("date (utc)") && (has("user") || has("username")) && has("ip address"):
 		for _, row := range rows {
-			t, _ := parseTime(get(row, "date (utc)"))
+			t, err := parseTime(get(row, "date (utc)"))
+			if err != nil {
+				d.UnreadableTimes++
+			}
 			loc := get(row, "location")
 			country := loc
 			if i := strings.LastIndex(loc, ","); i >= 0 {
@@ -234,7 +240,10 @@ func (d *Data) addUAL(auditData, raw string) {
 	if json.Unmarshal([]byte(auditData), &a) != nil {
 		return
 	}
-	t, _ := parseTime(a.CreationTime)
+	t, err := parseTime(a.CreationTime)
+	if err != nil {
+		d.UnreadableTimes++
+	}
 	e := Event{Source: "ual", Time: t, User: strings.ToLower(a.UserID), Op: a.Operation, IP: a.ClientIP, Params: map[string]string{}, Raw: raw}
 	for _, p := range a.Parameters {
 		e.Params[strings.ToLower(p.Name)] = p.Value
@@ -301,13 +310,19 @@ func (d *Data) loadJSON(raw []byte) (string, error) {
 		}
 		switch {
 		case r.CreatedDateTime != "" && r.UserPrincipalName != "":
-			t, _ := parseTime(r.CreatedDateTime)
+			t, err := parseTime(r.CreatedDateTime)
+			if err != nil {
+				d.UnreadableTimes++
+			}
 			ok := r.Status.ErrorCode != nil && *r.Status.ErrorCode == 0
 			d.Events = append(d.Events, Event{Source: "signin", Time: t, User: strings.ToLower(r.UserPrincipalName), IP: r.IPAddress, Country: r.Location.CountryOrRegion,
 				City: r.Location.City, Client: r.ClientAppUsed, OK: ok, Op: r.AppDisplayName, Raw: compact(item)})
 			kind = "sign-in log"
 		case r.ActivityDateTime != "" && r.ActivityDisplayName != "":
-			t, _ := parseTime(r.ActivityDateTime)
+			t, err := parseTime(r.ActivityDateTime)
+			if err != nil {
+				d.UnreadableTimes++
+			}
 			target := ""
 			params := map[string]string{"initiatedby": strings.ToLower(r.InitiatedBy.User.UserPrincipalName)}
 			for i, tr := range r.TargetResources {
