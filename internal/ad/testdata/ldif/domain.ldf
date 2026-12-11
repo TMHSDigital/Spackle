@@ -1,0 +1,54 @@
+dn: DC=corp,DC=example,DC=test
+objectClass: top
+objectClass: domain
+objectClass: domainDNS
+msDS-Behavior-Version: 7
+
+dn: CN=Domain Admins,CN=Users,DC=corp,DC=example,DC=test
+objectClass: top
+objectClass: group
+sAMAccountName: Domain Admins
+member: CN=Administrator,CN=Users,DC=corp,DC=example,DC=test
+member: CN=Ops,OU=Groups,DC=corp,DC=example,DC=test
+
+dn: CN=Ops,OU=Groups,DC=corp,DC=example,DC=test
+objectClass: top
+objectClass: group
+sAMAccountName: Ops
+member: CN=Carol,OU=Staff,DC=corp,DC=example,DC=test
+
+dn: CN=Administrator,CN=Users,DC=corp,DC=example,DC=test
+objectClass: top
+objectClass: person
+objectClass: user
+sAMAccountName: Administrator
+userAccountControl: 66048
+adminCount: 1
+
+dn: CN=Carol,OU=Staff,DC=corp,DC=example,DC=test
+objectClass: top
+objectClass: person
+objectClass: user
+sAMAccountName: carol
+userAccountControl: 4194816
+servicePrincipalName: HTTP/intranet.corp.example.test
+
+dn: CN=Dave,OU=Staff,DC=corp,DC=example,DC=test
+objectClass: top
+objectClass: person
+objectClass: user
+sAMAccountName: dave
+userAccountControl: 640
+
+dn: CN=WS9,OU=Computers,DC=corp,DC=example,DC=test
+objectClass: top
+objectClass: computer
+sAMAccountName: WS9$
+userAccountControl: 528384
+
+dn: CN=WS10,OU=Computers,DC=corp,DC=example,DC=test
+objectClass: top
+objectClass: computer
+sAMAccountName: WS10$
+userAccountControl: 4096
+ms-Mcs-AdmPwdExpirationTime: 134000000000000000

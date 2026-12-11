@@ -191,6 +191,7 @@ Every directory under `internal/`:
 
 | Package | Responsibility |
 | :--- | :--- |
+| `ad` | Active Directory review from exported BloodHound CE JSON or ldifde LDIF: account and delegation checks, attack paths to Domain Admins, scores, and a -WhatIf remediation script; no network code |
 | `agent` | The model-driven stages: planner, investigator, endpoint assessment, reviewer, chain analysis, prover, fixer, debugger. The shared tool loop, draft validation and the prompts. `agent/tools` is the allowlisted read-only tool registry |
 | `authz` | The authorized-scope gate for running targets: scope file parsing, host, port, path and method matching, the typed confirmation |
 | `bench` | The benchmark corpus loader, runner, scoring and results files |

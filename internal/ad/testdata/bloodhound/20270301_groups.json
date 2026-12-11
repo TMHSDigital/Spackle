@@ -1,0 +1,69 @@
+{
+ "data": [
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-512",
+   "Properties": {
+    "name": "DOMAIN ADMINS@EXAMPLE.TEST",
+    "samaccountname": "Domain Admins"
+   },
+   "Members": [
+    {
+     "ObjectIdentifier": "S-1-5-21-1000-2000-3000-500",
+     "ObjectType": "User"
+    },
+    {
+     "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1202",
+     "ObjectType": "Group"
+    }
+   ],
+   "Aces": []
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1201",
+   "Properties": {
+    "name": "HELPDESK@EXAMPLE.TEST",
+    "samaccountname": "HelpDesk"
+   },
+   "Members": [
+    {
+     "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1101",
+     "ObjectType": "User"
+    }
+   ],
+   "Aces": []
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1202",
+   "Properties": {
+    "name": "IT ADMINS@EXAMPLE.TEST",
+    "samaccountname": "IT Admins"
+   },
+   "Members": [
+    {
+     "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1106",
+     "ObjectType": "User"
+    }
+   ],
+   "Aces": [
+    {
+     "PrincipalSID": "S-1-5-21-1000-2000-3000-1201",
+     "PrincipalType": "Group",
+     "RightName": "AddMember",
+     "IsInherited": false
+    },
+    {
+     "PrincipalSID": "S-1-5-21-1000-2000-3000-1101",
+     "PrincipalType": "User",
+     "RightName": "ReadProperty",
+     "IsInherited": false
+    }
+   ]
+  }
+ ],
+ "meta": {
+  "methods": 0,
+  "type": "groups",
+  "count": 3,
+  "version": 6
+ }
+}

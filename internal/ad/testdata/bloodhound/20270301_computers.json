@@ -1,0 +1,86 @@
+{
+ "data": [
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1000",
+   "Properties": {
+    "name": "DC01.EXAMPLE.TEST",
+    "samaccountname": "DC01$",
+    "enabled": true,
+    "lastlogontimestamp": 1798761600,
+    "unconstraineddelegation": true,
+    "haslaps": false,
+    "operatingsystem": "Windows"
+   },
+   "Aces": [],
+   "IsDC": true,
+   "LocalAdmins": {
+    "Collected": true,
+    "Results": []
+   },
+   "Sessions": {
+    "Collected": true,
+    "Results": []
+   }
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1110",
+   "Properties": {
+    "name": "WS01.EXAMPLE.TEST",
+    "samaccountname": "WS01$",
+    "enabled": true,
+    "lastlogontimestamp": 1798761600,
+    "unconstraineddelegation": true,
+    "haslaps": false,
+    "operatingsystem": "Windows"
+   },
+   "Aces": [],
+   "IsDC": false,
+   "LocalAdmins": {
+    "Collected": true,
+    "Results": [
+     {
+      "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1107",
+      "ObjectType": "User"
+     }
+    ]
+   },
+   "Sessions": {
+    "Collected": true,
+    "Results": [
+     {
+      "UserSID": "S-1-5-21-1000-2000-3000-1106",
+      "ComputerSID": "S-1-5-21-1000-2000-3000-1110"
+     }
+    ]
+   }
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1111",
+   "Properties": {
+    "name": "WS02.EXAMPLE.TEST",
+    "samaccountname": "WS02$",
+    "enabled": true,
+    "lastlogontimestamp": 1798761600,
+    "unconstraineddelegation": false,
+    "haslaps": true,
+    "operatingsystem": "Windows"
+   },
+   "Aces": [],
+   "IsDC": false,
+   "LocalAdmins": {
+    "Collected": true,
+    "Results": []
+   },
+   "Sessions": {
+    "Collected": true,
+    "Results": []
+   }
+  }
+ ],
+ "meta": {
+  "methods": 0,
+  "type": "computers",
+  "count": 3,
+  "version": 6
+ }
+}

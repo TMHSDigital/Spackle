@@ -1,0 +1,119 @@
+{
+ "data": [
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1101",
+   "Properties": {
+    "name": "ALICE@EXAMPLE.TEST",
+    "samaccountname": "alice",
+    "enabled": true,
+    "lastlogontimestamp": 1798761600,
+    "pwdlastset": 1798761600
+   },
+   "Aces": []
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1102",
+   "Properties": {
+    "name": "SVC_SQL@EXAMPLE.TEST",
+    "samaccountname": "svc_sql",
+    "enabled": true,
+    "lastlogontimestamp": 1798761600,
+    "pwdlastset": 1798761600,
+    "serviceprincipalnames": [
+     "MSSQLSvc/sql01.example.test:1433"
+    ],
+    "hasspn": true,
+    "pwdneverexpires": true
+   },
+   "Aces": []
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1103",
+   "Properties": {
+    "name": "LEGACY@EXAMPLE.TEST",
+    "samaccountname": "legacy",
+    "enabled": true,
+    "lastlogontimestamp": 1798761600,
+    "pwdlastset": 1798761600,
+    "dontreqpreauth": true
+   },
+   "Aces": []
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1104",
+   "Properties": {
+    "name": "PRINTER@EXAMPLE.TEST",
+    "samaccountname": "printer",
+    "enabled": true,
+    "lastlogontimestamp": 1798761600,
+    "pwdlastset": 1798761600,
+    "passwordnotreqd": true
+   },
+   "Aces": []
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1105",
+   "Properties": {
+    "name": "OLDTEMP@EXAMPLE.TEST",
+    "samaccountname": "oldtemp",
+    "enabled": true,
+    "lastlogontimestamp": 1577836800,
+    "pwdlastset": 1798761600
+   },
+   "Aces": []
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-500",
+   "Properties": {
+    "name": "ADMIN@EXAMPLE.TEST",
+    "samaccountname": "admin",
+    "enabled": true,
+    "lastlogontimestamp": 1798761600,
+    "pwdlastset": 1798761600,
+    "admincount": true
+   },
+   "Aces": []
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-502",
+   "Properties": {
+    "name": "KRBTGT@EXAMPLE.TEST",
+    "samaccountname": "krbtgt",
+    "enabled": false,
+    "lastlogontimestamp": 1798761600,
+    "pwdlastset": 1514764800
+   },
+   "Aces": []
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1106",
+   "Properties": {
+    "name": "DAADMIN2@EXAMPLE.TEST",
+    "samaccountname": "daadmin2",
+    "enabled": true,
+    "lastlogontimestamp": 1798761600,
+    "pwdlastset": 1798761600,
+    "admincount": true
+   },
+   "Aces": []
+  },
+  {
+   "ObjectIdentifier": "S-1-5-21-1000-2000-3000-1107",
+   "Properties": {
+    "name": "BOB@EXAMPLE.TEST",
+    "samaccountname": "bob",
+    "enabled": true,
+    "lastlogontimestamp": 1798761600,
+    "pwdlastset": 1798761600,
+    "encryptedtextpwdallowed": true
+   },
+   "Aces": []
+  }
+ ],
+ "meta": {
+  "methods": 0,
+  "type": "users",
+  "count": 9,
+  "version": 6
+ }
+}

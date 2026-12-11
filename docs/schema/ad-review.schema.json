@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/ad-review.schema.json",
+  "title": "Result of spackle ad review --json",
+  "type": "object",
+  "required": [
+    "domain",
+    "functional_level",
+    "sources",
+    "counts",
+    "findings",
+    "attack_paths",
+    "scores",
+    "not_assessed",
+    "generated"
+  ],
+  "properties": {
+    "domain": {
+      "type": "string"
+    },
+    "functional_level": {
+      "type": "string"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "check",
+          "category",
+          "severity",
+          "title",
+          "detail",
+          "accounts",
+          "fix"
+        ],
+        "properties": {
+          "check": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fix": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "attack_paths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start",
+          "hops"
+        ],
+        "properties": {
+          "start": {
+            "type": "string"
+          },
+          "hops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "right",
+                "to"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "right": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "scores": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "not_assessed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "generated": {
+      "type": "string"
+    }
+  }
+}

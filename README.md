@@ -316,6 +316,10 @@ repos:
 
 [docs/ci.md](docs/ci.md#scan-only-what-a-pull-request-changed) has the details of each.
 
+## Active Directory
+
+`spackle ad review <export>` reviews a domain from BloodHound CE collector JSON or an `ldifde` LDIF export, never connecting to a domain controller: password, Kerberos and delegation settings, stale accounts, privileged membership, and attack paths to Domain Admins with every hop named. `--script` writes a PowerShell remediation script in which every command has `-WhatIf`. See [docs/active-directory.md](docs/active-directory.md).
+
 ## Network scans
 
 `spackle scan net:192.0.2.0/28 --authorize scope.toml --vuln-feed vulns.json` finds the services on the addresses a scope file lists in `networks`, within its port policy and connection caps: their banners and versions, exposed remote access, file sharing and databases, and versions your own vulnerability feed lists with CVE ids. Spackle bundles no CVE data. See [docs/network.md](docs/network.md).

@@ -57,6 +57,7 @@ func commands() []command {
 		{"runs", "[prune|compare|verify]", "List stored runs, delete old ones, compare two, or check one was not edited", runRuns},
 		{"engagement", "<new|list|show|report|close>", "Group the scans of one client checkup and write one merged report", runEngagement},
 		{"baseline", "[run-id]", "Write a baseline file that accepts the findings of a stored run", runBaseline},
+		{"ad", "review", "Review an Active Directory domain from exported BloodHound or LDIF files", runAD},
 		{"recon", "<domain>", "Map an organization's internet-facing assets under a domain the scope names", runRecon},
 		{"scope", "add", "Add hosts you name from a recon inventory to a scope file", runScope},
 		{"exposure", "<dmarc|lookalikes|breaches>", "Review an email domain: DMARC reports, lookalike domains, breached accounts", runExposure},

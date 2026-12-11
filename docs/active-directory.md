@@ -1,0 +1,71 @@
+# Active Directory review
+
+Active Directory is where an attacker gets from one compromised computer to the whole network. `spackle ad review` reviews a domain from files exported from it, finds the settings and paths an attacker would use, and writes a PowerShell script that fixes them, for an administrator to review and run.
+
+```shell
+spackle ad review ./bloodhound-export/ --out ad-review.md --script ad-fix.ps1
+spackle ad review corp.ldf --format json
+```
+
+**Spackle never connects to a domain controller.** It reads exported files only. The package that does the review has no network code at all, and a test fails if it imports any network package or an LDAP client.
+
+## Collecting the data
+
+Use either export, or both together.
+
+**BloodHound CE collector output (recommended).** Run SharpHound (for BloodHound CE) as any domain user, for example `SharpHound.exe -c All,GPOLocalGroup --zipfilename export.zip`, and unzip the result. Spackle reads the `users`, `groups`, `computers` and `domains` JSON files. This export holds object permissions (ACLs), local administrators and logon sessions, which the attack paths need. Endpoint protection often blocks SharpHound: tell the client's IT in advance and agree on where it runs.
+
+**LDIF from `ldifde`, which ships with Windows Server.** On a domain controller, or any machine with the AD DS tools, as any domain user:
+
+```shell
+ldifde -f corp.ldf -d "DC=corp,DC=example,DC=test" -r "(|(objectClass=user)(objectClass=group)(objectClass=computer)(objectClass=domainDNS))" -l "objectClass,sAMAccountName,cn,member,userAccountControl,servicePrincipalName,adminCount,pwdLastSet,lastLogonTimestamp,msDS-AllowedToDelegateTo,operatingSystem,ms-Mcs-AdmPwdExpirationTime,msLAPS-PasswordExpirationTime,msDS-Behavior-Version"
+```
+
+LDIF has account settings and group membership but no permissions or sessions. With it alone, attack paths follow group membership only, and the report says so.
+
+Both exports need only the read access every domain user has. Neither includes passwords or password hashes.
+
+## What it checks
+
+| Check | Finding |
+| :--- | :--- |
+| Privileged membership | Enabled accounts that are effective members (through nested groups) of Domain Admins, Enterprise Admins, Schema Admins, Administrators, and the Account, Backup, Server and Print Operators |
+| Nested privileged groups | A privileged group that contains other groups |
+| Password never expires | Enabled accounts with `DONT_EXPIRE_PASSWORD` |
+| Password not required | `PASSWD_NOTREQD` |
+| Reversible encryption | Passwords stored with reversible encryption |
+| Kerberoastable | Enabled user accounts with a service principal name |
+| AS-REP roastable | Accounts that do not require Kerberos pre-authentication |
+| Unconstrained delegation | On any account or computer other than a domain controller |
+| Constrained delegation with protocol transition | `TRUSTED_TO_AUTH_FOR_DELEGATION` |
+| Stale accounts | Enabled accounts with no logon for 90 days |
+| krbtgt password age | Last set more than 180 days ago |
+| LAPS coverage | Enabled workstations and member servers without a LAPS password, when the export has LAPS data |
+| Functional level | A domain functional level below 2016 |
+| Attack paths | The shortest path from each enabled account that is not already privileged to Domain Admins |
+
+A finding that includes a privileged account is raised one severity level. A Kerberoastable Domain Admin, for example, is critical.
+
+**Attack paths** follow four kinds of hop, each named in the report:
+- `MemberOf`: group membership.
+- Permissions on an object: `GenericAll`, `GenericWrite`, `WriteDacl`, `WriteOwner`, `Owns`, `AddMember`, `ForceChangePassword`, `AllExtendedRights`, `AddSelf`, `WriteSPN`, `AddKeyCredentialLink`.
+- `AdminTo`: local administrator rights on a computer.
+- `HasSession`: a logon session that leaves a user's credentials on a computer, so control of the computer gives that user.
+
+Up to 25 paths are listed, shortest first.
+
+**Scores.** Each category (privileged access, accounts, Kerberos, delegation, hygiene) starts at 100 and loses 40 for a critical finding, 25 for a high, 10 for a medium and 5 for a low.
+
+**Not assessed**, and listed so in every report: SMB and LDAP signing policy, GPO permissions, and AD Certificate Services templates and CAs (the ESC classes). The exports above do not carry them.
+
+## The remediation script
+
+`--script` writes a PowerShell script with one command per account and finding: `Set-ADUser`, `Set-ADAccountControl`, `Disable-ADAccount`, and comments for what needs a person (the krbtgt reset procedure, LAPS deployment, and permissions in attack paths).
+- **Every command carries `-WhatIf`.** It changes nothing until an administrator reviews it and removes `-WhatIf` from the changes they mean to make. Spackle never runs it.
+- **Account names are treated as untrusted.** They come from the directory, so they are quoted and have their control characters removed. A crafted name cannot end a line or a quoted string.
+
+## Data handling
+
+- The exports hold account names, group membership and computer names: personal data, and a map of the network. Keep them where the engagement agreement says, and delete them when the engagement ends.
+- Spackle reads them in memory and writes only the report and script you ask for. It stores no run, and calls no model.
+- Account names appear in the report and the script, because the fix needs them.

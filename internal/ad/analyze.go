@@ -1,0 +1,334 @@
+package ad
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+)
+
+// Finding is one problem of the directory.
+type Finding struct {
+	Check    string   `json:"check"`
+	Category string   `json:"category"`
+	Severity string   `json:"severity"`
+	Title    string   `json:"title"`
+	Detail   string   `json:"detail"`
+	Accounts []string `json:"accounts"`
+	Fix      string   `json:"fix"`
+}
+
+// Hop is one step of an attack path: From has Right over To.
+type Hop struct {
+	From  string `json:"from"`
+	Right string `json:"right"`
+	To    string `json:"to"`
+}
+
+// Path is the shortest way from a principal to Domain Admins.
+type Path struct {
+	Start string `json:"start"`
+	Hops  []Hop  `json:"hops"`
+}
+
+// Review is the result of a review.
+type Review struct {
+	Domain          string         `json:"domain"`
+	FunctionalLevel string         `json:"functional_level"`
+	Sources         []string       `json:"sources"`
+	Counts          map[string]int `json:"counts"`
+	Findings        []Finding      `json:"findings"`
+	Paths           []Path         `json:"attack_paths"`
+	Scores          map[string]int `json:"scores"`
+	NotAssessed     []string       `json:"not_assessed"`
+	Generated       time.Time      `json:"generated"`
+}
+
+// Categories of the score.
+var categories = []string{"privileged-access", "accounts", "kerberos", "delegation", "hygiene"}
+
+// staleAfter and krbtgtMaxAge are the thresholds of the stale-account and
+// krbtgt checks.
+const (
+	staleAfter   = 90 * 24 * time.Hour
+	krbtgtMaxAge = 180 * 24 * time.Hour
+	maxPaths     = 25
+)
+
+// privilegedRIDs are the relative ids (domain groups) and builtin SIDs of
+// the groups that control the domain, with their names for exports that
+// carry no SIDs.
+var privileged = []struct{ suffix, name string }{
+	{"-512", "Domain Admins"}, {"-519", "Enterprise Admins"}, {"-518", "Schema Admins"}, {"S-1-5-32-544", "Administrators"},
+	{"S-1-5-32-548", "Account Operators"}, {"S-1-5-32-551", "Backup Operators"}, {"S-1-5-32-549", "Server Operators"}, {"S-1-5-32-550", "Print Operators"},
+}
+
+func (d *Directory) isPrivilegedGroup(p *Principal) bool {
+	if p.Kind != "group" {
+		return false
+	}
+	for _, g := range privileged {
+		if strings.HasSuffix(p.ID, g.suffix) || strings.HasPrefix(p.ID, "CN="+strings.ToUpper(g.name)+",") || strings.EqualFold(p.Name, g.name) {
+			return true
+		}
+	}
+	return false
+}
+
+func (d *Directory) domainAdmins() *Principal {
+	for _, p := range d.Principals {
+		if p.Kind == "group" && (strings.HasSuffix(p.ID, "-512") || strings.EqualFold(p.Name, "Domain Admins")) {
+			return p
+		}
+	}
+	return nil
+}
+
+// effectiveMembers returns every principal that is a member of g, through
+// nested groups, and whether any nesting was followed.
+func (d *Directory) effectiveMembers(g *Principal) (map[string]bool, bool) {
+	out := map[string]bool{}
+	nested := false
+	var walk func(id string, depth int)
+	walk = func(id string, depth int) {
+		grp := d.Principals[id]
+		if grp == nil || depth > 20 {
+			return
+		}
+		for _, m := range grp.Members {
+			if out[m] {
+				continue
+			}
+			out[m] = true
+			if mp := d.Principals[m]; mp != nil && mp.Kind == "group" {
+				nested = true
+				walk(m, depth+1)
+			}
+		}
+	}
+	walk(g.ID, 0)
+	return out, nested
+}
+
+func (d *Directory) name(id string) string {
+	if p := d.Principals[id]; p != nil && p.Name != "" {
+		return p.Name
+	}
+	return id
+}
+
+// Analyze reviews the directory as of now.
+func Analyze(d *Directory, now time.Time) Review {
+	r := Review{Domain: d.Domain, FunctionalLevel: d.FunctionalLevel, Sources: d.Sources, Counts: map[string]int{}, Scores: map[string]int{},
+		Findings: []Finding{}, Paths: []Path{}, Generated: now.UTC().Truncate(time.Second)}
+	privUsers := map[string]bool{}
+	for _, g := range d.sortedPrincipals("group") {
+		if !d.isPrivilegedGroup(g) {
+			continue
+		}
+		members, nested := d.effectiveMembers(g)
+		var names []string
+		for id := range members {
+			if p := d.Principals[id]; p != nil && p.Kind == "user" {
+				privUsers[id] = true
+				if p.Enabled {
+					names = append(names, p.Name)
+				}
+			}
+		}
+		sort.Strings(names)
+		if len(names) > 0 {
+			r.add(Finding{Check: "privileged-membership", Category: "privileged-access", Severity: "low",
+				Title:    fmt.Sprintf("%d enabled account(s) are effective members of %s", len(names), g.Name),
+				Detail:   "Every member of this group can take over the domain. Keep it to a few named administrator accounts used only for administration.",
+				Accounts: names, Fix: "Remove accounts that do not need the membership; give administrators separate accounts for daily work."})
+		}
+		if nested {
+			r.add(Finding{Check: "privileged-nested-groups", Category: "privileged-access", Severity: "medium",
+				Title:    g.Name + " contains other groups",
+				Detail:   "Membership reaches this privileged group through nested groups, so whoever manages a nested group controls who is an administrator, and the membership is easy to overlook.",
+				Accounts: names, Fix: "Add administrator accounts to the privileged group directly and remove the nested groups."})
+		}
+	}
+	type acct struct {
+		check, cat, sev, title, detail, fix string
+		test                                func(p *Principal) bool
+		kinds                               []string
+	}
+	checks := []acct{
+		{"password-never-expires", "accounts", "medium", "Enabled accounts whose password never expires", "A password that never expires is never changed after a leak.", "Clear the setting and let the password policy apply; use group managed service accounts for services.",
+			func(p *Principal) bool { return p.PwdNever }, []string{"user"}},
+		{"password-not-required", "accounts", "high", "Enabled accounts that may have an empty password", "PASSWD_NOTREQD lets the account have an empty password whatever the policy says.", "Clear PASSWD_NOTREQD and set a password.",
+			func(p *Principal) bool { return p.PwdNotReq }, []string{"user", "computer"}},
+		{"reversible-encryption", "accounts", "high", "Passwords stored with reversible encryption", "The password is stored in a form that can be decrypted to clear text by anyone who obtains the directory database.", "Clear the setting and have the users change their passwords.",
+			func(p *Principal) bool { return p.Reversible }, []string{"user"}},
+		{"kerberoastable", "kerberos", "high", "User accounts with service principal names (Kerberoastable)", "Any domain user can request a service ticket for these accounts and guess their passwords offline.", "Use group managed service accounts, or give the accounts long random passwords (25+ characters) and AES-only encryption.",
+			func(p *Principal) bool { return len(p.SPNs) > 0 && !strings.EqualFold(p.Name, "krbtgt") }, []string{"user"}},
+		{"asrep-roastable", "kerberos", "high", "Accounts that do not require Kerberos pre-authentication (AS-REP roastable)", "Anyone on the network can request authentication data for these accounts and guess their passwords offline, without an account of their own.", "Require pre-authentication.",
+			func(p *Principal) bool { return p.NoPreauth }, []string{"user"}},
+		{"unconstrained-delegation", "delegation", "high", "Unconstrained delegation outside the domain controllers", "Whoever controls such an account or computer receives the Kerberos tickets of everyone who authenticates to it, including administrators, and can use them anywhere.", "Remove unconstrained delegation; use constrained or resource-based delegation to named services.",
+			func(p *Principal) bool { return p.Unconstr && !p.IsDC }, []string{"user", "computer"}},
+		{"constrained-delegation-any-protocol", "delegation", "medium", "Constrained delegation with protocol transition", "The account can obtain tickets to its delegated services as any user, without that user authenticating.", "Turn off protocol transition (use Kerberos only) unless the service needs it, and review the delegated services.",
+			func(p *Principal) bool { return p.T2A4D }, []string{"user", "computer"}},
+		{"stale-accounts", "hygiene", "low", "Enabled accounts not used for 90 days", "Unused accounts keep working credentials that nobody watches.", "Disable the accounts, and delete them after a waiting period.",
+			func(p *Principal) bool { return !p.LastLogon.IsZero() && now.Sub(p.LastLogon) > staleAfter }, []string{"user", "computer"}},
+	}
+	for _, c := range checks {
+		var names []string
+		privHit := false
+		for _, kind := range c.kinds {
+			for _, p := range d.sortedPrincipals(kind) {
+				if p.Enabled && c.test(p) {
+					names = append(names, p.Name)
+					if privUsers[p.ID] || p.AdminCnt {
+						privHit = true
+					}
+				}
+			}
+		}
+		if len(names) == 0 {
+			continue
+		}
+		sev := c.sev
+		title := fmt.Sprintf("%s (%d)", c.title, len(names))
+		if privHit && sev != "critical" {
+			sev = raise(sev)
+			title += ", including privileged accounts"
+		}
+		r.add(Finding{Check: c.check, Category: c.cat, Severity: sev, Title: title, Detail: c.detail, Accounts: names, Fix: c.fix})
+	}
+	if k := d.byName("krbtgt"); k != nil && !k.PwdLastSet.IsZero() && now.Sub(k.PwdLastSet) > krbtgtMaxAge {
+		r.add(Finding{Check: "krbtgt-password-age", Category: "kerberos", Severity: "medium",
+			Title:    fmt.Sprintf("The krbtgt password was last set %d days ago", int(now.Sub(k.PwdLastSet).Hours()/24)),
+			Detail:   "A copy of the krbtgt key, from any past compromise, lets an attacker forge tickets for any account (a golden ticket) until the password is changed twice.",
+			Accounts: []string{"krbtgt"}, Fix: "Reset the krbtgt password twice, with replication in between, using Microsoft's documented procedure (New-KrbtgtKeys.ps1)."})
+	}
+	if d.Has["laps"] {
+		var names []string
+		for _, p := range d.sortedPrincipals("computer") {
+			if p.Enabled && !p.IsDC && !p.LAPS {
+				names = append(names, p.Name)
+			}
+		}
+		if len(names) > 0 {
+			r.add(Finding{Check: "laps-missing", Category: "hygiene", Severity: "medium", Title: fmt.Sprintf("Computers without LAPS (%d)", len(names)),
+				Detail:   "Without LAPS, local administrator passwords are usually the same on many computers, so one compromised computer gives the others.",
+				Accounts: names, Fix: "Deploy Windows LAPS to every workstation and member server."})
+		}
+	} else {
+		r.NotAssessed = append(r.NotAssessed, "LAPS coverage (the export has no LAPS data)")
+	}
+	if lvl := d.FunctionalLevel; lvl != "" && !strings.Contains(lvl, "2016") && !strings.Contains(lvl, "2025") {
+		r.add(Finding{Check: "functional-level", Category: "hygiene", Severity: "low", Title: "Domain functional level " + lvl,
+			Detail:   "Levels below 2016 lack protections such as automatic rolling of NTLM secrets for smart-card accounts and make older, weaker Kerberos settings available.",
+			Accounts: []string{}, Fix: "Raise the domain and forest functional level once every domain controller runs a supported Windows Server version."})
+	}
+	r.Paths = d.attackPaths(privUsers)
+	if len(r.Paths) > 0 {
+		r.add(Finding{Check: "attack-paths", Category: "privileged-access", Severity: "critical",
+			Title:    fmt.Sprintf("%d non-administrator account(s) have a path to Domain Admins", len(r.Paths)),
+			Detail:   "Each path below is a chain of group memberships, permissions, local administrator rights and logon sessions that lets the account at its start take over Domain Admins.",
+			Accounts: pathStarts(r.Paths), Fix: "Break each path at its weakest link: remove the permission or membership of a hop, or stop administrators logging on to the computers in it."})
+	}
+	if !d.Has["acl"] {
+		r.NotAssessed = append(r.NotAssessed, "permissions in attack paths (no ACL data: use BloodHound collector output)")
+	}
+	if !d.Has["sessions"] {
+		r.NotAssessed = append(r.NotAssessed, "logon sessions in attack paths (not collected)")
+	}
+	r.NotAssessed = append(r.NotAssessed, "SMB and LDAP signing policy", "GPO permissions", "AD Certificate Services templates and CAs")
+	for _, p := range d.Principals {
+		r.Counts[p.Kind]++
+	}
+	for _, c := range categories {
+		score := 100
+		for _, f := range r.Findings {
+			if f.Category == c {
+				score -= map[string]int{"critical": 40, "high": 25, "medium": 10, "low": 5}[f.Severity]
+			}
+		}
+		r.Scores[c] = max(score, 0)
+	}
+	order := map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3}
+	sort.SliceStable(r.Findings, func(i, j int) bool { return order[r.Findings[i].Severity] < order[r.Findings[j].Severity] })
+	return r
+}
+
+func (r *Review) add(f Finding) {
+	if f.Accounts == nil {
+		f.Accounts = []string{}
+	}
+	r.Findings = append(r.Findings, f)
+}
+
+func raise(sev string) string {
+	switch sev {
+	case "low":
+		return "medium"
+	case "medium":
+		return "high"
+	}
+	return "critical"
+}
+
+func pathStarts(ps []Path) []string {
+	out := make([]string, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, p.Start)
+	}
+	return out
+}
+
+// attackPaths finds the shortest path from each enabled user who is not
+// already privileged to the Domain Admins group.
+func (d *Directory) attackPaths(privUsers map[string]bool) []Path {
+	da := d.domainAdmins()
+	if da == nil {
+		return nil
+	}
+	out := map[string][]Edge{}
+	for _, e := range d.Edges {
+		out[e.From] = append(out[e.From], e)
+	}
+	var paths []Path
+	for _, u := range d.sortedPrincipals("user") {
+		if !u.Enabled || privUsers[u.ID] || u.AdminCnt {
+			continue
+		}
+		prev := map[string]Edge{}
+		seen := map[string]bool{u.ID: true}
+		queue := []string{u.ID}
+		found := false
+		for len(queue) > 0 && !found {
+			cur := queue[0]
+			queue = queue[1:]
+			for _, e := range out[cur] {
+				if seen[e.To] {
+					continue
+				}
+				seen[e.To] = true
+				prev[e.To] = e
+				if e.To == da.ID {
+					found = true
+					break
+				}
+				queue = append(queue, e.To)
+			}
+		}
+		if !found {
+			continue
+		}
+		var hops []Hop
+		for at := da.ID; at != u.ID; {
+			e := prev[at]
+			hops = append([]Hop{{From: d.name(e.From), Right: e.Right, To: d.name(e.To)}}, hops...)
+			at = e.From
+		}
+		paths = append(paths, Path{Start: u.Name, Hops: hops})
+	}
+	sort.SliceStable(paths, func(i, j int) bool { return len(paths[i].Hops) < len(paths[j].Hops) })
+	if len(paths) > maxPaths {
+		paths = paths[:maxPaths]
+	}
+	return paths
+}
