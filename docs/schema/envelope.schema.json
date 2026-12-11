@@ -37,9 +37,18 @@
         {
           "type": "object",
           "required": [
+            "code",
             "message"
           ],
           "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "usage",
+                "not_ready",
+                "failed"
+              ]
+            },
             "message": {
               "type": "string"
             }

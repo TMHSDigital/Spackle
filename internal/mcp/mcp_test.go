@@ -895,11 +895,11 @@ func TestListRuns(t *testing.T) {
 	if list.Total != 4 || list.Omitted != 0 {
 		t.Errorf("total %d omitted %d", list.Total, list.Omitted)
 	}
-	if b := list.Runs[0]; b.Error == "" || b.Findings != nil || b.Counts != nil {
+	if b := list.Runs[0]; b.Error == "" || b.Findings != 0 || b.Counts != nil {
 		t.Errorf("the unreadable run must carry an error and nothing else: %+v", b)
 	}
 	for _, r := range list.Runs[1:] {
-		if r.Error != "" || r.Target == "" || r.Outcome != "completed" || r.Findings == nil || *r.Findings == 0 || r.Counts == nil {
+		if r.Error != "" || r.Target == "" || r.Outcome != "completed" || r.Findings == 0 || r.Extra == nil || r.Counts == nil {
 			t.Errorf("incomplete row: %+v", r)
 		}
 		if _, err := time.Parse(time.RFC3339, r.Started); err != nil {

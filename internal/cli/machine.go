@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/TMHSDigital/spackle/internal/textx"
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,12 @@ type machineDoc struct {
 }
 
 type machineError struct {
+	// Code is a stable word for the kind of failure, for a program to
+	// branch on: "usage" (exit 2: the command did not run, for a bad flag,
+	// a bad configuration, a refused target or a question it could not
+	// ask), "not_ready" (doctor found a required check failing; its result
+	// is still there) and "failed" (exit 3: it ran and failed).
+	Code    string `json:"code"`
 	Message string `json:"message"`
 }
 
@@ -77,14 +84,27 @@ func splitGlobal(args []string) (rest []string, asJSON, noInput bool) {
 		if a == "--" {
 			return append(rest, args[i:]...), asJSON, noInput
 		}
-		switch a {
-		case "--json", "-json", "--json=true", "-json=true":
-			asJSON = true
-		case "--no-input", "-no-input", "--no-input=true", "-no-input=true":
-			noInput = true
-		default:
-			rest = append(rest, a)
+		name, value, hasValue := strings.Cut(strings.TrimLeft(a, "-"), "=")
+		dashes := len(a) - len(strings.TrimLeft(a, "-"))
+		if (dashes == 1 || dashes == 2) && (name == "json" || name == "no-input") {
+			on := true
+			if hasValue {
+				v, err := strconv.ParseBool(value)
+				if err != nil {
+					// Left for the command's flag set, which says what is wrong.
+					rest = append(rest, a)
+					continue
+				}
+				on = v
+			}
+			if name == "json" {
+				asJSON = on
+			} else {
+				noInput = on
+			}
+			continue
 		}
+		rest = append(rest, a)
 	}
 	return rest, asJSON, noInput
 }
@@ -134,7 +154,13 @@ func runMachine(args []string, stdin io.Reader, stdout, stderr io.Writer, run fu
 		doc.Result = printed
 	}
 	if code == ExitUsage || code == ExitError {
-		doc.Error = &machineError{Message: rec.message()}
+		doc.Error = &machineError{Code: "failed", Message: rec.message()}
+		if code == ExitUsage {
+			doc.Error.Code = "usage"
+			if doc.Command == "doctor" && m.set {
+				doc.Error.Code = "not_ready"
+			}
+		}
 	}
 	enc := json.NewEncoder(stdout)
 	enc.SetIndent("", "  ")

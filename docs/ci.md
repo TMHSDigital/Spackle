@@ -328,7 +328,7 @@ The JSON Schemas are in [`docs/schema`](https://github.com/TMHSDigital/Spackle/t
 | `version` | Version, commit and build date | `version` | 0 |
 | `help` | The commands and the exit codes | `help` | 0 |
 
-Exit code 2 always means the command did not run: bad flags, bad configuration, a refused target, or a question that could not be asked. Exit code 3 means it ran and failed. `spackle mcp` is the exception to `--json`: the server already speaks JSON-RPC on standard output, and `mcp --json` is refused with exit code 2 (and a document that says so).
+Exit code 2 means the command did not run: bad flags, bad configuration, a refused target, or a question that could not be asked. The one exception is `doctor`, which exits 2 when a required check fails and still prints its result. Exit code 3 means it ran and failed. With `--json`, `error.code` tells these apart: `usage`, `not_ready` (doctor) or `failed`. `spackle mcp` is the exception to `--json`: the server already speaks JSON-RPC on standard output, and `mcp --json` is refused with exit code 2 (and a document that says so).
 
 With `--json`, `scan`, `debug` and `report` still write the formats named with `--format` to `--out`, or leave them in the run directory; none is printed. The commands that had `--format json` before keep it, and it prints the `result` alone, without the document around it.
 

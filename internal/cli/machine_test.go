@@ -33,7 +33,7 @@ type machineOut struct {
 	Command  string
 	ExitCode int `json:"exit_code"`
 	Result   any
-	Error    *struct{ Message string }
+	Error    *struct{ Code, Message string }
 }
 
 // runJSON runs a command with --json and checks what every command owes:
@@ -163,7 +163,7 @@ func TestJSONOnEveryCommand(t *testing.T) {
 	} {
 		doc, _ := runJSON(t, args...)
 		covered[args[0]] = true
-		if doc.ExitCode != ExitUsage || doc.Result != nil || doc.Error == nil || !strings.HasPrefix(doc.Error.Message, "spackle "+args[0]) {
+		if doc.ExitCode != ExitUsage || doc.Result != nil || doc.Error == nil || doc.Error.Code != "usage" || !strings.HasPrefix(doc.Error.Message, "spackle "+args[0]) {
 			t.Errorf("%s: exit %d result %v error %+v, want a refusal with its reason", args[0], doc.ExitCode, doc.Result, doc.Error)
 		}
 	}
@@ -247,6 +247,12 @@ func TestSplitGlobal(t *testing.T) {
 		t.Errorf("rest=%q json=%v noInput=%v", rest, asJSON, noInput)
 	}
 	// After "--" nothing is a flag: a path may be named --json.
+	// The boolean forms of a flag work too; a value that is not a boolean
+	// is left for the command's flag set to report.
+	rest, asJSON, noInput = splitGlobal([]string{"scan", "--json=true", "--json=false", "-no-input=1", "--json=maybe"})
+	if asJSON || !noInput || len(rest) != 2 || rest[1] != "--json=maybe" {
+		t.Fatalf("rest %q json %v no-input %v", rest, asJSON, noInput)
+	}
 	rest, asJSON, noInput = splitGlobal([]string{"scan", "--", "--json", "--no-input"})
 	if asJSON || noInput || strings.Join(rest, " ") != "scan -- --json --no-input" {
 		t.Errorf("after --: rest=%q json=%v noInput=%v", rest, asJSON, noInput)

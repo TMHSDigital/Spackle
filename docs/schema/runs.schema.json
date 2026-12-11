@@ -12,7 +12,11 @@
       "items": {
         "type": "object",
         "required": [
-          "run_id"
+          "run_id",
+          "findings",
+          "cost_usd",
+          "cost_known",
+          "extra"
         ],
         "properties": {
           "run_id": {

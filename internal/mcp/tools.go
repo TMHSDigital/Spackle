@@ -931,11 +931,14 @@ type runRow struct {
 	Target   string          `json:"target,omitempty"`
 	Started  string          `json:"started,omitempty"`
 	Outcome  string          `json:"outcome,omitempty"`
-	Findings *int            `json:"findings,omitempty"`
+	Findings int             `json:"findings"`
 	Counts   *severityCounts `json:"counts,omitempty"`
-	// CostUSD is the run's model spend; absent when it is not known.
-	CostUSD *float64 `json:"cost_usd,omitempty"`
-	Error   string   `json:"error,omitempty"`
+	// CostUSD is the run's model spend, null when it is not known;
+	// CostKnown and Extra are as in "spackle runs --json".
+	CostUSD   *float64 `json:"cost_usd"`
+	CostKnown bool     `json:"cost_known"`
+	Extra     []string `json:"extra"`
+	Error     string   `json:"error,omitempty"`
 }
 
 type runList struct {
@@ -963,7 +966,7 @@ func (s *server) listRuns(_ context.Context, raw json.RawMessage) result {
 		names = names[:maxListedRuns]
 	}
 	for _, name := range names {
-		row := runRow{RunID: name}
+		row := runRow{RunID: name, Extra: []string{}}
 		// The summary written with the run's reports has what a row
 		// shows. Without a current one the ledger is read.
 		sum, err := report.SummaryOf(filepath.Join(dir, name))
@@ -972,9 +975,17 @@ func (s *server) listRuns(_ context.Context, raw json.RawMessage) result {
 		} else {
 			n := sum.Findings
 			c := severityCounts{Critical: sum.Counts.Critical, High: sum.Counts.High, Medium: sum.Counts.Medium, Low: sum.Counts.Low, None: sum.Counts.None}
-			row.Target, row.Outcome, row.Findings, row.Counts, row.CostUSD = sum.Target, sum.Outcome, &n, &c, sum.Cost()
+			row.Target, row.Outcome, row.Findings, row.Counts, row.CostUSD, row.CostKnown = sum.Target, sum.Outcome, n, &c, sum.Cost(), sum.CostKnown
 			if !sum.Started.IsZero() {
 				row.Started = sum.Started.UTC().Format(time.RFC3339)
+			}
+		}
+		for _, extra := range []struct{ label, dir string }{
+			{"clone", engine.CloneDir(s.cfg.StateDir, name)},
+			{"worktree", engine.WorktreeDir(s.cfg.StateDir, name)},
+		} {
+			if st, serr := os.Stat(extra.dir); serr == nil && st.IsDir() {
+				row.Extra = append(row.Extra, extra.label)
 			}
 		}
 		out.Runs = append(out.Runs, row)

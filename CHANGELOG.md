@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - `spackle verify` no longer exits 1 for findings accepted in a baseline, as `scan` does not; they are still reported. The command's summary, the `docs/ci.md` row, the MCP `verify_run` description and `verify.schema.json` (which gains `method` and `evidence`) now describe the retest that 0.4.0 introduced. Since 0.4.0, `verify` retests every finding, not only those with a stored proof, and exits 1 when a finding still reproduces or could not be retested. (#272)
+- The `--json` envelope's `error` gains a stable `code` (`usage`, `not_ready` for `doctor`, `failed`), and `docs/ci.md` no longer says exit code 2 always means the command did not run. `--json=false` and `--no-input=false` (and the other boolean forms) are accepted. MCP `list_runs` rows now carry `cost_known` and `extra` and always `findings`, as `runs --json` does, and `runs.schema.json` requires them. (#282)
 
 ### Fixed
 
