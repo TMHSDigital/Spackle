@@ -106,18 +106,32 @@ func (e offlineImageError) Error() string {
 	return fmt.Sprintf("sandbox image %s is not on this machine and offline mode does not pull images; pull it once while online", e.image)
 }
 
+// pullTimeout bounds one image pull, so a registry that stops sending in the
+// middle of a layer cannot hold a run forever. A variable for tests.
+var pullTimeout = 15 * time.Minute
+
 // ensureImage makes a sandbox image present on this machine. An image that
 // is missing is pulled, except in offline mode, where it is an
-// offlineImageError.
-func ensureImage(ctx context.Context, rt sandbox.Runtime, img string, offline bool, progress io.Writer) error {
+// offlineImageError. The pull is bounded by pullTimeout and by limit when
+// limit is positive (the time the run has left).
+func ensureImage(ctx context.Context, rt sandbox.Runtime, img string, offline bool, progress io.Writer, limit time.Duration) error {
 	if rt.ImagePresent(ctx, img) {
 		return nil
 	}
 	if offline {
 		return offlineImageError{image: img}
 	}
+	bound := pullTimeout
+	if limit > 0 && limit < bound {
+		bound = limit
+	}
+	pctx, cancel := context.WithTimeout(ctx, bound)
+	defer cancel()
 	progressf(progress, "Pulling sandbox image %s", img)
-	if err := rt.Pull(ctx, img); err != nil {
+	if err := rt.Pull(pctx, img); err != nil {
+		if pctx.Err() != nil && ctx.Err() == nil {
+			return fmt.Errorf("sandbox image %s is not available: the pull did not finish within %s", img, bound.Round(time.Second))
+		}
 		return fmt.Errorf("sandbox image %s is not available: %w", img, err)
 	}
 	return nil
@@ -143,7 +157,14 @@ func (l *lab) image(ctx context.Context, lang string) (string, error) {
 	if l.images[img] {
 		return img, nil
 	}
-	if err := ensureImage(ctx, l.runtime, img, l.r.cfg.Offline, l.r.progress); err != nil {
+	var left time.Duration
+	if l.r.budget != nil {
+		left = l.r.budget.Remaining()
+		if left <= 0 {
+			return "", fmt.Errorf("sandbox image %s is not available: the run's wall time is used up", img)
+		}
+	}
+	if err := ensureImage(ctx, l.runtime, img, l.r.cfg.Offline, l.r.progress, left); err != nil {
 		return "", err
 	}
 	l.images[img] = true

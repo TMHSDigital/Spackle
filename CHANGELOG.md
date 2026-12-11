@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A sandbox image pull is bounded: it stops after 15 minutes or when the run's wall time runs out, whichever comes first, and the finding keeps the reason. A registry that stopped sending in the middle of a layer used to hold the scan forever, past `[budget] wall_time`. (#263)
+
 ## [0.4.0] - 2026-12-11
 
 ### Added

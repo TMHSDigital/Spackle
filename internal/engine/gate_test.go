@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/ledger"
@@ -31,6 +32,9 @@ type gateRuntime struct {
 	// imageAbsent makes ImagePresent report false until a pull succeeds.
 	imageAbsent bool
 	pullErr     error
+	// pullHangs makes Pull wait until its context ends, as a stalled
+	// registry would.
+	pullHangs bool
 	// baseline is the result of the test suite on the unmodified code, and
 	// patched its result with a patch in place.
 	baseline, patched sandbox.Result
@@ -49,7 +53,14 @@ func (g *gateRuntime) ImagePresent(context.Context, string) bool {
 	return !g.imageAbsent
 }
 
-func (g *gateRuntime) Pull(context.Context, string) error {
+func (g *gateRuntime) Pull(ctx context.Context, _ string) error {
+	g.mu.Lock()
+	hangs := g.pullHangs
+	g.mu.Unlock()
+	if hangs {
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.pulls++
@@ -617,6 +628,21 @@ func TestScanPullsAMissingImageOnceWhenOnline(t *testing.T) {
 	}
 	f := onlyFinding(t, res)
 	if rt.runCount() != 0 || f.Proof.Status == finding.ProofDemonstrated || !strings.Contains(f.Proof.Reason, "is not available: registry unreachable") {
+		t.Fatalf("runs=%d proof=%+v", rt.runCount(), f.Proof)
+	}
+}
+
+func TestScanStalledPullIsBounded(t *testing.T) {
+	old := pullTimeout
+	pullTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { pullTimeout = old })
+	rt := &gateRuntime{imageAbsent: true, pullHangs: true}
+	res, err := Run(context.Background(), gateOpts(t, rt))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := onlyFinding(t, res)
+	if rt.runCount() != 0 || f.Proof.Status == finding.ProofDemonstrated || !strings.Contains(f.Proof.Reason, "the pull did not finish within") {
 		t.Fatalf("runs=%d proof=%+v", rt.runCount(), f.Proof)
 	}
 }

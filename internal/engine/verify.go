@@ -324,7 +324,7 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 			}
 			files[name] = string(b)
 		}
-		if ierr := ensureImage(ctx, rt, j.man.Image, opts.Config.Offline, opts.Progress); ierr != nil {
+		if ierr := ensureImage(ctx, rt, j.man.Image, opts.Config.Offline, opts.Progress, 0); ierr != nil {
 			if errors.As(ierr, &offlineImageError{}) {
 				return outcomes, fmt.Errorf("%w: %w", ErrRefused, ierr)
 			}
