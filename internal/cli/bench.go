@@ -102,7 +102,7 @@ func runBench(env Env, args []string) int {
 		cfg.Budget.AllowUnpriced = true
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
 	defer stop()
 
 	res, err := bench.Run(ctx, bench.Options{CorpusDir: *corpus, Config: cfg, Version: version.Version, Progress: env.Stderr, Jobs: *jobs})

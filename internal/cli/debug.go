@@ -71,7 +71,7 @@ func runDebug(env Env, args []string) (code int) {
 		}
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
 	defer stop()
 
 	res, err := engine.Debug(ctx, engine.DebugOptions{

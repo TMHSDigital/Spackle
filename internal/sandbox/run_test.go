@@ -69,7 +69,12 @@ func main() {
 	case "volume":
 		os.Exit(envInt("FAKE_VOLUME_EXIT"))
 	case "container":
-		// Inspect after kill and rm: the container is gone.
+		// Inspect after kill and rm: the container is gone, unless the test
+		// says the engine could not remove it.
+		if os.Getenv("FAKE_INSPECT_FOUND") != "" {
+			fmt.Println("abc123")
+			os.Exit(0)
+		}
 		os.Exit(1)
 	case "kill":
 		// Tell a sleeping "run" to stop, as killing a container ends the real CLI.
@@ -185,7 +190,7 @@ func fakeRuntime(t *testing.T) (*cliRuntime, string) {
 	_, path := fakeCLI(t)
 	log := filepath.Join(t.TempDir(), "calls.log")
 	t.Setenv("FAKE_LOG", log)
-	for _, k := range []string{"FAKE_EXIT", "FAKE_STDERR", "FAKE_BIG", "FAKE_SLEEP", "FAKE_IMAGE_EXIT", "FAKE_PULL_EXIT", "FAKE_VERSION_EXIT", "FAKE_IGNORE_KILL", "FAKE_VOLUME_EXIT", "FAKE_WARM_EXIT"} {
+	for _, k := range []string{"FAKE_EXIT", "FAKE_STDERR", "FAKE_BIG", "FAKE_SLEEP", "FAKE_IMAGE_EXIT", "FAKE_PULL_EXIT", "FAKE_VERSION_EXIT", "FAKE_IGNORE_KILL", "FAKE_VOLUME_EXIT", "FAKE_WARM_EXIT", "FAKE_INSPECT_FOUND"} {
 		t.Setenv(k, "")
 	}
 	return newCLIRuntime("docker", path), log
@@ -428,6 +433,22 @@ func TestRunFakeCancel(t *testing.T) {
 	}
 	if calls := readLog(t, log); !slices.Contains(calls, "kill "+containerNameFrom(t, res.Argv)) {
 		t.Errorf("the container was not killed after cancel: %q", calls)
+	}
+}
+
+func TestRunFakeCancelLeftoverIsReported(t *testing.T) {
+	rt, _ := fakeRuntime(t)
+	t.Setenv("FAKE_SLEEP", "60s")
+	t.Setenv("FAKE_INSPECT_FOUND", "1")
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(300*time.Millisecond, cancel)
+	res, err := rt.Run(ctx, baseSpec())
+	name := containerNameFrom(t, res.Argv)
+	if err == nil || !strings.Contains(err.Error(), "could not be removed") || !strings.Contains(err.Error(), "rm -f "+name) {
+		t.Fatalf("err = %v, want a leftover message naming %s", err, name)
+	}
+	if !slices.Contains(res.Argv, "spackle.sandbox=1") {
+		t.Errorf("the container has no spackle.sandbox label: %q", res.Argv)
 	}
 }
 

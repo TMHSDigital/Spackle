@@ -424,6 +424,8 @@ func buildArgs(spec Spec, stageDir, name, goCache string) ([]string, error) {
 	if goCache != "" {
 		args = append(args, "--mount", "type=volume,source="+goCache+",target="+goCacheMount+",readonly")
 	}
-	args = append(args, "--stop-timeout", "2", spec.Image, "sh", "-c", bootstrap, "sh")
+	// The label marks the container as a Spackle sandbox, so one left behind by a process
+	// that was killed can be found (docker ps --filter label=spackle.sandbox).
+	args = append(args, "--label", "spackle.sandbox=1", "--stop-timeout", "2", spec.Image, "sh", "-c", bootstrap, "sh")
 	return append(args, spec.Cmd...), nil
 }

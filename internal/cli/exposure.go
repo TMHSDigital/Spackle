@@ -145,7 +145,7 @@ func runExposureLookalikes(env Env, args []string) int {
 		Notes      []string              `json:"notes"`
 	}{Domain: domain, Variants: vs, Resolved: *resolve, Registered: []exposure.Registered{}, Notes: []string{}}
 	if *resolve {
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
 		defer stop()
 		fmt.Fprintf(env.Stderr, "Looking up %d lookalikes of %s in DNS\n", len(vs), domain)
 		reg, notes := exposure.Resolve(ctx, vs, lookalikeResolver)
@@ -190,7 +190,7 @@ func runExposureBreaches(env Env, args []string) int {
 		fmt.Fprintln(env.Stderr, "spackle exposure breaches: a breach lookup leaves this machine, which offline mode does not allow.")
 		return ExitUsage
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
 	defer stop()
 	res, err := exposure.Breaches(ctx, exposure.BreachOptions{Domain: domain, Allowed: *allowed, Key: os.Getenv(cfg.Exposure.BreachKeyEnv),
 		KeyEnv: cfg.Exposure.BreachKeyEnv, ShowEmails: *show, BaseURL: breachBase})

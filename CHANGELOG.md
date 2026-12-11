@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - A sandbox image pull is bounded: it stops after 15 minutes or when the run's wall time runs out, whichever comes first, and the finding keeps the reason. A registry that stopped sending in the middle of a layer used to hold the scan forever, past `[budget] wall_time`. (#263)
-
+- SIGTERM now stops a command the way Ctrl-C does, so a cancelled CI job, `docker stop` or a closed Windows console reaps the sandbox containers and ends the run, instead of exiting at once and leaving proof containers running. A container that cannot be removed after a stopped run is now reported by name with the command that removes it, and every sandbox container carries the label `spackle.sandbox=1`. (#264)
 ## [0.4.0] - 2026-12-11
 
 ### Added

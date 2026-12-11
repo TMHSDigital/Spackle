@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/signal"
 	"path/filepath"
 	"time"
@@ -84,7 +83,7 @@ func runIntelUpdate(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle intel update: offline mode is on, and downloading the CISA KEV catalog and the EPSS scores would leave this machine. Run it without --offline (and with offline = false in spackle.toml), or copy %s from a machine that ran it.\n", filepath.ToSlash(dir))
 		return ExitUsage
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
 	defer stop()
 	fmt.Fprintln(env.Stderr, "Downloading the CISA KEV catalog and the EPSS scores")
 	meta, err := intel.Update(ctx, intelClient(), dir, intelNow())

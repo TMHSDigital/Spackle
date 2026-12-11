@@ -277,12 +277,12 @@ func (r *cliRuntime) Run(ctx context.Context, spec Spec) (Result, error) {
 		_ = cmd.Wait()
 		close(done)
 	}()
-	interrupted := false
+	interrupted, gone := false, true
 	select {
 	case <-done:
 	case <-runCtx.Done():
 		interrupted = true
-		r.reap(ctx, name, done)
+		gone = r.reap(ctx, name, done)
 	}
 	res.Duration = time.Since(start)
 	res.Stdout, res.Stderr = stdout.String(), stderr.String()
@@ -294,6 +294,9 @@ func (r *cliRuntime) Run(ctx context.Context, spec Spec) (Result, error) {
 	}
 	if interrupted {
 		res.ExitCode = -1
+		if !gone {
+			return res, fmt.Errorf("sandbox: container %s could not be removed after the run was stopped and may still be running; remove it with `%s rm -f %s`", name, r.name, name)
+		}
 		if ctx.Err() != nil {
 			return res, fmt.Errorf("sandbox: run cancelled by the caller; container %s was killed: %w", name, ctx.Err())
 		}
@@ -336,9 +339,10 @@ func hasEngineMessage(name, stderr string) bool {
 }
 
 // reap makes sure neither the container nor the CLI outlives the call. done is closed when
-// the CLI has exited. It is best effort: every command may fail because the container is
-// already gone or was never created.
-func (r *cliRuntime) reap(ctx context.Context, name string, done <-chan struct{}) {
+// the CLI has exited. Every command may fail because the container is already gone or was
+// never created. It reports whether the container is gone; false means it was still there
+// when reapTimeout ran out.
+func (r *cliRuntime) reap(ctx context.Context, name string, done <-chan struct{}) bool {
 	// The caller's context is already done here, so detach from its cancellation.
 	bg := context.WithoutCancel(ctx)
 	exited := false
@@ -359,10 +363,10 @@ func (r *cliRuntime) reap(ctx context.Context, name string, done <-chan struct{}
 	for {
 		_, _ = runCLI(bg, reapCallTimeout, r.cli, "rm", "-f", name)
 		if _, err := runCLI(bg, reapCallTimeout, r.cli, "container", "inspect", "--format", "{{.Id}}", name); err != nil {
-			return
+			return true
 		}
 		if time.Now().After(deadline) {
-			return
+			return false
 		}
 		time.Sleep(250 * time.Millisecond)
 	}

@@ -89,7 +89,7 @@ func runVerify(env Env, args []string) (code int) {
 			ids = append(ids, f.ID)
 		}
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
 	defer stop()
 
 	cwd, err := os.Getwd()
