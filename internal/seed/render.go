@@ -323,7 +323,9 @@ func localRef(dir, ref string) (string, bool) {
 		return "", false
 	}
 	ref = strings.ReplaceAll(ref, `\`, "/")
-	if path.IsAbs(ref) || filepath.IsAbs(ref) || filepath.VolumeName(ref) != "" {
+	// A drive letter is refused on every system: filepath only knows it
+	// on Windows, and a kustomization may be rendered anywhere.
+	if path.IsAbs(ref) || filepath.IsAbs(ref) || filepath.VolumeName(ref) != "" || hasDriveLetter(ref) {
 		return "", false
 	}
 	p := path.Clean(path.Join(dir, ref))
@@ -331,6 +333,11 @@ func localRef(dir, ref string) (string, bool) {
 		return "", false
 	}
 	return p, true
+}
+
+// hasDriveLetter reports whether p starts with a Windows drive, such as C:.
+func hasDriveLetter(p string) bool {
+	return len(p) >= 2 && p[1] == ':' && (p[0] >= 'a' && p[0] <= 'z' || p[0] >= 'A' && p[0] <= 'Z')
 }
 
 // dirFiles lists the YAML files in dir and below it, sorted.

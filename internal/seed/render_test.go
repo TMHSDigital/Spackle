@@ -275,7 +275,7 @@ patches:
 
 func TestLocalRef(t *testing.T) {
 	cases := map[string]bool{
-		"deploy.yaml": true, "../base": true, "../../x": false, "/etc/passwd": false, `C:\x`: false,
+		"deploy.yaml": true, "../base": true, "../../x": false, "/etc/passwd": false, `C:\x`: false, "C:/x": false, "c:x": false,
 		"https://example.test/x.yaml": false, "github.com/a/b?ref=v1": false, "git@github.com:a/b": false,
 		"github.com/a/b//c": false,
 	}
