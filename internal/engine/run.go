@@ -239,6 +239,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 		seed.RememberSecrets(ctx, m.Files)
 	}
 	leads, statuses, leftOut, outside := seed.RunAllScoped(ctx, seeders, scanRoot, m.Files, texts, changed, keep)
+	reachNote := seed.GoReachability(ctx, scanRoot, leads, opts.Config.Offline)
 	var historyNote string
 	if opts.Config.Scan.SecretsHistory {
 		if diffBase(opts) == nil {
@@ -271,6 +272,9 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	}
 	if note := applyIntel(ctx, stateDir, leads, clock()); note != "" {
 		scanNotes = append(scanNotes, note)
+	}
+	if reachNote != "" {
+		scanNotes = append(scanNotes, reachNote)
 	}
 	if historyNote != "" {
 		scanNotes = append(scanNotes, historyNote)

@@ -217,6 +217,26 @@
               "type": "string"
             }
           },
+          "reachability": {
+            "type": "object",
+            "required": [
+              "level",
+              "detail"
+            ],
+            "properties": {
+              "level": {
+                "enum": [
+                  "called",
+                  "imported",
+                  "required",
+                  "not-checked"
+                ]
+              },
+              "detail": {
+                "type": "string"
+              }
+            }
+          },
           "surface": {
             "type": "string"
           },

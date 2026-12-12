@@ -84,6 +84,9 @@ type Finding struct {
 	// "spackle intel update" fills; a scan never downloads it.
 	KEV  *KEV  `json:"kev,omitempty"`
 	EPSS *EPSS `json:"epss,omitempty"`
+	// Reachability says, for a known-vulnerable Go dependency, whether the
+	// project's code calls the vulnerable code, as govulncheck traced it.
+	Reachability *Reachability `json:"reachability,omitempty"`
 
 	Flaw         Flaw         `json:"flaw"`
 	Exploitation Exploitation `json:"exploitation"`
@@ -207,6 +210,30 @@ type Remediation struct {
 type Confidence struct {
 	Level  string `json:"level"`
 	Reason string `json:"reason"`
+}
+
+// Reachability levels of a known-vulnerable dependency, from most to least
+// reachable, and the level for one that was not checked.
+const (
+	ReachCalled     = "called"   // a call path reaches a vulnerable function
+	ReachImported   = "imported" // a vulnerable package is imported, no vulnerable function is called
+	ReachRequired   = "required" // the module is required, no vulnerable package is imported
+	ReachNotChecked = "not-checked"
+)
+
+// Reachability is whether a project's code reaches the vulnerable code of a
+// dependency, and how that was decided.
+type Reachability struct {
+	Level string `json:"level"`
+	// Detail names the vulnerable function and the project code that calls
+	// it, for called; otherwise what was checked, or why nothing was.
+	Detail string `json:"detail"`
+}
+
+// Unreached reports whether the vulnerable code was checked and found not
+// to be called.
+func (r *Reachability) Unreached() bool {
+	return r != nil && (r.Level == ReachImported || r.Level == ReachRequired)
 }
 
 // MakeID derives a stable finding id from what the finding is and where it
@@ -488,7 +515,9 @@ func LabelRank(label string) int {
 }
 
 // Rank returns the findings ordered for a report: open before fixed before
-// dismissed, then known exploited (CISA KEV) before the rest, then by
+// dismissed, then known exploited (CISA KEV) before the rest, then
+// vulnerable dependencies whose vulnerable code is not called after the
+// rest, then by
 // severity label, score, EPSS score, confidence, and finally id so the
 // order is total and stable. Findings with no exploitation data keep the
 // order they would have without it.
@@ -503,6 +532,11 @@ func Rank(fs []Finding) []Finding {
 		}
 		if (a.KEV != nil) != (b.KEV != nil) {
 			return a.KEV != nil
+		}
+		// A vulnerable dependency whose vulnerable code the project does
+		// not call ranks after everything that may be reachable.
+		if a.Reachability.Unreached() != b.Reachability.Unreached() {
+			return b.Reachability.Unreached()
 		}
 		if LabelRank(a.Severity.Label) != LabelRank(b.Severity.Label) {
 			return LabelRank(a.Severity.Label) > LabelRank(b.Severity.Label)

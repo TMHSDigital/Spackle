@@ -42,6 +42,7 @@ Field names are the JSON names. Fields marked optional are left out when empty.
 | `severity` | object | The CVSS 4.0 assessment |
 | `kev` | object, optional | Set when one of the finding's CVEs is in CISA's Known Exploited Vulnerabilities catalog. See [`kev` and `epss`](#kev-and-epss) |
 | `epss` | object, optional | The EPSS score of the finding's CVE, the highest when it has several |
+| `reachability` | object, optional | For a known-vulnerable Go dependency: whether the project's code calls the vulnerable code. See [`reachability`](#reachability) |
 | `flaw` | object | What is wrong and how data reaches the sink |
 | `exploitation` | object | The attacker's scenario |
 | `proof` | object | The demonstration, or why there is none |
@@ -89,6 +90,19 @@ Both come from the exploitation data cache that `spackle intel update` fills (se
 | `epss.score` | The estimated probability, 0 to 1, of exploitation activity in the next 30 days |
 | `epss.percentile` | The share of all scored CVEs with a lower or equal score, 0 to 1 |
 | `epss.date` | The day the scores were computed |
+
+### `reachability`
+
+A dependency scanner reports that a vulnerable version is installed, not whether the vulnerable code runs. For Go modules, when govulncheck is on `PATH`, Spackle runs `govulncheck -json ./...` in each module with known-vulnerable dependencies and records what it traced. govulncheck downloads the Go vulnerability database, so offline mode does not run it. It runs with cgo off, the installed Go toolchain only, and any `go.work` ignored, so it loads only the module and never builds or runs it.
+
+| `reachability.level` | Meaning | Effect |
+| :--- | :--- | :--- |
+| `called` | A call path runs from the project's code to a vulnerable function | Confidence `high`; `reachability.detail` names the function and the project code that calls it |
+| `imported` | A vulnerable package is imported, but no vulnerable function in it is called | Confidence stays `plausible`, with the reason; ranked after every finding that may be reachable |
+| `required` | The module is required, but none of its vulnerable packages is imported | As `imported` |
+| `not-checked` | Reachability was not checked | `reachability.detail` and the confidence reason say why: govulncheck is not installed, offline mode, govulncheck failed, or it has no entry for the advisory |
+
+The levels come from govulncheck's own analysis, which follows static calls and so can miss calls made through reflection. Dependencies of other languages carry no reachability yet.
 
 The text reports show them as "Known exploited (CISA KEV, added 2024-03-05)" and "EPSS 0.94 (99th percentile)", mark a known exploited finding `KEV` in the summary, and SARIF carries them as the result properties `advisories`, `kev`, `kev_date_added`, `known_ransomware_use`, `epss` and `epss_percentile`. The GitLab SAST report adds an identifier of type `cve` for each CVE.
 

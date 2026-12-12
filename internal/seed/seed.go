@@ -53,6 +53,9 @@ type Lead struct {
 	// CVEs among Advisories. The engine sets them after seeding.
 	KEV  *finding.KEV  `json:"kev,omitempty"`
 	EPSS *finding.EPSS `json:"epss,omitempty"`
+	// Reachability is what govulncheck says about a known-vulnerable Go
+	// dependency. GoReachability sets it after seeding.
+	Reachability *finding.Reachability `json:"reachability,omitempty"`
 
 	// SecretCheck is what the issuer said about a secret, when the
 	// operator asked for identity checks. The engine sets it.

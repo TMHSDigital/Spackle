@@ -677,3 +677,28 @@ func TestFailedSeederIsAWarning(t *testing.T) {
 		t.Fatalf("progress:\n%s", progress.String())
 	}
 }
+
+// govulncheck's answer sets the confidence of a vulnerable Go dependency:
+// a traced call raises it, no call keeps it and says why, and an unchecked
+// one says it was not checked.
+func TestFromLeadReachability(t *testing.T) {
+	lead := func(level, detail string) seed.Lead {
+		return seed.Lead{Source: "osv-scanner", RuleID: "GO-2021-0113:golang.org/x/text", Class: "vulnerable-dependency", Severity: "high", File: "go.mod",
+			Reachability: &finding.Reachability{Level: level, Detail: detail}}
+	}
+	called := FromLead(lead(finding.ReachCalled, "golang.org/x/text/language.Parse, called from example.test/app.main (main.go:10)"), "no model")
+	if called.Confidence.Level != finding.ConfidenceHigh || !strings.Contains(called.Confidence.Reason, "language.Parse") || called.Reachability.Level != finding.ReachCalled {
+		t.Errorf("called: %+v %+v", called.Confidence, called.Reachability)
+	}
+	imported := FromLead(lead(finding.ReachImported, "imports golang.org/x/text/language"), "no model")
+	if imported.Confidence.Level != finding.ConfidencePlausible || !strings.Contains(imported.Confidence.Reason, "unlikely to be reachable") {
+		t.Errorf("imported: %+v", imported.Confidence)
+	}
+	unchecked := FromLead(lead(finding.ReachNotChecked, "govulncheck is not installed"), "no model")
+	if unchecked.Confidence.Level != finding.ConfidencePlausible || !strings.Contains(unchecked.Confidence.Reason, "Reachability was not checked: govulncheck is not installed.") {
+		t.Errorf("not checked: %+v", unchecked.Confidence)
+	}
+	if none := FromLead(sqlLead(), "no model"); none.Reachability != nil {
+		t.Error("a lead without reachability got one")
+	}
+}
