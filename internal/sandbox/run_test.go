@@ -419,11 +419,43 @@ func TestRunFakeTimeoutKillsStuckCLI(t *testing.T) {
 	}
 }
 
+// cancelOnceStarted returns a context that is cancelled as soon as the fake CLI has logged
+// the container run, so the cancel always lands while the container is running. A fixed
+// timer could fire before the run started on a loaded machine (#289).
+func cancelOnceStarted(t *testing.T, log string) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	stop := make(chan struct{})
+	t.Cleanup(func() { close(stop); cancel() })
+	go func() {
+		defer cancel()
+		deadline := time.After(time.Minute)
+		tick := time.NewTicker(10 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			b, _ := os.ReadFile(log)
+			for _, line := range strings.Split(string(b), "\n") {
+				// The cache warm-up run is started as root; the container under test is not.
+				if strings.HasPrefix(line, "run ") && !strings.Contains(line, "--user 0:0") {
+					return
+				}
+			}
+			select {
+			case <-stop:
+				return
+			case <-deadline:
+				return
+			case <-tick.C:
+			}
+		}
+	}()
+	return ctx
+}
+
 func TestRunFakeCancel(t *testing.T) {
 	rt, log := fakeRuntime(t)
 	t.Setenv("FAKE_SLEEP", "60s")
-	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(500*time.Millisecond, cancel)
+	ctx := cancelOnceStarted(t, log)
 	res, err := rt.Run(ctx, baseSpec())
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
@@ -437,12 +469,10 @@ func TestRunFakeCancel(t *testing.T) {
 }
 
 func TestRunFakeCancelLeftoverIsReported(t *testing.T) {
-	rt, _ := fakeRuntime(t)
+	rt, log := fakeRuntime(t)
 	t.Setenv("FAKE_SLEEP", "60s")
 	t.Setenv("FAKE_INSPECT_FOUND", "1")
-	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(300*time.Millisecond, cancel)
-	res, err := rt.Run(ctx, baseSpec())
+	res, err := rt.Run(cancelOnceStarted(t, log), baseSpec())
 	name := containerNameFrom(t, res.Argv)
 	if err == nil || !strings.Contains(err.Error(), "could not be removed") || !strings.Contains(err.Error(), "rm -f "+name) {
 		t.Fatalf("err = %v, want a leftover message naming %s", err, name)
