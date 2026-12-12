@@ -56,6 +56,9 @@ func main() {
 	}
 	switch args[0] {
 	case "version":
+		if d := envInt("FAKE_VERSION_SLEEP"); d > 0 {
+			time.Sleep(time.Duration(d) * time.Second)
+		}
 		if n := envInt("FAKE_VERSION_EXIT"); n != 0 {
 			fmt.Fprintln(os.Stderr, "Cannot connect to the engine")
 			os.Exit(n)
@@ -190,7 +193,7 @@ func fakeRuntime(t *testing.T) (*cliRuntime, string) {
 	_, path := fakeCLI(t)
 	log := filepath.Join(t.TempDir(), "calls.log")
 	t.Setenv("FAKE_LOG", log)
-	for _, k := range []string{"FAKE_EXIT", "FAKE_STDERR", "FAKE_BIG", "FAKE_SLEEP", "FAKE_IMAGE_EXIT", "FAKE_PULL_EXIT", "FAKE_VERSION_EXIT", "FAKE_IGNORE_KILL", "FAKE_VOLUME_EXIT", "FAKE_WARM_EXIT", "FAKE_INSPECT_FOUND"} {
+	for _, k := range []string{"FAKE_EXIT", "FAKE_STDERR", "FAKE_BIG", "FAKE_SLEEP", "FAKE_IMAGE_EXIT", "FAKE_PULL_EXIT", "FAKE_VERSION_EXIT", "FAKE_VERSION_SLEEP", "FAKE_IGNORE_KILL", "FAKE_VOLUME_EXIT", "FAKE_WARM_EXIT", "FAKE_INSPECT_FOUND"} {
 		t.Setenv(k, "")
 	}
 	return newCLIRuntime("docker", path), log
@@ -419,12 +422,71 @@ func TestRunFakeTimeoutKillsStuckCLI(t *testing.T) {
 	}
 }
 
-func TestRunFakeCancel(t *testing.T) {
-	rt, log := fakeRuntime(t)
-	t.Setenv("FAKE_SLEEP", "60s")
+type runOutcome struct {
+	res Result
+	err error
+}
+
+// waitForRunCall polls the fake CLI call log until a call to verb is logged,
+// so the matching runtime step has started.
+func waitForRunCall(t *testing.T, log, verb string) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		for _, line := range readLog(t, log) {
+			if strings.HasPrefix(line, verb) {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no %s call in the fake CLI log within 30s", verb)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// detectFakeRuntime finds the fake CLI through Detect, delaying the version
+// call by versionSleep seconds, and returns the runtime and the log.
+func detectFakeRuntime(t *testing.T, versionSleep string) (Runtime, string) {
+	dir, _ := fakeCLI(t)
+	_, log := fakeRuntime(t)
+	t.Setenv("PATH", dir)
+	if versionSleep != "" {
+		t.Setenv("FAKE_VERSION_SLEEP", versionSleep)
+	}
+	rt, err := Detect(context.Background(), "auto")
+	if err != nil {
+		t.Fatalf("Detect: %v", err)
+	}
+	return rt, log
+}
+
+// runFakeCancel runs rt.Run on a background context and cancels only once
+// the fake CLI log shows the container run call, so the cancel cannot land
+// during the setup.
+func runFakeCancel(t *testing.T, rt Runtime, log string) (Result, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(500*time.Millisecond, cancel)
-	res, err := rt.Run(ctx, baseSpec())
+	defer cancel()
+	resCh := make(chan runOutcome, 1)
+	go func() {
+		res, err := rt.Run(ctx, baseSpec())
+		resCh <- runOutcome{res: res, err: err}
+	}()
+	waitForRunCall(t, log, "run")
+	cancel()
+	select {
+	case out := <-resCh:
+		return out.res, out.err
+	case <-time.After(30 * time.Second):
+		t.Fatal("Run did not return within 30s after the cancel")
+		return Result{}, nil
+	}
+}
+
+func TestRunFakeCancel(t *testing.T) {
+	rt, log := detectFakeRuntime(t, "1")
+	t.Setenv("FAKE_SLEEP", "60s")
+	res, err := runFakeCancel(t, rt, log)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
@@ -437,18 +499,32 @@ func TestRunFakeCancel(t *testing.T) {
 }
 
 func TestRunFakeCancelLeftoverIsReported(t *testing.T) {
-	rt, _ := fakeRuntime(t)
+	rt, log := detectFakeRuntime(t, "1")
 	t.Setenv("FAKE_SLEEP", "60s")
 	t.Setenv("FAKE_INSPECT_FOUND", "1")
-	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(300*time.Millisecond, cancel)
-	res, err := rt.Run(ctx, baseSpec())
+	res, err := runFakeCancel(t, rt, log)
 	name := containerNameFrom(t, res.Argv)
 	if err == nil || !strings.Contains(err.Error(), "could not be removed") || !strings.Contains(err.Error(), "rm -f "+name) {
 		t.Fatalf("err = %v, want a leftover message naming %s", err, name)
 	}
 	if !slices.Contains(res.Argv, "spackle.sandbox=1") {
 		t.Errorf("the container has no spackle.sandbox label: %q", res.Argv)
+	}
+}
+
+func TestRunFakeCancelBeforeContainerStarts(t *testing.T) {
+	rt, log := fakeRuntime(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	res, err := rt.Run(ctx, baseSpec())
+	if err == nil || !strings.Contains(err.Error(), "run cancelled before the container started") {
+		t.Fatalf("err = %v, want the setup-cancel error", err)
+	}
+	if res.Argv != nil {
+		t.Errorf("res.Argv = %q, want nil because the container command never started", res.Argv)
+	}
+	if calls := readLog(t, log); len(calls) > 0 {
+		t.Errorf("the CLI was invoked although the context was cancelled: %q", calls)
 	}
 }
 
