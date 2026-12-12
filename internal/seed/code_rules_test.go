@@ -446,11 +446,11 @@ func TestSeederSets(t *testing.T) {
 			t.Errorf("%s is unavailable without a note", s.Name())
 		}
 	}
-	want := "builtin-code,builtin-secrets,builtin-infra,semgrep,gitleaks,osv-scanner,trivy,hadolint"
+	want := "builtin-code,builtin-secrets,builtin-infra,builtin-k8s-render,semgrep,gitleaks,osv-scanner,trivy,hadolint"
 	if got := strings.Join(names, ","); got != want {
 		t.Errorf("All() = %s, want %s", got, want)
 	}
-	if len(Builtin()) != 3 || len(External()) != 5 {
+	if len(Builtin()) != 4 || len(External()) != 5 {
 		t.Errorf("Builtin() has %d seeders and External() has %d", len(Builtin()), len(External()))
 	}
 	for _, s := range Builtin() {

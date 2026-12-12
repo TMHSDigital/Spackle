@@ -26,6 +26,10 @@ func TestMain(m *testing.M) {
 			wd, _ := os.Getwd()
 			_ = os.WriteFile(p, []byte(wd), 0o600)
 		}
+		if p := os.Getenv("STUB_CALL_FILE"); p != "" {
+			call := strings.Join(os.Args[1:], "\n") + "\n--env--\n" + strings.Join(os.Environ(), "\n")
+			_ = os.WriteFile(p, []byte(call), 0o600)
+		}
 		_, _ = io.WriteString(os.Stdout, os.Getenv("STUB_STDOUT"))
 		_, _ = io.WriteString(os.Stderr, os.Getenv("STUB_STDERR"))
 		code, _ := strconv.Atoi(os.Getenv("STUB_EXIT"))

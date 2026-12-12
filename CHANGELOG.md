@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The change report (`changes.json`) and the body posted to `[output] notify_url_env` now carry a `schema` field (`spackle.changes/v1` and `spackle.notify/v1`) and are described by `docs/schema/changes.schema.json` and `docs/schema/notify.schema.json`; `docs/ci.md` says how their groups relate to `spackle runs compare`. (#273)
+- Helm charts and Kustomize overlays are rendered and checked. A new built-in seeder, `builtin-k8s-render`, runs `helm template` and `kustomize build` (or `kubectl kustomize`) when installed, runs the Kubernetes checks on the output, and reports each lead at the closest template or patch line. Rendering never uses the network: overlays that load remote or out-of-target resources are not rendered, and the tools run with unreachable proxies, git limited to local files, and empty Helm and kubectl configuration. Without the tools, the seeder status says how many charts and overlays were not checked. (#232)
 
 ### Changed
 

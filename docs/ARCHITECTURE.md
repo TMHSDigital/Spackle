@@ -71,7 +71,7 @@ The map is cached under the state directory, keyed by commit, and only when the 
 - Writes: typed leads as `lead` events and one `seeder` event per seeder.
 - Model: no.
 
-Three seeders are built in: `builtin-code` (line rules for Go, Python, JavaScript and TypeScript), `builtin-secrets`, and `builtin-infra` (Dockerfiles, Kubernetes manifests, Terraform, GitHub workflows, GitLab CI pipelines). Five more are adapters that run only when the scanner is on `PATH`: Semgrep, gitleaks, osv-scanner, Trivy and hadolint. One failing seeder does not stop the others.
+Four seeders are built in: `builtin-code` (line rules for Go, Python, JavaScript and TypeScript), `builtin-secrets`, `builtin-infra` (Dockerfiles, Kubernetes manifests, Terraform, GitHub workflows, GitLab CI pipelines), and `builtin-k8s-render`, which renders Helm charts and Kustomize overlays with `helm template` and `kustomize build` (or `kubectl kustomize`) when those are installed, runs the Kubernetes checks on the output, and points each lead at the template or patch line it most likely came from. Rendering is offline: an overlay that loads remote or out-of-target resources is not rendered, and the tools run with proxies that go nowhere, git limited to local files, and empty Helm and kubectl configuration. Without the tools, its status says how many charts and overlays were not checked. Five more are adapters that run only when the scanner is on `PATH`: Semgrep, gitleaks, osv-scanner, Trivy and hadolint. One failing seeder does not stop the others.
 
 A secret lead carries the file, the line, the rule and a short hash of the value. It never carries the value.
 
