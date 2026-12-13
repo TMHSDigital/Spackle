@@ -129,6 +129,17 @@ func checkLocalConfig(ctx context.Context, dir string, network bool) error {
 		return uncheckedConfigError{detail: detail}
 	}
 	var keys, incs []string
+	// git prints the origin of the repository's own files relative to
+	// the directory it works from, the top of the work tree (or the git
+	// directory of a bare repository), not relative to dir. It is asked
+	// for only when an include needs it.
+	base := ""
+	originBase := func() string {
+		if base == "" {
+			base = gitWorkDir(ctx, dir)
+		}
+		return base
+	}
 	parts := strings.Split(string(out), "\x00")
 	for i := 0; i+2 < len(parts); i += 3 {
 		scope, origin := parts[i], parts[i+1]
@@ -138,7 +149,7 @@ func checkLocalConfig(ctx context.Context, dir string, network bool) error {
 		}
 		keys = append(keys, key)
 		if includeKey.MatchString(key) {
-			if f, ok := includeFile(dir, origin, value); ok && !slices.Contains(incs, f) {
+			if f, ok := includeFile(originBase(), origin, value); ok && !slices.Contains(incs, f) {
 				incs = append(incs, f)
 			}
 		}
@@ -173,6 +184,23 @@ func checkLocalConfig(ctx context.Context, dir string, network bool) error {
 		}
 	}
 	return nil
+}
+
+// gitWorkDir returns the directory git resolves the repository's relative
+// config origins against: the top of the work tree, or the git directory
+// of a bare repository. On failure it returns dir, as before.
+func gitWorkDir(ctx context.Context, dir string) string {
+	for _, args := range [][]string{{"rev-parse", "--show-toplevel"}, {"rev-parse", "--absolute-git-dir"}} {
+		cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // fixed program and arguments
+		cmd.Dir = dir
+		cmd.Env = baseEnv()
+		if out, err := cmd.Output(); err == nil {
+			if p := strings.TrimSpace(string(out)); p != "" {
+				return filepath.FromSlash(p)
+			}
+		}
+	}
+	return dir
 }
 
 // includeKey matches the key of an include directive, plain or
