@@ -314,6 +314,7 @@ The JSON Schemas are in [`docs/schema`](https://github.com/TMHSDigital/Spackle/t
 | `scorecard` | The CPG scorecard of a run and a questionnaire | `scorecard` | 0, 2, 3 |
 | `ad review` | The Active Directory review | `ad-review` | 0, 2, 3 |
 | `ad passwords` | The password audit: counts and account names, never a hash | `ad-passwords` | 0, 2, 3 |
+| `mailtest send` | The test id, the manifest path and each message sent, with whether the relay accepted it | `mailtest-send` | 0, 2, 3 (also when the relay accepted no message) |
 | `mailtest results` | The mail filter test results | `mailtest-results` | 0, 2, 3 |
 | `m365 hunt` | The takeover hunt | `m365-hunt` | 0, 2, 3 |
 | `recon` | The inventory of the domain | `recon` | 0, 2, 3 |

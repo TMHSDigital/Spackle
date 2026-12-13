@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/mailtest-send.schema.json",
+  "title": "Result of spackle mailtest send --json",
+  "type": "object",
+  "required": [
+    "test_id",
+    "manifest",
+    "messages"
+  ],
+  "properties": {
+    "test_id": {
+      "type": "string"
+    },
+    "manifest": {
+      "type": "string"
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "test",
+          "title",
+          "marker",
+          "accepted",
+          "time"
+        ],
+        "properties": {
+          "test": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "marker": {
+            "type": "string"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

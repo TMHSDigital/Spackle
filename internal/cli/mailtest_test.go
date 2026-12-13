@@ -171,6 +171,22 @@ func TestMailTestSendRecordsBeforeSending(t *testing.T) {
 	}
 }
 
+// The --json result of a send that went through fits its published schema.
+func TestMailTestSendJSONFitsItsSchema(t *testing.T) {
+	sink := newSMTPSink(t)
+	cfg, _, scope := mailConfig(t, sink.ln.Addr().String())
+	doc, stderr := runJSON(t, "mailtest", "send", "--config", cfg, "--authorize", scope, "--recipient", "filter-test@client.example")
+	if doc.ExitCode != ExitOK || doc.Command != "mailtest send" {
+		t.Fatalf("exit %d, command %q: %s", doc.ExitCode, doc.Command, stderr)
+	}
+	if errs := validate(loadSchema(t, "mailtest-send"), doc.Result, "$.result"); len(errs) > 0 {
+		t.Fatalf("the result does not fit mailtest-send.schema.json:\n%s", strings.Join(errs, "\n"))
+	}
+	if msgs, _ := doc.Result.(map[string]any)["messages"].([]any); len(msgs) != 6 {
+		t.Fatalf("%d messages in the result", len(msgs))
+	}
+}
+
 func TestMailTestSendAndResults(t *testing.T) {
 	sink := newSMTPSink(t)
 	cfg, state, scope := mailConfig(t, sink.ln.Addr().String())
