@@ -310,7 +310,7 @@ func (c *Client) trips(ctx context.Context, who *session, login bool, method, ra
 
 	var hops []hop
 	for followed := 0; ; followed++ {
-		h, err := c.send(ctx, who, method, u, extra, body)
+		h, err := c.send(ctx, who, method, u, extra, body, maxRead)
 		if errors.Is(err, ErrRequestCap) {
 			return hops, err
 		}
@@ -395,7 +395,7 @@ func (c *Client) atCap() bool {
 
 // send performs one round trip. The caller has already checked the scope.
 // The returned hop is not recorded yet.
-func (c *Client) send(ctx context.Context, who *session, method string, u *url.URL, extra map[string]string, body []byte) (hop, error) {
+func (c *Client) send(ctx context.Context, who *session, method string, u *url.URL, extra map[string]string, body []byte, limit int64) (hop, error) {
 	c.mu.Lock()
 	if c.requests >= c.maxRequests {
 		c.refused++
@@ -462,7 +462,7 @@ func (c *Client) send(ctx context.Context, who *session, method string, u *url.U
 		h.ex.Error = show(redacted(err.Error()), 300)
 		return h, fmt.Errorf("the request to %s got no response: %w. Check that the target is running and reachable", show(u.Host, 100), err)
 	}
-	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, maxRead))
+	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if cerr := resp.Body.Close(); cerr != nil && readErr == nil {
 		readErr = cerr
 	}
