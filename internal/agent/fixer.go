@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/agent/tools"
@@ -146,6 +147,15 @@ func targetFile(root, name string) (rel, orig string, err error) {
 	if strings.HasPrefix(rel, pocPrefix) || walk.IsTestPath(rel) {
 		return "", "", fmt.Errorf("file %q is a test or proof file; fix the code, not the check", name)
 	}
+	if tools.MetadataPath(rel) {
+		return "", "", fmt.Errorf("file %q is inside version control or Spackle state, which a fix may not change", name)
+	}
+	// The fix is later written by this name into the fix worktree, where a
+	// link is checked out as a link. Only a path with no link anywhere
+	// below the root names the same file in both places.
+	if link := LinkOnPath(root, rel); link != "" {
+		return "", "", fmt.Errorf("file %q passes through the link %s; a fix may only change a file that is not reached through a link", name, link)
+	}
 	// The original is diffed line by line, so it gets the same bound as
 	// every other source file Spackle reads.
 	if st, serr := os.Stat(abs); serr != nil || !st.Mode().IsRegular() {
@@ -158,6 +168,27 @@ func targetFile(root, name string) (rel, orig string, err error) {
 		return "", "", fmt.Errorf("file %q cannot be read", name)
 	}
 	return rel, string(raw), nil
+}
+
+// LinkOnPath returns the first component of rel (relative to root, with
+// forward slashes) that is a symbolic link or not a plain directory or
+// file, or "" when there is none. Components that do not exist end the
+// walk: there is nothing to follow.
+func LinkOnPath(root, rel string) string {
+	cur := root
+	parts := strings.Split(rel, "/")
+	for i, part := range parts {
+		cur = filepath.Join(cur, part)
+		st, err := os.Lstat(cur)
+		if err != nil {
+			return ""
+		}
+		last := i == len(parts)-1
+		if st.Mode()&os.ModeSymlink != 0 || (!last && !st.IsDir()) || (last && !st.Mode().IsRegular() && !st.IsDir()) {
+			return strings.Join(parts[:i+1], "/")
+		}
+	}
+	return ""
 }
 
 // restoreSecrets puts the original values back where the model's content

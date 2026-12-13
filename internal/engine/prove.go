@@ -579,9 +579,15 @@ func (l *lab) branchFixes(ctx context.Context) (branch, note string) {
 		ok := true
 		for name, content := range fx.files {
 			p := filepath.Join(wt, rel, filepath.FromSlash(name))
-			err := os.MkdirAll(filepath.Dir(p), 0o700)
-			if err == nil {
-				err = os.WriteFile(p, []byte(content), 0o600) //nolint:gosec // name was validated by walk.Resolve against the target
+			// The name was checked against the target, not this worktree:
+			// a link checked out here would carry the write elsewhere.
+			var err error
+			if link := agent.LinkOnPath(wt, filepath.ToSlash(filepath.Join(rel, filepath.FromSlash(name)))); link != "" {
+				err = fmt.Errorf("%s is a link in the fix worktree, so the fix is a patch file only", link)
+			} else if st, serr := os.Lstat(p); serr != nil || !st.Mode().IsRegular() {
+				err = fmt.Errorf("%s is not a regular file in the fix worktree, so the fix is a patch file only", name)
+			} else {
+				err = os.WriteFile(p, []byte(content), 0o600) //nolint:gosec // no link on the path and a regular file, checked above
 			}
 			if err != nil {
 				ok = false
