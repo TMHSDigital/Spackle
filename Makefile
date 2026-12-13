@@ -44,7 +44,7 @@ ci:
 	$(MAKE) lint test-race demo-check
 
 fmt:
-	gofmt -s -w cmd internal
+	gofmt -s -w cmd internal tools
 
 tidy:
 	go mod tidy

@@ -48,13 +48,14 @@ Both entry points take the same targets. Use `.\make.ps1 <target>` on Windows an
 | `test-short` | Runs the tests without the ones that start containers, the full benchmark corpus run and the installed-scanner checks |
 | `test-race` | Runs the unit tests with the race detector. Needs cgo and a C compiler |
 | `lint` | Runs `go vet` and `golangci-lint` |
-| `fmt` | Runs `gofmt -s` over `cmd` and `internal` |
+| `fmt` | Runs `gofmt -s` over `cmd`, `internal` and `tools` |
 | `tidy` | Runs `go mod tidy` |
 | `bench` | Builds, then runs the benchmark corpus and writes a results file |
 | `demo-check` | Checks that the demo picture and the worked example in `docs/findings.md` match what the code prints (CI runs it) |
 | `demo-assets` | Regenerates them from a scan of `examples/demo-app` (needs Python). Read the diff afterwards |
 | `clean` | Removes build output |
 | `all` | `lint`, `test`, then `build` |
+| `ci` | What CI checks that needs no other machine: `go mod verify` and `tidy -diff`, `gofmt -s`, `lint`, `test-race` and `demo-check` |
 | `help` | Lists the targets |
 
 `lint` needs [golangci-lint](https://golangci-lint.run) v2 on your `PATH`. The linter must be built with a Go version at least as new as the one you are using: a binary built with an older Go refuses to load code that targets a newer one. If you see that error, rebuild it with your current toolchain (`go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@<version>`). The linter version is declared once, in `.github/tool-versions.env`: CI and the dev container in `.devcontainer/` both read it, so they install the same one.
@@ -84,7 +85,7 @@ While you work, two faster forms help. `make test-short` (`.\make.ps1 test-short
 `make ci` (`.\make.ps1 ci` on Windows) runs the checks below that need no other machine, all but the coverage floors: run it before you push. CI checks more than the three commands above, so a change that passes them can still fail there:
 
 - The tests run with the race detector on all three systems. `make test` does not use it. Run `make test-race` (it needs cgo and a C compiler) before you push a change that touches goroutines or shared state.
-- The fuzz targets (`func Fuzz...` in `internal/authz`, `redact`, `diffx`, `agent` and `seed`) run on their seed inputs as ordinary tests. The weekly `fuzz` workflow fuzzes each for five minutes. To fuzz one yourself: `go test -run='^$' -fuzz='^FuzzApply$' -fuzztime=1m ./internal/redact`. A failing input is written under the package's `testdata/fuzz/`; commit it with the fix and it stays a regression test.
+- The fuzz targets (`func Fuzz...` in `internal/authz`, `redact`, `diffx`, `agent`, `seed` and `syntax`) run on their seed inputs as ordinary tests. The weekly `fuzz` workflow fuzzes each for five minutes. To fuzz one yourself: `go test -run='^$' -fuzz='^FuzzApply$' -fuzztime=1m ./internal/redact`. A failing input is written under the package's `testdata/fuzz/`; commit it with the fix and it stays a regression test.
 - `go mod verify` and `go mod tidy -diff` must be clean. Run `make tidy` after you change imports.
 - `gofmt -s` must have nothing to change (`make fmt`), and the linters run on Linux only.
 - `go run ./tools/demoassets -check` (`make demo-check`) must pass: a change to what a scan or a report prints needs `make demo-assets`.
@@ -134,7 +135,7 @@ go test ./internal/report -update
 | `gitx` | Git through its command line with hooks disabled: commit lookup, clone, worktree, commit, archive, draft pull request |
 | `lang` | The table of languages with proof and fix support: the programs a proof may start, the default sandbox image, the compile check and the single-test command |
 | `ledger` | The append-only, hash-chained `ledger.jsonl` writer and reader, the check of the chain and the evidence hashes, and the event payload types |
-| `llm` | The provider interface and its implementations (`anthropic`, `openai`, `ollama`, `fake`), pricing, the redacting wrapper, the offline guard |
+| `llm` | The provider interface and its implementations (Anthropic, OpenAI-compatible, Ollama, Claude Code through the local `claude` CLI, a scripted fake), pricing, the redacting wrapper, the offline guard |
 | `m365` | Microsoft 365 takeover hunt from exported audit, sign-in, inbox rule and mailbox exports: deterministic checks, timeline, containment, and an optional summary from pseudonymized findings; no network or model code |
 | `mailtest` | Mail filter test: the fixed set of harmless test messages (spoof, display-name mismatch, lookalike, EICAR plain and zipped, Safe Browsing test links), sent through the operator's relay with net/smtp to the one recipient in scope, and results judged from exported messages by marker |
 | `mapper` | The target map, built with no model: languages, frameworks, entry points, trust boundaries, test command |

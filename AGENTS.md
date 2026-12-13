@@ -24,6 +24,7 @@ Do not describe a feature as shipped unless the code and tests for it are on `ma
 | Regenerate them (starts the demo app, needs Python) | `make demo-assets` | `.\make.ps1 demo-assets` |
 | Remove build output | `make clean` | `.\make.ps1 clean` |
 | Lint, test, then build | `make all` | `.\make.ps1 all` |
+| Run what CI checks that needs no other machine | `make ci` | `.\make.ps1 ci` |
 
 Run `lint`, `test`, and `build` before you call a change done. CI builds and tests on Linux, macOS, and Windows with no API key. The macOS and Windows runners have no container runtime; the Linux runners have Docker, so the sandbox integration tests run there in the test matrix as well. CI checks more than these three: the tests run with the race detector (`make test-race`), `go mod verify` and `go mod tidy -diff` must be clean, `gofmt -s` must have nothing to change, `go run ./tools/demoassets -check` (`make demo-check`) must pass when report or scan output changes, the linters run on Linux only, and a separate Linux job runs the sandbox integration tests with `SPACKLE_REQUIRE_RUNTIME=1` so they cannot pass by skipping. [CONTRIBUTING.md](CONTRIBUTING.md) has the commands.
 

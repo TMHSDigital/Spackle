@@ -75,7 +75,7 @@ switch ($Target) {
     'test-short' { Invoke-TestShort }
     'test-race' { Invoke-TestRace }
     'lint' { Invoke-Lint }
-    'fmt' { Invoke-Checked 'gofmt' @('-s', '-w', 'cmd', 'internal') }
+    'fmt' { Invoke-Checked 'gofmt' @('-s', '-w', 'cmd', 'internal', 'tools') }
     'tidy' { Invoke-Checked 'go' @('mod', 'tidy') }
     'bench' {
         Invoke-Build
