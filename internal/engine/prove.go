@@ -42,6 +42,9 @@ type lab struct {
 	mu       sync.Mutex
 	baseline *bool // nil until the unmodified test suite has been run
 	images   map[string]bool
+	// deps installs the target's dependencies for proofs; nil when that
+	// is off.
+	deps *depsInstaller
 	// fixes collects accepted patches for the fix branch, in the order of
 	// the investigations that wrote them.
 	fixes []acceptedFix
@@ -86,6 +89,7 @@ func (r *runner) newLab(root string, tests mapper.Harness, rt sandbox.Runtime, w
 	return &lab{
 		r: r, root: root, runtime: rt, why: why, tests: tests, images: map[string]bool{},
 		profile: r.cfg.Sandbox.Profile().WithDefaults(),
+		deps:    newDepsInstaller(r.cfg, rt, root, r.runDir, r.led, r.progress, r.budget),
 	}
 }
 
@@ -178,6 +182,7 @@ func (l *lab) box(led *ledger.Writer, findingID string, parent int64, onFile fun
 	return &agent.Box{
 		Runtime: l.runtime, Profile: l.profile, Budget: l.r.budget, Root: l.root,
 		Record: evidenceRecorder(l.r.runDir, led, findingID, parent, onFile),
+		Deps:   l.deps.hook(),
 	}
 }
 

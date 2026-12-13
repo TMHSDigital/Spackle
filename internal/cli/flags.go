@@ -28,6 +28,7 @@ type globalFlags struct {
 	fix           bool
 	noFix         bool
 	pr            bool
+	installDeps   bool
 	authorize     string
 	format        string
 	out           string
@@ -96,9 +97,10 @@ const (
 	flagsExclude                        // --exclude
 	flagsBaseline                       // --baseline, for scan only
 	flagsParallel                       // --parallel, for scan only
+	flagsDeps                           // --install-deps
 
 	flagsAll = flagsConfig | flagsModel | flagsBudget | flagsOffline | flagsFix | flagsPR |
-		flagsScope | flagsOutput | flagsYes | flagsFailOn | flagsExclude
+		flagsScope | flagsOutput | flagsYes | flagsFailOn | flagsExclude | flagsDeps
 )
 
 // register adds every shared flag. It is for commands that run a scan.
@@ -135,6 +137,9 @@ func (g *globalFlags) registerGroups(fs *flag.FlagSet, groups flagGroup) {
 	}
 	if has(flagsPR) {
 		fs.BoolVar(&g.pr, "pr", false, "push the fix branch and open a pull request")
+	}
+	if has(flagsDeps) {
+		fs.BoolVar(&g.installDeps, "install-deps", false, "install the target's declared dependencies for proofs, through a proxy that reaches only the package registries; proofs still run with no network")
 	}
 	if has(flagsScope) {
 		fs.StringVar(&g.authorize, "authorize", "", "scope `file` that authorizes a live target")
@@ -222,6 +227,12 @@ func (g *globalFlags) load(w io.Writer) (config.Config, error) {
 	}
 	if g.pr {
 		cfg.Fix.PR = true
+	}
+	if g.installDeps {
+		cfg.Sandbox.InstallDependencies = true
+	}
+	if cfg.Offline && cfg.Sandbox.InstallDependencies {
+		return config.Config{}, fmt.Errorf("--offline and --install-deps (or install_dependencies in [sandbox]) were both given: installing dependencies downloads packages from the registries, which would leave this machine. Drop one of them")
 	}
 	cfg.Scan.Exclude = append(cfg.Scan.Exclude, g.exclude...)
 	if g.baseline != "" {

@@ -390,6 +390,14 @@ type Sandbox struct {
 	// GoCache keeps the compiled Go standard library in a container volume
 	// between runs (the default). False makes every Go run compile it again.
 	GoCache *bool `toml:"go_cache"`
+	// InstallDependencies installs the target's declared dependencies
+	// (requirements.txt, package-lock.json, go.sum) once per sandbox image,
+	// through a proxy that reaches only Registries, so proofs can import
+	// them. Proof runs still have no network. Off by default.
+	InstallDependencies bool `toml:"install_dependencies"`
+	// Registries replaces the hosts a dependency install may reach. Empty
+	// means the default registries of pip, npm and Go.
+	Registries []string `toml:"registries"`
 }
 
 // ExternalScanners are the names [scan] scanners accepts. A test in the
@@ -755,6 +763,16 @@ func untrust(file *Config, md toml.MetaData) []string {
 		drop("sandbox.network")
 		sb.Network = ""
 	}
+	// An install reaches the network and runs the target's package
+	// manager on its manifests: only the operator turns it on.
+	if sb.InstallDependencies {
+		drop("sandbox.install_dependencies")
+		sb.InstallDependencies = false
+	}
+	if len(sb.Registries) > 0 {
+		drop("sandbox.registries")
+		sb.Registries = nil
+	}
 	if sb.MemoryMB > def.Sandbox.MemoryMB || sb.CPUs > def.Sandbox.CPUs || sb.PIDs > def.Sandbox.PIDs || sb.Timeout.Duration > def.Sandbox.Timeout.Duration {
 		drop("sandbox limits above the default")
 		sb.MemoryMB, sb.CPUs, sb.PIDs, sb.Timeout = 0, 0, 0, Duration{}
@@ -919,6 +937,12 @@ func (c *Config) merge(file Config) {
 	}
 	if sb.GoCache != nil {
 		c.Sandbox.GoCache = sb.GoCache
+	}
+	if sb.InstallDependencies {
+		c.Sandbox.InstallDependencies = true
+	}
+	if len(sb.Registries) > 0 {
+		c.Sandbox.Registries = sb.Registries
 	}
 	if file.Fix.Enabled != nil {
 		c.Fix.Enabled = file.Fix.Enabled
@@ -1115,6 +1139,9 @@ func (c Config) Validate() error {
 		if err := c.Sandbox.Profile().Validate(); err != nil {
 			add("[sandbox] %s", strings.TrimPrefix(err.Error(), "sandbox: "))
 		}
+	}
+	if err := sandbox.ValidateRegistries(c.Sandbox.Registries); err != nil {
+		add("[sandbox] registries: %s", strings.TrimPrefix(err.Error(), "sandbox: "))
 	}
 	imageLangs := make([]string, 0, len(c.Sandbox.Images))
 	for l := range c.Sandbox.Images {

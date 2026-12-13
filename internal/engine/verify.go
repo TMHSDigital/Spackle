@@ -306,6 +306,7 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 			lastSeq, _, recordErr = recordSandboxRun(opts.RunDir, led, current, 0, purpose, spec, res)
 			return recordErr
 		},
+		Deps: newDepsInstaller(opts.Config, rt, targetDir, opts.RunDir, led, opts.Progress, bud).hook(),
 	}
 
 	var outcomes []VerifyOutcome

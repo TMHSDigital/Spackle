@@ -53,6 +53,29 @@ type Box struct {
 	// Record is called after every sandbox run so the engine can write the
 	// ledger event and the evidence file.
 	Record func(purpose string, spec sandbox.Spec, res sandbox.Result) error
+	// Deps returns the installed dependencies to mount for runs in image,
+	// or nil for none. Nil when the operator did not turn installs on.
+	Deps func(ctx context.Context, image string) *sandbox.Deps
+}
+
+// deps returns the installed dependencies for image, or nil.
+func (b *Box) deps(ctx context.Context, image string) *sandbox.Deps {
+	if b.Deps == nil {
+		return nil
+	}
+	return b.Deps(ctx, image)
+}
+
+// depsNote tells the model which dependencies a run in image can import,
+// or returns "" when none are installed. It is Spackle's own text: it names
+// only the manifest files, never their content.
+func (b *Box) depsNote(ctx context.Context, image string) string {
+	d := b.deps(ctx, image)
+	if d == nil {
+		return ""
+	}
+	return "\n\nThe target's declared dependencies (" + strings.Join(d.Manifests, " and ") +
+		") are installed in the sandbox and can be imported. Nothing else can be installed."
 }
 
 // run executes one command against a copy of the target plus extra files.
@@ -72,7 +95,7 @@ func (b *Box) Exec(ctx context.Context, purpose, image string, cmd []string, fil
 	if sourceDir == "" {
 		sourceDir = b.Root
 	}
-	spec := sandbox.Spec{Image: image, Cmd: cmd, SourceDir: sourceDir, Files: files, Profile: b.Profile}
+	spec := sandbox.Spec{Image: image, Cmd: cmd, SourceDir: sourceDir, Files: files, Profile: b.Profile, Deps: b.deps(ctx, image)}
 	// A sandbox run has its own timeout, but one that starts just under
 	// the wall time cap must not outlive the run by that much.
 	runCtx, cancel := context.WithTimeout(ctx, b.Budget.Remaining())
@@ -130,7 +153,8 @@ Constraints, enforced by the tool that runs your proof:
 - The command is a program and its arguments, not a shell line. Python targets: python. Go
   targets: go (for example ["go","test","-run","TestSpacklePoC","./pkg/..."]). JavaScript and
   TypeScript targets: node.
-- Only the standard library and what is already in the repository are available. Nothing can be
+- Only the standard library and what is already in the repository are available, plus the
+  target's declared dependencies when the task says they are installed. Nothing else can be
   installed.
 - The proof must print the exact marker you are given, and only after it has asserted that the
   flaw's effect happened. It must exit 0 when the flaw is demonstrated and non-zero otherwise.
@@ -241,7 +265,7 @@ func Prove(ctx context.Context, r *Runner, parent int64, sealer *envelope.Sealer
 	return attemptPoC(ctx, r, parent, sealer, reg, box, language, image, marker, res, pocSpec{
 		purpose:  "poc",
 		system:   proverSystem(sealer),
-		first:    "Write a proof of concept for this finding.\n\n" + again,
+		first:    "Write a proof of concept for this finding." + box.depsNote(ctx, image) + "\n\n" + again,
 		again:    again,
 		noun:     "proof",
 		cannot:   "A proof could not be run in the sandbox: ",

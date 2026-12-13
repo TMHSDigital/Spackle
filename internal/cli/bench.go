@@ -30,7 +30,7 @@ func runBench(env Env, args []string) int {
 	var g globalFlags
 	// Bench writes no report, gates nothing on findings, never opens a pull
 	// request and scans no running target, so those flags are not taken.
-	g.registerGroups(fs, flagsAll&^(flagsScope|flagsPR|flagsFailOn|flagsOutput))
+	g.registerGroups(fs, flagsAll&^(flagsScope|flagsPR|flagsFailOn|flagsOutput|flagsDeps))
 	// --out is the results directory here, not a report directory.
 	fs.StringVar(&g.out, "out", defaultBenchResults, "`directory` to write the results file into")
 	corpus := fs.String("corpus", defaultBenchCorpus, "`directory` that holds the benchmark fixtures")

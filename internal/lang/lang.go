@@ -19,6 +19,10 @@ type Proof struct {
 	// Programs lists what a proof's command may start with. There is no
 	// shell: a proof is one program run with an argument vector.
 	Programs []string
+	// Deps is the package ecosystem whose manifest a dependency install
+	// reads for this language ("pip", "npm" or "go"; see
+	// sandbox.InstallDeps).
+	Deps string
 
 	compileCheck func(changed []string) []string
 	singleTest   func(testCommand, name string) []string
@@ -126,14 +130,14 @@ func nodeTest(_, name string) []string {
 // table lists the languages in the order they are named to the operator.
 var table = []Proof{
 	{
-		Name: "go", Display: "Go", DefaultImage: "golang:1.27", Programs: []string{"go"},
+		Name: "go", Display: "Go", DefaultImage: "golang:1.27", Programs: []string{"go"}, Deps: "go",
 		compileCheck: func([]string) []string { return []string{"go", "build", "./..."} },
 		singleTest: func(_, name string) []string {
 			return []string{"go", "test", "-count=1", "-run", "^" + name + "$", "./..."}
 		},
 	},
 	{
-		Name: "python", Display: "Python", DefaultImage: "python:3.13-slim", Programs: []string{"python", "python3"},
+		Name: "python", Display: "Python", DefaultImage: "python:3.13-slim", Programs: []string{"python", "python3"}, Deps: "pip",
 		compileCheck: func(changed []string) []string {
 			return append([]string{"python", "-m", "py_compile"}, changed...)
 		},
@@ -145,13 +149,13 @@ var table = []Proof{
 		},
 	},
 	{
-		Name: "javascript", Display: "JavaScript", DefaultImage: "node:24-slim", Programs: []string{"node"},
+		Name: "javascript", Display: "JavaScript", DefaultImage: "node:24-slim", Programs: []string{"node"}, Deps: "npm",
 		compileCheck: nodeCheck, singleTest: nodeTest,
 	},
 	{
 		// node --check does not parse TypeScript, so there is no compile
 		// check for it.
-		Name: "typescript", Display: "TypeScript", DefaultImage: "node:24-slim", Programs: []string{"node"},
+		Name: "typescript", Display: "TypeScript", DefaultImage: "node:24-slim", Programs: []string{"node"}, Deps: "npm",
 		singleTest: nodeTest,
 	},
 }

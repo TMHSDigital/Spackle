@@ -38,7 +38,8 @@ Constraints, enforced by the tool that runs your script:
 - The command is a program and its arguments, not a shell line. Python targets: python. Go
   targets: go (for example ["go","test","-run","TestSpackleRepro","./pkg/..."]). JavaScript and
   TypeScript targets: node.
-- Only the standard library and what is already in the repository are available. Nothing can be
+- Only the standard library and what is already in the repository are available, plus the
+  target's declared dependencies when the task says they are installed. Nothing else can be
   installed.
 - The script must print the exact marker you are given, and only after it has observed the buggy
   behavior. It must exit 0 when the problem is reproduced and non-zero otherwise. If the code
@@ -121,7 +122,7 @@ func Reproduce(ctx context.Context, r *Runner, parent int64, sealer *envelope.Se
 	return attemptPoC(ctx, r, parent, sealer, reg, box, language, image, marker, res, pocSpec{
 		purpose:  "repro",
 		system:   reproduceSystem(sealer),
-		first:    base,
+		first:    base + box.depsNote(ctx, image),
 		again:    base,
 		noun:     "reproduction",
 		cannot:   "The issue could not be reproduced in the sandbox: ",

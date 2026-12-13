@@ -33,7 +33,7 @@ var verifyEngine = engine.Verify
 func runVerify(env Env, args []string) (code int) {
 	fs := newFlagSet(env, "verify", "[run-id]", "Retest every finding of a stored run against the target as it is now, and write a dated retest\nreport (Markdown and HTML) in the run's retests folder. A finding the scan demonstrated has its\nstored proof of concept re-run in the sandbox. A finding a rule or check found is retested by a\nrescan of the target with the rules and checks of the scan and no model, stored as a run of its\nown. A finding nothing can retest keeps its status, and the report says why.\n\nA running target is rescanned within a scope you authorize again, as for scan: --authorize,\nor the [scope] of the config. Proofs run against the directory that was scanned, from the\ndirectory verify is run in. The stored run is updated: outcomes are added to its ledger and\nits reports are rewritten. The run id may be a unique prefix, or \"latest\" (the default).\nExit code 1 means a finding is still open or could not be retested.")
 	var g globalFlags
-	g.registerGroups(fs, flagsConfig|flagsOffline|flagsScope|flagsYes)
+	g.registerGroups(fs, flagsConfig|flagsOffline|flagsScope|flagsYes|flagsDeps)
 	format := fs.String("format", "text", "output `format`: text or json")
 	var only listFlag
 	fs.Var(&only, "finding", "retest only the finding with this `id` (SPK-XXXXXXXX); may be repeated")
