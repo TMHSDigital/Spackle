@@ -150,6 +150,7 @@ go test ./internal/report -update
 | `secretcheck` | What a found secret is, from its format, and the opt-in read-only identity calls to GitHub, Slack and Stripe at fixed hosts (live, revoked or unknown) |
 | `seed` | Lead producers: built-in rules for code, secrets, Dockerfile, Kubernetes, Terraform, and CI workflows, and external scanner adapters |
 | `sshsig` | Signs reports and the ledger in the SSH signature format with an OpenSSH ed25519 key, so `ssh-keygen -Y verify` checks them |
+| `syntax` | The parsed view of the target's code: definitions, references, functions with a def-use IR, a call graph by name and the walk to known sinks, for the navigation tools, the mapper and the seed rules |
 | `target` | Classifies a target as a local path, git URL, or running URL |
 | `textx` | The one rune-safe helper that clips a string before it goes into a ledger event, a prompt or an error message |
 | `version` | Build metadata set by the linker |

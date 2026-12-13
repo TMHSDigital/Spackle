@@ -319,20 +319,19 @@ func (r *Registry) scan(ctx context.Context, name string, keep func(f walk.File,
 	return hits, nil
 }
 
-// definitions finds the definitions of name: from the parsed Go code for
-// Go files that parse, and by the regex patterns for every other file.
+// definitions finds the definitions of name: from the parsed code for the
+// files that parse, and by the regex patterns for every other file.
 func (r *Registry) definitions(ctx context.Context, name string) ([]hit, error) {
-	idx, err := r.goIndex(ctx)
+	idx, err := r.codeIndex(ctx)
 	if err != nil {
 		return nil, err
 	}
-	parsed := idx.parsedSet()
 	isDef := definesName(name)
-	hits, err := r.scan(ctx, name, func(f walk.File, line string) bool { return !parsed[f.Rel] && isDef(f, line) })
+	hits, err := r.scan(ctx, name, func(f walk.File, line string) bool { return !idx.Parsed(f.Rel) && isDef(f, line) })
 	if err != nil {
 		return nil, err
 	}
-	return sortHits(append(idx.definitionsOf(name), hits...)), nil
+	return sortHits(append(toHits(idx.Definitions(name)), hits...)), nil
 }
 
 func sortHits(h []hit) []hit {
@@ -407,23 +406,22 @@ func (r *Registry) findReferencesTool() builtin {
 			if err != nil {
 				return "", "", err
 			}
-			// Parsed Go files: identifiers, not comments or strings.
+			// Parsed files: identifiers, not comments or strings.
 			// Every other file: a line that uses the word and does not
 			// define it is a reference.
-			idx, err := r.goIndex(ctx)
+			idx, err := r.codeIndex(ctx)
 			if err != nil {
 				return "", "", err
 			}
-			parsed := idx.parsedSet()
 			isDef := definesName(name)
 			word := regexp.MustCompile(`\b` + name + `\b`)
 			refs, err := r.scan(ctx, name, func(f walk.File, line string) bool {
-				return !parsed[f.Rel] && word.MatchString(line) && !isDef(f, line)
+				return !idx.Parsed(f.Rel) && word.MatchString(line) && !isDef(f, line)
 			})
 			if err != nil {
 				return "", "", err
 			}
-			refs = sortHits(append(idx.referencesOf(name), refs...))
+			refs = sortHits(append(toHits(idx.References(name)), refs...))
 			var b strings.Builder
 			if len(refs) == 0 {
 				fmt.Fprintf(&b, "[no references to %s found outside its definitions]\n", name)

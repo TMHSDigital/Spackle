@@ -65,8 +65,8 @@ type Cache struct {
 	listErr error
 	files   map[string]scanned
 	scans   int // secret scans performed; read by tests
-	// goIdx is the parsed Go code, built once on first use.
-	goIdx goIdx
+	// codeIdx is the parsed code, built once on first use.
+	codeIdx codeIdx
 }
 
 // scanned is the secret scan of one file as it was when scanned.

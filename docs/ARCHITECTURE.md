@@ -91,7 +91,7 @@ The plan is validated against the real map and leads: references to files or lea
 
 #### Code navigation
 
-Go files are parsed with the standard library (`go/parser`, `go/ast`), once per run, from the text the tools show (secrets already redacted). The index holds every function, method, type and package-level variable and constant, and every call in a function body by the called name.
+The `syntax` package parses the target once per run, from the text the tools show (secrets already redacted), and lowers each file to one model: definitions, identifier references, and per function the assignments and calls a def-use walk needs. Go files are parsed with the standard library (`go/parser`, `go/ast`). The index holds every function, method, type and package-level variable and constant, and every call in a function body by the called name.
 
 - `find_symbol` returns the parsed definitions of a name in Go files, and uses the regex definition patterns for Python, JavaScript, TypeScript and any Go file that does not parse.
 - `find_references` returns the identifiers with that name in parsed Go files, so a word in a comment or a string is not a reference, and whole-word matches outside definitions in every other file.
@@ -228,6 +228,7 @@ Every directory under `internal/`:
 | `secretcheck` | What a found secret is, from its format, and the opt-in read-only identity calls to GitHub, Slack and Stripe at fixed hosts (live, revoked or unknown) |
 | `seed` | Lead producers: built-in rules for code, secrets and infrastructure files, and adapters for external scanners |
 | `sshsig` | Signs reports and the ledger in the SSH signature format with an OpenSSH ed25519 key, so `ssh-keygen -Y verify` checks them |
+| `syntax` | The parsed view of the target's code: definitions, references, functions with a def-use IR, a call graph by name and the walk to known sinks, for the navigation tools, the mapper and the seed rules |
 | `target` | Classifies a target as a path, a git remote or a running URL |
 | `textx` | The one rune-safe helper that clips a string before it goes into a ledger event, a prompt or an error message |
 | `version` | Build metadata set by the linker |
