@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Spackle report</title>
@@ -84,6 +84,9 @@ th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: u
 .status-missing { color: var(--medium); }
 footer { margin-top: 3rem; color: var(--dim); font-size: 0.85rem; }
 @media print { html { background: #fff; color: #000; } .panel { break-inside: avoid; } }
+figure.shot { margin: 0.75rem 0; }
+figure.shot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 4px; }
+figure.shot figcaption { color: var(--dim); font-size: 0.85em; margin-top: 0.25rem; }
 </style>
 </head>
 <body>

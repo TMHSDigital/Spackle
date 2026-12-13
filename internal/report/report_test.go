@@ -577,7 +577,7 @@ func TestHTMLIsSelfContained(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`,
+		`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">`,
 		"prefers-color-scheme: light",
 		"--bg: #1B1714;", "--raised: #26201B;", "--border: #3A3029;", "--fg: #F3EDE4;", "--muted: #B5A999;",
 		"--dim: #7F7466;", "--accent: #FF8A4C;", "--secondary: #C4A1FF;", "--critical: #FF5D5D;", "--high: #FF8A4C;",

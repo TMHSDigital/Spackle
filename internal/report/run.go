@@ -18,6 +18,11 @@ import (
 
 // Run is everything a renderer needs.
 type Run struct {
+	// Images are the screenshots the HTML report shows, as data: URLs by
+	// artifact path. LoadImages fills it from the run directory; it is not
+	// part of the stored run.
+	Images map[string]string `json:"-"`
+
 	ID         string
 	Version    string
 	Command    string

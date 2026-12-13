@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/TMHSDigital/spackle/internal/browser"
+	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/ledger"
 )
 
@@ -143,5 +144,50 @@ func TestIntegrationLiveScanRendersTheSPA(t *testing.T) {
 	}
 	if b, err := os.ReadFile(shots[0]); err != nil || string(b[1:4]) != "PNG" {
 		t.Fatalf("screenshot %s: %v", shots[0], err)
+	}
+	// A finding on the rendered page shows its screenshot in the HTML report.
+	withShot := ""
+	for _, f := range res.Run.Findings {
+		for _, a := range f.Proof.Artifacts {
+			if strings.HasPrefix(a, BrowserShotsDir+"/") {
+				withShot = f.ID
+			}
+		}
+	}
+	if withShot == "" {
+		t.Fatalf("no finding cites a page screenshot: %+v", res.Run.Findings)
+	}
+	html, err := os.ReadFile(filepath.Join(res.RunDir, "reports", "report.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(html), `<img src="data:image/png;base64,`) {
+		t.Fatal("the HTML report does not show the screenshot")
+	}
+}
+
+func TestAttachShotMatchesTheFindingsPage(t *testing.T) {
+	by := shotsByPath(map[string]string{
+		"http://app.test/?b=2":    "evidence/browser/02.png",
+		"http://app.test/?a=1":    "evidence/browser/01.png",
+		"http://app.test/account": "evidence/browser/03.png",
+		"http://app.test":         "evidence/browser/04.png",
+		"::not a url":             "evidence/browser/05.png",
+	})
+	if by["/"] != "evidence/browser/04.png" || by["/account"] != "evidence/browser/03.png" {
+		t.Fatalf("by path = %v", by)
+	}
+	f := finding.Finding{Location: finding.Location{Endpoint: "/account"}}
+	attachShot(&f, by)
+	attachShot(&f, by)
+	if len(f.Proof.Artifacts) != 1 || f.Proof.Artifacts[0] != "evidence/browser/03.png" {
+		t.Fatalf("artifacts = %v", f.Proof.Artifacts)
+	}
+	other := finding.Finding{Location: finding.Location{Endpoint: "/api/x"}}
+	attachShot(&other, by)
+	code := finding.Finding{Location: finding.Location{File: "app.py"}}
+	attachShot(&code, by)
+	if len(other.Proof.Artifacts)+len(code.Proof.Artifacts) != 0 {
+		t.Fatal("a finding not on a rendered page got a screenshot")
 	}
 }

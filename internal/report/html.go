@@ -14,7 +14,7 @@ import (
 // therefore cannot add markup.
 func renderHTML(run Run, w io.Writer) error {
 	var buf bytes.Buffer
-	if err := htmlTemplate.Execute(&buf, buildDoc(run, cleanControl)); err != nil {
+	if err := htmlTemplate.Execute(&buf, buildDocWith(run, cleanControl, run.Images)); err != nil {
 		return err
 	}
 	_, err := w.Write(buf.Bytes())
@@ -22,15 +22,16 @@ func renderHTML(run Run, w io.Writer) error {
 }
 
 var htmlTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
-	"prose":  proseHTML,
-	"inline": inlineHTML,
+	"prose":   proseHTML,
+	"inline":  inlineHTML,
+	"pngData": pngData,
 }).Parse(htmlSource))
 
 const htmlSource = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Spackle report</title>
@@ -112,6 +113,9 @@ th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: u
 .status-missing { color: var(--medium); }
 footer { margin-top: 3rem; color: var(--dim); font-size: 0.85rem; }
 @media print { html { background: #fff; color: #000; } .panel { break-inside: avoid; } }
+figure.shot { margin: 0.75rem 0; }
+figure.shot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 4px; }
+figure.shot figcaption { color: var(--dim); font-size: 0.85em; margin-top: 0.25rem; }
 </style>
 </head>
 <body>
@@ -180,6 +184,11 @@ footer { margin-top: 3rem; color: var(--dim); font-size: 0.85rem; }
 <p class="k">{{.Label}}</p>
 {{- end}}
 <pre{{if eq .Lang "diff"}} class="diff"{{end}}><code>{{.Text}}</code></pre>
+{{- else if eq .Kind "image"}}
+{{- $path := .Text}}
+{{- with pngData .Src}}
+<figure class="shot"><img src="{{.}}" alt="Screenshot of the rendered page"><figcaption><code>{{$path}}</code></figcaption></figure>
+{{- end}}
 {{- end}}
 {{- end}}
 {{- end}}

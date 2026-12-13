@@ -30,6 +30,7 @@ const (
 	blockList  = "list"  // Label, then bullet Items
 	blockSteps = "steps" // Label, then numbered Items
 	blockCode  = "code"  // optional Label, then verbatim Text; Lang is "diff" or empty
+	blockImage = "image" // Label, a screenshot in Src, its artifact path in Text (HTML only)
 )
 
 type block struct {
@@ -40,6 +41,8 @@ type block struct {
 	Lang  string
 	// Mono marks a value that is an identifier, path or command.
 	Mono bool
+	// Src is the data: URL of an image block.
+	Src string
 }
 
 type section struct {
@@ -94,6 +97,9 @@ type doc struct {
 // builder turns a Run into a doc, cleaning every untrusted string.
 type builder struct {
 	clean func(string) string
+	// images maps an artifact path to its data: URL; only the HTML report
+	// sets it.
+	images map[string]string
 }
 
 func (b builder) list(in []string) []string {
@@ -112,7 +118,13 @@ func (b builder) orNone(s string) string {
 }
 
 func buildDoc(run Run, clean func(string) string) doc {
-	b := builder{clean: clean}
+	return buildDocWith(run, clean, nil)
+}
+
+// buildDocWith is buildDoc with the screenshots to show in the proof
+// sections, by artifact path.
+func buildDocWith(run Run, clean func(string) string, images map[string]string) doc {
+	b := builder{clean: clean, images: images}
 	d := doc{
 		RunID:       b.orNone(run.ID),
 		Outcome:     b.orNone(run.Outcome),
@@ -511,6 +523,11 @@ func (b builder) proof(p finding.Proof) []block {
 	}
 	if len(p.Artifacts) > 0 {
 		out = append(out, block{Kind: blockList, Label: "Artifacts", Items: b.list(p.Artifacts), Mono: true})
+	}
+	for _, a := range p.Artifacts {
+		if src, ok := b.images[a]; ok {
+			out = append(out, block{Kind: blockImage, Label: "Screenshot of the rendered page", Text: b.clean(a), Src: src})
+		}
 	}
 	return out
 }

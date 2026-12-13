@@ -8,10 +8,13 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 
 	"github.com/TMHSDigital/spackle/internal/browser"
 	"github.com/TMHSDigital/spackle/internal/config"
 	"github.com/TMHSDigital/spackle/internal/dast"
+	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/textx"
 )
@@ -59,6 +62,47 @@ func browserCrawl(ctx context.Context, cfg config.Config, client *dast.Client, s
 		notes = append(notes, "The page screenshots could not be stored: "+textx.Clip(err.Error(), 200))
 	}
 	return res.Discovered, notes, shots
+}
+
+// shotsByPath indexes the page screenshots by URL path. When two pages
+// share a path (another query), the one whose URL sorts first is used, so
+// the choice does not depend on map order.
+func shotsByPath(shots map[string]string) map[string]string {
+	urls := make([]string, 0, len(shots))
+	for u := range shots {
+		urls = append(urls, u)
+	}
+	sort.Strings(urls)
+	out := map[string]string{}
+	for _, raw := range urls {
+		u, err := url.Parse(raw)
+		if err != nil {
+			continue
+		}
+		p := u.EscapedPath()
+		if p == "" {
+			p = "/"
+		}
+		if _, ok := out[p]; !ok {
+			out[p] = shots[raw]
+		}
+	}
+	return out
+}
+
+// attachShot adds the screenshot of the rendered page a running-target
+// finding is on to its proof artifacts, for the HTML report to show.
+func attachShot(f *finding.Finding, byPath map[string]string) {
+	p := f.Location.Endpoint
+	if p == "" || len(byPath) == 0 {
+		return
+	}
+	if u, err := url.Parse(p); err == nil && u.Path != "" {
+		p = u.EscapedPath()
+	}
+	if shot, ok := byPath[p]; ok && !slices.Contains(f.Proof.Artifacts, shot) {
+		f.Proof.Artifacts = append(f.Proof.Artifacts, shot)
+	}
 }
 
 // saveShots writes the page screenshots as evidence/browser/NN.png and maps

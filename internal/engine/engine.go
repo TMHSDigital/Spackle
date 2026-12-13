@@ -350,6 +350,7 @@ func finish(runDir, runID string, signer *sshsig.Signer) (Result, error) {
 // run summary that listings read. With a signer, each report gets a .sig
 // next to it, and the ledger, as it stands, gets ledger.sig.
 func WriteArtifacts(runDir string, run report.Run, signer *sshsig.Signer) error {
+	report.LoadImages(runDir, &run)
 	for _, f := range run.Findings {
 		if !finding.SafeID(f.ID) {
 			return fmt.Errorf("finding id %q cannot name a folder: the run's ledger is not one Spackle wrote", f.ID)

@@ -227,6 +227,7 @@ var isTerminal = func(r io.Reader) bool {
 // every format is always written. With a signer, every report file it
 // writes gets a .sig next to it.
 func emit(env Env, cfg config.Config, run report.Run, runDir string, signer *sshsig.Signer) error {
+	report.LoadImages(runDir, &run)
 	formats := cfg.Output.Formats
 	for _, format := range formats {
 		ext, _ := report.Ext(format)

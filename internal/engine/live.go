@@ -346,7 +346,8 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 			baseStart = u
 		}
 	}
-	discovered, crawlNotes, _ := browserCrawl(ctx, cfg, client, baseStart, runDir, opts.Progress)
+	discovered, crawlNotes, shots := browserCrawl(ctx, cfg, client, baseStart, runDir, opts.Progress)
+	shotByPath := shotsByPath(shots)
 	if recordErr != nil {
 		return Result{}, fmt.Errorf("write evidence: %w", recordErr)
 	}
@@ -435,6 +436,7 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 			return Result{}, err
 		}
 		f := liveFinding(l)
+		attachShot(&f, shotByPath)
 		if ok, aerr := acceptFinding(led, seq, &f, ledger.RejectDAST, l.ID); aerr != nil {
 			return Result{}, aerr
 		} else if !ok {
