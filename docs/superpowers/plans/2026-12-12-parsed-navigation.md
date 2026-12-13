@@ -2,6 +2,8 @@
 
 Approved by the owner on 2026-12-12. The Go part of #219 shipped in 0753d86 with the standard library parser. This plan covers the rest.
 
+Status: done. Phases 1 to 5 shipped in 25a00ab, 8d1d1a8, 6d5bea3, 038d644 and 05819a3. The agentic benchmark criterion of #219 moved to a follow-up of #218.
+
 ## Parsers
 
 | Language | Parser | cgo | tree-sitter |

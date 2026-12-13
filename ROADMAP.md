@@ -31,6 +31,11 @@ Proofs and fixes:
 - Auto-run proofs for more languages: Java, C#, Rust, Ruby, PHP. Today proofs run for Go, Python, JavaScript and TypeScript.
 - Dependency installation inside the sandbox through an allowlisted proxy. Today a proof can use only the standard library and what is in the repository.
 
+Code analysis:
+
+- Parsed navigation for PHP and Java, from the same tree-sitter module. Today `find_symbol`, `find_references`, `callers_of`, `callees_of`, `symbol_at` and `trace_to_sink`, and the mapper's routes, read the parse of Go, Python, JavaScript and TypeScript, and other languages use line patterns.
+- Data flow through fields, returned values and across files in the seed rules. Today `trace_to_sink` follows values by name through a function and up to two calls into the target's own functions, and the rules attach a trace found within one file.
+
 Surfaces and interfaces:
 
 - An HTTP MCP transport on loopback with a per-session token. Today MCP is standard input and output only.
