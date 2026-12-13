@@ -28,23 +28,22 @@ max_requests = 200
 | DMARC: missing, `p=none`, no `rua` reporting address | `email-authentication` | TXT record of `_dmarc.<domain>` |
 | MTA-STS: not published although the domain receives mail | `email-authentication` | MX of the domain, TXT record of `_mta-sts.<domain>` |
 | DKIM: no key for Microsoft 365 (`selector1`, `selector2`) or Google (`google`), when the MX points there | `email-authentication` | TXT records of `<selector>._domainkey.<domain>` |
-| Certificate not valid for the name, expired, or from an untrusted issuer | `insecure-transport` | The HTTPS request to the website fails verification |
-| Certificate expiring within 21 days | `insecure-transport` | The certificate of the HTTPS response |
-| TLS 1.0 or 1.1 agreed | `insecure-transport` | The TLS version of the HTTPS response |
+| Certificate not valid for the name, expired, or from an untrusted issuer | `insecure-transport` | The baseline's first HTTPS request fails verification |
+| Certificate expiring within 21 days | `insecure-transport` | The certificate of an HTTPS response in the baseline |
+| TLS 1.0 or 1.1 accepted, or the only versions offered | `insecure-transport` | One baseline request that offers only TLS 1.0 and 1.1, or a first request refused for its TLS version |
 | Plain HTTP answered without a redirect to HTTPS | `insecure-transport` | The first response to `http://<domain>/` |
 | Administrator login reachable: `/wp-admin/`, `/wp-login.php`, `/phpmyadmin/`, `/admin/`, `/administrator/`, `/user/login` | `exposed-admin-interface` | A page with a password field at the path, after redirects inside the scope |
 | Security headers, cookies, CORS, exposed files, reflected input and the rest of the running-target baseline | as for a running target | The website baseline, on the same client and request cap |
 
 Every DNS query and its answer is stored in the run folder as `evidence/dns/D-0001.json` (and on), with a note in the ledger, and every HTTP request as `evidence/exchanges/X-0001.json`. Each finding names the query or exchange that shows it, so a finding of a missing record shows the empty answer. A domain whose website cannot be reached, or whose certificate fails, still gets its DNS checks: the website problem is a finding, and the baseline's absence is a run note.
 
-The checks are read-only and the website checks are low in number: two requests for transport, one per administration path, and the baseline's crawl within `max_requests`. The DNS queries go to the resolver of this machine.
+The checks are read-only and the website checks are low in number: one request for the HTTP redirect, one that offers only TLS 1.0 and 1.1, one per administration path, and the baseline's crawl within `max_requests`. The DNS queries go to the resolver of this machine.
 
 A posture run is a running-target run: `spackle verify` retests its findings by repeating the checks within the scope you authorize again (see [findings.md](findings.md#verifying-a-fix)), and it can be part of an [engagement](engagements.md) whose scope file has the domain.
 
 ## Not checked yet
 
 - DNSSEC status, zone transfers and dangling CNAME records (possible subdomain takeover).
-- Whether the server still accepts TLS 1.0 or 1.1 when the client offers 1.3: only the version agreed is seen.
 - WordPress core and plugin versions.
 - Open risky ports (RDP, SMB, Telnet, databases).
 - The MTA-STS policy file itself, which is served from `mta-sts.<domain>`.

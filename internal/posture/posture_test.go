@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/TMHSDigital/spackle/internal/authz"
 	"github.com/TMHSDigital/spackle/internal/dast"
@@ -192,36 +191,13 @@ func TestWebChecks(t *testing.T) {
 			t.Errorf("rules %v lack %s", got, want)
 		}
 	}
-	if slices.Contains(got, "tls-certificate-invalid") {
-		t.Error("a trusted certificate was reported invalid")
+	if slices.Contains(got, "tls-certificate-invalid") || slices.Contains(got, "tls-certificate-expiring") {
+		t.Error("posture reported a TLS check, which is the dast baseline's")
 	}
 	for _, l := range res.Leads {
 		if l.Class == "exposed-admin-interface" && (len(l.Evidence) != 1 || !strings.HasPrefix(l.Evidence[0], "X-")) {
 			t.Errorf("admin lead evidence %v", l.Evidence)
 		}
-	}
-
-	// A client with the system roots does not trust it, and an expiry
-	// within three weeks is reported.
-	untrusted, err := dast.NewClient(g, dast.ClientOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err = Check(context.Background(), Options{Domain: "example.test", Grant: g, Resolver: &fakeDNS{}, Client: untrusted, HTTPS: tlsSrv.URL + "/", HTTP: plain.URL + "/"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(rules(res), "tls-certificate-invalid") {
-		t.Errorf("an untrusted certificate was not reported: %v", rules(res))
-	}
-	cert := tlsSrv.Certificate()
-	res, err = Check(context.Background(), Options{Domain: "example.test", Grant: g, Resolver: &fakeDNS{}, Client: trusted, HTTPS: tlsSrv.URL + "/", HTTP: plain.URL + "/",
-		Now: func() time.Time { return cert.NotAfter.Add(-5 * 24 * time.Hour) }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(rules(res), "tls-certificate-expiring") {
-		t.Errorf("a certificate expiring in 5 days was not reported: %v", rules(res))
 	}
 }
 

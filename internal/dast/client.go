@@ -103,8 +103,12 @@ type AuthHeader struct {
 
 // Client sends requests inside an authorized scope and records them.
 type Client struct {
-	grant    *authz.Grant
-	http     *http.Client
+	grant *authz.Grant
+	http  *http.Client
+	// legacy is http limited to TLS 1.0 and 1.1, for the one request that
+	// asks whether a server still accepts them. Nil when the transport is
+	// not an *http.Transport whose TLS settings can be copied.
+	legacy   *http.Client
 	onRecord func(Exchange)
 	sleep    func(time.Duration)
 	headers  map[string]string
@@ -186,6 +190,7 @@ func NewClient(g *authz.Grant, opts ClientOptions) (*Client, error) {
 	return &Client{
 		grant:       g,
 		http:        hc,
+		legacy:      legacyClient(hc),
 		onRecord:    opts.OnRecord,
 		sleep:       opts.Sleep,
 		headers:     headers,
@@ -315,6 +320,10 @@ func (c *Client) trips(ctx context.Context, who *session, login bool, method, ra
 			return hops, err
 		}
 		next, nextMethod, note := c.nextHop(h, method, followed)
+		if legacyOnly(ctx) {
+			// The legacy TLS check asks one question of one host.
+			next, note = nil, ""
+		}
 		if next != nil && c.atCap() {
 			next, note = nil, "redirect not followed: the request cap was reached"
 		}
@@ -455,8 +464,16 @@ func (c *Client) send(ctx context.Context, who *session, method string, u *url.U
 		req.Header[name] = []string{value}
 	}
 
+	hc := c.http
+	if legacyOnly(ctx) {
+		if c.legacy == nil {
+			h.ex.Error = "the legacy TLS check could not be sent: the HTTP client's TLS settings cannot be copied"
+			return h, errors.New(h.ex.Error)
+		}
+		hc = c.legacy
+	}
 	start := time.Now()
-	resp, err := c.http.Do(req) //nolint:gosec // the URL passed the scope gate above; sending it is this package's purpose
+	resp, err := hc.Do(req) //nolint:gosec // the URL passed the scope gate above; sending it is this package's purpose
 	h.ex.DurationMS = time.Since(start).Milliseconds()
 	if err != nil {
 		h.ex.Error = show(redacted(err.Error()), 300)

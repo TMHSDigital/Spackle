@@ -26,9 +26,6 @@ import (
 // Source is the seeder name of posture leads.
 const Source = "posture"
 
-// certWarnDays is how soon a certificate expiry is reported.
-const certWarnDays = 21
-
 // Resolver answers the DNS queries. net.DefaultResolver satisfies it.
 type Resolver interface {
 	LookupTXT(ctx context.Context, name string) ([]string, error)
@@ -323,44 +320,14 @@ func dmarcTags(rec string) map[string]string {
 // adminPaths are the administration pages of common platforms.
 var adminPaths = []string{"/wp-admin/", "/wp-login.php", "/phpmyadmin/", "/admin/", "/administrator/", "/user/login"}
 
-// checkWeb checks the website's transport security and its admin pages.
+// checkWeb checks the website's plain HTTP redirect and its admin pages.
 // The security headers and the rest of the baseline are the dast
 // baseline's work, which the engine runs on the same client.
 func (c *checker) checkWeb() {
+	// The certificate and TLS versions are the dast baseline's checks: it
+	// starts from the same HTTPS address on the same client.
 	d := c.o.Domain
-	hops, err := c.o.Client.DoHops(c.ctx, "GET", c.o.HTTPS, nil)
-	switch {
-	case len(hops) == 0 && err != nil:
-		c.note("The HTTPS check of %s sent nothing: %v", d, err)
-	case len(hops) > 0 && hops[0].Error != "":
-		ex := hops[0]
-		if strings.Contains(ex.Error, "x509") || strings.Contains(ex.Error, "certificate") || strings.Contains(ex.Error, "tls") {
-			c.webLead("tls-certificate-invalid", "insecure-transport", "high", "The website's certificate is not valid",
-				"The HTTPS connection failed certificate verification: "+clip(ex.Error, 200)+". Browsers warn visitors away, and visitors who click through cannot tell the site from an impostor.",
-				"Install a certificate from a trusted authority that covers "+d+" and is in date, and renew it automatically.", ex)
-		} else {
-			c.note("The website %s did not answer over HTTPS: %s", d, ex.Error)
-		}
-	case len(hops) > 0:
-		ex := hops[0]
-		if t := ex.TLS; t != nil {
-			if t.Version == "TLS 1.0" || t.Version == "TLS 1.1" || strings.HasPrefix(t.Version, "SSL") {
-				c.webLead("tls-old-version", "insecure-transport", "high", "The website uses an outdated TLS version ("+t.Version+")",
-					"The server agreed to "+t.Version+", which has known weaknesses and is refused by current browsers.",
-					"Allow TLS 1.2 and 1.3 only.", ex)
-			}
-			if !t.NotAfter.IsZero() {
-				left := t.NotAfter.Sub(c.o.Now())
-				if left < certWarnDays*24*time.Hour {
-					c.webLead("tls-certificate-expiring", "insecure-transport", "medium", fmt.Sprintf("The website's certificate expires in %d day(s)", int(left.Hours()/24)),
-						"The certificate is valid until "+t.NotAfter.Format(time.DateOnly)+". After that, browsers will refuse the site.",
-						"Renew the certificate now, and set up automatic renewal.", ex)
-				}
-			}
-		}
-	}
-
-	hops, err = c.o.Client.DoHops(c.ctx, "GET", c.o.HTTP, nil)
+	hops, err := c.o.Client.DoHops(c.ctx, "GET", c.o.HTTP, nil)
 	if len(hops) > 0 && hops[0].Error == "" {
 		first := hops[0]
 		loc := first.RespHeaders["Location"]

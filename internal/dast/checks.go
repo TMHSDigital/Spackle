@@ -182,6 +182,7 @@ func (s *scanner) observe(h hop) {
 		return
 	}
 	s.checkSecurityHeaders(h)
+	s.checkTLS(h)
 	s.checkCookies(h)
 	s.checkVersionHeaders(h)
 	p := pathOf(h.url)

@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/TMHSDigital/spackle/internal/authz"
 	"github.com/TMHSDigital/spackle/internal/finding"
@@ -54,6 +55,9 @@ type Options struct {
 	// goes through the same scope check as a link; one with an unsafe
 	// method is probed only when the scope allows unsafe methods.
 	Discovered []Discovered
+	// Now is the clock the certificate expiry is measured against. Nil
+	// means time.Now.
+	Now func() time.Time
 }
 
 // Discovered is an endpoint seen in a browser: a link or route that was
@@ -75,6 +79,7 @@ const maxSeeds = 500
 type scanner struct {
 	ctx   context.Context
 	c     *Client
+	now   func() time.Time
 	leads []seed.Lead
 	seen  map[string]bool // lead keys already reported
 	notes []string
@@ -114,9 +119,18 @@ func Baseline(ctx context.Context, c *Client, start *url.URL, opts Options) (Res
 		maxPages = defaultMaxPages
 	}
 	start = sendable(start)
-	s := &scanner{ctx: ctx, c: c, seen: map[string]bool{}, known: map[string]bool{}}
+	now := opts.Now
+	if now == nil {
+		now = time.Now
+	}
+	s := &scanner{ctx: ctx, c: c, now: now, seen: map[string]bool{}, known: map[string]bool{}}
 
 	first, err := c.roundTrips(ctx, "GET", start.String(), nil, nil)
+	if err != nil && ctx.Err() == nil && s.checkCertificate(start, first, err) {
+		// The server could not be talked to safely, so nothing more is
+		// sent; what is wrong with its TLS is the finding.
+		return Result{Leads: s.leads, Notes: []string{"The baseline stopped after the first request: the TLS connection to " + show(start.Host, 100) + " failed, which is reported as a finding."}}, nil
+	}
 	if err != nil {
 		return Result{}, fmt.Errorf("the baseline could not reach %s: %w", show(start.Host, 100), err)
 	}
@@ -142,6 +156,7 @@ func Baseline(ctx context.Context, c *Client, start *url.URL, opts Options) (Res
 	if s.usable() {
 		s.checkExposedFiles(start)
 	}
+	s.checkLegacyTLS(start)
 	s.probeAll()
 	s.finish()
 
