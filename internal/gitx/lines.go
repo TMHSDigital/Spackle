@@ -91,7 +91,7 @@ func changedLines(ctx context.Context, dir, spec string, pathspec ...string) (ma
 	// The prefixes and quotePath are set so the repository's configuration
 	// cannot change how file names are written. --no-textconv and
 	// --no-ext-diff keep it from starting a program, as in changedFiles.
-	args := append([]string{"-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--relative", "--no-textconv", "--no-ext-diff",
+	args := append([]string{"-c", "core.quotePath=false", "diff", noSubmodules, "-U0", "--no-color", "--relative", "--no-textconv", "--no-ext-diff",
 		"--src-prefix=a/", "--dst-prefix=b/", "--diff-filter=ACMR", spec}, pathspec...)
 	out, err := runDiff(ctx, dir, spec, args...)
 	if err != nil {

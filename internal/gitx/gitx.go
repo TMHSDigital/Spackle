@@ -95,7 +95,7 @@ func TrackedFiles(ctx context.Context, dir string) (map[string]bool, error) {
 // Status returns `git status --porcelain` output. An empty string means the
 // work tree is clean.
 func Status(ctx context.Context, dir string) (string, error) {
-	return run(ctx, dir, "status", "--porcelain")
+	return run(ctx, dir, "status", "--porcelain", noSubmodules)
 }
 
 // IsClean reports whether the work tree has no uncommitted changes.
@@ -108,7 +108,7 @@ func IsClean(ctx context.Context, dir string) (bool, error) {
 // outside the named top-level directory. dir must be the top of the work
 // tree.
 func IsCleanExcept(ctx context.Context, dir, except string) (bool, error) {
-	out, err := run(ctx, dir, "status", "--porcelain", "--", ".", ":(exclude)"+except)
+	out, err := run(ctx, dir, "status", "--porcelain", noSubmodules, "--", ".", ":(exclude)"+except)
 	return strings.TrimSpace(out) == "", err
 }
 
@@ -118,7 +118,7 @@ func Dirty(ctx context.Context, dir string, paths ...string) (bool, error) {
 	if len(paths) == 0 {
 		return false, nil
 	}
-	out, err := run(ctx, dir, append([]string{"status", "--porcelain", "--"}, paths...)...)
+	out, err := run(ctx, dir, append([]string{"status", "--porcelain", noSubmodules, "--"}, paths...)...)
 	return strings.TrimSpace(out) != "", err
 }
 
@@ -358,7 +358,7 @@ func ChangedStaged(ctx context.Context, dir string, exclude ...string) ([]string
 // UnstagedFiles returns the files under dir, relative to it, whose working
 // tree differs from the index: edits that are not staged.
 func UnstagedFiles(ctx context.Context, dir string, exclude ...string) ([]string, error) {
-	args := append([]string{"diff", "--name-only", "-z", "--relative", "--no-textconv", "--no-ext-diff", "--diff-filter=ACMR"}, excludeSpec(exclude)...)
+	args := append([]string{"diff", noSubmodules, "--name-only", "-z", "--relative", "--no-textconv", "--no-ext-diff", "--diff-filter=ACMR"}, excludeSpec(exclude)...)
 	out, err := runIndex(ctx, dir, args...)
 	if err != nil {
 		return nil, err
@@ -405,7 +405,7 @@ func changedFiles(ctx context.Context, dir, spec string, pathspec ...string) ([]
 	// -z keeps a file name with a quote, a newline or a non-ASCII character
 	// intact. --no-textconv and --no-ext-diff keep the repository's own
 	// configuration from starting a program.
-	args := append([]string{"diff", "--name-only", "-z", "--relative", "--no-textconv", "--no-ext-diff", "--diff-filter=ACMR", spec}, pathspec...)
+	args := append([]string{"diff", noSubmodules, "--name-only", "-z", "--relative", "--no-textconv", "--no-ext-diff", "--diff-filter=ACMR", spec}, pathspec...)
 	out, err := runDiff(ctx, dir, spec, args...)
 	if err != nil {
 		return nil, err
@@ -422,7 +422,7 @@ func changedFiles(ctx context.Context, dir, spec string, pathspec ...string) ([]
 // with one is read from the index. Line endings are not checked: every
 // reader normalizes them. exclude is as for ChangedStaged.
 func StagedReadableInPlace(ctx context.Context, dir string, staged []string, exclude ...string) (bool, error) {
-	args := append([]string{"diff", "--name-only", "-z", "--relative", "--no-textconv", "--no-ext-diff"}, excludeSpec(exclude)...)
+	args := append([]string{"diff", noSubmodules, "--name-only", "-z", "--relative", "--no-textconv", "--no-ext-diff"}, excludeSpec(exclude)...)
 	out, err := runIndex(ctx, dir, args...)
 	if err != nil {
 		return false, err

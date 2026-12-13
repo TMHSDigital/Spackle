@@ -17,10 +17,14 @@ import (
 
 // baseArgs keep a target repository from executing code through git
 // itself: hooks go to an empty location, fsmonitor and signature display
-// are off, and the protocols that can run a program are refused.
+// are off, the protocols that can run a program are refused, and no
+// command descends into a submodule, whose own configuration the check of
+// the repository's configuration does not read.
 var baseArgs = []string{
 	"-c", "core.hooksPath=" + os.DevNull,
 	"-c", "core.fsmonitor=false",
+	"-c", "diff.ignoreSubmodules=all",
+	"-c", "submodule.recurse=false",
 	"-c", "log.showSignature=false",
 	"-c", "protocol.ext.allow=never",
 	"-c", "protocol.file.allow=user",
@@ -61,6 +65,13 @@ func baseEnv() []string {
 		"LANGUAGE=C",
 	)
 }
+
+// noSubmodules keeps git status and a diff against the work tree out of
+// populated submodules. Looking at a submodule's work tree starts a git in
+// it that reads the submodule's own configuration, filters included, and
+// the check of the repository's configuration covers only the top one.
+// The flag wins over any submodule.<name>.ignore the repository sets.
+const noSubmodules = "--ignore-submodules=all"
 
 // run executes git in dir and returns trimmed stdout.
 func run(ctx context.Context, dir string, args ...string) (string, error) {
