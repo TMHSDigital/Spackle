@@ -25,7 +25,10 @@ func depsRuntime(t *testing.T) (*cliRuntime, context.Context) {
 	t.Cleanup(cancel)
 	if !cli.ImagePresent(ctx, depsTestImage) {
 		if err := cli.Pull(ctx, depsTestImage); err != nil {
-			t.Fatalf("pull %s: %v", depsTestImage, err)
+			if os.Getenv("SPACKLE_REQUIRE_RUNTIME") == "1" {
+				t.Fatalf("pull %s: %v", depsTestImage, err)
+			}
+			t.Skipf("could not pull %s: %v", depsTestImage, err)
 		}
 	}
 	return cli, ctx

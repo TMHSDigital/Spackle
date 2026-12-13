@@ -61,7 +61,10 @@ func TestIntegrationInstalledDependenciesLetAProofRun(t *testing.T) {
 	image := config.Default().Sandbox.Images["python"]
 	if !rt.ImagePresent(ctx, image) {
 		if err := rt.Pull(ctx, image); err != nil {
-			t.Fatalf("pull %s: %v", image, err)
+			if os.Getenv("SPACKLE_REQUIRE_RUNTIME") == "1" {
+				t.Fatalf("pull %s: %v", image, err)
+			}
+			t.Skipf("sandbox image %s could not be pulled: %v", image, err)
 		}
 	}
 
