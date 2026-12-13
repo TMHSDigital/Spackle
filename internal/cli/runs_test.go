@@ -136,6 +136,25 @@ func TestRunsPrune(t *testing.T) {
 	if code := Main([]string{"runs", "prune", "--config", cfg, "--older-than", "soon"}, strings.NewReader(""), &out, &errb); code != ExitUsage {
 		t.Fatalf("a bad age exited %d", code)
 	}
+	// A day count too large for a duration would wrap to a cutoff in the
+	// future and select every run: it is refused, and nothing is deleted.
+	if code := Main([]string{"runs", "prune", "--config", cfg, "--older-than", "200000d", "--yes"}, strings.NewReader(""), &out, &errb); code != ExitUsage {
+		t.Fatalf("an overflowing day count exited %d", code)
+	}
+	if got := runsIn(t, state); len(got) != 1 {
+		t.Fatalf("an overflowing day count deleted runs: %v left", got)
+	}
+}
+
+func TestParseAgeBounds(t *testing.T) {
+	if _, err := parseAge("106751d"); err != nil {
+		t.Errorf("the largest day count that fits was refused: %v", err)
+	}
+	for _, s := range []string{"106752d", "200000d", "999999d"} {
+		if _, err := parseAge(s); err == nil {
+			t.Errorf("parseAge(%q) was accepted", s)
+		}
+	}
 }
 
 func TestRunsCompare(t *testing.T) {
