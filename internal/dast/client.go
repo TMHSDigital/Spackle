@@ -319,6 +319,13 @@ func (c *Client) trips(ctx context.Context, who *session, login bool, method, ra
 		if errors.Is(err, ErrRequestCap) {
 			return hops, err
 		}
+		if followed > 0 {
+			// This URL came from a Location header, which is recorded with
+			// its parameter values masked: a redirect can carry a one-time
+			// code or token there. The request went to the real URL; only
+			// what is recorded and shown is masked the same way.
+			h.ex.URL = maskURLValues("Location", h.ex.URL)
+		}
 		next, nextMethod, note := c.nextHop(h, method, followed)
 		if legacyOnly(ctx) {
 			// The legacy TLS check asks one question of one host.
