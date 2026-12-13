@@ -84,7 +84,31 @@ func main() {
 			fmt.Fprintln(os.Stderr, "pull access denied")
 			os.Exit(n)
 		}
+	case "network":
+	case "logs":
+		fmt.Fprintln(os.Stderr, "Accepting HTTP Socket connections at local=[::]:3128")
+		fmt.Println("1.0 0 10.0.0.2 TCP_TUNNEL/200 100 CONNECT pypi.org:443 - HIER_DIRECT/1.2.3.4 -")
 	case "run":
+		if args[1] == "-d" {
+			fmt.Println("proxy-container-id")
+			os.Exit(envInt("FAKE_PROXY_EXIT"))
+		}
+		// The dependency prep and install runs mount the volume writable.
+		for _, a := range args {
+			if !strings.Contains(a, "target=/spackle-deps") || strings.HasSuffix(a, ",readonly") {
+				continue
+			}
+			for i, b := range args {
+				if b == "--user" && i+1 < len(args) && args[i+1] == "0:0" {
+					if v := os.Getenv("FAKE_DEPS_PREP"); v != "" {
+						os.Exit(envInt("FAKE_DEPS_PREP"))
+					}
+					os.Exit(3)
+				}
+			}
+			fmt.Println("Successfully installed flask-3.0.3")
+			os.Exit(envInt("FAKE_INSTALL_EXIT"))
+		}
 		// The run that warms the Go build cache is the only one started as root.
 		for i, a := range args {
 			if a == "--user" && i+1 < len(args) && args[i+1] == "0:0" {
@@ -190,7 +214,7 @@ func fakeRuntime(t *testing.T) (*cliRuntime, string) {
 	_, path := fakeCLI(t)
 	log := filepath.Join(t.TempDir(), "calls.log")
 	t.Setenv("FAKE_LOG", log)
-	for _, k := range []string{"FAKE_EXIT", "FAKE_STDERR", "FAKE_BIG", "FAKE_SLEEP", "FAKE_IMAGE_EXIT", "FAKE_PULL_EXIT", "FAKE_VERSION_EXIT", "FAKE_IGNORE_KILL", "FAKE_VOLUME_EXIT", "FAKE_WARM_EXIT", "FAKE_INSPECT_FOUND"} {
+	for _, k := range []string{"FAKE_EXIT", "FAKE_STDERR", "FAKE_BIG", "FAKE_SLEEP", "FAKE_IMAGE_EXIT", "FAKE_PULL_EXIT", "FAKE_VERSION_EXIT", "FAKE_IGNORE_KILL", "FAKE_VOLUME_EXIT", "FAKE_WARM_EXIT", "FAKE_INSPECT_FOUND", "FAKE_PROXY_EXIT", "FAKE_DEPS_PREP", "FAKE_INSTALL_EXIT"} {
 		t.Setenv(k, "")
 	}
 	return newCLIRuntime("docker", path), log

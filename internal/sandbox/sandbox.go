@@ -60,6 +60,10 @@ const (
 	// linked into the run's own GOCACHE, which stays writable because go test has to write
 	// there. A run reads the compiled standard library through the links and can change
 	// nothing a later run reads. If linking fails the run starts from an empty cache.
+	//
+	// When installed npm dependencies are mounted (see deps.go) and the run directory has no
+	// node_modules of its own, a link to them is made there, which is where Node resolves
+	// both require and import.
 	bootstrap = `fail() { echo "spackle-bootstrap: $1" >&2; exit 122; }; ` +
 		`if [ -d /src ]; then for f in /src/* /src/.[!.]* /src/..?*; do ` +
 		`if [ -e "$f" ] || [ -L "$f" ]; then case "${f##*/}" in ` +
@@ -69,6 +73,7 @@ const (
 		`if [ -d /spackle-in ]; then cp -R /spackle-in/. /work/ || fail "could not copy the staged files into /work"; fi; ` +
 		`if [ -d /spackle-gocache ]; then mkdir -p /tmp/gocache && cp -Rs /spackle-gocache/. /tmp/gocache/ 2>/dev/null && rm -f /tmp/gocache/trim.txt || rm -rf /tmp/gocache; fi; ` +
 		`if [ -n "${SPACKLE_SUBDIR:-}" ]; then cd "/work/${SPACKLE_SUBDIR}" || fail "the work subdirectory does not exist"; fi; ` +
+		`if [ -d /spackle-deps/node/node_modules ] && [ ! -e node_modules ] && [ ! -L node_modules ]; then ln -s /spackle-deps/node/node_modules node_modules || fail "could not link the installed node_modules"; fi; ` +
 		`echo "spackle-bootstrap: ready" >&2; ` +
 		`exec "$@"`
 )
@@ -124,6 +129,9 @@ type Spec struct {
 	Subdir  string
 	Env     map[string]string
 	Profile Profile
+	// Deps mounts a completed dependency install (see InstallDeps) read-only. Nil mounts
+	// nothing.
+	Deps *Deps
 }
 
 // Result is the outcome of one execution.
@@ -333,6 +341,14 @@ func validateSpec(spec Spec) (validated, error) {
 	if v.profile.Network == networkNone {
 		reserved["GOPROXY"] = true
 	}
+	if spec.Deps != nil {
+		if err := validateDeps(spec.Deps); err != nil {
+			return v, err
+		}
+		for _, kv := range depsEnv(spec.Deps) {
+			reserved[kv[0]] = true
+		}
+	}
 	names := make([]string, 0, len(spec.Env))
 	for name, value := range spec.Env {
 		if !envNameRe.MatchString(name) {
@@ -413,6 +429,11 @@ func buildArgs(spec Spec, stageDir, name, goCache string) ([]string, error) {
 	for _, kv := range fixedEnvTail {
 		args = append(args, "-e", kv[0]+"="+kv[1])
 	}
+	if spec.Deps != nil {
+		for _, kv := range depsEnv(spec.Deps) {
+			args = append(args, "-e", kv[0]+"="+kv[1])
+		}
+	}
 	if spec.Subdir != "" {
 		args = append(args, "-e", subdirEnv+"="+spec.Subdir)
 	}
@@ -428,6 +449,9 @@ func buildArgs(spec Spec, stageDir, name, goCache string) ([]string, error) {
 	}
 	if goCache != "" {
 		args = append(args, "--mount", "type=volume,source="+goCache+",target="+goCacheMount+",readonly")
+	}
+	if spec.Deps != nil {
+		args = append(args, "--mount", "type=volume,source="+spec.Deps.Volume+",target="+depsMount+",readonly")
 	}
 	// The label marks the container as a Spackle sandbox, so one left behind by a process
 	// that was killed can be found (docker ps --filter label=spackle.sandbox).

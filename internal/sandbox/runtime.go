@@ -245,6 +245,9 @@ func (r *cliRuntime) Run(ctx context.Context, spec Spec) (Result, error) {
 	if goCache != "" {
 		res.Isolation += ", Go standard library build cache mounted read-only"
 	}
+	if spec.Deps != nil {
+		res.Isolation += ", " + spec.Deps.Isolation()
+	}
 	// Wait for a share of the host's CPUs before the timeout starts: with
 	// many runs in parallel, a run that started anyway would spend its
 	// timeout competing for the cores.
