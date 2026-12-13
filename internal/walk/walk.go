@@ -69,6 +69,38 @@ const SkippedDirReason = "dependency, cache or build output directory, not scann
 
 // prunedByDefault reports whether the directory at abs (rel from the root)
 // is one Spackle does not read unless asked to.
+// linkDestinationSkipped says why the walk would not read the file at
+// resolved (inside realRoot), or "": it is inside version control or
+// Spackle state, excluded by configuration, or in a directory pruned by
+// default and not included.
+func linkDestinationSkipped(realRoot, resolved string, opts Options) string {
+	r, err := filepath.Rel(realRoot, resolved)
+	if err != nil {
+		return "symlink destination cannot be placed in the target"
+	}
+	rel := filepath.ToSlash(r)
+	segs := strings.Split(rel, "/")
+	for _, seg := range segs {
+		for d := range metaDirs {
+			if strings.EqualFold(seg, d) {
+				return "symlink into version control or Spackle state"
+			}
+		}
+	}
+	if Match(opts.Exclude, rel) {
+		return "symlink to a path excluded by configuration"
+	}
+	abs := realRoot
+	for i, seg := range segs[:len(segs)-1] {
+		abs = filepath.Join(abs, seg)
+		dirRel := strings.Join(segs[:i+1], "/")
+		if prunedByDefault(abs, dirRel, seg) && !Match(opts.Include, dirRel) {
+			return "symlink into a directory that is not scanned by default"
+		}
+	}
+	return ""
+}
+
 func prunedByDefault(abs, rel, name string) bool {
 	if skipDirs[name] {
 		return true
@@ -281,6 +313,12 @@ func ListWith(root string, opts Options) (Result, error) {
 			}
 			if !Inside(realRoot, resolved) {
 				skip(rel, "symlink points outside the target")
+				return nil
+			}
+			// The destination is judged as the walk judges a path: a link
+			// is no way into what the walk itself does not read.
+			if why := linkDestinationSkipped(realRoot, resolved, opts); why != "" {
+				skip(rel, why)
 				return nil
 			}
 			st, serr := os.Stat(resolved)
