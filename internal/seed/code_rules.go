@@ -148,6 +148,15 @@ func matchRules(rules []*Rule, lang, rel, text string) []Lead {
 	var leads []Lead
 	lines := strings.Split(text, "\n")
 	code := stripComments(lines, commentStyleOf(lang))
+	// The parse is read only for a file with a hit, and only once.
+	var pf *parsedFile
+	parsed := false
+	parse := func() *parsedFile {
+		if !parsed {
+			pf, parsed = parseForRules(lang, rel, text), true
+		}
+		return pf
+	}
 	for i, line := range lines {
 		c := strings.TrimRight(code[i], " \t")
 		if strings.TrimSpace(c) == "" {
@@ -166,6 +175,10 @@ func matchRules(rules []*Rule, lang, rel, text string) []Lead {
 			if r.Near != nil && !nearMatch(r.Near, code, i, r.NearLines) {
 				continue
 			}
+			p := parse()
+			if p != nil && p.drop(i+1) {
+				continue
+			}
 			l := Lead{
 				RuleID:   r.ID,
 				Title:    r.Title,
@@ -178,6 +191,9 @@ func matchRules(rules []*Rule, lang, rel, text string) []Lead {
 				Snippet:  snippet(line),
 				Detail:   r.Detail,
 				Fix:      r.Fix,
+			}
+			if p != nil {
+				l.Trace = p.trace(i + 1)
 			}
 			// The OWASP categories come from the class table, so a finding
 			// carries the same labels whether a rule or a model produced

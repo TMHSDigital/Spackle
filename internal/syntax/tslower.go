@@ -48,6 +48,20 @@ func newLowerer(t *tsTree, rel, lang string, isIdent, isRef func(string) bool) *
 // finish completes the file.
 func (lo *lowerer) finish() *File {
 	lo.f.refs = lo.refs.finish()
+	// Comments, and in Python a string that is a statement of its own (a
+	// docstring), are not code.
+	var ranges [][2]int
+	for i, n := range lo.t.nodes {
+		switch {
+		case n.kind == "comment" || n.kind == "html_comment":
+			ranges = append(ranges, [2]int{n.start, n.end})
+		case lo.f.Lang == "python" && n.kind == "expression_statement":
+			if ch := lo.namedChildren(i); len(ch) == 1 && lo.t.nodes[ch[0]].kind == "string" {
+				ranges = append(ranges, [2]int{n.start, n.end})
+			}
+		}
+	}
+	lo.f.nonCode = nonCodeLines(lo.t.src, ranges)
 	// A name can be reported twice (a top-level const that holds a
 	// function is a variable and a function): keep one per line.
 	seen := map[Def]bool{}
@@ -79,6 +93,20 @@ func (lo *lowerer) idents(i int) []string {
 		}
 	}
 	return out
+}
+
+// hasIdent reports whether the subtree of i holds any identifier, sanitizer
+// calls included: false for a literal or an expression of literals.
+func (lo *lowerer) hasIdent(i int) bool {
+	if i < 0 {
+		return false
+	}
+	for k := i; k <= lo.last[i]; k++ {
+		if lo.isIdent(lo.t.nodes[k].kind) {
+			return true
+		}
+	}
+	return false
 }
 
 // sanitizerCall reports whether node k calls a sanitizer by name.

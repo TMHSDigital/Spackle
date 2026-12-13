@@ -32,6 +32,9 @@ type File struct {
 	Defs []Def
 	// Routes are the HTTP routes the file registers.
 	Routes []Route
+	// nonCode holds the lines that are only comment, or a Python
+	// docstring.
+	nonCode map[int]bool
 	// refs holds, per identifier, the lines it occurs on as an identifier
 	// (not in a comment or a string), ascending and without repeats.
 	refs map[string][]int
@@ -98,8 +101,12 @@ type Call struct {
 	// Callee is the called name (Query in s.db.Query); Full is the call
 	// as written (s.db.Query).
 	Callee, Full string
-	// Args holds, per argument, the identifiers it uses in source order.
+	// Args holds, per argument, the identifiers it uses in source order,
+	// leaving out the arguments of sanitizer calls.
 	Args [][]string
+	// ArgLiteral says, per argument, whether it holds no identifier at
+	// all: a literal, or an expression of literals.
+	ArgLiteral []bool
 }
 
 // Hit is one line of a file that a query found.
@@ -184,6 +191,65 @@ func (idx *Index) add(f *File) {
 			}
 		}
 	}
+}
+
+// NewIndex indexes files already parsed, for a caller that parses one
+// file at a time (the seed rules).
+func NewIndex(files ...*File) *Index {
+	idx := &Index{Unparsed: map[string]bool{}, Funcs: map[string][]*Func{}, byPath: map[string]*File{}}
+	for _, f := range files {
+		idx.add(f)
+	}
+	return idx
+}
+
+// NonCodeLines returns the lines of the file that hold only a comment or
+// a docstring, which a line rule must not read as code.
+func (f *File) NonCodeLines() map[int]bool { return f.nonCode }
+
+// CallsAt returns the calls of f that start on line.
+func (idx *Index) CallsAt(f *File, line int) []*Call {
+	var out []*Call
+	for _, c := range idx.Calls {
+		if c.Caller.File == f && c.Line == line {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// nonCodeLines returns the lines whose every non-blank byte lies inside one
+// of the ranges (byte offsets, end exclusive).
+func nonCodeLines(content string, ranges [][2]int) map[int]bool {
+	if len(ranges) == 0 {
+		return nil
+	}
+	masked := make([]bool, len(content))
+	for _, r := range ranges {
+		for i := max(r[0], 0); i < r[1] && i < len(content); i++ {
+			masked[i] = true
+		}
+	}
+	out := map[int]bool{}
+	line, code, text := 1, false, false
+	for i := 0; i <= len(content); i++ {
+		if i == len(content) || content[i] == '\n' {
+			if text && !code {
+				out[line] = true
+			}
+			line, code, text = line+1, false, false
+			continue
+		}
+		switch content[i] {
+		case ' ', '\t', '\r':
+			continue
+		}
+		text = true
+		if !masked[i] {
+			code = true
+		}
+	}
+	return out
 }
 
 // File returns the parsed file at rel, or nil.

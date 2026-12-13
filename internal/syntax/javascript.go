@@ -297,7 +297,7 @@ func (lo *lowerer) jsBody(fn *Func, i int, skip func(int) bool, owner map[int]*F
 			if left >= 0 && t.nodes[left].kind == "member_expression" {
 				if prop := t.child(left, "property"); prop >= 0 && jsSinkProps[t.text(prop)] {
 					fn.Calls = append(fn.Calls, lo.jsCallOf(k, owner, func() *Call {
-						return &Call{Line: t.startLine(k), Callee: t.text(prop), Full: jsCallText(lo.compact(left)), Args: [][]string{uses}}
+						return &Call{Line: t.startLine(k), Callee: t.text(prop), Full: jsCallText(lo.compact(left)), Args: [][]string{uses}, ArgLiteral: []bool{!lo.hasIdent(t.child(k, "right"))}}
 					}))
 				}
 				return
@@ -376,11 +376,13 @@ func (lo *lowerer) jsCall(k int) *Call {
 	}
 	if t.nodes[args].kind != "arguments" { // a tagged template: sql`...${x}`
 		c.Args = append(c.Args, lo.idents(args))
+		c.ArgLiteral = append(c.ArgLiteral, !lo.hasIdent(args))
 		return c
 	}
 	for _, a := range lo.namedChildren(args) {
 		if t.nodes[a].kind != "comment" {
 			c.Args = append(c.Args, lo.idents(a))
+			c.ArgLiteral = append(c.ArgLiteral, !lo.hasIdent(a))
 		}
 	}
 	return c

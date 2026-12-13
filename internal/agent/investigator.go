@@ -44,11 +44,13 @@ func Investigate(ctx context.Context, r *Runner, parent int64, root string, seal
 		ID, Source, Rule, Title, File string
 		Line                          int
 		Snippet, Detail               string
+		// Trace is the path the parsed code shows into the line.
+		Trace []string `json:",omitempty"`
 	}
 	var views []leadView
 	for _, l := range leads {
 		if containsStr(intent.LeadIDs, l.ID) {
-			views = append(views, leadView{l.ID, l.Source, l.RuleID, l.Title, l.File, l.Line, textx.Clip(l.Snippet, 200), textx.Clip(l.Detail, 300)})
+			views = append(views, leadView{l.ID, l.Source, l.RuleID, l.Title, l.File, l.Line, textx.Clip(l.Snippet, 200), textx.Clip(l.Detail, 300), clipAll(l.Trace, 8, 240)})
 		}
 	}
 	brief := map[string]any{"title": intent.Title, "question": intent.Hypothesis, "start_with_files": intent.Files}

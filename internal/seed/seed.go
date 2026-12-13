@@ -45,6 +45,10 @@ type Lead struct {
 	Fix     string `json:"fix"`    // the concrete remediation, in one or two sentences
 	// Evidence names stored artifacts (for DAST, the exchange ids).
 	Evidence []string `json:"evidence,omitempty"`
+	// Trace is a path the parsed code shows into the flagged line, or from
+	// it to a sink, one step per entry ("app.py:12: q flows into sql: ...").
+	// The built-in code rules set it; the lines are redacted like Snippet.
+	Trace []string `json:"trace,omitempty"`
 
 	// Advisories are the advisory ids of a known-vulnerable component:
 	// the scanner's id and its aliases (GHSA-..., CVE-...).

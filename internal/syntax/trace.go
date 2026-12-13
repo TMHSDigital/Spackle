@@ -43,6 +43,29 @@ func Seeds(fn *Func, line int) []string {
 // It is a def-use walk by variable name, not a data-flow analysis: it does
 // not see through fields, closures, channels or interfaces.
 func (idx *Index) Trace(fn *Func, seeds []string) [][]string {
+	var out [][]string
+	for _, tr := range idx.TraceSteps(fn, seeds) {
+		lines := make([]string, len(tr))
+		for i, s := range tr {
+			f := idx.File(s.Rel)
+			lines[i] = fmt.Sprintf("%s:%d: %s: %s", s.Rel, s.Line, s.Text, strings.TrimSpace(f.Text(s.Line)))
+		}
+		out = append(out, lines)
+	}
+	return out
+}
+
+// Step is one step of a trail: the line and what happens there, as
+// "category flows into query" or "SINK (SQL query): s.db.Query receives
+// query". The last step of a trail is its sink.
+type Step struct {
+	Rel  string
+	Line int
+	Text string
+}
+
+// TraceSteps is Trace with the steps as values.
+func (idx *Index) TraceSteps(fn *Func, seeds []string) [][]Step {
 	t := &tracer{idx: idx, seen: map[string]bool{}}
 	tainted := map[string]bool{}
 	for _, s := range seeds {
@@ -55,7 +78,7 @@ func (idx *Index) Trace(fn *Func, seeds []string) [][]string {
 type tracer struct {
 	idx    *Index
 	seen   map[string]bool
-	trails [][]string
+	trails [][]Step
 }
 
 // first returns the first name in names that is tainted, or "".
@@ -70,14 +93,14 @@ func first(names []string, tainted map[string]bool) string {
 
 // walk follows the tainted names through one function body, in source
 // order and to a fixed point, and into the target's own callees.
-func (t *tracer) walk(fn *Func, tainted map[string]bool, hop int, path []string) {
+func (t *tracer) walk(fn *Func, tainted map[string]bool, hop int, path []Step) {
 	f := fn.File
 	key := fmt.Sprintf("%s:%d:%s", f.Rel, fn.Start, strings.Join(sortedKeys(tainted), ","))
 	if t.seen[key] {
 		return
 	}
 	t.seen[key] = true
-	var steps []string
+	var steps []Step
 	for changed, rounds := true, 0; changed && rounds < traceRounds; rounds++ {
 		changed = false
 		for _, a := range fn.Assigns {
@@ -91,7 +114,7 @@ func (t *tracer) walk(fn *Func, tainted map[string]bool, hop int, path []string)
 				}
 				tainted[d.Name] = true
 				changed = true
-				steps = append(steps, fmt.Sprintf("%s:%d: %s flows into %s: %s", f.Rel, d.Line, from, d.Name, strings.TrimSpace(f.Text(d.Line))))
+				steps = append(steps, Step{f.Rel, d.Line, from + " flows into " + d.Name})
 			}
 		}
 	}
@@ -105,7 +128,7 @@ func (t *tracer) walk(fn *Func, tainted map[string]bool, hop int, path []string)
 				if s.arg != 0 && s.arg != i+1 {
 					continue // a bound parameter, not the statement
 				}
-				trail := append(append(append([]string{}, path...), steps...), fmt.Sprintf("%s:%d: SINK (%s): %s receives %s: %s", f.Rel, c.Line, s.what, c.Full, v, strings.TrimSpace(f.Text(c.Line))))
+				trail := append(append(append([]Step{}, path...), steps...), Step{f.Rel, c.Line, "SINK (" + s.what + "): " + c.Full + " receives " + v})
 				t.trails = append(t.trails, trail)
 				break
 			}
@@ -116,7 +139,7 @@ func (t *tracer) walk(fn *Func, tainted map[string]bool, hop int, path []string)
 				if i >= len(callee.Params) || !callee.HasBody || family(callee.File.Lang) != family(f.Lang) {
 					continue
 				}
-				next := append(append(append([]string{}, path...), steps...), fmt.Sprintf("%s:%d: %s is passed to %s as %s", f.Rel, c.Line, v, callee.Label, callee.Params[i]))
+				next := append(append(append([]Step{}, path...), steps...), Step{f.Rel, c.Line, v + " is passed to " + callee.Label + " as " + callee.Params[i]})
 				t.walk(callee, map[string]bool{callee.Params[i]: true}, hop+1, next)
 			}
 		}
@@ -283,4 +306,27 @@ func isSanitizer(name string) bool {
 	}
 	l := strings.ToLower(name)
 	return strings.HasPrefix(l, "escape") || strings.HasPrefix(l, "sanitize")
+}
+
+// LiteralSink reports, for a call that is a known sink of the language,
+// whether the argument that matters (every argument, for a sink that does
+// not name one) is a literal: an expression with no identifier at all.
+// ok is false when the call is not a sink.
+func LiteralSink(lang string, c *Call) (literal, ok bool) {
+	s, ok := sinkOf(lang, c.Callee, c.Full)
+	if !ok {
+		return false, false
+	}
+	if s.arg > 0 {
+		if s.arg > len(c.ArgLiteral) {
+			return false, true
+		}
+		return c.ArgLiteral[s.arg-1], true
+	}
+	for _, lit := range c.ArgLiteral {
+		if !lit {
+			return false, true
+		}
+	}
+	return true, true
 }

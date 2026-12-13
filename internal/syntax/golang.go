@@ -47,6 +47,11 @@ func parseGo(_ context.Context, rel, content string) (*File, error) {
 	})
 	f.refs = refs.finish()
 	f.Routes = goRoutes(af, line)
+	var comments [][2]int
+	for _, cg := range af.Comments {
+		comments = append(comments, [2]int{fset.Position(cg.Pos()).Offset, fset.Position(cg.End()).Offset})
+	}
+	f.nonCode = nonCodeLines(content, comments)
 	return f, nil
 }
 
@@ -91,6 +96,7 @@ func lowerGoFunc(fd *ast.FuncDecl, line func(token.Pos) int) *Func {
 			c := &Call{Line: line(s.Pos()), Callee: name, Full: full}
 			for _, a := range s.Args {
 				c.Args = append(c.Args, goIdents(a))
+				c.ArgLiteral = append(c.ArgLiteral, !goHasIdent(a))
 			}
 			fn.Calls = append(fn.Calls, c)
 			return true
@@ -131,6 +137,20 @@ func goIdents(e ast.Node) []string {
 		return true
 	})
 	return out
+}
+
+// goHasIdent reports whether an expression names anything: a variable, a
+// function or a constant. A literal, or an expression of literals, does
+// not.
+func goHasIdent(e ast.Node) bool {
+	found := false
+	ast.Inspect(e, func(n ast.Node) bool {
+		if _, ok := n.(*ast.Ident); ok {
+			found = true
+		}
+		return !found
+	})
+	return found
 }
 
 func goFuncLabel(fd *ast.FuncDecl) string {

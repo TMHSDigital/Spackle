@@ -201,6 +201,7 @@ func (lo *lowerer) pyCall(k int) *Call {
 	}
 	if t.nodes[args].kind != "argument_list" {
 		c.Args = append(c.Args, lo.idents(args)) // a generator expression
+		c.ArgLiteral = append(c.ArgLiteral, !lo.hasIdent(args))
 		return c
 	}
 	for _, a := range lo.namedChildren(args) {
@@ -208,9 +209,12 @@ func (lo *lowerer) pyCall(k int) *Call {
 		case "comment":
 			continue
 		case "keyword_argument":
-			c.Args = append(c.Args, lo.idents(t.child(a, "value")))
+			v := t.child(a, "value")
+			c.Args = append(c.Args, lo.idents(v))
+			c.ArgLiteral = append(c.ArgLiteral, !lo.hasIdent(v))
 		default:
 			c.Args = append(c.Args, lo.idents(a))
+			c.ArgLiteral = append(c.ArgLiteral, !lo.hasIdent(a))
 		}
 	}
 	return c
