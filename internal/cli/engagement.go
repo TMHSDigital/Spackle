@@ -298,6 +298,9 @@ func engagementScope(cfg *config.Config, name, tgt, authorize string) (engagemen
 		cfg.Scope = config.Scope{}
 		return e, e.ScopeFile(), nil
 	}
+	if t.Kind == target.KindImage {
+		return e, "", fmt.Errorf("a container image cannot be scanned for engagement %q: engagements hold directories and running targets. Scan it with spackle scan %s", e.Name, t.Display)
+	}
 	if t.Kind == target.KindNet {
 		return e, "", fmt.Errorf("a network range cannot be scanned for engagement %q yet: engagements hold directories and running targets", e.Name)
 	}

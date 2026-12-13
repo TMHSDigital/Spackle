@@ -23,6 +23,9 @@ const (
 	KindGit  Kind = "git"     // a repository to clone, then treated as a path
 	KindURL  Kind = "url"     // a live application: requires an authorized scope
 	KindNet  Kind = "network" // a range of addresses to scan for services: requires an authorized network scope
+	// KindImage is a container image in the local Docker or Podman store
+	// (image:<reference>), scanned by Trivy.
+	KindImage Kind = "image"
 )
 
 // Target is a classified target.
@@ -40,6 +43,8 @@ type Target struct {
 	Domain string
 	// Network is the range of a KindNet target (net:<address or CIDR>).
 	Network netip.Prefix
+	// Image is the reference of a KindImage target, as given.
+	Image string
 }
 
 // Live reports whether the target is a running system that needs the
@@ -99,6 +104,14 @@ func Classify(arg string) (Target, error) {
 		return Target{Kind: KindURL, Raw: arg, Display: "domain:" + name, Domain: name, URL: &url.URL{Scheme: "https", Host: name, Path: "/"}}, nil
 	}
 
+	if strings.HasPrefix(lower, "image:") {
+		ref := strings.TrimSpace(arg[len("image:"):])
+		if !ValidImageRef(ref) {
+			return Target{}, fmt.Errorf("target %q is not an image: write image:<name>[:tag], image:<name>@sha256:<digest> or image:<id> for an image in the local Docker or Podman store", arg)
+		}
+		return Target{Kind: KindImage, Raw: arg, Display: "image:" + ref, Image: ref}, nil
+	}
+
 	if strings.Contains(arg, "://") {
 		scheme, _, _ := strings.Cut(arg, "://")
 		return Target{}, fmt.Errorf("target scheme %q is not supported: use a local path, a git URL, or an http(s) URL", scheme)
@@ -117,6 +130,16 @@ func Classify(arg string) (Target, error) {
 		return Target{}, fmt.Errorf("target %q is not an existing path and looks like a host: to test a running application give the full URL (for example http://%s) so the authorized-scope check applies", arg, arg)
 	}
 	return Target{}, fmt.Errorf("target %q does not exist: give a directory, a git URL, or an http(s) URL", arg)
+}
+
+// imageRefRe is what an image reference may look like. It never starts
+// with "-", so Trivy cannot read it as a flag.
+var imageRefRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/:@+-]{0,254}$`)
+
+// ValidImageRef reports whether ref can be passed to a scanner as an image
+// reference: a name with an optional tag or digest, or an image id.
+func ValidImageRef(ref string) bool {
+	return imageRefRe.MatchString(ref) && !strings.Contains(ref, "..")
 }
 
 // looksLikeGitRemote recognizes clone URLs: an explicit .git suffix, or an

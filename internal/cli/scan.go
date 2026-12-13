@@ -24,7 +24,7 @@ import (
 )
 
 func runScan(env Env, args []string) (code int) {
-	fs := newFlagSet(env, "scan", "[path|url]", "Find, demonstrate, explain and fix flaws in a target.\nThe target is a directory, a git URL, or the URL of an application you run.\nWith no target, the current directory is scanned.")
+	fs := newFlagSet(env, "scan", "[path|url]", "Find, demonstrate, explain and fix flaws in a target.\nThe target is a directory, a git URL, the URL of an application you run, or image:<name> for a container image in the local Docker or Podman store.\nWith no target, the current directory is scanned.")
 	var g globalFlags
 	g.register(fs)
 	dryRun := fs.Bool("dry-run", false, "show what would be scanned and the cost estimate; call no model and store no run")
@@ -45,6 +45,8 @@ func runScan(env Env, args []string) (code int) {
 	documents := fs.Bool("documents", false, "for a running target: read the metadata of the PDF and Office documents the crawl finds, and report names, internal paths and software they reveal")
 	verifySecrets := fs.Bool("verify-secrets", false, "send each found credential of a known kind (GitHub, Slack, Stripe) to its issuer's read-only identity call to learn whether it works; also needs allow_secret_verification = true in the [scope] of spackle.toml or the --authorize scope file. Refused with --offline")
 	vulnFeed := fs.String("vuln-feed", "", "for a network target: JSON `file` of known vulnerable versions (product, versions or below, cves); versions are matched to CVEs only from it")
+	allowPull := fs.Bool("allow-pull", false, "for an image target: let Trivy pull the image from its registry when it is not in the local Docker or Podman store")
+	dockerfile := fs.String("dockerfile", "", "for an image target: the `file` the image was built from; findings then point at the instruction that added the package, or at the FROM line for the base image's")
 	engName := fs.String("engagement", "", "scan for this `engagement`: the target must be in its scope, which replaces --authorize, and the run is added to it")
 	events := fs.String("events", "", "write the run's events to standard output as they happen, one JSON object per line, ending with a run.summary line; the one `format` is ndjson. Reports then go to --out or stay in the run directory")
 	pos, err := parseInterleaved(fs, args)
@@ -108,7 +110,7 @@ func runScan(env Env, args []string) (code int) {
 	defer stop()
 
 	res, err := runEngine(ctx, engine.Options{Target: tgt, Config: cfg, Progress: env.Stderr, Confirm: confirmer(env, g.yes), Events: stream.writer(),
-		ScopeFile: scopeFile, Yes: g.yes, Interactive: env.interactive(), Stdin: env.Stdin, Ref: *ref, Since: *since, Changed: *changedOnly, Staged: *staged, DiffScope: *diffScope, Resume: *resume, Force: *force, DryRun: *dryRun, RoutesFrom: *routesFrom, APISpec: *apiSpec, Archive: *archive, Documents: *documents, VulnFeed: *vulnFeed, VerifySecrets: *verifySecrets,
+		ScopeFile: scopeFile, Yes: g.yes, Interactive: env.interactive(), Stdin: env.Stdin, Ref: *ref, Since: *since, Changed: *changedOnly, Staged: *staged, DiffScope: *diffScope, Resume: *resume, Force: *force, DryRun: *dryRun, RoutesFrom: *routesFrom, APISpec: *apiSpec, Archive: *archive, Documents: *documents, VulnFeed: *vulnFeed, AllowPull: *allowPull, Dockerfile: *dockerfile, VerifySecrets: *verifySecrets,
 	})
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)

@@ -84,6 +84,12 @@ type Options struct {
 	// Documents reads the metadata of the PDF and Office documents the
 	// crawl of a running target finds (--documents).
 	Documents bool
+	// AllowPull lets an image scan fetch the image from its registry when
+	// it is not in the local store (--allow-pull).
+	AllowPull bool
+	// Dockerfile is the Dockerfile an image was built from (--dockerfile),
+	// so image findings point at the instruction that added the package.
+	Dockerfile string
 	// VerifySecrets sends each found credential of a known kind to its
 	// issuer's read-only identity call (--verify-secrets). It also needs
 	// allow_secret_verification in the trusted config or scope file.
@@ -96,6 +102,7 @@ type Options struct {
 	archiveBase               string
 	archiveHTTP               *http.Client
 	netDialer                 netscan.Dialer
+	imageScan                 func(context.Context, seed.ImageOptions) ([]seed.Lead, string, error)
 	// Since limits a scan of a directory to the files changed since this
 	// revision (see gitx.ChangedSince). Empty scans everything.
 	Since string

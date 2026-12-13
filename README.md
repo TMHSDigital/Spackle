@@ -338,6 +338,8 @@ repos:
 
 ## Posture mode
 
+`spackle scan image:myapp:1.4 --dockerfile Dockerfile` scans a container image you built with Trivy: the operating system and language packages that exist only in the image, and secrets left in any of its layers, even ones a later step deleted. The image is read from the local Docker or Podman store; nothing is pulled from a registry unless you pass `--allow-pull`. With `--dockerfile`, each finding points at the instruction that added the package, or at the `FROM` line when the base image did. See [docs/images.md](docs/images.md).
+
 For an organization that owns a domain and a website rather than code, `spackle scan domain:example.gov --authorize scope.toml` checks SPF, DMARC, MTA-STS and DKIM records, the website's certificate, TLS version and HTTP redirect, exposed administrator logins, and the running-target baseline, within a scope file that names the domain in `domains` and `hosts`. Every DNS answer and HTTP exchange is kept as evidence. See [docs/posture.md](docs/posture.md).
 
 `spackle exposure` reviews an email domain without scanning anything: `exposure dmarc <reports>` reads DMARC aggregate reports and lists the senders a reject policy would block, `exposure lookalikes <domain>` lists lookalike domains (and with `--resolve` the ones that exist), and `exposure breaches <domain> --breaches` asks Have I Been Pwned about the domain's accounts with your key, masking the addresses. See [docs/exposure.md](docs/exposure.md).

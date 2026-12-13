@@ -309,6 +309,8 @@ func (b builder) briefChecked(run Run) []string {
 		what = "The code of the repository " + target
 	case "url":
 		what = "The running application at " + target
+	case "image":
+		what = "The container image " + strings.TrimPrefix(target, "image:")
 	}
 	if run.TargetKind != "url" && strings.TrimSpace(run.Scope) != "" {
 		what += ", and the running application at " + b.clean(strings.TrimSpace(run.Scope))
@@ -355,6 +357,8 @@ func (b builder) briefNotChecked(run Run, open []finding.Finding) []string {
 	switch {
 	case run.TargetKind == "url":
 		out = append(out, "The code behind the application was not read, only what it shows from outside.")
+	case run.TargetKind == "image":
+		out = append(out, "The packages and files in the image were read; nothing in it was run.")
 	case strings.TrimSpace(run.Scope) == "":
 		out = append(out, "The running website or application was not tested, only its code.")
 	}

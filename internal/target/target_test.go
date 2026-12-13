@@ -110,3 +110,24 @@ func TestForgeRepositoryURLs(t *testing.T) {
 		t.Error("KnownForge is wrong")
 	}
 }
+
+func TestClassifyImage(t *testing.T) {
+	for _, ref := range []string{"alpine", "alpine:3.18.0", "ghcr.io/owner/App:1.2", "localhost:5000/app@sha256:3758d08e096c", "3758d08e096c", "app_x/y-z"} {
+		got, err := Classify("image:" + ref)
+		if err != nil {
+			t.Errorf("%q: %v", ref, err)
+			continue
+		}
+		if got.Kind != KindImage || got.Image != ref || got.Display != "image:"+ref || got.Live() {
+			t.Errorf("%q: %+v", ref, got)
+		}
+	}
+	for _, ref := range []string{"", "-x", "--input=/etc/passwd", "a b", "../x", "a/../b", "a;b", "a\nb", strings.Repeat("a", 300)} {
+		if _, err := Classify("image:" + ref); err == nil {
+			t.Errorf("%q accepted", ref)
+		}
+		if ValidImageRef(ref) {
+			t.Errorf("ValidImageRef(%q)", ref)
+		}
+	}
+}

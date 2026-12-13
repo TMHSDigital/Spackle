@@ -146,6 +146,15 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	if opts.VulnFeed != "" && tgt.Kind != target.KindNet {
 		return Result{}, fmt.Errorf("%w: --vuln-feed matches the services found by a network scan, and %s is not a network range. Give a net: target", ErrRefused, tgt.Display)
 	}
+	if (opts.AllowPull || opts.Dockerfile != "") && tgt.Kind != target.KindImage {
+		return Result{}, fmt.Errorf("%w: --allow-pull and --dockerfile are for a container image, and %s is not one. Give an image:<name> target", ErrRefused, tgt.Display)
+	}
+	if tgt.Kind == target.KindImage {
+		if opts.DryRun || diffBase(opts) != nil || opts.Resume != "" || opts.Ref != "" {
+			return Result{}, fmt.Errorf("%w: --dry-run, --ref, --since, --changed and --resume are for a directory or a git URL, and %s is a container image", ErrRefused, tgt.Display)
+		}
+		return runImage(ctx, opts, tgt, clock)
+	}
 	if tgt.Kind == target.KindNet {
 		if opts.DryRun || diffBase(opts) != nil || opts.Resume != "" {
 			return Result{}, fmt.Errorf("%w: --dry-run, --since, --changed and --resume are for a directory, and %s is a network range", ErrRefused, tgt.Display)

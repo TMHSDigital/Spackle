@@ -1,0 +1,148 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ArtifactName": "spackle-imgtest:1",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": {
+      "Family": "alpine",
+      "Name": "3.18.0",
+      "EOSL": true
+    },
+    "ImageID": "sha256:3758d08e096cecc98cdc069e88e0a2b526375a0dd1c8538ee32f1040710f1874",
+    "DiffIDs": [
+      "sha256:bb01bd7e32b58b6694c8c3622c230171f1cec24001a82068a8d30d338f420d6c",
+      "sha256:197bebda38df7a39b58b773b511e8281be9422da9b32c7533a18b2d98d6f59ac",
+      "sha256:bdef6a2598712304e29a353f9032247a0cd1c0366826facf423f1f691b956f8b",
+      "sha256:926dfb880033776e9924c23e92fb0a29d1731dfcdd0d836509793dd0f303e468"
+    ],
+    "RepoTags": [
+      "spackle-imgtest:1"
+    ],
+    "ImageConfig": {
+      "history": [
+        {
+          "created": "2023-05-09T23:11:10Z",
+          "created_by": "/bin/sh -c #(nop) ADD file:7625ddfd589fb824ee39f1b1eb387b98f3676420ff52f26eb9d975151e889667 in / "
+        },
+        {
+          "created": "2023-05-09T23:11:10Z",
+          "created_by": "/bin/sh -c #(nop)  CMD [\"/bin/sh\"]",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-13T17:57:46Z",
+          "created_by": "RUN /bin/sh -c apk add --no-cache curl # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-13T17:57:47Z",
+          "created_by": "COPY cfg /root/.cfg # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-13T17:57:50Z",
+          "created_by": "RUN /bin/sh -c rm /root/.cfg # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-13T17:57:50Z",
+          "created_by": "CMD [\"sh\"]",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        }
+      ],
+      "rootfs": {
+        "type": "layers",
+        "diff_ids": [
+          "sha256:bb01bd7e32b58b6694c8c3622c230171f1cec24001a82068a8d30d338f420d6c",
+          "sha256:197bebda38df7a39b58b773b511e8281be9422da9b32c7533a18b2d98d6f59ac",
+          "sha256:bdef6a2598712304e29a353f9032247a0cd1c0366826facf423f1f691b956f8b",
+          "sha256:926dfb880033776e9924c23e92fb0a29d1731dfcdd0d836509793dd0f303e468"
+        ]
+      }
+    }
+  },
+  "Results": [
+    {
+      "Target": "spackle-imgtest:1 (alpine 3.18.0)",
+      "Class": "os-pkgs",
+      "Type": "alpine",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2022-48174",
+          "PkgName": "busybox",
+          "InstalledVersion": "1.36.0-r9",
+          "FixedVersion": "1.36.1-r1",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:8a49fdb3b6a5ff2bd8ec6a86c05b2922a0f7454579ecc07637e94dfd1d0639b6",
+            "DiffID": "sha256:bb01bd7e32b58b6694c8c3622c230171f1cec24001a82068a8d30d338f420d6c"
+          },
+          "Title": "busybox: stack overflow vulnerability in ash.c leads to arbitrary code execution",
+          "Severity": "CRITICAL"
+        },
+        {
+          "VulnerabilityID": "CVE-2023-42363",
+          "PkgName": "busybox",
+          "InstalledVersion": "1.36.0-r9",
+          "FixedVersion": "1.36.1-r7",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:8a49fdb3b6a5ff2bd8ec6a86c05b2922a0f7454579ecc07637e94dfd1d0639b6",
+            "DiffID": "sha256:bb01bd7e32b58b6694c8c3622c230171f1cec24001a82068a8d30d338f420d6c"
+          },
+          "Title": "busybox: use-after-free in awk",
+          "Severity": "MEDIUM"
+        },
+        {
+          "VulnerabilityID": "CVE-2023-42364",
+          "PkgName": "busybox",
+          "InstalledVersion": "1.36.0-r9",
+          "FixedVersion": "1.36.1-r7",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:8a49fdb3b6a5ff2bd8ec6a86c05b2922a0f7454579ecc07637e94dfd1d0639b6",
+            "DiffID": "sha256:bb01bd7e32b58b6694c8c3622c230171f1cec24001a82068a8d30d338f420d6c"
+          },
+          "Title": "busybox: use-after-free",
+          "Severity": "MEDIUM"
+        },
+        {
+          "VulnerabilityID": "CVE-2099-0001",
+          "PkgName": "curl",
+          "InstalledVersion": "8.0.0-r0",
+          "FixedVersion": "8.0.1-r0",
+          "Status": "fixed",
+          "Layer": {
+            "DiffID": "sha256:197bebda38df7a39b58b773b511e8281be9422da9b32c7533a18b2d98d6f59ac"
+          },
+          "Title": "curl: example flaw for the layer-linking test",
+          "Severity": "HIGH"
+        }
+      ]
+    },
+    {
+      "Target": "/root/.cfg",
+      "Class": "secret",
+      "Secrets": [
+        {
+          "RuleID": "github-pat",
+          "Category": "GitHub",
+          "Severity": "CRITICAL",
+          "Title": "GitHub Personal Access Token",
+          "StartLine": 1,
+          "EndLine": 1,
+          "Match": "github_token = \"****************************************\"",
+          "Layer": {
+            "Digest": "sha256:a844a77e3cc8e04313c96296a9f3186b6d6440ed284a9220b633114ec40cafb6",
+            "DiffID": "sha256:bdef6a2598712304e29a353f9032247a0cd1c0366826facf423f1f691b956f8b",
+            "CreatedBy": "COPY cfg /root/.cfg # buildkit"
+          }
+        }
+      ]
+    }
+  ]
+}
