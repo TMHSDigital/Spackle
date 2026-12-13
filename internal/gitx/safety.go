@@ -30,6 +30,22 @@ func (e unsafeConfigError) Is(target error) bool {
 	return target == ErrUnsafeConfig || target == ErrNotRepo
 }
 
+// MinGitVersion is the oldest git whose configuration listing the check
+// below can read (git config --show-scope).
+const MinGitVersion = "2.26"
+
+// uncheckedConfigError is returned for a repository whose configuration
+// git could not list, so it was not checked.
+type uncheckedConfigError struct{ detail string }
+
+func (e uncheckedConfigError) Error() string {
+	return fmt.Sprintf("git could not list the repository's own configuration (%s), so it was not checked and Spackle does not run git on it. Spackle needs git %s or later; check that .git/config can be read", e.detail, MinGitVersion)
+}
+
+func (e uncheckedConfigError) Is(target error) bool {
+	return target == ErrUnsafeConfig || target == ErrNotRepo
+}
+
 // localCommandKey reports whether a repository-level configuration key
 // names a program that git runs. Overrides on the command line cannot
 // cover them all (a filter or diff driver has a name the repository
@@ -72,6 +88,10 @@ func localCommandKey(key string, network bool) bool {
 	return false
 }
 
+// configListArgs list the configuration with scope and origin. A test
+// replaces them to stand in for a git that does not know an option.
+var configListArgs = []string{"config", "--list", "--show-scope", "--show-origin", "-z"}
+
 // checkLocalConfig refuses a repository whose own configuration (local or
 // worktree scope, includes resolved) sets a key localCommandKey names.
 // Listing the configuration runs nothing. Outside a repository it returns
@@ -80,13 +100,33 @@ func checkLocalConfig(ctx context.Context, dir string, network bool) error {
 	// One listing gives the keys and, with their origins, the include
 	// directives: each entry is scope, origin and "key\nvalue", NUL
 	// separated.
-	cmd := exec.CommandContext(ctx, "git", "config", "--list", "--show-scope", "--show-origin", "-z") //nolint:gosec // fixed program and arguments
+	cmd := exec.CommandContext(ctx, "git", configListArgs...) //nolint:gosec // fixed program and arguments
 	cmd.Dir = dir
 	cmd.Env = baseEnv()
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		// Not a repository, or no git: the command that follows reports it.
-		return nil //nolint:nilerr // the listing failing is not the caller's error
+		// Outside a repository, or with no git, the command that follows
+		// reports it. Inside one the configuration was not checked: an
+		// older git that lacks an option, or a file it cannot read.
+		probe := exec.CommandContext(ctx, "git", "rev-parse", "--git-dir") //nolint:gosec // fixed program and arguments
+		probe.Dir = dir
+		probe.Env = baseEnv()
+		if probe.Run() != nil {
+			return nil //nolint:nilerr // not a repository: the command that follows reports it
+		}
+		detail := strings.TrimSpace(stderr.String())
+		if i := strings.IndexByte(detail, '\n'); i >= 0 {
+			detail = detail[:i]
+		}
+		if detail == "" {
+			detail = err.Error()
+		}
+		if len(detail) > 200 {
+			detail = detail[:200]
+		}
+		return uncheckedConfigError{detail: detail}
 	}
 	var keys, incs []string
 	parts := strings.Split(string(out), "\x00")

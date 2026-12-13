@@ -13,6 +13,8 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,6 +23,40 @@ import (
 
 // ErrNotRepo is returned when a directory is not inside a git work tree.
 var ErrNotRepo = errors.New("not a git repository")
+
+// Version returns the installed git's version, such as "2.46.0", or "".
+func Version(ctx context.Context) string {
+	cmd := exec.CommandContext(ctx, "git", "version") //nolint:gosec // fixed program and arguments
+	cmd.Env = baseEnv()
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	m := gitVersionRe.FindStringSubmatch(string(out))
+	if m == nil {
+		return ""
+	}
+	return m[1]
+}
+
+var gitVersionRe = regexp.MustCompile(`git version (\d+\.\d+(?:\.\d+)?)`)
+
+// VersionAtLeast reports whether version v (as Version returns it) is at
+// least floor ("2.26").
+func VersionAtLeast(v, floor string) bool {
+	a, b := strings.Split(v, "."), strings.Split(floor, ".")
+	for i := 0; i < len(b); i++ {
+		x, y := 0, 0
+		if i < len(a) {
+			x, _ = strconv.Atoi(a[i])
+		}
+		y, _ = strconv.Atoi(b[i])
+		if x != y {
+			return x > y
+		}
+	}
+	return true
+}
 
 // Available reports whether git is on PATH.
 func Available() bool {

@@ -120,7 +120,14 @@ func doctorChecks(ctx context.Context, cfg config.Config) []check {
 	var out []check
 
 	if gitx.Available() {
-		out = append(out, check{"Tools", "git", "ok", "history, worktrees and bisect are available"})
+		switch v := gitx.Version(ctx); {
+		case v == "":
+			out = append(out, check{"Tools", "git", "warn", "installed, but its version could not be read; Spackle needs git " + gitx.MinGitVersion + " or later to check a repository's configuration"})
+		case !gitx.VersionAtLeast(v, gitx.MinGitVersion):
+			out = append(out, check{"Tools", "git", "warn", "git " + v + " is older than " + gitx.MinGitVersion + ": repositories are refused because their configuration cannot be checked. Upgrade git"})
+		default:
+			out = append(out, check{"Tools", "git", "ok", "git " + v + ": history, worktrees and bisect are available"})
+		}
 	} else {
 		out = append(out, check{"Tools", "git", "missing", "install git for repository URLs, fix branches and bisect"})
 	}
