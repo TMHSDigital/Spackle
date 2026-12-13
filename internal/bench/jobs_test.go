@@ -110,9 +110,31 @@ func TestRunJobsWritesTheSameResults(t *testing.T) {
 	cfg.Model = config.Model{Provider: config.ProviderOllama, Model: "test-model"}
 	write := func(jobs int) ([]byte, string) {
 		var progress bytes.Buffer
+		scan := scripted(12, 5*time.Millisecond)
+		if jobs > 1 {
+			// fx-00 finishes only after another fixture has, so with
+			// several jobs a later fixture is first by construction, not
+			// by sleep lengths a loaded machine can upset.
+			later := make(chan struct{})
+			var once sync.Once
+			inner := scan
+			scan = func(ctx context.Context, o engine.Options) (engine.Result, error) {
+				if fixtureIndex(o) == 0 {
+					select {
+					case <-later:
+					case <-ctx.Done():
+						return engine.Result{}, ctx.Err()
+					}
+					return inner(ctx, o)
+				}
+				res, err := inner(ctx, o)
+				once.Do(func() { close(later) })
+				return res, err
+			}
+		}
 		res, err := Run(context.Background(), Options{
 			CorpusDir: corpus, Config: cfg, Version: "v9", Now: fixedNow, Progress: &progress,
-			Jobs: jobs, Scan: scripted(12, 5*time.Millisecond),
+			Jobs: jobs, Scan: scan,
 		})
 		if err != nil {
 			t.Fatal(err)
