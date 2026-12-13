@@ -138,6 +138,9 @@ func TestIntegrationInstalledDependenciesLetAProofRun(t *testing.T) {
 	if without.Proof.Status == finding.ProofDemonstrated {
 		t.Fatalf("the proof ran without Flask installed: %+v", without.Proof)
 	}
+	if lvl := without.Confidence.Level; lvl != finding.ConfidenceHigh && lvl != finding.ConfidencePlausible {
+		t.Errorf("without the install the confidence is %q, want high or plausible", lvl)
+	}
 	if !strings.Contains(without.Proof.Result+without.Proof.Reason, "flask") {
 		t.Errorf("the failed proof does not say Flask is missing: %+v", without.Proof)
 	}
@@ -166,7 +169,7 @@ func TestIntegrationInstalledDependenciesLetAProofRun(t *testing.T) {
 			volume = v
 		}
 	}
-	if with.Proof.Status != finding.ProofDemonstrated {
+	if with.Proof.Status != finding.ProofDemonstrated || with.Confidence.Level != finding.ConfidenceDemonstrated {
 		t.Fatalf("the proof was not demonstrated with Flask installed: %+v\ninstall evidence:\n%s", with.Proof, evidence)
 	}
 	if !strings.Contains(with.Proof.Isolation, "network none") {
