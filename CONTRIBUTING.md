@@ -117,6 +117,7 @@ go test ./internal/report -update
 | `agent` | The model-driven stages (planner, investigator, endpoint assessment, reviewer, chain analysis, prover, fixer, debugger), the shared tool loop, draft validation and the prompts. `agent/tools` is the allowlisted read-only tool registry |
 | `authz` | The authorized-scope gate for running targets: scope file parsing, host, port, path and method matching, the typed confirmation |
 | `bench` | The benchmark corpus loader, runner, scoring and results files |
+| `browser` | Finds a local Chrome, Chromium or Edge and drives it headless over the DevTools protocol (a small WebSocket client, no dependency) for the running-target crawler |
 | `budget` | Hard caps on tokens, cost, wall time and sandbox runs, plus stagnation detection |
 | `cli` | Subcommand dispatch, flags, exit codes, help with the authorized-use notice |
 | `config` | `spackle.toml` loading over defaults, validation, per-stage model resolution |

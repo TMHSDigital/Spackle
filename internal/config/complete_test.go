@@ -83,6 +83,9 @@ registries = ["pypi.org"]
 [sandbox.images]
 python = "python:3.12-slim"
 
+[crawl]
+browser = "/opt/chromium/chrome"
+
 [fix]
 enabled = false
 max_attempts = 2
@@ -178,6 +181,7 @@ var foundFileTreatment = map[string]string{
 	"sandbox.go_cache":                kept,
 	"sandbox.install_dependencies":    dropped,
 	"sandbox.registries":              dropped,
+	"crawl.browser":                   dropped, // a path names a program to run; auto and off are kept
 	"fix.enabled":                     kept,
 	"fix.max_attempts":                kept,
 	"fix.pr":                          dropped,

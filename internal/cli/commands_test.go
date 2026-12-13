@@ -525,10 +525,10 @@ func TestDoctorPrintsOneRowPerCheckAndIsReadyWithoutAModel(t *testing.T) {
 	if !strings.HasPrefix(stdout, "spackle ") {
 		t.Errorf("the output does not lead with the version:\n%s", stdout)
 	}
-	// One row for git, one for the disabled sandbox, one per seeder, one
-	// for the exploitation data, one for the model.
+	// One row for git, one for the browser, one for the disabled sandbox,
+	// one per seeder, one for the exploitation data, one for the model.
 	rows := doctorRows(stdout)
-	if want := 1 + 1 + len(seed.Builtin()) + len(seed.External()) + 1 + 1; len(rows) != want {
+	if want := 1 + 1 + 1 + len(seed.Builtin()) + len(seed.External()) + 1 + 1; len(rows) != want {
 		t.Errorf("%d rows, want %d:\n%s", len(rows), want, stdout)
 	}
 	for _, s := range append(seed.Builtin(), seed.External()...) {
@@ -636,7 +636,8 @@ func TestMCPDoctorHidesTheModelWithoutAllowModel(t *testing.T) {
 		}
 		return rows, len(checks)
 	}
-	want := 1 + 1 + len(seed.Builtin()) + len(seed.External()) + 1 + 1
+	// git, the browser, the runtime, the seeders, the exploitation data and the model.
+	want := 1 + 1 + 1 + len(seed.Builtin()) + len(seed.External()) + 1 + 1
 
 	// No model configured: the plain "none configured" row, either way.
 	for _, allow := range []bool{false, true} {

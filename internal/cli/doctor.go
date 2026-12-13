@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TMHSDigital/spackle/internal/browser"
 	"github.com/TMHSDigital/spackle/internal/config"
 	"github.com/TMHSDigital/spackle/internal/engine"
 	"github.com/TMHSDigital/spackle/internal/gitx"
@@ -124,6 +125,7 @@ func doctorChecks(ctx context.Context, cfg config.Config) []check {
 		out = append(out, check{"Tools", "git", "missing", "install git for repository URLs, fix branches and bisect"})
 	}
 
+	out = append(out, browserCheck(cfg))
 	out = append(out, runtimeChecks(ctx, cfg)...)
 
 	for _, s := range seed.Builtin() {
@@ -150,6 +152,23 @@ func doctorChecks(ctx context.Context, cfg config.Config) []check {
 	out = append(out, intelCheck(cfg))
 	out = append(out, modelChecks(ctx, cfg)...)
 	return out
+}
+
+// findBrowser locates the browser for the running-target crawler. Tests
+// replace it.
+var findBrowser = browser.Find
+
+// browserCheck reports the browser the running-target crawler drives. It is
+// optional: without one the crawler reads raw HTML only.
+func browserCheck(cfg config.Config) check {
+	if cfg.Crawl.Browser == browser.Off {
+		return check{"Tools", "browser", "off", "[crawl] browser is off: running targets are crawled from raw HTML only"}
+	}
+	path, err := findBrowser(cfg.Crawl.Browser)
+	if err != nil {
+		return check{"Tools", "browser", "missing", err.Error() + ". Running targets are crawled from raw HTML only, so links and API calls that JavaScript renders are not found"}
+	}
+	return check{"Tools", "browser", "ok", path + ": crawls running targets whose pages JavaScript renders"}
 }
 
 // intelCheck reports the exploitation data cache. It is optional: without

@@ -62,6 +62,7 @@ type Config struct {
 	Budget  Budget           `toml:"budget"`
 	Scope   Scope            `toml:"scope"`
 	Sandbox Sandbox          `toml:"sandbox"`
+	Crawl   Crawl            `toml:"crawl"`
 	Fix     Fix              `toml:"fix"`
 	Scan    Scan             `toml:"scan"`
 	Test    Test             `toml:"test"`
@@ -378,6 +379,14 @@ func reservedHeader(name string) bool {
 	return strings.HasPrefix(low, "proxy-")
 }
 
+// Crawl configures how a running target is crawled.
+type Crawl struct {
+	// Browser is "auto" (use Chrome, Chromium or Edge when one is found,
+	// the default), "off" (read raw HTML only) or the absolute path of a
+	// browser executable.
+	Browser string `toml:"browser"`
+}
+
 // Sandbox configures the container runtime.
 type Sandbox struct {
 	Runtime  string            `toml:"runtime"` // auto|docker|podman|none
@@ -607,6 +616,7 @@ func Default() Config {
 			Images:  lang.DefaultImages(),
 		},
 		Scan:     Scan{Semgrep: Semgrep{Config: slices.Clone(DefaultSemgrepConfig)}},
+		Crawl:    Crawl{Browser: "auto"},
 		Fix:      Fix{MaxAttempts: 3},
 		Output:   Output{Formats: []string{"terminal"}, FailOn: "high", FailOnConfidence: "plausible"},
 		Exposure: Exposure{BreachKeyEnv: "HIBP_API_KEY"},
@@ -777,6 +787,11 @@ func untrust(file *Config, md toml.MetaData) []string {
 		drop("sandbox limits above the default")
 		sb.MemoryMB, sb.CPUs, sb.PIDs, sb.Timeout = 0, 0, 0, Duration{}
 	}
+	// A browser path names a program for Spackle to start.
+	if b := file.Crawl.Browser; b != "" && b != "auto" && b != "off" {
+		drop("crawl.browser")
+		file.Crawl.Browser = ""
+	}
 	if file.Fix.PR {
 		drop("fix.pr")
 		file.Fix.PR = false
@@ -943,6 +958,9 @@ func (c *Config) merge(file Config) {
 	}
 	if len(sb.Registries) > 0 {
 		c.Sandbox.Registries = sb.Registries
+	}
+	if file.Crawl.Browser != "" {
+		c.Crawl.Browser = file.Crawl.Browser
 	}
 	if file.Fix.Enabled != nil {
 		c.Fix.Enabled = file.Fix.Enabled
@@ -1139,6 +1157,11 @@ func (c Config) Validate() error {
 		if err := c.Sandbox.Profile().Validate(); err != nil {
 			add("[sandbox] %s", strings.TrimPrefix(err.Error(), "sandbox: "))
 		}
+	}
+	// A rooted path is accepted on every system here; the crawler checks
+	// that it is a browser it can run.
+	if b := c.Crawl.Browser; b != "auto" && b != "off" && !filepath.IsAbs(b) && !strings.HasPrefix(b, "/") {
+		add("[crawl] browser is %q: use auto, off or the absolute path of a Chrome, Chromium or Edge executable", b)
 	}
 	if err := sandbox.ValidateRegistries(c.Sandbox.Registries); err != nil {
 		add("[sandbox] registries: %s", strings.TrimPrefix(err.Error(), "sandbox: "))
