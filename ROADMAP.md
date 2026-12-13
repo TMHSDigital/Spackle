@@ -29,7 +29,7 @@ Running targets:
 Proofs and fixes:
 
 - Auto-run proofs for more languages: Java, C#, Rust, Ruby, PHP. Today proofs run for Go, Python, JavaScript and TypeScript.
-- Dependency installation inside the sandbox through an allowlisted proxy. Today a proof can use only the standard library and what is in the repository.
+- Dependency installs from more manifests: Poetry, Pipenv, Yarn and pnpm lock files, and manifests below the target root. Today (on `main`) `--install-deps` reads `requirements.txt`, `package-lock.json` and `go.sum` at the root.
 
 Code analysis:
 

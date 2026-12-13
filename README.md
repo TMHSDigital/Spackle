@@ -434,7 +434,7 @@ Spackle is new. Semgrep, CodeQL, Snyk, nuclei and the others are established, an
 ## Limits
 
 - Proofs and fixes are run automatically for Go, Python and TypeScript/JavaScript. Other languages get findings and analysis only.
-- The sandbox has no network, so a proof can use the standard library and what is already in the repository, and nothing that would need installing.
+- The sandbox has no network, so a proof can use the standard library and what is already in the repository. `--install-deps` installs the dependencies the target declares (`requirements.txt`, `package-lock.json`, `go.sum`) through a proxy that reaches only the package registries; the proofs themselves still have no network.
 - Without Docker or Podman nothing is executed: findings are reasoned, not demonstrated, and no fix is verified.
 - This is agentic work. It needs a capable tool-calling model. Small local models produce malformed answers; Spackle rejects those and falls back to reporting leads, which is safe but not useful.
 - Running-target mode sends plain HTTP requests. It does not drive a browser or log in for you.
