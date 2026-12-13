@@ -116,6 +116,8 @@ func setReach(l *Lead, level, detail string) {
 		say = "govulncheck found the vulnerable package imported, but no call from the project's code reaches its vulnerable functions."
 	case finding.ReachRequired:
 		say = "govulncheck found the module required, but none of its vulnerable packages imported by the project's code."
+	case finding.ReachDirectImport, finding.ReachNotImported:
+		say = "Imports: " + detail + "."
 	default:
 		say = "Reachability was not checked: " + detail + "."
 	}

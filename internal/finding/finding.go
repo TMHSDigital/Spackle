@@ -84,7 +84,7 @@ type Finding struct {
 	// "spackle intel update" fills; a scan never downloads it.
 	KEV  *KEV  `json:"kev,omitempty"`
 	EPSS *EPSS `json:"epss,omitempty"`
-	// Reachability says, for a known-vulnerable Go dependency, whether the
+	// Reachability says, for a known-vulnerable dependency, whether the
 	// project's code calls the vulnerable code, as govulncheck traced it.
 	Reachability *Reachability `json:"reachability,omitempty"`
 
@@ -219,6 +219,12 @@ const (
 	ReachImported   = "imported" // a vulnerable package is imported, no vulnerable function is called
 	ReachRequired   = "required" // the module is required, no vulnerable package is imported
 	ReachNotChecked = "not-checked"
+	// For npm and PyPI dependencies, which have no call analysis: whether
+	// the project's own code imports the package. Neither says whether a
+	// vulnerable function is called, so neither changes the confidence or
+	// the rank.
+	ReachDirectImport = "direct-import" // the project's code imports the package
+	ReachNotImported  = "not-imported"  // the project's own code does not import it
 )
 
 // Reachability is whether a project's code reaches the vulnerable code of a

@@ -515,6 +515,8 @@ func applyReachability(f *finding.Finding, l seed.Lead) {
 		f.Confidence.Reason = fmt.Sprintf("Reported by %s rule %s. govulncheck found the vulnerable package imported (%s) but no call from the project's code to its vulnerable functions, so the flaw is unlikely to be reachable as the code stands.", l.Source, l.RuleID, r.Detail)
 	case finding.ReachRequired:
 		f.Confidence.Reason = fmt.Sprintf("Reported by %s rule %s. govulncheck found the module required (%s) but no vulnerable package of it imported by the project's code, so the flaw is unlikely to be reachable as the code stands.", l.Source, l.RuleID, r.Detail)
+	case finding.ReachDirectImport, finding.ReachNotImported:
+		f.Confidence.Reason += " Imports: " + r.Detail + "."
 	default:
 		f.Confidence.Reason += " Reachability was not checked: " + r.Detail + "."
 	}

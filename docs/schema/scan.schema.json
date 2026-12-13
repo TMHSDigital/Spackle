@@ -229,7 +229,9 @@
                   "called",
                   "imported",
                   "required",
-                  "not-checked"
+                  "not-checked",
+                  "direct-import",
+                  "not-imported"
                 ]
               },
               "detail": {

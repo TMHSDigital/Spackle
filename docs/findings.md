@@ -42,7 +42,7 @@ Field names are the JSON names. Fields marked optional are left out when empty.
 | `severity` | object | The CVSS 4.0 assessment |
 | `kev` | object, optional | Set when one of the finding's CVEs is in CISA's Known Exploited Vulnerabilities catalog. See [`kev` and `epss`](#kev-and-epss) |
 | `epss` | object, optional | The EPSS score of the finding's CVE, the highest when it has several |
-| `reachability` | object, optional | For a known-vulnerable Go dependency: whether the project's code calls the vulnerable code. See [`reachability`](#reachability) |
+| `reachability` | object, optional | For a known-vulnerable dependency: whether the project's code calls the vulnerable code (Go), or imports the package (npm and PyPI). See [`reachability`](#reachability) |
 | `flaw` | object | What is wrong and how data reaches the sink |
 | `exploitation` | object | The attacker's scenario |
 | `proof` | object | The demonstration, or why there is none |
@@ -102,7 +102,16 @@ A dependency scanner reports that a vulnerable version is installed, not whether
 | `required` | The module is required, but none of its vulnerable packages is imported | As `imported` |
 | `not-checked` | Reachability was not checked | `reachability.detail` and the confidence reason say why: govulncheck is not installed, offline mode, govulncheck failed, or it has no entry for the advisory |
 
-The levels come from govulncheck's own analysis, which follows static calls and so can miss calls made through reflection. Dependencies of other languages carry no reachability yet.
+The levels come from govulncheck's own analysis, which follows static calls and so can miss calls made through reflection.
+
+For npm and PyPI dependencies there is no call analysis. Spackle looks for an import of the package in the project's own JavaScript and TypeScript files (npm) or Python files (PyPI) under the directory of the lockfile or manifest the finding names, and records what it found. It works offline and needs no tool.
+
+| `reachability.level` | Meaning | Effect |
+| :--- | :--- | :--- |
+| `direct-import` | The project's code imports the package | The confidence reason names the first file and line. Confidence and rank are unchanged: whether a vulnerable function is called was not checked |
+| `not-imported` | No file of the project imports it: the project's own code does not load it | As `direct-import`: a package that depends on it can still reach it, so the finding keeps its confidence and rank |
+
+An npm package is matched by its name (`@scope/name`, or the first segment of a path such as `lodash/fp`). A Python distribution is matched by its import name: its name with dashes and dots as underscores, or a known alias (`PyYAML` is `yaml`, `Pillow` is `PIL`, `beautifulsoup4` is `bs4`, and others). A distribution imported under a name Spackle does not know is reported as `not-imported`, and its detail says so. A finding whose directory has no source file of the language gets no level.
 
 The text reports show them as "Known exploited (CISA KEV, added 2024-03-05)" and "EPSS 0.94 (99th percentile)", mark a known exploited finding `KEV` in the summary, and SARIF carries them as the result properties `advisories`, `kev`, `kev_date_added`, `known_ransomware_use`, `epss` and `epss_percentile`. The GitLab SAST report adds an identifier of type `cve` for each CVE.
 
