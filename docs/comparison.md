@@ -4,7 +4,7 @@
 
 Spackle is new and unproven. Every other tool on this page is established, has real users, and has been tested against far more code and far more targets than Spackle has. Where this page says "Spackle does differently", it describes what the current code does, not a measured comparison with the other tool. Spackle's own benchmark numbers are in the README, generated from committed results files; [benchmark.md](benchmark.md) explains what they do and do not show.
 
-Spackle uses several of these tools as lead sources. Its seeders can run Semgrep, gitleaks, osv-scanner, Trivy, and hadolint when they are installed, and feed their output into the pipeline. In those cases Spackle depends on the other tool and does not replace it.
+Spackle uses several of these tools as lead sources. Its seeders can run Semgrep, gitleaks, osv-scanner, Trivy, hadolint, and Checkov when they are installed, and feed their output into the pipeline. In those cases Spackle depends on the other tool and does not replace it.
 
 This page avoids version-specific claims. Products change, and some statements below are marked as not verified. Check each project's own documentation before you rely on a detail here. Corrections are welcome.
 

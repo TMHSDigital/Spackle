@@ -463,7 +463,7 @@ func TestOfflineSkipsNetworkScannersAndRefusesClones(t *testing.T) {
 	if len(out) != len(in) {
 		t.Fatalf("%d seeders in, %d out: a skipped scanner must still be listed", len(in), len(out))
 	}
-	skipped := map[string]bool{"semgrep": true, "osv-scanner": true, "trivy": true}
+	skipped := map[string]bool{"semgrep": true, "osv-scanner": true, "trivy": true, "checkov": true}
 	for i, s := range out {
 		if s.Name() != in[i].Name() {
 			t.Fatalf("seeder %d is %s, want %s", i, s.Name(), in[i].Name())

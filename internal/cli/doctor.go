@@ -131,7 +131,7 @@ func doctorChecks(ctx context.Context, cfg config.Config) []check {
 	for _, s := range seed.Builtin() {
 		out = append(out, check{"Seeders", s.Name(), "ok", "built in"})
 	}
-	for _, s := range seed.WithSemgrepConfig(seed.External(), cfg.Scan.Semgrep.Config) {
+	for _, s := range seed.WithCheckovFrameworks(seed.WithSemgrepConfig(seed.External(), cfg.Scan.Semgrep.Config), cfg.Scan.Checkov.Frameworks) {
 		if cfg.Scan.Scanners != nil && !slices.Contains(cfg.Scan.Scanners, s.Name()) {
 			out = append(out, check{"Seeders", s.Name(), "off", engine.DisabledScannerNote})
 			continue

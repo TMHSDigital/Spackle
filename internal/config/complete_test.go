@@ -103,6 +103,9 @@ ignore_earlier_runs = true
 [scan.semgrep]
 config = ["p/python"]
 
+[scan.checkov]
+frameworks = ["terraform"]
+
 [test]
 command = ["pytest", "-q"]
 single = ["pytest", "{name}"]
@@ -190,6 +193,7 @@ var foundFileTreatment = map[string]string{
 	"scan.disable_rules":              kept,
 	"scan.scanners":                   kept,
 	"scan.semgrep.config":             kept, // registry packs; a rule path inside the target is dropped
+	"scan.checkov.frameworks":         kept, // names from a fixed list; Checkov reads only the target
 	"scan.baseline":                   kept,
 	"scan.secrets_history":            kept, // reads more, never less
 	"scan.ignore_earlier_runs":        kept, // investigates more, within the same budget

@@ -3,14 +3,17 @@
 #
 # Installs external scanners at the versions pinned in pins.env next to
 # this script, into <bin dir>. <names> is a list of gitleaks, hadolint,
-# osv-scanner, trivy and semgrep, separated by commas or spaces, or "all".
+# osv-scanner, trivy, semgrep and checkov, separated by commas or spaces,
+# or "all".
 # The caller puts <bin dir> on PATH.
 #
 # gitleaks, hadolint, osv-scanner and Trivy are release files downloaded
 # with gh (set GH_TOKEN) and checked against the pinned SHA-256 before they
 # are extracted or installed; a file that does not match stops the install.
 # Semgrep is installed from PyPI by its pinned version with pipx, which
-# checks no hash. The release files are the Linux x64 builds, so any other
+# checks no hash. Checkov's wheel is downloaded from PyPI and checked
+# against its pinned SHA-256 before pipx installs it; its dependencies are
+# not checked. The release files are the Linux x64 builds, so any other
 # runner is refused.
 #
 # Used by the GitHub Action (action.yml, the scanners input) and by
@@ -26,7 +29,7 @@ if [ "$#" -ne 2 ]; then
   exit 2
 fi
 bin="$1"
-known="gitleaks hadolint osv-scanner trivy semgrep"
+known="gitleaks hadolint osv-scanner trivy semgrep checkov"
 
 # The list is split on commas and white space. Splitting with read keeps
 # a name such as * from being expanded as a file pattern.
@@ -43,15 +46,15 @@ for name in ${names[@]+"${names[@]}"}; do
   case "${name}" in
     '') ;;
     all) for k in ${known}; do add "${k}"; done ;;
-    gitleaks | hadolint | osv-scanner | trivy | semgrep) add "${name}" ;;
+    gitleaks | hadolint | osv-scanner | trivy | semgrep | checkov) add "${name}" ;;
     *)
-      echo "::error::Unknown scanner '${name}'. The scanners are gitleaks, hadolint, osv-scanner, trivy and semgrep, or all."
+      echo "::error::Unknown scanner '${name}'. The scanners are gitleaks, hadolint, osv-scanner, trivy, semgrep and checkov, or all."
       exit 2
       ;;
   esac
 done
 if [ "${#want[@]}" -eq 0 ]; then
-  echo "::error::No scanner named in '$2'. The scanners are gitleaks, hadolint, osv-scanner, trivy and semgrep, or all."
+  echo "::error::No scanner named in '$2'. The scanners are gitleaks, hadolint, osv-scanner, trivy, semgrep and checkov, or all."
   exit 2
 fi
 
@@ -104,6 +107,21 @@ for name in "${want[@]}"; do
       # downloads above use: code it brings along cannot read it.
       env -u GH_TOKEN -u GITHUB_TOKEN PIPX_HOME="${bin}/.pipx" PIPX_BIN_DIR="${bin}" \
         pipx install --force "semgrep==${SEMGREP_VERSION}"
+      ;;
+    checkov)
+      # The wheel is fetched by itself and checked against the pin; pipx
+      # then installs that file, so the checkov code that runs is the
+      # pinned one. Like Semgrep's, its dependencies come from PyPI
+      # unchecked, so the token is not in the environment.
+      whl="checkov-${CHECKOV_VERSION}-py3-none-any.whl"
+      env -u GH_TOKEN -u GITHUB_TOKEN python3 -m pip download --quiet --no-deps --only-binary=:all: \
+        --dest "${dl}" "checkov==${CHECKOV_VERSION}"
+      if ! echo "${CHECKOV_SHA256}  ${dl}/${whl}" | sha256sum -c --status -; then
+        echo "::error::${whl} does not match the SHA-256 pinned in .github/scanners/pins.env. Nothing from it was installed."
+        exit 1
+      fi
+      env -u GH_TOKEN -u GITHUB_TOKEN PIPX_HOME="${bin}/.pipx" PIPX_BIN_DIR="${bin}" \
+        pipx install --force "${dl}/${whl}"
       ;;
   esac
   echo "Installed ${name}."

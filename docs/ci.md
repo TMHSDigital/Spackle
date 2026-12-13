@@ -68,7 +68,7 @@ On Windows runners, the action at v0.3.0 and earlier tags cannot install Spackle
 | `diff-base` | empty | Report only on files changed since this revision. See [Scan only what a pull request changed](#scan-only-what-a-pull-request-changed) |
 | `diff-scope` | empty | With `diff-base`: `file` (the default) reports every lead in a changed file, `lines` only the leads on the changed lines. See [Scan only what a pull request changed](#scan-only-what-a-pull-request-changed) |
 | `args` | empty | Extra arguments passed to `spackle scan`, split on spaces and line breaks, so the value may span several lines. One argument cannot contain a space, and a value with a quote character is refused with exit code 2 |
-| `scanners` | empty | External scanners to install before the scan: a comma-separated list of `gitleaks`, `hadolint`, `osv-scanner`, `trivy` and `semgrep`, or `all`. Linux x64 runners only. Empty installs none. See [External scanners](#external-scanners) |
+| `scanners` | empty | External scanners to install before the scan: a comma-separated list of `gitleaks`, `hadolint`, `osv-scanner`, `trivy`, `semgrep` and `checkov`, or `all`. Linux x64 runners only. Empty installs none. See [External scanners](#external-scanners) |
 | `github-token` | the workflow token | Used to download the release and the scanners, and to verify the release's provenance |
 | `spackle-dir` | empty | Directory that already holds a `spackle` binary. When set, no release is downloaded or verified. Meant for testing a build from source |
 
@@ -229,7 +229,7 @@ Set `upload-sarif: false` to skip the upload and handle the file yourself throug
 
 ### External scanners
 
-Spackle runs Semgrep, gitleaks, osv-scanner, Trivy and hadolint when it finds them on `PATH`, and GitHub's hosted runners have none of them. The `scanners` input installs the ones you name, at the releases Spackle's adapters are tested against:
+Spackle runs Semgrep, gitleaks, osv-scanner, Trivy, hadolint and Checkov when it finds them on `PATH`, and GitHub's hosted runners have none of them. The `scanners` input installs the ones you name, at the releases Spackle's adapters are tested against:
 
 ```yaml
       - uses: TMHSDigital/Spackle@v0.4.0
@@ -240,11 +240,11 @@ Spackle runs Semgrep, gitleaks, osv-scanner, Trivy and hadolint when it finds th
 
 The `scanners` input is new in v0.3.0. The action at an earlier tag does not have it, so with such a tag no scanner is installed and the scan runs the built-in rules alone.
 
-The versions and SHA-256 hashes are pinned in [`.github/scanners/pins.env`](../.github/scanners/pins.env) of the action, the same file the repository's own scanner tests install from, so `uses: TMHSDigital/Spackle@<tag>` pins the scanners too. gitleaks, hadolint, osv-scanner and Trivy are release files: each is downloaded with the GitHub CLI and checked against its pinned hash before it is extracted, and a file that does not match fails the job before anything runs. Semgrep is installed from PyPI with `pipx` at its pinned version; pip checks no hash for it or for its dependencies. The scanners go into the runner's temporary directory and are on `PATH` for the scan step only.
+The versions and SHA-256 hashes are pinned in [`.github/scanners/pins.env`](../.github/scanners/pins.env) of the action, the same file the repository's own scanner tests install from, so `uses: TMHSDigital/Spackle@<tag>` pins the scanners too. gitleaks, hadolint, osv-scanner and Trivy are release files: each is downloaded with the GitHub CLI and checked against its pinned hash before it is extracted, and a file that does not match fails the job before anything runs. Semgrep is installed from PyPI with `pipx` at its pinned version; pip checks no hash for it or for its dependencies. Checkov's wheel is downloaded from PyPI and checked against its pinned hash, then installed with `pipx`; its dependencies are not checked. The scanners go into the runner's temporary directory and are on `PATH` for the scan step only.
 
-The pinned files are Linux x64 builds, so on any other runner a non-empty `scanners` fails the job with a message that says so. A name that is not one of the five, or `all`, fails it too.
+The pinned files are Linux x64 builds, so on any other runner a non-empty `scanners` fails the job with a message that says so. A name that is not one of the six, or `all`, fails it too.
 
-gitleaks and hadolint work offline. osv-scanner and Trivy download vulnerability databases and Semgrep downloads its rules (unless `[scan.semgrep] config` names only local rule paths, see [config.md](config.md)), so those three need network access from the runner. Each scanner appears in the job summary's seeder table with its version, its lead count, and any error. `[scan] scanners` in the config still chooses which of the installed scanners run.
+gitleaks and hadolint work offline. osv-scanner and Trivy download vulnerability databases and Semgrep downloads its rules (unless `[scan.semgrep] config` names only local rule paths, see [config.md](config.md)), so those three need network access from the runner. Checkov is installed with its policies; it runs with `--skip-download`, and Spackle keeps it out of `--offline` runs all the same. Each scanner appears in the job summary's seeder table with its version, its lead count, and any error. `[scan] scanners` in the config still chooses which of the installed scanners run.
 
 ### How the action verifies what it downloads
 

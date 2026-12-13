@@ -240,6 +240,19 @@ func RunAllScoped(ctx context.Context, seeders []Seeder, root string, files []wa
 		}
 		statuses = append(statuses, st)
 	}
+	leads, covered := dropCovered(leads)
+	if covered > 0 {
+		for i := range statuses {
+			if statuses[i].Name == "checkov" {
+				statuses[i].Leads -= covered
+				note := strings.TrimSpace(statuses[i].Note)
+				if note != "" && !strings.HasSuffix(note, ".") {
+					note += "."
+				}
+				statuses[i].Note = strings.TrimSpace(note + fmt.Sprintf(" %d result(s) a built-in rule already reported in the same resource were left out.", covered))
+			}
+		}
+	}
 	return Sort(Unique(leads)), statuses, leftOut, outside
 }
 

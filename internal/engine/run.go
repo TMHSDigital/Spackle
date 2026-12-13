@@ -879,6 +879,7 @@ func configuredSeeders(in []seed.Seeder, allow []string) []seed.Seeder {
 // scanner only when its configured run uses the network.
 func scanSeeders(seeders []seed.Seeder, cfg config.Config) []seed.Seeder {
 	seeders = seed.WithSemgrepConfig(seeders, cfg.Scan.Semgrep.Config)
+	seeders = seed.WithCheckovFrameworks(seeders, cfg.Scan.Checkov.Frameworks)
 	seeders = configuredSeeders(seeders, cfg.Scan.Scanners)
 	if cfg.Offline {
 		seeders = offlineSeeders(seeders)

@@ -5,11 +5,12 @@ name: scanners
 # tests, so a scanner release that renames a flag or a field would not be
 # noticed there: the adapter would return nothing and CI would stay green.
 #
-# The five scanners are installed by .github/scanners/install.sh at the
+# The six scanners are installed by .github/scanners/install.sh at the
 # versions pinned in .github/scanners/pins.env, the same script and pins the
 # GitHub Action uses for its scanners input. gitleaks, hadolint, osv-scanner
 # and Trivy are release files checked against the SHA-256 recorded there;
-# Semgrep is installed from PyPI by version with pipx, which checks no hash.
+# Semgrep is installed from PyPI by version with pipx, which checks no hash,
+# and Checkov from its PyPI wheel, checked against its pinned SHA-256.
 # pins.env says how to move a pin.
 
 on:
@@ -54,6 +55,7 @@ jobs:
           osv-scanner --version
           trivy --version
           semgrep --version
+          checkov --version
       # SPACKLE_REQUIRE_SCANNERS turns "skip when the scanner is missing or
       # its run failed" into a failure, so this job cannot pass by skipping.
       # SPACKLE_SCANNER_OUTPUT_DIR makes the test save each scanner's raw

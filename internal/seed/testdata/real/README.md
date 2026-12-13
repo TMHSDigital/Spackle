@@ -8,6 +8,10 @@ These are the raw JSON reports the pinned scanners printed when the `scanners` w
 | `hadolint-2.15.1.json` | hadolint | 2.15.1 |
 | `semgrep-1.187.0.json` | semgrep (`p/default`) | 1.187.0 |
 | `trivy-0.76.2.json` | trivy | 0.76.2 |
+| `checkov-3.4.15.json` | checkov (default frameworks) | 3.4.15 |
+| `checkov-3.4.15-terraform.json` | checkov (`--framework terraform`) | 3.4.15 |
+
+The two Checkov reports were made on a developer machine (Windows) with the pinned Checkov, not by the workflow: `checkov-3.4.15.json` from `plantedScannerTree` plus `infra/bucket.yaml` (`cfnPublicBucket` in `checkov_test.go`), and `checkov-3.4.15-terraform.json` from `tfPublicBucket` alone as `main.tf`. Their paths were written with forward slashes, as Checkov prints them on Linux.
 
 There is no osv-scanner report yet: the tree that run scanned had no lockfile, so osv-scanner printed nothing.
 

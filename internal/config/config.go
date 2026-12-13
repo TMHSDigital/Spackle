@@ -411,7 +411,7 @@ type Sandbox struct {
 
 // ExternalScanners are the names [scan] scanners accepts. A test in the
 // seed package keeps it equal to the names of seed.External.
-var ExternalScanners = []string{"semgrep", "gitleaks", "osv-scanner", "trivy", "hadolint"}
+var ExternalScanners = []string{"semgrep", "gitleaks", "osv-scanner", "trivy", "hadolint", "checkov"}
 
 // Scan controls what a code scan covers.
 type Scan struct {
@@ -429,6 +429,8 @@ type Scan struct {
 	Scanners []string `toml:"scanners"`
 	// Semgrep chooses the rules Semgrep runs.
 	Semgrep Semgrep `toml:"semgrep"`
+	// Checkov chooses the frameworks Checkov runs.
+	Checkov Checkov `toml:"checkov"`
 	// Baseline is the path of a baseline file (written by spackle
 	// baseline). A finding that matches one of its entries is accepted:
 	// still reported, but it does not fail the run.
@@ -453,6 +455,21 @@ type Semgrep struct {
 	// found in the working directory, which is often the code being
 	// scanned.
 	Config []string `toml:"config"`
+}
+
+// Checkov is [scan.checkov].
+type Checkov struct {
+	// Frameworks lists the Checkov frameworks to run. Empty runs the ones
+	// the built-in rules do not cover: cloudformation, bicep, arm,
+	// ansible, serverless and azure_pipelines.
+	Frameworks []string `toml:"frameworks"`
+}
+
+// CheckovFrameworks are the names [scan.checkov] frameworks accepts.
+var CheckovFrameworks = []string{
+	"cloudformation", "bicep", "arm", "ansible", "serverless", "azure_pipelines",
+	"terraform", "terraform_plan", "kubernetes", "helm", "kustomize", "dockerfile",
+	"github_actions", "gitlab_ci", "bitbucket_pipelines", "circleci_pipelines", "openapi",
 }
 
 // DefaultSemgrepConfig is the rule set Semgrep runs when [scan.semgrep]
@@ -984,6 +1001,9 @@ func (c *Config) merge(file Config) {
 	if len(file.Scan.Semgrep.Config) > 0 {
 		c.Scan.Semgrep.Config = file.Scan.Semgrep.Config
 	}
+	if len(file.Scan.Checkov.Frameworks) > 0 {
+		c.Scan.Checkov.Frameworks = file.Scan.Checkov.Frameworks
+	}
 	if file.Scan.Baseline != "" {
 		c.Scan.Baseline = file.Scan.Baseline
 	}
@@ -1236,6 +1256,11 @@ func (c Config) Validate() error {
 	for _, e := range c.Scan.Semgrep.Config {
 		if msg := checkSemgrepEntry(e); msg != "" {
 			add("%s", msg)
+		}
+	}
+	for _, f := range c.Scan.Checkov.Frameworks {
+		if !slices.Contains(CheckovFrameworks, f) {
+			add("[scan.checkov] frameworks names %q, which is not one of %s", f, strings.Join(CheckovFrameworks, ", "))
 		}
 	}
 	checkVector := func(key string, v []string) {

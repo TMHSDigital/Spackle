@@ -269,6 +269,7 @@ func External() []Seeder {
 				return argv, len(argv) > 2, nil
 			},
 		},
+		newCheckov(nil),
 	}
 }
 
@@ -284,6 +285,7 @@ var TestedVersions = map[string]string{
 	"osv-scanner": "2.7.1",
 	"semgrep":     "1.188.0",
 	"trivy":       "0.77.0",
+	"checkov":     "3.4.15",
 }
 
 // Versioner is implemented by a seeder that can say which version of its
@@ -429,8 +431,12 @@ func (e *external) Run(ctx context.Context, root string, files []walk.File) ([]L
 		}
 	}
 	note := st.note()
-	if found := ignoreFiles(absRoot, e.targetIgnore, files); len(found) > 0 {
-		ign := fmt.Sprintf("the target's %s was honored (%s), so what it lists was not reported by %s", e.targetIgnore, strings.Join(found, ", "), e.name)
+	var found []string
+	for _, name := range strings.Split(e.targetIgnore, ",") {
+		found = append(found, ignoreFiles(absRoot, name, files)...)
+	}
+	if len(found) > 0 {
+		ign := fmt.Sprintf("the target's %s was honored (%s), so what it lists was not reported by %s", strings.ReplaceAll(e.targetIgnore, ",", " or "), strings.Join(found, ", "), e.name)
 		if note != "" {
 			note += "; " + ign
 		} else {

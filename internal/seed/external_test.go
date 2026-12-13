@@ -422,6 +422,7 @@ func TestExternalArgs(t *testing.T) {
 		"osv-scanner": "scan source --config " + filepath.Join(work, "osv-scanner.toml") + " --format json -r " + root,
 		"trivy":       "fs --format json --quiet --scanners vuln,misconfig " + root,
 		"hadolint":    "--format json " + filepath.Join(root, "Dockerfile") + " " + filepath.Join(root, "svc", "Dockerfile"),
+		"checkov":     "-d " + root + " -o json --quiet --compact --skip-download --framework cloudformation,bicep,arm,ansible,serverless,azure_pipelines",
 	}
 	for _, s := range External() {
 		x := s.(*external)
@@ -537,7 +538,7 @@ func plantedScannerTree() map[string]string {
 // and some scanners need the network.
 //
 // With SPACKLE_REQUIRE_SCANNERS=1 (the scheduled scanners job in CI, which
-// installs all five) nothing is skipped: a scanner that is missing, or whose
+// installs all six) nothing is skipped: a scanner that is missing, or whose
 // run fails, fails the test, so that job cannot pass by skipping. It also
 // asks for the results that do not depend on a downloaded rule set.
 //
@@ -575,6 +576,10 @@ func TestExternalScannersInstalled(t *testing.T) {
 				// 2.10 is affected by GHSA-462w-v97r-4m45 (CVE-2019-10906).
 				tree["requirements.txt"] = "jinja2==2.10\n"
 			}
+			if x.name == "checkov" {
+				// Checkov's default frameworks do not read the other files.
+				tree["infra/bucket.yaml"] = cfnPublicBucket
+			}
 			root, files := writeTree(t, tree)
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
@@ -607,6 +612,9 @@ func TestExternalScannersInstalled(t *testing.T) {
 			if require && x.name == "hadolint" && len(leads) == 0 {
 				t.Errorf("hadolint reported nothing for a Dockerfile with a latest tag and a root user")
 			}
+			if require && x.name == "checkov" && len(leads) == 0 {
+				t.Errorf("checkov reported nothing for a CloudFormation bucket open to the public")
+			}
 			if require && x.name == "osv-scanner" && len(leads) == 0 {
 				t.Errorf("osv-scanner reported nothing for requirements.txt pinning jinja2 2.10")
 			}
@@ -618,7 +626,7 @@ func TestExternalScannersInstalled(t *testing.T) {
 // runs, because offline mode relies on it. One that does not state it
 // counts as a network user, the safe side.
 func TestEveryScannerStatesItsNetworkUse(t *testing.T) {
-	want := map[string]bool{"semgrep": true, "gitleaks": false, "osv-scanner": true, "trivy": true, "hadolint": false}
+	want := map[string]bool{"semgrep": true, "gitleaks": false, "osv-scanner": true, "trivy": true, "hadolint": false, "checkov": true}
 	for _, s := range External() {
 		e, ok := s.(*external)
 		if !ok {

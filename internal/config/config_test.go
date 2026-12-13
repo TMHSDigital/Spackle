@@ -494,3 +494,15 @@ func TestScopeAuth(t *testing.T) {
 		t.Fatalf("a value in the config file: got %v", err)
 	}
 }
+
+func TestCheckovFrameworksAreChecked(t *testing.T) {
+	c := Default()
+	c.Scan.Checkov.Frameworks = []string{"terraform", "cloudformation"}
+	if err := c.Validate(); err != nil {
+		t.Errorf("known frameworks: %v", err)
+	}
+	c.Scan.Checkov.Frameworks = []string{"terraform", "--evil"}
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "[scan.checkov] frameworks") {
+		t.Errorf("unknown framework: %v", err)
+	}
+}

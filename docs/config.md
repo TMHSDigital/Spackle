@@ -121,6 +121,9 @@ ignore_earlier_runs = false # plan every lead afresh instead of carrying earlier
 [scan.semgrep]
 config = ["p/default"]  # registry packs (p/..., r/...) or rule paths inside the target
 
+[scan.checkov]
+frameworks = []         # Checkov frameworks; empty runs cloudformation, bicep, arm, ansible, serverless and azure_pipelines
+
 # [test] is absent by default: the test commands come from the project (see Project test commands).
 # [test]
 # command = ["npx", "vitest", "run"]                  # runs the whole suite
@@ -336,7 +339,7 @@ A model served from a loopback address is treated as local: it costs nothing aga
 
 Loopback means `localhost`, a name ending in `.localhost`, `127.0.0.0/8` or `::1`. A private LAN address such as `192.168.1.20` is refused: it is another machine. A running target must also be on loopback when `--offline` is set.
 
-`--offline` refuses any connection Spackle itself would make to another machine: a remote model provider is rejected before the run starts, and a running target must be on localhost. It also keeps Spackle from starting things that would use the network on its behalf: a git URL target is refused instead of cloned, an `image:` target is refused (Trivy downloads its vulnerability database), Semgrep, osv-scanner and Trivy are skipped (they download rules or vulnerability data; Semgrep runs when `[scan.semgrep] config` names only rule paths) and shown as skipped in the report, a sandbox image that is not already local is not pulled, and `--pr` (or `pr = true` in `[fix]`) is refused with exit code 2, because it pushes a branch and calls `gh`. See [PRIVACY.md](PRIVACY.md).
+`--offline` refuses any connection Spackle itself would make to another machine: a remote model provider is rejected before the run starts, and a running target must be on localhost. It also keeps Spackle from starting things that would use the network on its behalf: a git URL target is refused instead of cloned, an `image:` target is refused (Trivy downloads its vulnerability database), Semgrep, osv-scanner, Trivy and Checkov are skipped (they download rules or vulnerability data; Semgrep runs when `[scan.semgrep] config` names only rule paths) and shown as skipped in the report, a sandbox image that is not already local is not pulled, and `--pr` (or `pr = true` in `[fix]`) is refused with exit code 2, because it pushes a branch and calls `gh`. See [PRIVACY.md](PRIVACY.md).
 
 **What to expect from a local model**
 
@@ -750,8 +753,9 @@ Things to know:
 | `exclude` | `--exclude` (repeatable) | none | Paths that are not read and whose scanner leads are dropped |
 | `include` | none | none | Directories to read although their name is skipped by default |
 | `disable_rules` | none | none | Rule ids whose leads are dropped |
-| `scanners` | none | every installed scanner | External scanners that may run: `semgrep`, `gitleaks`, `osv-scanner`, `trivy`, `hadolint` |
+| `scanners` | none | every installed scanner | External scanners that may run: `semgrep`, `gitleaks`, `osv-scanner`, `trivy`, `hadolint`, `checkov` |
 | `[scan.semgrep] config` | none | `["p/default"]` | The rules Semgrep runs: registry packs or rule paths inside the target |
+| `[scan.checkov] frameworks` | none | `[]` | The Checkov frameworks to run; empty runs `cloudformation`, `bicep`, `arm`, `ansible`, `serverless` and `azure_pipelines` |
 | `secrets_history` | `--secrets-history` | `false` | Also run the built-in secret rules over the lines each commit added: the commits of the `--since` range, or every commit reachable from `HEAD` on a full scan. See [ci.md](ci.md#secrets-in-git-history) |
 | `ignore_earlier_runs` | `--ignore-earlier-runs` | `false` | Plan every lead afresh instead of carrying the dismissals of earlier agentic scans of the directory |
 
@@ -787,6 +791,8 @@ A rule id is the part after the colon in a finding's origin (`builtin-code:py-sq
 `scanners` chooses which external scanners run, before any of them starts, so a scanner you leave out costs no time and downloads nothing. Without the key every installed scanner runs; `scanners = []` runs none, and the built-in rules always run. A scanner left out is listed in the report and in `spackle doctor` as not run, with the reason. A name that is not one of the five is refused when the configuration is loaded.
 
 `[scan.semgrep] config` is new in v0.3.0 (an earlier binary refuses the key as unknown). It chooses the rules Semgrep runs; each entry becomes one `--config`, in order. An entry that starts with `p/` or `r/` is a Semgrep registry pack or rule (`p/python`, `r/python.lang.security.audit.eval-detected`), downloaded by Semgrep. Any other entry is the path of a rule file or directory relative to the target root (`.semgrep`, `tools/semgrep/rules.yml`; write `./p/rules.yml` for a directory that happens to be named `p`). A path is resolved inside the target when the scan runs and cannot leave it, through `..` or a symlink: an absolute path or one that climbs out with `..` is refused when the configuration is loaded, and a path that is missing or leads out through a symlink stops Semgrep with an error on its seeder line. An empty list is refused: leave `semgrep` out of `scanners` to not run it.
+
+`[scan.checkov] frameworks` chooses what Checkov reads. Empty (the default) runs the frameworks the built-in rules and the other scanners do not cover: `cloudformation`, `bicep`, `arm`, `ansible`, `serverless` and `azure_pipelines`. The other names it accepts are `terraform`, `terraform_plan`, `kubernetes`, `helm`, `kustomize`, `dockerfile`, `github_actions`, `gitlab_ci`, `bitbucket_pipelines`, `circleci_pipelines` and `openapi`. With `terraform` or `kubernetes`, a Checkov result of the same class on a resource that holds a built-in lead is left out, and the seeder status says how many. A failed check becomes a finding when its name places it in a class (public storage, unencrypted storage, network exposure, or a container class); checks about logging, versioning and the like are counted in the status and left out. Checkov reads a `.checkov.yaml` or `.checkov.yml` in the target and its inline `checkov:skip` comments, and no flag turns that off, so the status names such a file when the target has one.
 
 Rule paths are an operator's choice, because the rules come from the target, which Spackle treats as untrusted: they are used only from a file you name with `--config`. In a `spackle.toml` found in the working directory, which is often the code being scanned, rule paths are dropped (the packs in the same list are kept, and the default pack runs when none is left); Spackle says so on standard error and in the report's notes. With only rule paths, Semgrep needs no network: Spackle passes `--disable-version-check`, and `--offline` runs Semgrep instead of skipping it. When the rules are not the default pack, the report's seeder line, the dry-run plan and `spackle doctor` name them.
 
