@@ -66,8 +66,8 @@ func TestSymbolAt(t *testing.T) {
 		t.Errorf("line 1:\n%s", body)
 	}
 	for args, want := range map[string]map[string]any{
-		"is not a Go file": {"file": "README.md", "line": 1},
-		"are required":     {"file": "main.go"},
+		"is not a Go or Python file": {"file": "README.md", "line": 1},
+		"are required":               {"file": "main.go"},
 	} {
 		if res := call(r, "symbol_at", want); !res.IsError || !strings.Contains(res.Content, args) {
 			t.Errorf("%v: %s", want, res.Content)
@@ -144,5 +144,60 @@ func TestGoReferencesAreParsed(t *testing.T) {
 	}
 	if res := call(r, "symbol_at", map[string]any{"file": "broken.go", "line": 3}); !res.IsError || !strings.Contains(res.Content, "does not parse") {
 		t.Errorf("unparsed file: %s", res.Content)
+	}
+}
+
+// Python: a request parameter is followed through two modules into the
+// shell command, and callers_of and symbol_at read the parse.
+func TestPythonNavigationOnABenchFixture(t *testing.T) {
+	root := fixture(t, "py-command-injection-01")
+	r := newReg(t, root, 0)
+	line := lineOfText(t, root, "views.py", `project = params.get("project", [""])[0]`)
+	body := sealed(t, call(r, "trace_to_sink", map[string]any{"file": "views.py", "line": line}))
+	for _, want := range []string{
+		"project flows into command",
+		"command is passed to run as command",
+		"runner.py:", "SINK (command execution): subprocess.run receives command",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("lacks %q:\n%s", want, body)
+		}
+	}
+	body = sealed(t, call(r, "callers_of", map[string]any{"name": "build_archive_command"}))
+	if !strings.Contains(body, "views.py:") || !strings.Contains(body, "in export_project:") {
+		t.Errorf("callers_of:\n%s", body)
+	}
+	line = lineOfText(t, root, "runner.py", "proc = subprocess.run(")
+	body = sealed(t, call(r, "symbol_at", map[string]any{"file": "runner.py", "line": line}))
+	if !strings.Contains(body, "def run(command, cwd=None, timeout=30)") {
+		t.Errorf("symbol_at:\n%s", body)
+	}
+	body = sealed(t, call(r, "find_symbol", map[string]any{"name": "CommandFailed"}))
+	if !strings.Contains(body, "runner.py:") {
+		t.Errorf("find_symbol:\n%s", body)
+	}
+}
+
+func TestPythonSQLTraceOnABenchFixture(t *testing.T) {
+	root := fixture(t, "py-sql-injection-01")
+	r := newReg(t, root, 0)
+	line := lineOfText(t, root, "app.py", `q = params.get("q", [""])[0]`)
+	body := sealed(t, call(r, "trace_to_sink", map[string]any{"file": "app.py", "line": line}))
+	for _, want := range []string{"q is passed to find_items as q", "q flows into sql", "SINK (SQL statement): cursor.execute receives sql"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("lacks %q:\n%s", want, body)
+		}
+	}
+}
+
+// The clean fixture binds its search term as a query parameter: the term
+// reaches the call, but not its SQL text, so no sink is reported.
+func TestPythonCleanFixtureBindsParameters(t *testing.T) {
+	root := fixture(t, "py-clean-01")
+	r := newReg(t, root, 0)
+	line := lineOfText(t, root, "service.py", "def search_users(conn, term, limit=20):")
+	body := sealed(t, call(r, "trace_to_sink", map[string]any{"file": "service.py", "line": line}))
+	if !strings.Contains(body, "no known sink is reached") {
+		t.Errorf("parameterized query reported:\n%s", body)
 	}
 }

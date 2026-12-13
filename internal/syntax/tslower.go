@@ -1,0 +1,108 @@
+package syntax
+
+import "strings"
+
+// Helpers the tree-sitter backends share for lowering a tree to the model.
+
+// ModuleFunc is the name of the pseudo-function that holds the top-level
+// statements of a Python, JavaScript or TypeScript file, which run when
+// the module loads. It is not an identifier, so no query by name finds it.
+const ModuleFunc = "<module>"
+
+// lowerer walks one tree for a backend.
+type lowerer struct {
+	t *tsTree
+	f *File
+	// last[i] is the index of the last node in the subtree of i: the
+	// subtree of i is the contiguous block i..last[i] of the preorder.
+	last []int
+	refs refSet
+	// isIdent reports whether a node kind is an identifier a def-use
+	// walk follows: a variable, a parameter, or a field name, as Go's
+	// selectors count.
+	isIdent func(kind string) bool
+}
+
+// newLowerer prepares a lowering. isRef says which node kinds count as
+// references for find_references; isIdent, which the def-use walk reads.
+func newLowerer(t *tsTree, rel, lang string, isIdent, isRef func(string) bool) *lowerer {
+	lo := &lowerer{t: t, f: &File{Rel: rel, Lang: lang, Lines: splitLines(t.src)}, refs: refSet{}, isIdent: isIdent}
+	lo.last = make([]int, len(t.nodes))
+	for i := len(t.nodes) - 1; i >= 0; i-- {
+		lo.last[i] = i
+		if ch := t.nodes[i].children; len(ch) > 0 {
+			lo.last[i] = lo.last[ch[len(ch)-1]]
+		}
+	}
+	for i, n := range t.nodes {
+		if isRef(n.kind) {
+			lo.refs.add(t.text(i), t.startLine(i))
+		}
+	}
+	return lo
+}
+
+// finish completes the file.
+func (lo *lowerer) finish() *File {
+	lo.f.refs = lo.refs.finish()
+	return lo.f
+}
+
+// idents returns the identifiers in the subtree of i, in source order.
+func (lo *lowerer) idents(i int) []string {
+	if i < 0 {
+		return nil
+	}
+	var out []string
+	for k := i; k <= lo.last[i]; k++ {
+		if lo.isIdent(lo.t.nodes[k].kind) {
+			out = append(out, lo.t.text(k))
+		}
+	}
+	return out
+}
+
+// within visits the nodes of the subtree of i in preorder, without
+// descending into a node for which skip is true (other than i itself).
+func (lo *lowerer) within(i int, skip func(k int) bool, visit func(k int)) {
+	for k := i; k <= lo.last[i]; k++ {
+		if k != i && skip(k) {
+			k = lo.last[k]
+			continue
+		}
+		visit(k)
+	}
+}
+
+// ancestors returns the parents of i, nearest first.
+func (lo *lowerer) ancestors(i int) []int {
+	var out []int
+	for p := lo.t.nodes[i].parent; p >= 0; p = lo.t.nodes[p].parent {
+		out = append(out, p)
+	}
+	return out
+}
+
+// namedChildren returns the named children of i.
+func (lo *lowerer) namedChildren(i int) []int {
+	var out []int
+	for _, c := range lo.t.nodes[i].children {
+		if lo.t.nodes[c].named {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// compact returns the source of i on one line, with runs of white space
+// collapsed, for a call as written or a signature.
+func (lo *lowerer) compact(i int) string {
+	return compactSpace(lo.t.text(i))
+}
+
+func compactSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// moduleFunc is the pseudo-function of the top-level statements.
+func (lo *lowerer) moduleFunc() *Func {
+	return &Func{Name: ModuleFunc, Label: ModuleFunc, Signature: "module " + lo.f.Rel, Start: 1, End: len(lo.f.Lines), HasBody: true}
+}

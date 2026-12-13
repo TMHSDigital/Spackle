@@ -171,3 +171,27 @@ func TestGoCorpusParses(t *testing.T) {
 		t.Errorf("only %d Go files parsed", n)
 	}
 }
+
+// BenchmarkIndexCorpus indexes the whole benchmark corpus: every Go,
+// Python, JavaScript and TypeScript file of every fixture.
+func BenchmarkIndexCorpus(b *testing.B) {
+	root := filepath.Join("..", "..", "bench", "corpus")
+	var files []walk.File
+	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && Supported(walk.LangOf(p)) {
+			files = append(files, walk.File{Rel: filepath.ToSlash(p), Abs: p, Lang: walk.LangOf(p)})
+		}
+		return nil
+	})
+	read := func(f walk.File) (string, error) {
+		b, err := os.ReadFile(f.Abs)
+		return string(b), err
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := Build(context.Background(), files, read); err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.ReportMetric(float64(len(files)), "files")
+}

@@ -41,6 +41,13 @@ func (r *Registry) codeIndex(ctx context.Context) (*syntax.Index, error) {
 	return ci.idx, ci.err
 }
 
+// parsedLangs and parsedLangsOr name the languages the index parses, for
+// tool text.
+const (
+	parsedLangs   = "Go and Python"
+	parsedLangsOr = "Go or Python"
+)
+
 func toHits(in []syntax.Hit) []hit {
 	out := make([]hit, len(in))
 	for i, h := range in {
@@ -58,7 +65,7 @@ func checkFileLine(raw json.RawMessage) (string, int, error) {
 		return "", 0, err
 	}
 	if a.File == nil || *a.File == "" || a.Line == nil || *a.Line < 1 {
-		return "", 0, errors.New("file and line are required; pass a Go file path relative to the target root and a line number, such as {\"file\":\"cmd/main.go\",\"line\":42}")
+		return "", 0, errors.New("file and line are required; pass a source file path relative to the target root and a line number, such as {\"file\":\"cmd/main.go\",\"line\":42}")
 	}
 	return *a.File, *a.Line, nil
 }
@@ -73,15 +80,16 @@ func (r *Registry) parsedFileAt(ctx context.Context, path string) (*syntax.Index
 	if err != nil {
 		return nil, nil, err
 	}
-	if !strings.HasSuffix(rel, ".go") {
-		return nil, nil, fmt.Errorf("%s is not a Go file: this tool reads Go only. For other languages, use read_file and find_references", rel)
+	lang := walk.LangOf(rel)
+	if !syntax.Supported(lang) {
+		return nil, nil, fmt.Errorf("%s is not a %s file: this tool reads those languages only. For others, use read_file and find_references", rel, parsedLangsOr)
 	}
 	f := idx.File(rel)
 	if f == nil {
 		if idx.Unparsed[rel] {
-			return nil, nil, fmt.Errorf("%s does not parse as Go, so it cannot be navigated; use read_file", rel)
+			return nil, nil, fmt.Errorf("%s does not parse, so it cannot be navigated; use read_file", rel)
 		}
-		return nil, nil, fmt.Errorf("%s is not a Go file of the target; check the path with list_dir", rel)
+		return nil, nil, fmt.Errorf("%s is not a source file of the target; check the path with list_dir", rel)
 	}
 	return idx, f, nil
 }
@@ -90,7 +98,7 @@ func (r *Registry) callersOfTool() builtin {
 	return builtin{
 		def: llm.ToolDef{
 			Name:        "callers_of",
-			Description: "Go only: list every call of a function or method by its name, from the parsed code of the target, with the function each call is in. Matches by name, so a method and a function of the same name are both found. Output is file:line: in <caller>: text, at most 100 results.",
+			Description: "List every call of a function or method by its name, from the parsed " + parsedLangs + " code of the target, with the function each call is in (<module> for top-level code). Matches by name, so a method and a function of the same name are both found. Output is file:line: in <caller>: text, at most 100 results.",
 			Schema:      schema(`"name":{"type":"string","description":"Exact function or method name, for example listProducts. Not a pattern."}`, "name"),
 		},
 		fn: func(ctx context.Context, raw json.RawMessage) (string, string, error) {
@@ -117,7 +125,7 @@ func (r *Registry) callersOfTool() builtin {
 				fmt.Fprintf(&b, "%s:%d: in %s: %s\n", f.Rel, c.Line, c.Caller.Label, strings.TrimSpace(f.Text(c.Line)))
 			}
 			if n == 0 {
-				fmt.Fprintf(&b, "[no call of %s found in the parsed Go files; callers_of reads Go only, for other languages use find_references]\n", name)
+				fmt.Fprintf(&b, "[no call of %s found in the parsed files; callers_of reads %s only, for other languages use find_references]\n", name, parsedLangs)
 			}
 			return "callers_of " + name, b.String(), nil
 		},
@@ -128,7 +136,7 @@ func (r *Registry) calleesOfTool() builtin {
 	return builtin{
 		def: llm.ToolDef{
 			Name:        "callees_of",
-			Description: "Go only: list the calls made in the body of every function or method with this name, from the parsed code of the target. Output is file:line: call as written, at most 100 results.",
+			Description: "List the calls made in the body of every function or method with this name, from the parsed " + parsedLangs + " code of the target. Output is file:line: call as written, at most 100 results.",
 			Schema:      schema(`"name":{"type":"string","description":"Exact function or method name, for example listProducts. Not a pattern."}`, "name"),
 		},
 		fn: func(ctx context.Context, raw json.RawMessage) (string, string, error) {
@@ -154,7 +162,7 @@ func (r *Registry) calleesOfTool() builtin {
 				fmt.Fprintf(&b, "%s:%d: %s\n", c.Caller.File.Rel, c.Line, c.Full)
 			}
 			if n == 0 {
-				fmt.Fprintf(&b, "[no Go function named %s makes a call; callees_of reads Go only]\n", name)
+				fmt.Fprintf(&b, "[no function named %s makes a call; callees_of reads %s only]\n", name, parsedLangs)
 			}
 			return "callees_of " + name, b.String(), nil
 		},
@@ -165,8 +173,8 @@ func (r *Registry) symbolAtTool() builtin {
 	return builtin{
 		def: llm.ToolDef{
 			Name:        "symbol_at",
-			Description: "Go only: name the function or method that encloses a line of a Go file, with its signature and line range.",
-			Schema: schema(`"file":{"type":"string","description":"Go file path relative to the target root"},`+
+			Description: "Name the function or method that encloses a line of a " + parsedLangs + " file, with its signature and line range.",
+			Schema: schema(`"file":{"type":"string","description":"Source file path relative to the target root"},`+
 				`"line":{"type":"integer","minimum":1,"description":"A line of the file"}`, "file", "line"),
 		},
 		fn: func(ctx context.Context, raw json.RawMessage) (string, string, error) {
@@ -180,7 +188,7 @@ func (r *Registry) symbolAtTool() builtin {
 			}
 			label := fmt.Sprintf("symbol_at %s:%d", f.Rel, line)
 			fn := f.Enclosing(line)
-			if fn == nil {
+			if fn == nil || fn.Name == syntax.ModuleFunc {
 				return label, fmt.Sprintf("[line %d of %s is not inside a function]\n", line, f.Rel), nil
 			}
 			return label, fmt.Sprintf("%s:%d-%d: %s\n", f.Rel, fn.Start, fn.End, fn.Signature), nil
@@ -192,9 +200,9 @@ func (r *Registry) traceToSinkTool() builtin {
 	return builtin{
 		def: llm.ToolDef{
 			Name: "trace_to_sink",
-			Description: "Go only: follow the values defined on a line (an assignment, or the parameters when the line is a function's first) forward through the function, and up to two calls deep into the target's own functions, and report every known sink they reach: SQL queries, commands, file paths, outbound HTTP, redirects and unescaped templates. " +
+			Description: "For " + parsedLangs + ": follow the values defined on a line (an assignment, or the parameters when the line is a function's first) forward through the function (or the top-level code of a module), and up to two calls deep into the target's own functions, and report every known sink they reach: SQL queries, commands, code evaluation, deserialization, file paths, outbound HTTP, redirects and unescaped templates. " +
 				"It is a def-use walk by variable name, not a full data-flow analysis: it does not see through fields, closures, channels or interfaces, so a path it does not find may still exist, and a path it finds still needs checking for sanitizers.",
-			Schema: schema(`"file":{"type":"string","description":"Go file path relative to the target root"},`+
+			Schema: schema(`"file":{"type":"string","description":"Source file path relative to the target root"},`+
 				`"line":{"type":"integer","minimum":1,"description":"The line where the value enters, for example where a request parameter is read"}`, "file", "line"),
 		},
 		fn: func(ctx context.Context, raw json.RawMessage) (string, string, error) {

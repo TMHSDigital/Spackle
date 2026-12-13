@@ -53,8 +53,10 @@ type Def struct {
 // Func is one function or method with its def-use IR.
 type Func struct {
 	File *File
-	// Name is the bare name; Label names it with its receiver or class,
-	// as "(*server).listProducts" or "UserService.find".
+	// Name is the bare name, "" for an anonymous function (a callback);
+	// Label names it with its receiver or class, as
+	// "(*server).listProducts" or "UserService.find", or says where an
+	// anonymous one is passed, as "app.get callback".
 	Name, Label string
 	// Signature is the declaration line as written, without the body.
 	Signature string
@@ -66,7 +68,8 @@ type Func struct {
 	Params  []string // parameter names in order; "_" for an unnamed one
 	// Assigns are the statements that define names from other values, in
 	// source order; Calls are the calls in the body, in source order.
-	// Both include the statements of closures written in the body.
+	// Both include the statements of closures written in the body, except
+	// in Python, where a nested def is a function of its own.
 	Assigns []Assign
 	Calls   []*Call
 }
@@ -162,10 +165,19 @@ func (idx *Index) add(f *File) {
 	idx.byPath[f.Rel] = f
 	for _, fn := range f.Funcs {
 		fn.File = f
-		idx.Funcs[fn.Name] = append(idx.Funcs[fn.Name], fn)
+		if fn.Name != "" {
+			idx.Funcs[fn.Name] = append(idx.Funcs[fn.Name], fn)
+		}
+		// A call in a closure is in the IR of the closure and of the
+		// functions around it; it is listed once, under the function the
+		// backend made its caller (the innermost one).
 		for _, c := range fn.Calls {
-			c.Caller = fn
-			idx.Calls = append(idx.Calls, c)
+			if c.Caller == nil {
+				c.Caller = fn
+			}
+			if c.Caller == fn {
+				idx.Calls = append(idx.Calls, c)
+			}
 		}
 	}
 }

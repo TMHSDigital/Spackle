@@ -452,7 +452,7 @@ Report vulnerabilities in Spackle through [private vulnerability reporting](http
 
 ARTEX (by Autumn-27, AGPL-3.0) showed that a planner, workers and evidence-bound findings make a capable security agent. Spackle is the defender's take on that idea, written from scratch: no ARTEX code, prompts or assets are used.
 
-Spackle runs these scanners when you have them, and is better for it: [Semgrep](https://semgrep.dev), [gitleaks](https://github.com/gitleaks/gitleaks), [osv-scanner](https://github.com/google/osv-scanner), [Trivy](https://trivy.dev) and [hadolint](https://github.com/hadolint/hadolint). CVSS 4.0 scoring uses [go-cvss](https://github.com/pandatix/go-cvss).
+Spackle runs these scanners when you have them, and is better for it: [Semgrep](https://semgrep.dev), [gitleaks](https://github.com/gitleaks/gitleaks), [osv-scanner](https://github.com/google/osv-scanner), [Trivy](https://trivy.dev) and [hadolint](https://github.com/hadolint/hadolint). CVSS 4.0 scoring uses [go-cvss](https://github.com/pandatix/go-cvss). Python, JavaScript and TypeScript are parsed with [tree-sitter](https://tree-sitter.github.io) grammars run as WebAssembly by [wazero](https://wazero.io).
 
 ## License
 

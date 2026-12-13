@@ -101,8 +101,11 @@ func (t *tracer) walk(fn *Func, tainted map[string]bool, hop int, path []string)
 			if v == "" {
 				continue
 			}
-			if what, ok := sinkOf(f.Lang, c.Callee, c.Full); ok {
-				trail := append(append(append([]string{}, path...), steps...), fmt.Sprintf("%s:%d: SINK (%s): %s receives %s: %s", f.Rel, c.Line, what, c.Full, v, strings.TrimSpace(f.Text(c.Line))))
+			if s, ok := sinkOf(f.Lang, c.Callee, c.Full); ok {
+				if s.arg != 0 && s.arg != i+1 {
+					continue // a bound parameter, not the statement
+				}
+				trail := append(append(append([]string{}, path...), steps...), fmt.Sprintf("%s:%d: SINK (%s): %s receives %s: %s", f.Rel, c.Line, s.what, c.Full, v, strings.TrimSpace(f.Text(c.Line))))
 				t.trails = append(t.trails, trail)
 				break
 			}
@@ -138,9 +141,18 @@ func sortedKeys(m map[string]bool) []string {
 }
 
 // sink is a call a traced value should not reach unchecked. qual is the
-// qualifier the call needs: a package or module name, or "" for a method
-// on any receiver that is not one of the language's package names.
-type sink struct{ qual, what string }
+// qualifier the call needs: a package or module name, bare for a call of
+// the plain name (eval(x)), or "" for a method on any receiver that is not
+// one of the language's package names.
+type sink struct {
+	qual, what string
+	// arg is the 1-based position of the only argument that matters (the
+	// SQL text of a query, not its bound parameters), or 0 for any.
+	arg int
+}
+
+// bare is the qualifier of a sink called by its plain name.
+const bare = "()"
 
 // sinkTable holds, per language, the sinks by called name, and the
 // qualifiers that are packages or modules rather than receivers.
@@ -152,16 +164,64 @@ type sinkTable struct {
 var sinkTables = map[string]sinkTable{
 	"go": {
 		byName: map[string][]sink{
-			"Query": {{"", "SQL query"}}, "QueryRow": {{"", "SQL query"}}, "QueryContext": {{"", "SQL query"}}, "QueryRowContext": {{"", "SQL query"}},
-			"Exec": {{"", "SQL statement"}, {"syscall", "program execution"}}, "ExecContext": {{"", "SQL statement"}}, "Prepare": {{"", "SQL statement"}}, "Raw": {{"", "SQL query"}},
-			"Command": {{"exec", "command execution"}}, "CommandContext": {{"exec", "command execution"}},
-			"Open": {{"os", "file path"}}, "OpenFile": {{"os", "file path"}}, "ReadFile": {{"os", "file path"}, {"ioutil", "file path"}},
-			"WriteFile": {{"os", "file path"}, {"ioutil", "file path"}}, "Create": {{"os", "file path"}}, "Remove": {{"os", "file path"}}, "RemoveAll": {{"os", "file path"}},
-			"ServeFile": {{"http", "file path"}}, "Get": {{"http", "outbound HTTP request"}}, "Post": {{"http", "outbound HTTP request"}}, "Head": {{"http", "outbound HTTP request"}},
-			"NewRequest": {{"http", "outbound HTTP request"}}, "NewRequestWithContext": {{"http", "outbound HTTP request"}}, "Redirect": {{"http", "redirect"}},
-			"HTML": {{"template", "unescaped HTML"}}, "JS": {{"template", "unescaped JavaScript"}}, "URL": {{"template", "unescaped URL"}},
+			"Query": {{"", "SQL query", 1}}, "QueryRow": {{"", "SQL query", 1}}, "QueryContext": {{"", "SQL query", 2}}, "QueryRowContext": {{"", "SQL query", 2}},
+			"Exec": {{"", "SQL statement", 1}, {"syscall", "program execution", 0}}, "ExecContext": {{"", "SQL statement", 2}}, "Prepare": {{"", "SQL statement", 1}}, "Raw": {{"", "SQL query", 1}},
+			"Command": {{"exec", "command execution", 0}}, "CommandContext": {{"exec", "command execution", 0}},
+			"Open": {{"os", "file path", 0}}, "OpenFile": {{"os", "file path", 0}}, "ReadFile": {{"os", "file path", 0}, {"ioutil", "file path", 0}},
+			"WriteFile": {{"os", "file path", 0}, {"ioutil", "file path", 0}}, "Create": {{"os", "file path", 0}}, "Remove": {{"os", "file path", 0}}, "RemoveAll": {{"os", "file path", 0}},
+			"ServeFile": {{"http", "file path", 0}}, "Get": {{"http", "outbound HTTP request", 0}}, "Post": {{"http", "outbound HTTP request", 0}}, "Head": {{"http", "outbound HTTP request", 0}},
+			"NewRequest": {{"http", "outbound HTTP request", 0}}, "NewRequestWithContext": {{"http", "outbound HTTP request", 0}}, "Redirect": {{"http", "redirect", 0}},
+			"HTML": {{"template", "unescaped HTML", 0}}, "JS": {{"template", "unescaped JavaScript", 0}}, "URL": {{"template", "unescaped URL", 0}},
 		},
 		packages: map[string]bool{"syscall": true, "exec": true, "os": true, "ioutil": true, "http": true, "template": true},
+	},
+	"python": {
+		byName: map[string][]sink{
+			"execute": {{"", "SQL statement", 1}}, "executemany": {{"", "SQL statement", 1}}, "executescript": {{"", "SQL statement", 1}}, "raw": {{"", "SQL query", 1}},
+			"text":   {{"sqlalchemy", "SQL text", 1}},
+			"system": {{"os", "command execution", 0}}, "popen": {{"os", "command execution", 0}},
+			"run": {{"subprocess", "command execution", 0}}, "call": {{"subprocess", "command execution", 0}}, "Popen": {{"subprocess", "command execution", 0}},
+			"check_output": {{"subprocess", "command execution", 0}}, "check_call": {{"subprocess", "command execution", 0}},
+			"getoutput": {{"subprocess", "command execution", 0}}, "getstatusoutput": {{"subprocess", "command execution", 0}},
+			"eval": {{bare, "code evaluation", 0}}, "exec": {{bare, "code evaluation", 0}},
+			"loads": {{"pickle", "deserialization", 0}, {"marshal", "deserialization", 0}}, "load": {{"pickle", "deserialization", 0}, {"marshal", "deserialization", 0}, {"yaml", "deserialization (check the loader)", 0}},
+			"unsafe_load": {{"yaml", "deserialization", 0}},
+			"open":        {{bare, "file path", 0}}, "send_file": {{bare, "file path", 0}, {"flask", "file path", 0}}, "remove": {{"os", "file path", 0}}, "unlink": {{"os", "file path", 0}}, "rmtree": {{"shutil", "file path", 0}},
+			"get": {{"requests", "outbound HTTP request", 0}, {"httpx", "outbound HTTP request", 0}}, "post": {{"requests", "outbound HTTP request", 0}, {"httpx", "outbound HTTP request", 0}},
+			"put": {{"requests", "outbound HTTP request", 0}, {"httpx", "outbound HTTP request", 0}}, "delete": {{"requests", "outbound HTTP request", 0}, {"httpx", "outbound HTTP request", 0}},
+			"request": {{"requests", "outbound HTTP request", 0}, {"httpx", "outbound HTTP request", 0}}, "urlopen": {{bare, "outbound HTTP request", 0}, {"request", "outbound HTTP request", 0}},
+			"redirect": {{bare, "redirect", 0}, {"flask", "redirect", 0}}, "HttpResponseRedirect": {{bare, "redirect", 0}},
+			"render_template_string": {{bare, "template from data", 0}, {"flask", "template from data", 0}}, "Template": {{"jinja2", "template from data", 0}},
+			"Markup": {{bare, "unescaped HTML", 0}}, "mark_safe": {{bare, "unescaped HTML", 0}},
+		},
+		packages: map[string]bool{"os": true, "subprocess": true, "pickle": true, "marshal": true, "yaml": true, "requests": true, "httpx": true,
+			"shutil": true, "request": true, "flask": true, "sqlalchemy": true, "jinja2": true},
+	}, "javascript": {
+		byName: map[string][]sink{
+			"query": {{"", "SQL query", 1}}, "execute": {{"", "SQL statement", 1}}, "raw": {{"", "SQL query", 1}}, "prepare": {{"", "SQL statement", 1}},
+			"$queryRawUnsafe": {{"", "SQL query", 1}}, "$executeRawUnsafe": {{"", "SQL statement", 1}},
+			"exec": {{bare, "command execution", 1}, {"child_process", "command execution", 1}}, "execSync": {{bare, "command execution", 1}, {"child_process", "command execution", 1}},
+			"spawn": {{bare, "command execution", 0}, {"child_process", "command execution", 0}}, "spawnSync": {{bare, "command execution", 0}, {"child_process", "command execution", 0}},
+			"execFile": {{bare, "command execution", 0}, {"child_process", "command execution", 0}}, "execFileSync": {{bare, "command execution", 0}, {"child_process", "command execution", 0}},
+			"eval": {{bare, "code evaluation", 0}}, "Function": {{bare, "code evaluation", 0}},
+			"runInNewContext": {{"vm", "code evaluation", 1}}, "runInThisContext": {{"vm", "code evaluation", 1}}, "runInContext": {{"vm", "code evaluation", 1}},
+			"unserialize": {{bare, "deserialization", 0}, {"serialize", "deserialization", 0}}, "load": {{"yaml", "deserialization (check the schema)", 1}},
+			"readFile": {{"fs", "file path", 1}, {"promises", "file path", 1}, {"fsp", "file path", 1}}, "readFileSync": {{"fs", "file path", 1}},
+			"writeFile": {{"fs", "file path", 1}, {"promises", "file path", 1}, {"fsp", "file path", 1}}, "writeFileSync": {{"fs", "file path", 1}},
+			"createReadStream": {{"fs", "file path", 1}}, "createWriteStream": {{"fs", "file path", 1}},
+			"unlink": {{"fs", "file path", 1}, {"promises", "file path", 1}}, "unlinkSync": {{"fs", "file path", 1}}, "rm": {{"fs", "file path", 1}, {"promises", "file path", 1}}, "rmSync": {{"fs", "file path", 1}},
+			"sendFile": {{"", "file path", 1}}, "download": {{"", "file path", 1}},
+			"fetch": {{bare, "outbound HTTP request", 1}}, "axios": {{bare, "outbound HTTP request", 0}}, "got": {{bare, "outbound HTTP request", 1}},
+			"get":      {{"axios", "outbound HTTP request", 1}, {"http", "outbound HTTP request", 1}, {"https", "outbound HTTP request", 1}, {"got", "outbound HTTP request", 1}},
+			"post":     {{"axios", "outbound HTTP request", 1}, {"got", "outbound HTTP request", 1}},
+			"request":  {{"axios", "outbound HTTP request", 0}, {"http", "outbound HTTP request", 1}, {"https", "outbound HTTP request", 1}},
+			"redirect": {{"", "redirect", 0}},
+			"write":    {{"document", "unescaped HTML", 0}}, "writeln": {{"document", "unescaped HTML", 0}},
+			"innerHTML": {{"", "unescaped HTML", 0}}, "outerHTML": {{"", "unescaped HTML", 0}},
+			"insertAdjacentHTML": {{"", "unescaped HTML", 2}},
+		},
+		packages: map[string]bool{"child_process": true, "vm": true, "serialize": true, "yaml": true, "fs": true, "promises": true, "fsp": true,
+			"axios": true, "http": true, "https": true, "got": true, "document": true},
 	},
 }
 
@@ -169,10 +229,10 @@ var sinkTables = map[string]sinkTable{
 // the language. A sink with a qualifier matches only that qualifier (the
 // last part of what precedes the name); one without matches a method call
 // on a receiver that is not a package of the table.
-func sinkOf(lang, name, full string) (string, bool) {
-	tbl, ok := sinkTables[lang]
+func sinkOf(lang, name, full string) (sink, bool) {
+	tbl, ok := sinkTables[family(lang)]
 	if !ok {
-		return "", false
+		return sink{}, false
 	}
 	qual := ""
 	if i := strings.LastIndex(full, "."); i > 0 {
@@ -182,14 +242,14 @@ func sinkOf(lang, name, full string) (string, bool) {
 		}
 	}
 	for _, s := range tbl.byName[name] {
-		if s.qual != "" && s.qual == qual {
-			return s.what, true
+		if (s.qual == bare && full == name) || (s.qual != "" && s.qual != bare && s.qual == qual) {
+			return s, true
 		}
 	}
 	for _, s := range tbl.byName[name] {
 		if s.qual == "" && qual != "" && !tbl.packages[qual] {
-			return s.what, true
+			return s, true
 		}
 	}
-	return "", false
+	return sink{}, false
 }

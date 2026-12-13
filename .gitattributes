@@ -16,6 +16,8 @@
 *.jpg binary
 *.gif binary
 *.woff2 binary
+*.wasm binary
+*.gz binary
 
 # Report golden files are compared byte for byte, so they are LF everywhere.
 internal/report/testdata/golden/** text eol=lf
