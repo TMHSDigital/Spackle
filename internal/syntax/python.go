@@ -46,6 +46,7 @@ func parsePython(ctx context.Context, rel, content string) (*File, error) {
 	mod := lo.moduleFunc()
 	lo.pyBody(mod, 0)
 	lo.f.Funcs = append([]*Func{mod}, lo.f.Funcs...)
+	lo.f.Routes = lo.pyRoutes()
 	return lo.finish(), nil
 }
 
@@ -213,4 +214,127 @@ func (lo *lowerer) pyCall(k int) *Call {
 		}
 	}
 	return c
+}
+
+// pyString returns the text of a plain string literal (no f-string
+// interpolation), or of a module-level name bound to one.
+func (lo *lowerer) pyString(i int, consts map[string]string) (string, bool) {
+	t := lo.t
+	switch t.nodes[i].kind {
+	case "string":
+		var b strings.Builder
+		for _, c := range t.nodes[i].children {
+			switch t.nodes[c].kind {
+			case "string_content":
+				b.WriteString(t.text(c))
+			case "interpolation":
+				return "", false
+			}
+		}
+		return b.String(), true
+	case "identifier":
+		s, ok := consts[t.text(i)]
+		return s, ok
+	}
+	return "", false
+}
+
+// pyRoutes finds the routes of a Python file: Flask, FastAPI and similar
+// decorators (@app.get("/x"), @bp.route("/x", methods=["POST"])), and
+// Django URL patterns (path("users/", views.users)).
+func (lo *lowerer) pyRoutes() []Route {
+	t := lo.t
+	consts := map[string]string{}
+	for i, n := range t.nodes {
+		if n.kind == "assignment" && n.parent >= 0 && t.nodes[n.parent].kind == "expression_statement" && t.nodes[n.parent].parent == 0 {
+			left, right := t.child(i, "left"), t.child(i, "right")
+			if left >= 0 && right >= 0 && t.nodes[left].kind == "identifier" {
+				if s, ok := lo.pyString(right, nil); ok {
+					consts[t.text(left)] = s
+				}
+			}
+		}
+	}
+	var routes []Route
+	for i, n := range t.nodes {
+		if n.kind != "call" {
+			continue
+		}
+		fnNode, args := t.child(i, "function"), t.child(i, "arguments")
+		if fnNode < 0 || args < 0 || t.nodes[args].kind != "argument_list" {
+			continue
+		}
+		var pos []int
+		kw := map[string]int{}
+		for _, a := range lo.namedChildren(args) {
+			if t.nodes[a].kind == "keyword_argument" {
+				if k := t.child(a, "name"); k >= 0 {
+					kw[t.text(k)] = t.child(a, "value")
+				}
+				continue
+			}
+			pos = append(pos, a)
+		}
+		first := -1
+		if len(pos) > 0 {
+			first = pos[0]
+		} else if v, ok := kw["path"]; ok {
+			first = v
+		}
+		if first < 0 {
+			continue
+		}
+		p, ok := lo.pyString(first, consts)
+		if !ok {
+			continue
+		}
+		switch t.nodes[fnNode].kind {
+		case "attribute": // a decorator: @app.get("/x")
+			dec := n.parent
+			if dec < 0 || t.nodes[dec].kind != "decorator" {
+				continue
+			}
+			a := t.child(fnNode, "attribute")
+			if a < 0 {
+				continue
+			}
+			name := strings.ToLower(t.text(a))
+			method, ok := routeMethod(name)
+			if !ok || name == "use" || name == "handle" || name == "handlefunc" || name == "all" || name == "any" || !strings.HasPrefix(p, "/") {
+				continue
+			}
+			if v, ok := kw["methods"]; ok && method == "" {
+				for _, m := range lo.namedChildren(v) {
+					if s, ok := lo.pyString(m, consts); ok {
+						method = strings.ToUpper(s)
+						break
+					}
+				}
+			}
+			r := Route{Method: method, Path: p, Line: t.startLine(i), From: "decorator"}
+			if dd := t.nodes[dec].parent; dd >= 0 {
+				if def := t.child(dd, "definition"); def >= 0 {
+					if nm := t.child(def, "name"); nm >= 0 {
+						r.Handler = t.text(nm)
+					}
+				}
+			}
+			routes = append(routes, r)
+		case "identifier": // Django: path("users/", views.users)
+			switch t.text(fnNode) {
+			case "path", "re_path", "url":
+			default:
+				continue
+			}
+			if t.text(fnNode) == "path" && !strings.HasPrefix(p, "/") {
+				p = "/" + p
+			}
+			r := Route{Path: p, Line: t.startLine(i), From: "url-pattern"}
+			if len(pos) > 1 {
+				r.Handler = lo.compact(pos[1])
+			}
+			routes = append(routes, r)
+		}
+	}
+	return routes
 }

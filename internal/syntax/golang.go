@@ -7,6 +7,8 @@ import (
 	"go/parser"
 	"go/printer"
 	"go/token"
+	"strconv"
+	"strings"
 )
 
 // parseGo parses a Go file with the standard library and lowers it.
@@ -44,6 +46,7 @@ func parseGo(_ context.Context, rel, content string) (*File, error) {
 		return true
 	})
 	f.refs = refs.finish()
+	f.Routes = goRoutes(af, line)
 	return f, nil
 }
 
@@ -168,4 +171,130 @@ func goSignature(fd *ast.FuncDecl) string {
 		return fd.Name.Name
 	}
 	return b.String()
+}
+
+// goRouteNames are the Go registration calls that take a path first:
+// net/http and gorilla (Handle, HandleFunc), chi (Get, Post, ...), gin and
+// echo (GET, POST, ..., Any).
+func goRouteName(name string) (string, bool) {
+	switch name {
+	case "Handle", "HandleFunc", "Any":
+		return "", true
+	}
+	if m, ok := routeMethod(name); ok && m != "" {
+		return m, true
+	}
+	return "", false
+}
+
+// goRoutes finds the routes a Go file registers. A path is a string
+// literal or a constant of the file. A gin or echo group assigned to a
+// variable (api := r.Group("/api")) and a chi sub-router written in place
+// (r.Route("/api", func(r chi.Router) {...})) give their routes a prefix.
+func goRoutes(af *ast.File, line func(token.Pos) int) []Route {
+	consts := map[string]string{}
+	ast.Inspect(af, func(n ast.Node) bool {
+		if vs, ok := n.(*ast.ValueSpec); ok && len(vs.Names) == len(vs.Values) {
+			for i, nm := range vs.Names {
+				if s, ok := goString(vs.Values[i], nil); ok {
+					consts[nm.Name] = s
+				}
+			}
+		}
+		return true
+	})
+	var routes []Route
+	var walk func(root ast.Node, prefixes map[string]string)
+	walk = func(root ast.Node, prefixes map[string]string) {
+		ast.Inspect(root, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.AssignStmt:
+				if len(x.Lhs) != 1 || len(x.Rhs) != 1 {
+					return true
+				}
+				id, ok := x.Lhs[0].(*ast.Ident)
+				call, ok2 := x.Rhs[0].(*ast.CallExpr)
+				if !ok || !ok2 || len(call.Args) == 0 {
+					return true
+				}
+				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Group" {
+					if p, ok := goString(call.Args[0], consts); ok {
+						prefixes[id.Name] = joinRoute(prefixes[goRecv(sel.X)], p)
+					}
+				}
+			case *ast.CallExpr:
+				sel, ok := x.Fun.(*ast.SelectorExpr)
+				if !ok || len(x.Args) == 0 {
+					return true
+				}
+				recv := goRecv(sel.X)
+				p, ok := goString(x.Args[0], consts)
+				if !ok {
+					return true
+				}
+				if (sel.Sel.Name == "Route" || sel.Sel.Name == "Group") && len(x.Args) == 2 {
+					if fl, ok := x.Args[1].(*ast.FuncLit); ok {
+						inner := map[string]string{}
+						for k, v := range prefixes {
+							inner[k] = v
+						}
+						if ps := fl.Type.Params.List; len(ps) > 0 && len(ps[0].Names) > 0 {
+							inner[ps[0].Names[0].Name] = joinRoute(prefixes[recv], p)
+						}
+						walk(fl.Body, inner)
+						return false
+					}
+				}
+				method, ok := goRouteName(sel.Sel.Name)
+				if !ok {
+					return true
+				}
+				if m, rest := splitPattern(p); method == "" {
+					method, p = m, rest
+				}
+				if !strings.HasPrefix(p, "/") {
+					return true
+				}
+				r := Route{Method: method, Path: joinRoute(prefixes[recv], p), Line: line(x.Pos()), From: "router-call"}
+				if prefixes[recv] != "" {
+					r.From = "group"
+				}
+				if len(x.Args) > 1 {
+					r.Handler = "<inline>"
+					if _, lit := x.Args[len(x.Args)-1].(*ast.FuncLit); !lit {
+						r.Handler = goExprString(x.Args[len(x.Args)-1])
+					}
+				}
+				routes = append(routes, r)
+			}
+			return true
+		})
+	}
+	walk(af, map[string]string{})
+	return routes
+}
+
+// goRecv names the receiver of a call when it is a plain variable.
+func goRecv(e ast.Expr) string {
+	if id, ok := e.(*ast.Ident); ok {
+		return id.Name
+	}
+	return ""
+}
+
+// goString returns the value of a string literal, or of a constant the
+// file declares.
+func goString(e ast.Expr, consts map[string]string) (string, bool) {
+	switch x := e.(type) {
+	case *ast.BasicLit:
+		if x.Kind != token.STRING {
+			return "", false
+		}
+		s, err := strconv.Unquote(x.Value)
+		return s, err == nil
+	case *ast.Ident:
+		s, ok := consts[x.Name]
+		return s, ok
+	}
+	return "", false
 }

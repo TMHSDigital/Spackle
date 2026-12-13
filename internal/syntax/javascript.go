@@ -102,6 +102,7 @@ func parseScript(ctx context.Context, l tsLang, lang, rel, content string) (*Fil
 	for _, i := range order {
 		lo.f.Funcs = append(lo.f.Funcs, owner[i])
 	}
+	lo.f.Routes = lo.jsRoutes()
 	return lo.finish(), nil
 }
 
@@ -383,4 +384,201 @@ func (lo *lowerer) jsCall(k int) *Call {
 		}
 	}
 	return c
+}
+
+// jsString returns the text of a string literal, a template literal with
+// no substitution, or a top-level constant bound to one.
+func (lo *lowerer) jsString(i int, consts map[string]string) (string, bool) {
+	t := lo.t
+	switch t.nodes[i].kind {
+	case "string":
+		var b strings.Builder
+		for _, c := range t.nodes[i].children {
+			if t.nodes[c].kind == "string_fragment" || t.nodes[c].kind == "escape_sequence" {
+				b.WriteString(t.text(c))
+			}
+		}
+		return b.String(), true
+	case "template_string":
+		for _, c := range t.nodes[i].children {
+			if t.nodes[c].kind == "template_substitution" {
+				return "", false
+			}
+		}
+		s := t.text(i)
+		return strings.Trim(s, "`"), true
+	case "identifier":
+		s, ok := consts[t.text(i)]
+		return s, ok
+	}
+	return "", false
+}
+
+// jsRouterMakers are the calls and constructors that make an application
+// or a router: a variable bound to one registers routes.
+var jsRouterMakers = map[string]bool{
+	"express": true, "Router": true, "express.Router": true, "fastify": true, "Fastify": true,
+	"Koa": true, "KoaRouter": true, "Hono": true, "polka": true, "restify.createServer": true,
+}
+
+// jsRouterNames are receiver names taken for a router even when the file
+// does not show where it was made.
+var jsRouterNames = map[string]bool{"app": true, "router": true, "server": true, "api": true, "fastify": true}
+
+// jsRoutes finds the routes of a JavaScript or TypeScript file: router
+// calls (app.get("/x", h)) on a variable made by a router factory or with
+// a router's usual name, with the prefix a router is mounted under in the
+// same file (app.use("/api", router)); Fastify's route({method, url}); and
+// Next.js route handlers and API routes, by file path.
+func (lo *lowerer) jsRoutes() []Route {
+	t := lo.t
+	consts := map[string]string{}
+	routers := map[string]bool{}
+	for i, n := range t.nodes {
+		if n.kind != "variable_declarator" {
+			continue
+		}
+		name, val := t.child(i, "name"), t.child(i, "value")
+		if name < 0 || val < 0 || t.nodes[name].kind != "identifier" {
+			continue
+		}
+		if v := t.nodes[val].kind; v == "await_expression" {
+			if ch := lo.namedChildren(val); len(ch) > 0 {
+				val = ch[0]
+			}
+		}
+		switch t.nodes[val].kind {
+		case "call_expression", "new_expression":
+			f := t.child(val, "function")
+			if f < 0 {
+				f = t.child(val, "constructor")
+			}
+			if f >= 0 && jsRouterMakers[jsCallText(lo.compact(f))] {
+				routers[t.text(name)] = true
+			}
+		default:
+			if lo.jsTopLevel(i) {
+				if s, ok := lo.jsString(val, nil); ok {
+					consts[t.text(name)] = s
+				}
+			}
+		}
+	}
+	type reg struct {
+		recv, name string
+		call, args int
+	}
+	var regs []reg
+	mounts := map[string]string{}
+	for i, n := range t.nodes {
+		if n.kind != "call_expression" {
+			continue
+		}
+		f, args := t.child(i, "function"), t.child(i, "arguments")
+		if f < 0 || args < 0 || t.nodes[f].kind != "member_expression" || t.nodes[args].kind != "arguments" {
+			continue
+		}
+		obj, prop := t.child(f, "object"), t.child(f, "property")
+		if obj < 0 || prop < 0 || t.nodes[obj].kind != "identifier" {
+			continue
+		}
+		recv := t.text(obj)
+		if !routers[recv] && !jsRouterNames[recv] {
+			continue
+		}
+		name := t.text(prop)
+		if _, ok := routeMethod(name); !ok {
+			continue
+		}
+		a := lo.namedChildren(args)
+		if name == "use" && len(a) >= 2 && t.nodes[a[1]].kind == "identifier" {
+			if p, ok := lo.jsString(a[0], consts); ok {
+				mounts[t.text(a[1])] = p
+				continue
+			}
+		}
+		regs = append(regs, reg{recv: recv, name: name, call: i, args: args})
+	}
+	var routes []Route
+	for _, r := range regs {
+		a := lo.namedChildren(r.args)
+		if len(a) == 0 {
+			continue
+		}
+		method, _ := routeMethod(r.name)
+		p, ok := lo.jsString(a[0], consts)
+		if !ok && r.name == "route" && t.nodes[a[0]].kind == "object" {
+			// fastify.route({ method: "GET", url: "/x", handler })
+			for _, pair := range lo.namedChildren(a[0]) {
+				k, v := t.child(pair, "key"), t.child(pair, "value")
+				if k < 0 || v < 0 {
+					continue
+				}
+				s, sok := lo.jsString(v, consts)
+				switch strings.Trim(t.text(k), `"'`) {
+				case "url", "path":
+					p, ok = s, sok
+				case "method":
+					if sok {
+						method = strings.ToUpper(s)
+					}
+				}
+			}
+		}
+		if !ok || (!strings.HasPrefix(p, "/") && p != "*") {
+			continue
+		}
+		rt := Route{Method: method, Path: joinRoute(mounts[r.recv], p), Line: t.startLine(r.call), From: "router-call"}
+		if mounts[r.recv] != "" {
+			rt.From = "group"
+		}
+		if len(a) > 1 {
+			h := a[len(a)-1]
+			rt.Handler = "<inline>"
+			if !jsFuncKinds[t.nodes[h].kind] {
+				rt.Handler = jsCallText(lo.compact(h))
+			}
+		}
+		routes = append(routes, rt)
+	}
+	if np := nextRoute(lo.f.Rel); np != "" {
+		for i, n := range t.nodes {
+			if n.kind == "export_statement" {
+				if r, ok := lo.nextHandler(i, np); ok {
+					routes = append(routes, r)
+				}
+			}
+		}
+	}
+	return routes
+}
+
+// nextHandler reads one export of a Next.js route file: "export function
+// GET" (or a const) in an app router route.ts, "export default" in a
+// pages/api file.
+func (lo *lowerer) nextHandler(i int, np string) (Route, bool) {
+	t := lo.t
+	for _, c := range t.nodes[i].children {
+		if t.nodes[c].kind == "default" && strings.Contains("/"+lo.f.Rel, "/pages/api/") {
+			return Route{Path: np, Handler: "default", Line: t.startLine(i), From: "file-convention"}, true
+		}
+	}
+	d := t.child(i, "declaration")
+	if d < 0 {
+		return Route{}, false
+	}
+	name := t.child(d, "name")
+	if t.nodes[d].kind == "lexical_declaration" {
+		if ds := lo.namedChildren(d); len(ds) > 0 {
+			name = t.child(ds[0], "name")
+		}
+	}
+	if name < 0 {
+		return Route{}, false
+	}
+	m := t.text(name)
+	if mm, ok := routeMethod(m); ok && mm != "" && m == mm {
+		return Route{Method: m, Path: np, Handler: m, Line: t.startLine(i), From: "file-convention"}, true
+	}
+	return Route{}, false
 }

@@ -517,3 +517,26 @@ func TestBuildDoesNotReadLanguagesWithoutPatterns(t *testing.T) {
 		t.Fatalf("map = %+v", m)
 	}
 }
+
+// Routes come from the parse when the file parses: a path held in a
+// constant and a router made under any name are found, with the method
+// and the handler. A file that does not parse keeps the regex routes.
+func TestRoutesFromTheParse(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "svc/routes.js", "const express = require('express')\nconst web = express()\nconst HEALTH = '/healthz'\nweb.get(HEALTH, health)\nweb.post('/orders', createOrder)\n")
+	write(t, root, "broken/app.py", "@app.route('/legacy')\ndef legacy(:\n  ]]]] }}} ((( \n")
+	m, err := Build(context.Background(), root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range m.Entry {
+		if e.Kind == "http-route" {
+			got = append(got, e.File+" "+e.Method+" "+e.Detail+" "+e.Handler)
+		}
+	}
+	want := []string{"broken/app.py  /legacy ", "svc/routes.js GET /healthz health", "svc/routes.js POST /orders createOrder"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("routes:\n got %q\nwant %q", got, want)
+	}
+}

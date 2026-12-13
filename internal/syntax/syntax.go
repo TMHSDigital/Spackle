@@ -30,6 +30,8 @@ type File struct {
 	// Defs are the definitions find_symbol reports: functions, methods,
 	// types and classes, and top-level variables and constants.
 	Defs []Def
+	// Routes are the HTTP routes the file registers.
+	Routes []Route
 	// refs holds, per identifier, the lines it occurs on as an identifier
 	// (not in a comment or a string), ascending and without repeats.
 	refs map[string][]int

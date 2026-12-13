@@ -20,6 +20,7 @@ import (
 
 	"github.com/TMHSDigital/spackle/internal/gitx"
 	"github.com/TMHSDigital/spackle/internal/lang"
+	"github.com/TMHSDigital/spackle/internal/syntax"
 	"github.com/TMHSDigital/spackle/internal/version"
 	"github.com/TMHSDigital/spackle/internal/walk"
 )
@@ -52,7 +53,11 @@ type EntryPoint struct {
 	Kind   string `json:"kind"` // http-route|main|cli|handler
 	File   string `json:"file"`
 	Line   int    `json:"line"`
-	Detail string `json:"detail"`
+	Detail string `json:"detail"` // for an http-route, its path
+	// Method and Handler are set for an http-route read from the parsed
+	// code: the HTTP method ("" for any) and the function that serves it.
+	Method  string `json:"method,omitempty"`
+	Handler string `json:"handler,omitempty"`
 }
 
 // Boundary is a line where data crosses a trust boundary.
@@ -260,7 +265,7 @@ func build(ctx context.Context, listing walk.Result, opts Options, prev *cacheFi
 					continue
 				}
 				var pm Map
-				parts[i] = part{scanned: true, fws: scanFile(&pm, f, text), entry: pm.Entry, boundaries: pm.Boundaries}
+				parts[i] = part{scanned: true, fws: scanFile(ctx, &pm, f, text), entry: pm.Entry, boundaries: pm.Boundaries}
 			}
 		}()
 	}
@@ -488,7 +493,7 @@ var importFrameworks = map[string][]importPattern{
 // cannot swamp the map.
 const maxPerFile = 60
 
-func scanFile(m *Map, f walk.File, text string) []string {
+func scanFile(ctx context.Context, m *Map, f walk.File, text string) []string {
 	entries := entryPatterns[f.Lang]
 	bounds := boundaryPatterns[f.Lang]
 	imports := importFrameworks[f.Lang]
@@ -526,6 +531,7 @@ func scanFile(m *Map, f walk.File, text string) []string {
 			}
 		}
 	}
+	parsedRoutes(ctx, m, f, text)
 	fws := make([]string, 0, len(found))
 	for fw := range found {
 		fws = append(fws, fw)
@@ -718,4 +724,37 @@ func isHex(s string) bool {
 		}
 	}
 	return true
+}
+
+// routeHint is a cheap test for a file that may register a route, so the
+// mapper parses only those: a router or decorator call, a Django URL
+// pattern, or an exported Next.js handler.
+var routeHint = regexp.MustCompile(`(?i)\.(?:get|post|put|patch|delete|head|options|all|any|use|route|api_route|websocket|handle|handlefunc|group)\s*\(|\b(?:re_)?path\(|\burl\(|\bexport\s+(?:async\s+)?(?:function|const)\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b|\bexport\s+default\b`)
+
+// parsedRoutes replaces the regex routes of a file with the routes its
+// parse shows, when the file's language is parsed and the file parses:
+// the parse reads a path held in a constant, a router made under any
+// name, group and mount prefixes, the HTTP method and the handler. A file
+// that does not parse keeps the regex routes.
+func parsedRoutes(ctx context.Context, m *Map, f walk.File, text string) {
+	if !syntax.Supported(f.Lang) || !routeHint.MatchString(text) {
+		return
+	}
+	pf, err := syntax.ParseFile(ctx, f.Rel, f.Lang, text)
+	if err != nil {
+		return
+	}
+	kept := m.Entry[:0]
+	for _, e := range m.Entry {
+		if e.Kind != "http-route" {
+			kept = append(kept, e)
+		}
+	}
+	m.Entry = kept
+	for i, r := range pf.Routes {
+		if i == maxPerFile {
+			break
+		}
+		m.Entry = append(m.Entry, EntryPoint{Kind: "http-route", File: f.Rel, Line: r.Line, Detail: r.Path, Method: r.Method, Handler: r.Handler})
+	}
 }

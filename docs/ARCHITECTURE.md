@@ -65,6 +65,8 @@ Everything that can refuse a run (a bad target, a missing key, an offline violat
 
 The map is cached under the state directory, keyed by commit, and only when the target is the root of a git repository with no local changes.
 
+Entry points and trust boundaries come from line patterns. HTTP routes in Go, Python, JavaScript and TypeScript files come from the parse instead (package `syntax`), for the files that look like they register one: a route path held in a constant of the file, a router made under any name (`const web = express()`), a gin or echo group (`api := r.Group("/api")`), a chi sub-router written in place, an Express router mounted in the same file (`app.use("/api", users)`), Flask and FastAPI decorators with their `methods`, Django `path()` and `re_path()`, Go 1.22 method patterns (`"GET /items/{id}"`), Fastify's `route({method, url})`, and Next.js route handlers and API routes by file path. Each such entry point carries the HTTP method (empty for any) and the handler. A file that does not parse keeps the routes its line patterns find.
+
 ### Seeders
 
 - Reads: the file listing from the mapper.

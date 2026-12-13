@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -153,7 +154,9 @@ func sourceRoutes(ctx context.Context, cfg config.Config, dir string) ([]string,
 	}
 	var routes []string
 	for _, e := range m.Entry {
-		if e.Kind == "http-route" {
+		// The crawl sends GET: a route the parse shows answers only
+		// another method is left out.
+		if e.Kind == "http-route" && (e.Method == "" || e.Method == http.MethodGet || e.Method == http.MethodHead) {
 			routes = append(routes, e.Detail)
 		}
 	}
