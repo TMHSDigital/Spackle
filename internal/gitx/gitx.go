@@ -242,7 +242,11 @@ func Show(ctx context.Context, dir, rev, path string) (string, error) {
 	// --no-textconv and --no-ext-diff matter: a repository can configure a
 	// text conversion or external diff program in .git/config, and showing a
 	// patch would run it.
-	args := []string{"show", "--no-color", "--no-textconv", "--no-ext-diff", "--stat", "--patch", rev}
+	// --relative names files relative to dir, the target root, and leaves
+	// out changes outside it, and the fixed prefixes keep the file headers
+	// "a/<path>" and "b/<path>" whatever the repository configures:
+	// readers key what they hide in a file by these names.
+	args := []string{"show", "--no-color", "--no-textconv", "--no-ext-diff", "--relative", "--src-prefix=a/", "--dst-prefix=b/", "--stat", "--patch", rev}
 	if path != "" {
 		args = append(args, "--", path)
 	}
