@@ -22,6 +22,16 @@ type BrowseResponse struct {
 	ExchangeID string
 }
 
+// InScope reports whether the scope allows method on rawURL, without
+// sending anything.
+func (c *Client) InScope(rawURL, method string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	return c.grant.Permits(sendable(u), method) == nil
+}
+
 // Browse sends one request a browser page made, for the browser crawler
 // (#243). It is the same path as Do: the scope check, the request cap, the
 // rate limit, the operator's credentials and the active identity's session,

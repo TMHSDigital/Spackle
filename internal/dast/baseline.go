@@ -50,6 +50,22 @@ type Options struct {
 	// check as a link; an operation with an unsafe method is added only
 	// when the scope allows unsafe methods.
 	Spec *APISpec
+	// Discovered are endpoints the browser crawler saw a page use. Each
+	// goes through the same scope check as a link; one with an unsafe
+	// method is probed only when the scope allows unsafe methods.
+	Discovered []Discovered
+}
+
+// Discovered is an endpoint seen in a browser: a link or route that was
+// rendered, a form, or a request the page's script made.
+type Discovered struct {
+	Method string
+	// URL is the endpoint, with its query for a GET.
+	URL *url.URL
+	// Values are the body fields of a request other than GET.
+	Values url.Values
+	// JSON marks a body that was a JSON object.
+	JSON bool
 }
 
 // maxSeeds bounds how many routes one run may add to the crawl.
@@ -113,6 +129,7 @@ func Baseline(ctx context.Context, c *Client, start *url.URL, opts Options) (Res
 	s.targets = append(s.targets, root)
 	s.seed(start, opts.Seeds)
 	s.seedSpec(start, opts.Spec)
+	s.seedDiscovered(opts.Discovered)
 	s.crawl(first, maxPages)
 	// Before the probes: with identities, whether one can read another's
 	// pages is the question the logins were configured to answer, and it
@@ -257,6 +274,33 @@ func (s *scanner) seed(start *url.URL, routes []string) {
 		note += fmt.Sprintf(" %d route(s) were not requested because they are not plain GET paths (a path parameter, a pattern or another method).", notPlain)
 	}
 	s.notes = append(s.notes, note)
+}
+
+// seedDiscovered adds the endpoints the browser crawler saw as targets.
+func (s *scanner) seedDiscovered(found []Discovered) {
+	if len(found) == 0 {
+		return
+	}
+	added := 0
+	for i, d := range found {
+		if i == maxSeeds {
+			s.notes = append(s.notes, fmt.Sprintf("Only the first %d of %d endpoints the browser saw were considered.", maxSeeds, len(found)))
+			break
+		}
+		if d.URL == nil || d.Method == "" {
+			continue
+		}
+		var values url.Values
+		if d.Method != http.MethodGet {
+			values = cloneValues(d.Values)
+		}
+		t := newTarget(d.Method, d.URL, values, "browser")
+		t.json = d.JSON && d.Method != http.MethodGet
+		if s.discover(t) {
+			added++
+		}
+	}
+	s.notes = append(s.notes, fmt.Sprintf("%d endpoint(s) were added from what the browser saw the pages load and call.", added))
 }
 
 // routeMethod matches the method that starts a Go 1.22 mux pattern.

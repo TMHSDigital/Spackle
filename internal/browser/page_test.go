@@ -22,7 +22,9 @@ type scripted struct {
 	paused  []map[string]any
 	answers map[string]map[string]any // requestId -> the command that answered it
 	evalVal any
-	navErr  string
+	// evalFn, when set, answers Runtime.evaluate from the expression.
+	evalFn func(expr string) any
+	navErr string
 }
 
 func (s *scripted) answered(id string) map[string]any {
@@ -55,7 +57,12 @@ func (s *scripted) serve(c *serverConn) {
 		case "Target.attachToTarget":
 			result["sessionId"] = "S1"
 		case "Runtime.evaluate":
-			result["result"] = map[string]any{"value": s.evalVal}
+			v := s.evalVal
+			if s.evalFn != nil {
+				expr, _ := m.Params["expression"].(string)
+				v = s.evalFn(expr)
+			}
+			result["result"] = map[string]any{"value": v}
 		case "Page.captureScreenshot":
 			result["data"] = base64.StdEncoding.EncodeToString([]byte("\x89PNG fake"))
 		case "Page.navigate":
@@ -189,7 +196,7 @@ func TestPageAnswersEveryRequestThroughTheFetcher(t *testing.T) {
 	if r := byURL["http://app.test/"]; r.Headers["Accept"] != "*/*" || r.Headers["Cookie"] != "" || r.Headers["Accept-Encoding"] != "" {
 		t.Errorf("headers passed on = %v", r.Headers)
 	}
-	if got := p.Blocked(); len(got) != 1 || got[0] != "http://other.test/leak" {
+	if got := p.Blocked(); len(got) != 1 || got[0].URL != "http://other.test/leak" {
 		t.Errorf("blocked = %v", got)
 	}
 	if got := len(p.Requests()); got != 4 {

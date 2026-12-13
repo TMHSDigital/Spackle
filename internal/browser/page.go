@@ -62,7 +62,7 @@ type Page struct {
 	last     time.Time
 	loaded   chan struct{}
 	requests []Request // in-scope requests, in order
-	blocked  []string  // URLs refused by the fetcher
+	blocked  []Request // requests refused by the fetcher
 	failed   int
 	wg       sync.WaitGroup
 }
@@ -198,7 +198,7 @@ func (p *Page) answer(raw json.RawMessage) {
 	resp, err := p.fetch(ctx, req)
 	if errors.Is(err, ErrBlocked) {
 		p.mu.Lock()
-		p.blocked = append(p.blocked, ev.Request.URL)
+		p.blocked = append(p.blocked, req)
 		p.mu.Unlock()
 		fail("BlockedByClient")
 		return
@@ -327,11 +327,11 @@ func (p *Page) Requests() []Request {
 	return append([]Request(nil), p.requests...)
 }
 
-// Blocked returns the URLs the fetcher refused, in order.
-func (p *Page) Blocked() []string {
+// Blocked returns the requests the fetcher refused, in order.
+func (p *Page) Blocked() []Request {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return append([]string(nil), p.blocked...)
+	return append([]Request(nil), p.blocked...)
 }
 
 // Close closes the tab and waits for the requests being answered.

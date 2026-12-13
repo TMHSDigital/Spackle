@@ -80,6 +80,8 @@ func liveOpts(t *testing.T, target string) Options {
 	t.Helper()
 	cfg := config.Default()
 	cfg.StateDir = filepath.Join(t.TempDir(), ".spackle")
+	// The browser crawler has tests of its own; these count requests.
+	cfg.Crawl.Browser = "off"
 	return Options{Target: target, Config: cfg, Clock: fixedClock(), RunID: "20261122-120000-abcdef"}
 }
 

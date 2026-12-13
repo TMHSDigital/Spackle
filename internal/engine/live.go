@@ -346,7 +346,12 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 			baseStart = u
 		}
 	}
-	base, err := dast.Baseline(ctx, client, baseStart, dast.Options{Seeds: routes, Spec: spec})
+	discovered, crawlNotes, _ := browserCrawl(ctx, cfg, client, baseStart, runDir, opts.Progress)
+	if recordErr != nil {
+		return Result{}, fmt.Errorf("write evidence: %w", recordErr)
+	}
+	base, err := dast.Baseline(ctx, client, baseStart, dast.Options{Seeds: routes, Spec: spec, Discovered: discovered})
+	base.Notes = append(crawlNotes, base.Notes...)
 	if err != nil && tgt.Domain != "" && ctx.Err() == nil {
 		// A domain whose website cannot be reached (or whose certificate
 		// fails) still has DNS records to check; the posture checks say

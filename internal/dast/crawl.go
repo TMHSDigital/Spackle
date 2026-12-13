@@ -1,6 +1,7 @@
 package dast
 
 import (
+	"encoding/json"
 	"html"
 	"net/http"
 	"net/url"
@@ -15,7 +16,7 @@ type Endpoint struct {
 	Method string   `json:"method"`
 	Path   string   `json:"path"`
 	Params []string `json:"params,omitempty"` // query or form field names, sorted
-	Source string   `json:"source"`           // link|form|start|route|spec
+	Source string   `json:"source"`           // link|form|start|route|spec|browser
 }
 
 // Limits on what one page may add to the crawl. The page is untrusted: a
@@ -189,6 +190,9 @@ type target struct {
 	// response. A probe proves nothing by showing an error that was
 	// already there.
 	baseErrors map[string]bool
+	// json sends the values as a JSON object instead of a form, for an
+	// API call the browser crawler saw with a JSON body.
+	json bool
 }
 
 func (t *target) key() string {
@@ -201,6 +205,14 @@ func (t *target) request(values url.Values) (string, []byte, map[string]string) 
 	if t.ep.Method == http.MethodGet {
 		u.RawQuery = values.Encode()
 		return u.String(), nil, nil
+	}
+	if t.json {
+		obj := make(map[string]string, len(values))
+		for k := range values {
+			obj[k] = values.Get(k)
+		}
+		b, _ := json.Marshal(obj)
+		return u.String(), b, map[string]string{"Content-Type": "application/json"}
 	}
 	return u.String(), []byte(values.Encode()), map[string]string{"Content-Type": "application/x-www-form-urlencoded"}
 }

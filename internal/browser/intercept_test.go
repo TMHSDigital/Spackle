@@ -123,7 +123,11 @@ try { new WebSocket("ws://OTHER/ws"); } catch (e) {}
 	if n := otherHits.Load(); n != 0 {
 		t.Fatalf("the out-of-scope server received %d requests", n)
 	}
-	blocked := strings.Join(p.Blocked(), " ")
+	var urls []string
+	for _, r := range p.Blocked() {
+		urls = append(urls, r.URL)
+	}
+	blocked := strings.Join(urls, " ")
 	for _, want := range []string{"/leak", "/pixel.png", "/x.js"} {
 		if !strings.Contains(blocked, otherHost+want) {
 			t.Errorf("%s was not blocked by the client: blocked = %s", want, blocked)
