@@ -87,6 +87,16 @@ Every command of the CLI has a tool, or is left out for the reason given here.
 | `version` | none | The server reports its version when the session starts, and `doctor` returns it |
 | `mcp` | none | It is the server |
 | `bench` | none | It runs the benchmark corpus with the operator's model and budget, a maintainer task |
+| `engagement` | none | It records a client's authorization and the scope every scan in the engagement uses. A model client cannot authorize itself |
+| `ad review` | none | Its input is a client's directory export, which names every account and group, and it writes a remediation script for an administrator to run. Both stay with the operator |
+| `ad passwords` | none | Every run writes a consent record naming who authorized the password audit, and its input is a hash export. A model client cannot give that consent |
+| `mailtest send` | none | It sends mail to a recipient the scope names. Scope is authorized by the operator, and a model client cannot authorize itself |
+| `mailtest results` | none | It reads the messages a client exported after a `mailtest send`, which only the operator runs |
+| `m365 hunt` | none | Its input is a tenant's exported logs, full of personal data, and `--summarize` sends pseudonymized findings to the model. That data and the spend stay with the operator |
+| `recon` | none | It sends DNS and HTTP traffic to a domain the scope names. A model client cannot authorize itself |
+| `scope add` | none | It widens a scope file. A model client cannot authorize itself |
+| `exposure` | none | `breaches` sends the domain to Have I Been Pwned with a paid key, `lookalikes --resolve` makes DNS queries, and `dmarc` reads a client's mail reports. Each stays with the operator |
+| `scorecard` | none | It scores a run against the client's answers to a questionnaire about controls no scan sees. A model client writing those answers would score its own guesses |
 
 ## Running it
 
