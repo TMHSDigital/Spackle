@@ -437,7 +437,7 @@ Spackle is new. Semgrep, CodeQL, Snyk, nuclei and the others are established, an
 - The sandbox has no network, so a proof can use the standard library and what is already in the repository. `--install-deps` installs the dependencies the target declares (`requirements.txt`, `package-lock.json`, `go.sum`) through a proxy that reaches only the package registries; the proofs themselves still have no network.
 - Without Docker or Podman nothing is executed: findings are reasoned, not demonstrated, and no fix is verified.
 - This is agentic work. It needs a capable tool-calling model. Small local models produce malformed answers; Spackle rejects those and falls back to reporting leads, which is safe but not useful.
-- Running-target mode sends plain HTTP requests. It does not drive a browser or log in for you.
+- Running-target mode renders pages in a local Chrome, Chromium or Edge when one is installed, with every request it makes sent through the scope; without one it reads raw HTML. It does not log in through the browser: logins are a form post or a token endpoint.
 - A model writes the proofs. `demonstrated` means the proof ran and printed an unguessable marker. Read the stored proof before you rely on it.
 
 ## Security

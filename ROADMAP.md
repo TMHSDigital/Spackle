@@ -24,7 +24,7 @@ Running targets:
 - Comparing state-changing requests between identities. Today only GET requests are replayed as another identity.
 - Model-driven investigation of endpoints beyond the baseline probe's findings. Today a model assesses what the probe flagged and does not explore further.
 - Running-target proofs inside the sandbox. Today a running-target finding rests on recorded requests and responses.
-- Authenticated crawling with a browser engine.
+- Logging in through the browser for login pages that need JavaScript. Today (on `main`) the browser crawler renders pages and records what they call, and logins are a form post or a token endpoint.
 
 Proofs and fixes:
 

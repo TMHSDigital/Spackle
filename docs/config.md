@@ -13,7 +13,7 @@ Three layers, strongest first:
 Rules worth knowing:
 
 - A missing `./spackle.toml` is fine: the defaults apply. A missing file named with `--config` is an error.
-- A `spackle.toml` that is found in the working directory, not named with `--config`, is not trusted, because the working directory is usually the code being scanned. These settings in it are not applied: `base_url` and `api_key_env` (of `[model]` and of every stage), a model or stage with the `openai-compatible` or `claude-code` provider, `[pricing]`, `[scope]`, `[sandbox] images`, a `[sandbox] network` other than `none`, `[sandbox] install_dependencies` and `registries`, sandbox limits above the defaults, `pr` under `[fix]`, `state_dir`, `[output] dir`, `[output] signing_key_env`, `[output] notify_url_env`, `[exposure] breach_key_env`, `[mailtest]`, `allow_unpriced`, rule paths in `[scan.semgrep] config` (registry packs are kept), and any `[budget]` cap above its default (a lower cap is kept). Spackle names the settings it left out on standard error. Pass `--config spackle.toml` to apply the file in full.
+- A `spackle.toml` that is found in the working directory, not named with `--config`, is not trusted, because the working directory is usually the code being scanned. These settings in it are not applied: `base_url` and `api_key_env` (of `[model]` and of every stage), a model or stage with the `openai-compatible` or `claude-code` provider, `[pricing]`, `[scope]`, `[sandbox] images`, a `[sandbox] network` other than `none`, `[sandbox] install_dependencies` and `registries`, a `[crawl] browser` path, sandbox limits above the defaults, `pr` under `[fix]`, `state_dir`, `[output] dir`, `[output] signing_key_env`, `[output] notify_url_env`, `[exposure] breach_key_env`, `[mailtest]`, `allow_unpriced`, rule paths in `[scan.semgrep] config` (registry packs are kept), and any `[budget]` cap above its default (a lower cap is kept). Spackle names the settings it left out on standard error. Pass `--config spackle.toml` to apply the file in full.
 - An unknown key in the file is an error, so a typo cannot silently do nothing.
 - Every problem in the file is reported at once, with the table it is in.
 - A flag overrides one value. The exception is `--provider`: naming a provider that differs from the one in `[model]` replaces the whole `[model]` table, so a stale model name or base URL is never sent to the new provider. Pass `--model` (and `--base-url` where needed) along with it.
@@ -94,6 +94,9 @@ timeout = "2m"          # one container run; values above 15m are refused
 go_cache = true         # keep the compiled Go standard library in a volume between runs
 install_dependencies = false  # install the target's declared dependencies for proofs (--install-deps)
 # registries = ["pypi.org", "files.pythonhosted.org", "registry.npmjs.org", "proxy.golang.org", "sum.golang.org"]
+
+[crawl]
+browser = "auto"        # auto, off, or the path of a Chrome, Chromium or Edge executable
 
 [sandbox.images]
 go = "golang:1.27"
@@ -652,6 +655,23 @@ api_spec = "openapi.yaml"   # a relative path is read from the working directory
 - **Bounds.** A file larger than 4 MiB is refused, and at most 2,000 operations are read (in path order for OpenAPI and Swagger, in file order for Postman); the run notes say when the cap cut the file. Each request counts toward the request cap, and each added GET operation is a page of the crawl, which fetches at most 40.
 - **Run notes.** The notes give the number of operations found, added to the crawl, refused by the scope, skipped as unsafe, skipped for an unsupported feature and not added for another reason (a duplicate, a DELETE, a path that looks like it ends a session or deletes data), and the API coverage: how many operations were requested and answered.
 - **Untrusted content.** The text of the file (descriptions, examples) is used only to choose values to send. Nothing in it is executed, and nothing from it reaches a model except through the requests it leads to and the responses they get, which are stored and handled like every other exchange.
+
+### Browser crawling
+
+A running target whose pages are built by JavaScript shows a raw HTML crawler an empty shell. When Chrome, Chromium or Edge is installed, a scan of a running target first renders it in that browser, headless, and adds what the pages show and call to the crawl. `[crawl] browser` chooses: `auto` (the default) looks on `PATH` and in the usual install locations, `off` turns the browser crawler off, and an absolute path names the browser to start. `spackle doctor` says which browser was found.
+
+```toml
+[crawl]
+browser = "auto"   # auto, off, or the path of chrome, chromium or msedge
+```
+
+- **Every request goes through the scope.** The browser runs with a new, throwaway profile, a dead proxy and no DNS. Every request a page makes, including the calls of its scripts, is paused through the DevTools protocol and sent by Spackle's own scope-bound client, so it is checked against the scope, counts toward `max_requests`, waits for the rate limit and is recorded like every other request of the run. A request to a host outside the scope is blocked in the browser and counted in the run notes. A state-changing request (POST, PUT, PATCH, DELETE) is sent only when the scope sets `allow_unsafe_methods`; otherwise it is not sent, and its endpoint is still recorded. WebSockets and service workers get no connection.
+- **What is discovered.** In-scope links on the rendered pages, routes the page switches to when its tabs and menu items are clicked, forms, and every request the pages' scripts make, with its query parameters and the fields of a JSON or form body. They join the crawl as endpoints with the source `browser` and are probed like the others; one seen with a JSON body is probed with JSON. Links, tabs and menu items are clicked; buttons are not, and no form is submitted by the browser.
+- **Bounds.** At most 20 pages, 15 clicks per page and 3 minutes for the browser crawl, within the request cap of the run.
+- **Screenshots.** Each rendered page is saved as `evidence/browser/NN.png`. A finding on a rendered page cites the screenshot in its proof artifacts, and the HTML report shows it.
+- **Without a browser.** With no browser found, `browser = "off"`, or a browser that does not start, the raw HTML crawler runs as before and the run notes say that links and API calls JavaScript renders were not discovered.
+- **Untrusted configuration.** A browser path in a `spackle.toml` found in the working directory is not applied, because it names a program to start; `auto` and `off` are.
+- **Login.** Logins still use a form post or a token endpoint (see [Identities and login flows](#identities-and-login-flows)); the browser does not log in.
 
 ### Archive discovery and documents
 
