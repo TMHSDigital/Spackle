@@ -321,7 +321,7 @@ func depsPrepArgs(image, volume, name string) []string {
 // depsInstallArgs is the install run: the proof image, the unprivileged user, the internal
 // network only, the manifests read-only and the volume writable.
 func depsInstallArgs(spec DepsSpec, p Profile, network, proxy, stage, volume, name string) []string {
-	proxyURL := "http://" + proxy + ":" + proxyPort
+	proxyURL := egress{proxy: proxy}.proxyURL()
 	args := []string{"run", "--rm", "--name", name, "--network", network}
 	args = append(args, hardening(p, "65534:65534")...)
 	args = append(args,
@@ -450,68 +450,104 @@ func (r *cliRuntime) prepDeps(ctx context.Context, image, volume string) (int, e
 	return 0, fmt.Errorf("sandbox: the dependency volume %s still held an incomplete install after it was removed. Remove it with `%s volume rm -f %s`", volume, r.name, volume)
 }
 
-// installDeps runs the proxy and the install, and always removes the proxy and the network.
-func (r *cliRuntime) installDeps(ctx context.Context, spec DepsSpec, p Profile, allow []string, files map[string]string, volume string, out *Deps) error {
+// egress is an internal network with the allowlist proxy attached: the only
+// way out for a container started on network.
+type egress struct {
+	network string
+	proxy   string
+}
+
+// proxyURL is the proxy address as a container on the network reaches it.
+func (e egress) proxyURL() string { return "http://" + e.proxy + ":" + proxyPort }
+
+// startEgress creates the network and starts the proxy. stop removes both,
+// and returns the proxy's access log; it is safe to call after an error.
+func (r *cliRuntime) startEgress(ctx context.Context, allow []string) (e egress, stop func() string, err error) {
+	stop = func() string { return "" }
 	if !r.ImagePresent(ctx, ProxyImage) {
 		if err := r.Pull(ctx, ProxyImage); err != nil {
-			return fmt.Errorf("sandbox: the egress proxy image could not be pulled, so no dependencies were installed: %w", err)
+			return e, stop, fmt.Errorf("sandbox: the egress proxy image could not be pulled: %w", err)
 		}
 	}
+	tmp, err := os.MkdirTemp(stageParent(), "spackle-proxy-")
+	if err != nil {
+		return e, stop, fmt.Errorf("sandbox: cannot create a directory for the proxy configuration: %w", err)
+	}
+	confDir := filepath.Join(tmp, "conf")
+	cleanTmp := func() { _ = os.RemoveAll(tmp) }
+	if err := writeStage(confDir, map[string]string{"squid.conf": proxyConfig(allow)}); err != nil {
+		cleanTmp()
+		return e, stop, err
+	}
+	if confDir, err = mountSource("proxy configuration directory", confDir); err != nil {
+		cleanTmp()
+		return e, stop, err
+	}
+	if e.network, err = containerName(); err != nil {
+		cleanTmp()
+		return e, stop, err
+	}
+	if e.proxy, err = containerName(); err != nil {
+		cleanTmp()
+		return e, stop, err
+	}
+	bg := context.WithoutCancel(ctx)
+	// --internal: containers on this network have no route out of it.
+	if _, err := runCLI(ctx, probeTimeout, r.cli, "network", "create", "--internal", "--label", "spackle.sandbox=1", e.network); err != nil {
+		cleanTmp()
+		return e, stop, fmt.Errorf("sandbox: cannot create the internal network for the dependency install: %w", err)
+	}
+	started := false
+	stop = func() string {
+		log := ""
+		if started {
+			if out, err := runCLI(bg, reapCallTimeout, r.cli, "logs", e.proxy); err == nil {
+				log = out
+			}
+			r.reapNow(bg, e.proxy)
+		}
+		_, _ = runCLI(bg, reapCallTimeout, r.cli, "network", "rm", e.network)
+		cleanTmp()
+		return log
+	}
+	started = true
+	if _, err := runCLI(ctx, probeTimeout, r.cli, proxyArgs(e.proxy, confDir)...); err != nil {
+		return e, stop, fmt.Errorf("sandbox: the egress proxy did not start: %w", err)
+	}
+	if _, err := runCLI(ctx, probeTimeout, r.cli, "network", "connect", e.network, e.proxy); err != nil {
+		return e, stop, fmt.Errorf("sandbox: cannot attach the egress proxy to the install network: %w", err)
+	}
+	if err := r.waitProxy(ctx, e.proxy); err != nil {
+		return e, stop, err
+	}
+	return e, stop, nil
+}
+
+// installDeps runs the proxy and the install, and always removes the proxy and the network.
+func (r *cliRuntime) installDeps(ctx context.Context, spec DepsSpec, p Profile, allow []string, files map[string]string, volume string, out *Deps) error {
 	tmp, err := os.MkdirTemp(stageParent(), "spackle-deps-")
 	if err != nil {
 		return fmt.Errorf("sandbox: cannot create a staging directory for the dependency install: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	confDir, stageDir := filepath.Join(tmp, "proxy"), filepath.Join(tmp, "in")
-	if err := writeStage(confDir, map[string]string{"squid.conf": proxyConfig(allow)}); err != nil {
-		return err
-	}
+	stageDir := filepath.Join(tmp, "in")
 	if err := writeStage(stageDir, files); err != nil {
 		return err
 	}
-	if confDir, err = mountSource("proxy configuration directory", confDir); err != nil {
-		return err
-	}
 	if stageDir, err = mountSource("manifest staging directory", stageDir); err != nil {
-		return err
-	}
-
-	netName, err := containerName()
-	if err != nil {
-		return err
-	}
-	proxy, err := containerName()
-	if err != nil {
 		return err
 	}
 	install, err := containerName()
 	if err != nil {
 		return err
 	}
-	bg := context.WithoutCancel(ctx)
-	// --internal: containers on this network have no route out of it.
-	if _, err := runCLI(ctx, probeTimeout, r.cli, "network", "create", "--internal", "--label", "spackle.sandbox=1", netName); err != nil {
-		return fmt.Errorf("sandbox: cannot create the internal network for the dependency install: %w", err)
-	}
-	defer func() { _, _ = runCLI(bg, reapCallTimeout, r.cli, "network", "rm", netName) }()
-	if _, err := runCLI(ctx, probeTimeout, r.cli, proxyArgs(proxy, confDir)...); err != nil {
-		r.reapNow(ctx, proxy)
-		return fmt.Errorf("sandbox: the egress proxy did not start: %w", err)
-	}
-	defer func() {
-		if log, err := runCLI(bg, reapCallTimeout, r.cli, "logs", proxy); err == nil {
-			out.ProxyLog = log
-		}
-		r.reapNow(ctx, proxy)
-	}()
-	if _, err := runCLI(ctx, probeTimeout, r.cli, "network", "connect", netName, proxy); err != nil {
-		return fmt.Errorf("sandbox: cannot attach the egress proxy to the install network: %w", err)
-	}
-	if err := r.waitProxy(ctx, proxy); err != nil {
-		return err
+	e, stop, err := r.startEgress(ctx, allow)
+	defer func() { out.ProxyLog = stop() }()
+	if err != nil {
+		return fmt.Errorf("%w, so no dependencies were installed", err)
 	}
 
-	args := depsInstallArgs(spec, p, netName, proxy, stageDir, volume, install)
+	args := depsInstallArgs(spec, p, e.network, e.proxy, stageDir, volume, install)
 	out.Argv = append([]string{r.cli}, args...)
 	weight, err := hostSlots.acquire(ctx, p.CPUs)
 	if err != nil {
