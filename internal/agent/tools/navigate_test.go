@@ -66,8 +66,8 @@ func TestSymbolAt(t *testing.T) {
 		t.Errorf("line 1:\n%s", body)
 	}
 	for args, want := range map[string]map[string]any{
-		"is not a Go or Python file": {"file": "README.md", "line": 1},
-		"are required":               {"file": "main.go"},
+		"is not a Go, Python, JavaScript or TypeScript file": {"file": "README.md", "line": 1},
+		"are required": {"file": "main.go"},
 	} {
 		if res := call(r, "symbol_at", want); !res.IsError || !strings.Contains(res.Content, args) {
 			t.Errorf("%v: %s", want, res.Content)
@@ -199,5 +199,69 @@ func TestPythonCleanFixtureBindsParameters(t *testing.T) {
 	body := sealed(t, call(r, "trace_to_sink", map[string]any{"file": "service.py", "line": line}))
 	if !strings.Contains(body, "no known sink is reached") {
 		t.Errorf("parameterized query reported:\n%s", body)
+	}
+}
+
+// JavaScript: a query parameter is followed across modules (routes,
+// filters, db) to the prepared SQL; a callback is named after its call.
+func TestJavaScriptNavigationOnABenchFixture(t *testing.T) {
+	root := fixture(t, "js-sql-injection-01")
+	r := newReg(t, root, 0)
+	line := lineOfText(t, root, "routes.js", "const params = url.searchParams;")
+	body := sealed(t, call(r, "trace_to_sink", map[string]any{"file": "routes.js", "line": line}))
+	for _, want := range []string{"params flows into where", "where is passed to listOrders as where", "db.js:", "SINK (SQL statement): database.prepare receives sql"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("lacks %q:\n%s", want, body)
+		}
+	}
+	body = sealed(t, call(r, "callers_of", map[string]any{"name": "handleList"}))
+	if !strings.Contains(body, "routes.js:") || !strings.Contains(body, "in http.createServer callback:") {
+		t.Errorf("callers_of:\n%s", body)
+	}
+	body = sealed(t, call(r, "find_symbol", map[string]any{"name": "buildWhere"}))
+	if !strings.Contains(body, "filters.js:") {
+		t.Errorf("find_symbol:\n%s", body)
+	}
+}
+
+func TestJavaScriptCodeInjectionTrace(t *testing.T) {
+	root := fixture(t, "js-code-injection-01")
+	r := newReg(t, root, 0)
+	line := lineOfText(t, root, "server.js", "const body = await readJson(req);")
+	body := sealed(t, call(r, "trace_to_sink", map[string]any{"file": "server.js", "line": line}))
+	for _, want := range []string{"body flows into formula", "formula is passed to priceOrder as formula", "SINK (code evaluation): Function receives formula"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("lacks %q:\n%s", want, body)
+		}
+	}
+	body = sealed(t, call(r, "symbol_at", map[string]any{"file": "server.js", "line": line}))
+	if !strings.Contains(body, "async (req, res) =>") {
+		t.Errorf("symbol_at:\n%s", body)
+	}
+}
+
+func TestTypeScriptXSSTrace(t *testing.T) {
+	root := fixture(t, "ts-xss-01")
+	r := newReg(t, root, 0)
+	line := lineOfText(t, root, "server.ts", `const q = url.searchParams.get("q") ?? "";`)
+	body := sealed(t, call(r, "trace_to_sink", map[string]any{"file": "server.ts", "line": line}))
+	if !strings.Contains(body, "SINK (HTTP response body, an XSS sink when it is HTML): res.end receives q") {
+		t.Errorf("trace:\n%s", body)
+	}
+	body = sealed(t, call(r, "find_symbol", map[string]any{"name": "Profile"}))
+	if !strings.Contains(body, "server.ts:3:") {
+		t.Errorf("find_symbol of an interface:\n%s", body)
+	}
+}
+
+// The clean twin of ts-xss-01 escapes the term before it writes it, so the
+// walk stops at escapeHtml and reports no sink.
+func TestTypeScriptCleanFixtureEscapes(t *testing.T) {
+	root := fixture(t, "ts-clean-01")
+	r := newReg(t, root, 0)
+	line := lineOfText(t, root, "server.ts", `const q = url.searchParams.get("q") ?? "";`)
+	body := sealed(t, call(r, "trace_to_sink", map[string]any{"file": "server.ts", "line": line}))
+	if !strings.Contains(body, "no known sink is reached") {
+		t.Errorf("escaped value reported:\n%s", body)
 	}
 }

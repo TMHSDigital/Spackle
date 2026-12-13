@@ -109,15 +109,21 @@ func lowerGoFunc(fd *ast.FuncDecl, line func(token.Pos) int) *Func {
 	return fn
 }
 
-// goIdents returns the identifiers an expression uses, in source order.
+// goIdents returns the identifiers an expression uses, in source order,
+// leaving out the arguments of a sanitizer call (strconv.Atoi(x)).
 func goIdents(e ast.Node) []string {
 	if e == nil {
 		return nil
 	}
 	var out []string
 	ast.Inspect(e, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok {
-			out = append(out, id.Name)
+		switch n := n.(type) {
+		case *ast.CallExpr:
+			if name, _ := goCallee(n.Fun); isSanitizer(name) {
+				return false
+			}
+		case *ast.Ident:
+			out = append(out, n.Name)
 		}
 		return true
 	})

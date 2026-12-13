@@ -154,6 +154,9 @@ type sink struct {
 // bare is the qualifier of a sink called by its plain name.
 const bare = "()"
 
+// jsBody is what reaching a Node or Express response body means.
+const jsBody = "HTTP response body, an XSS sink when it is HTML"
+
 // sinkTable holds, per language, the sinks by called name, and the
 // qualifiers that are packages or modules rather than receivers.
 type sinkTable struct {
@@ -216,7 +219,8 @@ var sinkTables = map[string]sinkTable{
 			"post":     {{"axios", "outbound HTTP request", 1}, {"got", "outbound HTTP request", 1}},
 			"request":  {{"axios", "outbound HTTP request", 0}, {"http", "outbound HTTP request", 1}, {"https", "outbound HTTP request", 1}},
 			"redirect": {{"", "redirect", 0}},
-			"write":    {{"document", "unescaped HTML", 0}}, "writeln": {{"document", "unescaped HTML", 0}},
+			"write":    {{"document", "unescaped HTML", 0}, {"res", jsBody, 1}, {"response", jsBody, 1}}, "writeln": {{"document", "unescaped HTML", 0}},
+			"end": {{"res", jsBody, 1}, {"response", jsBody, 1}}, "send": {{"res", jsBody, 1}, {"response", jsBody, 1}},
 			"innerHTML": {{"", "unescaped HTML", 0}}, "outerHTML": {{"", "unescaped HTML", 0}},
 			"insertAdjacentHTML": {{"", "unescaped HTML", 2}},
 		},
@@ -252,4 +256,31 @@ func sinkOf(lang, name, full string) (sink, bool) {
 		}
 	}
 	return sink{}, false
+}
+
+// sanitizers are calls whose result no longer carries the value's taint
+// for these sinks: escaping and encoding functions and conversions to a
+// number or a bare file name. A value used only inside one is not followed.
+// It is a name test, so a function of the target with one of these names
+// counts too.
+var sanitizers = map[string]bool{
+	// numbers and booleans
+	"Number": true, "parseInt": true, "parseFloat": true, "Boolean": true, "int": true, "float": true, "bool": true,
+	"Atoi": true, "ParseInt": true, "ParseUint": true, "ParseFloat": true, "ParseBool": true,
+	// encoding and escaping
+	"encodeURIComponent": true, "encodeURI": true, "quote": true, "escape": true, "QueryEscape": true, "PathEscape": true,
+	"EscapeString": true, "HTMLEscapeString": true, "JSEscapeString": true, "quote_plus": true,
+	// bare file names
+	"Base": true, "basename": true,
+}
+
+// isSanitizer reports whether a called name is a sanitizer: one of the
+// list, or a name that starts with escape or sanitize (escapeHtml,
+// sanitize_input).
+func isSanitizer(name string) bool {
+	if sanitizers[name] {
+		return true
+	}
+	l := strings.ToLower(name)
+	return strings.HasPrefix(l, "escape") || strings.HasPrefix(l, "sanitize")
 }

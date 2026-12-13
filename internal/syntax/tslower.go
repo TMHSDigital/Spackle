@@ -21,6 +21,9 @@ type lowerer struct {
 	// walk follows: a variable, a parameter, or a field name, as Go's
 	// selectors count.
 	isIdent func(kind string) bool
+	// calls holds the Call made for each call node (JavaScript, where a
+	// closure's calls belong to every function around it).
+	calls map[int]*Call
 }
 
 // newLowerer prepares a lowering. isRef says which node kinds count as
@@ -45,21 +48,65 @@ func newLowerer(t *tsTree, rel, lang string, isIdent, isRef func(string) bool) *
 // finish completes the file.
 func (lo *lowerer) finish() *File {
 	lo.f.refs = lo.refs.finish()
+	// A name can be reported twice (a top-level const that holds a
+	// function is a variable and a function): keep one per line.
+	seen := map[Def]bool{}
+	defs := lo.f.Defs[:0]
+	for _, d := range lo.f.Defs {
+		if !seen[d] {
+			seen[d] = true
+			defs = append(defs, d)
+		}
+	}
+	lo.f.Defs = defs
 	return lo.f
 }
 
-// idents returns the identifiers in the subtree of i, in source order.
+// idents returns the identifiers in the subtree of i, in source order,
+// leaving out the arguments of a sanitizer call (escapeHtml(x), int(x)).
 func (lo *lowerer) idents(i int) []string {
 	if i < 0 {
 		return nil
 	}
 	var out []string
 	for k := i; k <= lo.last[i]; k++ {
+		if lo.sanitizerCall(k) {
+			k = lo.last[k]
+			continue
+		}
 		if lo.isIdent(lo.t.nodes[k].kind) {
 			out = append(out, lo.t.text(k))
 		}
 	}
 	return out
+}
+
+// sanitizerCall reports whether node k calls a sanitizer by name.
+func (lo *lowerer) sanitizerCall(k int) bool {
+	t := lo.t
+	switch t.nodes[k].kind {
+	case "call", "call_expression", "new_expression":
+	default:
+		return false
+	}
+	f := t.child(k, "function")
+	if f < 0 {
+		f = t.child(k, "constructor")
+	}
+	if f < 0 {
+		return false
+	}
+	switch t.nodes[f].kind {
+	case "identifier":
+		return isSanitizer(t.text(f))
+	case "attribute":
+		a := t.child(f, "attribute")
+		return a >= 0 && isSanitizer(t.text(a))
+	case "member_expression":
+		p := t.child(f, "property")
+		return p >= 0 && isSanitizer(t.text(p))
+	}
+	return false
 }
 
 // within visits the nodes of the subtree of i in preorder, without

@@ -51,3 +51,17 @@ func FuzzParsePython(f *testing.F) {
 		_, _ = ParseFile(context.Background(), "f.py", "python", src)
 	})
 }
+
+func FuzzParseScript(f *testing.F) {
+	for _, s := range []string{jsSrc, tsxSrc, "", "a => b => c", "class { #x = 1 }", "<T,>(x: T) => x", "`${`${a}`}`", "/[/]/.test(x)"} {
+		f.Add(s, false)
+		f.Add(s, true)
+	}
+	f.Fuzz(func(_ *testing.T, src string, ts bool) {
+		if ts {
+			_, _ = ParseFile(context.Background(), "f.tsx", "typescript", src)
+			return
+		}
+		_, _ = ParseFile(context.Background(), "f.js", "javascript", src)
+	})
+}

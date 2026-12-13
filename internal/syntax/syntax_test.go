@@ -195,3 +195,33 @@ func BenchmarkIndexCorpus(b *testing.B) {
 	}
 	b.ReportMetric(float64(len(files)), "files")
 }
+
+func TestSanitizersStopTheWalk(t *testing.T) {
+	idx := build(t, map[string]string{
+		"a.py": "def f(x):\n    n = int(x)\n    cursor.execute('SELECT %d' % n)\n    y = html.escape(x)\n    eval(y)\n    eval(x)\n",
+		"a.go": "package a\n\nfunc g(x string) {\n\tn, _ := strconv.Atoi(x)\n\tdb.Query(fmt.Sprint(n))\n\tdb.Query(url.QueryEscape(x))\n}\n",
+	})
+	for _, name := range []string{"f", "g"} {
+		fn := idx.Funcs[name][0]
+		trails := idx.Trace(fn, Seeds(fn, fn.Start))
+		var all []string
+		for _, tr := range trails {
+			all = append(all, tr[len(tr)-1])
+		}
+		switch name {
+		case "f":
+			if len(all) != 1 || !strings.Contains(all[0], "a.py:6: SINK (code evaluation): eval receives x") {
+				t.Errorf("python: %v", all)
+			}
+		case "g":
+			if len(all) != 0 {
+				t.Errorf("go: %v", all)
+			}
+		}
+	}
+	for name, want := range map[string]bool{"escapeHtml": true, "sanitize_input": true, "Atoi": true, "Sprintf": false, "escaped": true, "unescape": false} {
+		if isSanitizer(name) != want {
+			t.Errorf("isSanitizer(%s) = %v", name, !want)
+		}
+	}
+}

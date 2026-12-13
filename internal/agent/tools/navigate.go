@@ -44,8 +44,8 @@ func (r *Registry) codeIndex(ctx context.Context) (*syntax.Index, error) {
 // parsedLangs and parsedLangsOr name the languages the index parses, for
 // tool text.
 const (
-	parsedLangs   = "Go and Python"
-	parsedLangsOr = "Go or Python"
+	parsedLangs   = "Go, Python, JavaScript and TypeScript"
+	parsedLangsOr = "Go, Python, JavaScript or TypeScript"
 )
 
 func toHits(in []syntax.Hit) []hit {
@@ -201,7 +201,7 @@ func (r *Registry) traceToSinkTool() builtin {
 		def: llm.ToolDef{
 			Name: "trace_to_sink",
 			Description: "For " + parsedLangs + ": follow the values defined on a line (an assignment, or the parameters when the line is a function's first) forward through the function (or the top-level code of a module), and up to two calls deep into the target's own functions, and report every known sink they reach: SQL queries, commands, code evaluation, deserialization, file paths, outbound HTTP, redirects and unescaped templates. " +
-				"It is a def-use walk by variable name, not a full data-flow analysis: it does not see through fields, closures, channels or interfaces, so a path it does not find may still exist, and a path it finds still needs checking for sanitizers.",
+				"It is a def-use walk by variable name, not a full data-flow analysis: it does not see through fields, channels or interfaces, so a path it does not find may still exist. It stops at escaping, encoding and numeric conversion calls by name (escapeHtml, encodeURIComponent, int, Number, strconv.Atoi), but recognizes no other sanitizer, so a path it finds still needs checking.",
 			Schema: schema(`"file":{"type":"string","description":"Source file path relative to the target root"},`+
 				`"line":{"type":"integer","minimum":1,"description":"The line where the value enters, for example where a request parameter is read"}`, "file", "line"),
 		},

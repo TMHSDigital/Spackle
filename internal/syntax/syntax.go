@@ -72,6 +72,8 @@ type Func struct {
 	// in Python, where a nested def is a function of its own.
 	Assigns []Assign
 	Calls   []*Call
+
+	defLine int // the line of the name, where a backend reports it
 }
 
 // Assign defines names from the identifiers an expression uses.
