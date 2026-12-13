@@ -59,7 +59,7 @@ func commands() []command {
 		{"baseline", "[run-id]", "Write a baseline file that accepts the findings of a stored run", runBaseline},
 		{"ad", "review|passwords", "Review an Active Directory domain from exported files, or audit its password hashes", runAD},
 		{"mailtest", "send|results", "Test a client's mail filter with harmless test messages to one recipient in scope", runMailTest},
-		{"m365", "hunt", "Look for signs of a Microsoft 365 account takeover in exported logs", runM365},
+		{"m365", "hunt|scuba", "Look for signs of an account takeover in Microsoft 365 logs, or import ScubaGear results", runM365},
 		{"recon", "<domain>", "Map an organization's internet-facing assets under a domain the scope names", runRecon},
 		{"scope", "add", "Add hosts you name from a recon inventory to a scope file", runScope},
 		{"exposure", "<dmarc|lookalikes|breaches>", "Review an email domain: DMARC reports, lookalike domains, breached accounts", runExposure},

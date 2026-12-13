@@ -328,6 +328,8 @@ repos:
 
 `spackle m365 hunt <export>` looks for signs of an account takeover in logs exported from Microsoft 365 and Entra ID, never connecting to the tenant: forwarding and hiding inbox rules, mailbox forwarding, risky consents, admin role and MFA changes, mass downloads, sign-ins from unexpected countries, impossible travel, legacy authentication and password spraying. A clean result says which logs and dates it covered. See [docs/m365.md](docs/m365.md).
 
+`spackle m365 scuba ScubaResults_<id>.json` imports the results of a [ScubaGear](https://github.com/cisagov/ScubaGear) assessment of a Microsoft 365 tenant as a stored run: one finding per SCuBA baseline control the tenant does not meet, with the baseline text as the fix. It reads only the file. See [docs/m365.md](docs/m365.md#importing-scubagear-results).
+
 ## Network scans
 
 `spackle scan net:192.0.2.0/28 --authorize scope.toml --vuln-feed vulns.json` finds the services on the addresses a scope file lists in `networks`, within its port policy and connection caps: their banners and versions, exposed remote access, file sharing and databases, and versions your own vulnerability feed lists with CVE ids. Spackle bundles no CVE data. See [docs/network.md](docs/network.md).

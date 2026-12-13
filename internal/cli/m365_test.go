@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -63,5 +64,40 @@ func TestM365HuntSummaryOffline(t *testing.T) {
 	code, _, stderr := run("m365", "hunt", filepath.Join("..", "m365", "testdata", "hunt"), "--summarize", "--offline", "--provider", "anthropic", "--model", "x")
 	if code != ExitUsage || !strings.Contains(stderr, "--summarize") {
 		t.Errorf("exit %d\n%s", code, stderr)
+	}
+}
+
+// m365 scuba stores a run whose reports hold one finding per failed
+// control, and exits by --fail-on like a scan.
+func TestM365Scuba(t *testing.T) {
+	dir := t.TempDir()
+	cfgFile := filepath.Join(dir, "spackle.toml")
+	if err := os.WriteFile(cfgFile, []byte("state_dir = "+strconv.Quote(filepath.ToSlash(filepath.Join(dir, "state")))+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fixture := filepath.Join("..", "m365", "testdata", "ScubaResults-2.0.0.json")
+	out := filepath.Join(dir, "reports")
+	code, _, stderr := run("m365", "scuba", fixture, "--config", cfgFile, "--format", "json,sarif,brief-markdown", "--out", out, "--fail-on", "never")
+	if code != ExitOK {
+		t.Fatalf("exit %d\n%s", code, stderr)
+	}
+	b, err := os.ReadFile(filepath.Join(out, "report.json"))
+	if err != nil || strings.Count(string(b), `"class": "tenant-configuration"`) != 29 {
+		t.Errorf("report: %v, %d tenant findings", err, strings.Count(string(b), `"class": "tenant-configuration"`))
+	}
+	if _, err := os.Stat(filepath.Join(out, "report.sarif")); err != nil {
+		t.Error(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(out, "report.brief.md")); err != nil || !strings.Contains(string(b), "The Microsoft 365 tenant example.onmicrosoft.com, from a ScubaGear assessment") {
+		t.Errorf("brief: %v\n%.600s", err, b)
+	}
+	if code, _, _ := run("m365", "scuba", fixture, "--config", cfgFile, "--format", "json", "--out", out, "--fail-on", "high"); code != ExitFindings {
+		t.Errorf("--fail-on high: exit %d", code)
+	}
+	if code, _, _ := run("m365", "scuba"); code != ExitUsage {
+		t.Errorf("no file: exit %d", code)
+	}
+	if code, _, _ := run("m365", "scuba", cfgFile, "--config", cfgFile); code != ExitUsage {
+		t.Errorf("not a results file: exit %d", code)
 	}
 }

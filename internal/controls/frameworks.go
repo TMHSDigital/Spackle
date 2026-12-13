@@ -174,6 +174,7 @@ var ClassMappings = map[string]Mapping{
 	"email-authentication":    {CPG: []string{"3.L"}, CIS: []int{9}, CSF: []string{"PR.AA-03"}},
 	"insecure-transport":      {CPG: []string{"3.K", "3.S"}, CIS: []int{3, 4}, CSF: []string{"PR.DS-02"}},
 	"exposed-admin-interface": {CPG: []string{"3.S", "3.F"}, CIS: []int{4, 6}, CSF: []string{"PR.AA-03", "PR.IR-01"}},
+	"tenant-configuration":    {CPG: []string{"3.F", "3.H", "3.L"}, CIS: []int{4, 6}, CSF: []string{"PR.PS-01", "PR.AA-05"}},
 }
 
 // ForClass returns a class's mapping, and false for a class with none.

@@ -176,6 +176,11 @@ var plainInfo = map[string]Plain{
 		Why:    "The website's encrypted connection is missing, out of date or has a certificate problem, so visitors' data can be read or changed on the way, and browsers may warn them away.",
 		Who:    WhoWebHost, Effort: EffortHours,
 	},
+	"tenant-configuration": {
+		Action: "Change the Microsoft 365 settings that fall short of the baseline",
+		Why:    "A setting of the Microsoft 365 tenant, such as legacy sign-in, multi-factor authentication for administrators, outside sharing or mail forwarding, is weaker than CISA's secure baseline asks, which makes an account takeover or a data leak easier.",
+		Who:    WhoITVendor, Effort: EffortHours,
+	},
 	"exposed-admin-interface": {
 		Action: "Hide the website's administrator login from the internet",
 		Why:    "The page administrators log in to can be reached by anyone, so attackers can try passwords on it all day.",
@@ -727,6 +732,25 @@ var classInfo = map[string]ClassInfo{
 		},
 		Fix: "Publish an SPF record that lists the organization's mail senders and ends in -all or ~all, and a DMARC record with p=quarantine or p=reject and a rua address for reports; sign outgoing mail with DKIM.",
 	},
+	"tenant-configuration": {
+		Name:  "Tenant configuration",
+		OWASP: []string{owaspA05},
+		Preconditions: []string{
+			"A Microsoft 365 or Entra ID setting is weaker than the SCuBA secure configuration baseline asks, as a ScubaGear assessment of the tenant reported",
+		},
+		Steps: []string{
+			"Find the weaker setting from outside or with one user's access, for example legacy authentication that skips multi-factor authentication, or sharing links that anyone can open",
+			"Use it: guess or replay a password against a legacy protocol, consent an application to read mail, or open shared files",
+		},
+		ChainsInto: []string{
+			"Account takeover and business email compromise",
+			"Exfiltration of mail and files",
+		},
+		Gains: []string{
+			"Access to accounts, mail or files of the organization",
+		},
+		Fix: "Change the tenant setting to meet the SCuBA baseline control the finding names; the control's section of the baseline says how.",
+	},
 	"insecure-transport": {
 		Name:  "Insecure transport",
 		OWASP: []string{owaspA02},
@@ -1158,6 +1182,7 @@ var infraClasses = map[string]bool{
 	"ci-injection": true, "ci-permissions": true, "network-exposure": true,
 	"public-storage": true, "unencrypted-storage": true,
 	"email-authentication": true, "insecure-transport": true, "exposed-admin-interface": true,
+	"tenant-configuration": true,
 }
 
 // SurfaceOf returns the surface a finding of the class belongs to when

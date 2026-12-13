@@ -311,6 +311,8 @@ func (b builder) briefChecked(run Run) []string {
 		what = "The running application at " + target
 	case "image":
 		what = "The container image " + strings.TrimPrefix(target, "image:")
+	case "m365":
+		what = "The Microsoft 365 tenant " + strings.TrimPrefix(target, "m365:") + ", from a ScubaGear assessment"
 	}
 	if run.TargetKind != "url" && strings.TrimSpace(run.Scope) != "" {
 		what += ", and the running application at " + b.clean(strings.TrimSpace(run.Scope))
@@ -359,6 +361,8 @@ func (b builder) briefNotChecked(run Run, open []finding.Finding) []string {
 		out = append(out, "The code behind the application was not read, only what it shows from outside.")
 	case run.TargetKind == "image":
 		out = append(out, "The packages and files in the image were read; nothing in it was run.")
+	case run.TargetKind == "m365":
+		out = append(out, "Spackle read the assessment's results file and did not connect to the tenant, so a setting changed since the assessment is not reflected.")
 	case strings.TrimSpace(run.Scope) == "":
 		out = append(out, "The running website or application was not tested, only its code.")
 	}

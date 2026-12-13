@@ -1,0 +1,2138 @@
+﻿{
+  "MetaData": {
+    "TenantId": "00000000-0000-0000-0000-000000000000",
+    "DisplayName": "Example",
+    "DomainName": "example.onmicrosoft.com",
+    "ProductSuite": "Microsoft 365",
+    "ProductsAssessed": [
+      "Azure Active Directory",
+      "Exchange Online",
+      "Microsoft Power BI",
+      "Microsoft Power Platform",
+      "Security Suite",
+      "SharePoint Online",
+      "Microsoft Teams"
+    ],
+    "ProductAbbreviationMapping": {
+      "Microsoft Teams": "Teams",
+      "Security Suite": "SecuritySuite",
+      "Azure Active Directory": "AAD",
+      "SharePoint Online": "SharePoint",
+      "Microsoft Power Platform": "PowerPlatform",
+      "Microsoft Power BI": "PowerBI",
+      "Exchange Online": "EXO"
+    },
+    "Tool": "ScubaGear",
+    "ToolVersion": "2.0.0",
+    "TimestampZulu": "2026-10-15T21:46:53.179Z",
+    "ReportUUID": "df678ddd-66c2-4097-b78a-58e71f3e5117"
+  },
+  "Summary": {
+    "AAD": {
+      "Manual": 3,
+      "Failures": 12,
+      "Warnings": 5,
+      "Errors": 0,
+      "Passes": 14,
+      "Omits": 0,
+      "IncorrectResults": 0
+    },
+    "EXO": {
+      "Manual": 0,
+      "Failures": 0,
+      "Warnings": 1,
+      "Errors": 0,
+      "Passes": 11,
+      "Omits": 0,
+      "IncorrectResults": 0
+    },
+    "PowerBI": {
+      "Manual": 0,
+      "Failures": 0,
+      "Warnings": 3,
+      "Errors": 0,
+      "Passes": 5,
+      "Omits": 0,
+      "IncorrectResults": 0
+    },
+    "PowerPlatform": {
+      "Manual": 2,
+      "Failures": 1,
+      "Warnings": 1,
+      "Errors": 0,
+      "Passes": 5,
+      "Omits": 0,
+      "IncorrectResults": 0
+    },
+    "SecuritySuite": {
+      "Manual": 3,
+      "Failures": 0,
+      "Warnings": 4,
+      "Errors": 0,
+      "Passes": 17,
+      "Omits": 0,
+      "IncorrectResults": 0
+    },
+    "SharePoint": {
+      "Manual": 0,
+      "Failures": 2,
+      "Warnings": 0,
+      "Errors": 0,
+      "Passes": 6,
+      "Omits": 0,
+      "IncorrectResults": 0
+    },
+    "Teams": {
+      "Manual": 0,
+      "Failures": 0,
+      "Warnings": 0,
+      "Errors": 0,
+      "Passes": 14,
+      "Omits": 0,
+      "IncorrectResults": 0
+    }
+  },
+  "AnnotatedFailedPolicies": {
+    "MS.AAD.7.5v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.AAD.7.7v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.AAD.5.2v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.AAD.3.1v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.AAD.7.6v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.AAD.5.1v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.AAD.6.1v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.AAD.3.6v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.AAD.1.1v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.AAD.7.4v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.AAD.7.2v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.AAD.9.1v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.POWERPLATFORM.2.1v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.SHAREPOINT.1.1v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    },
+    "MS.SHAREPOINT.3.2v1": {
+      "Comment": null,
+      "RemediationDate": null,
+      "IncorrectResult": false
+    }
+  },
+  "Results": {
+    "AAD": [
+      {
+        "GroupName": "Legacy Authentication",
+        "GroupNumber": "1",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#1-legacy-authentication",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.1.1v1",
+            "Requirement": "Legacy authentication SHALL be blocked.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#conditional-access-policy-exclusions' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "0 conditional access policy(s) found that meet(s) all requirements.   <strong>Near miss: </strong> MS.AAD.1.1v1 Legacy authentication SHALL be blocked would pass if the config file is updated to include: user exclusions.  Run the Start-SCuBAConfigAnalyzer cmdlet, https://github.com/cisagov/ScubaGear/blob/main/docs/configuration/scubaconfiganalyzer.md and import your ScubaResults JSON file to determine which specific exclusions to add to the configuration file.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "0 conditional access policy(s) found that meet(s) all requirements. <br/><br/><strong>Near miss: </strong> MS.AAD.1.1v1 Legacy authentication SHALL be blocked would pass if the config file is updated to include: user exclusions. <a href='#caps'>View all CA policies</a>. <a href=\"https://github.com/cisagov/ScubaGear/blob/main/docs/configuration/scubaconfiganalyzer.md\" target=\"_blank\">Run the Start-SCuBAConfigAnalyzer cmdlet</a> and import your ScubaResults JSON file to determine which specific exclusions to add to the configuration file.",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Risk-based Policies",
+        "GroupNumber": "2",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#2-risk-based-policies",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.2.1v1",
+            "Requirement": "Users detected as high risk SHALL be blocked.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#conditional-access-policy-exclusions' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "1 conditional access policy(s) found that meet(s) all requirements: MS.AAD.2.1v1 Users detected as high risk SHALL be blocked. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "1 conditional access policy(s) found that meet(s) all requirements:<br/>MS.AAD.2.1v1 Users detected as high risk SHALL be blocked. <a href='#caps'>View all CA policies</a>",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.2.2v1",
+            "Requirement": "A notification SHOULD be sent to the administrator when high-risk users are detected.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#msaad22v1-instructions' target='_blank' class='indicator indicator-manual' title='Manual'>Manual</a></div>",
+            "Result": "N/A",
+            "Criticality": "Should/Not-Implemented",
+            "Details": "This product does not currently have the capability to check compliance for this policy. See Secure Configuration Baseline policy, https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#msaad22v1 for instructions on manual check",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "N/A",
+            "OriginalDetails": "This product does not currently have the capability to check compliance for this policy. See <a href=\"https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#msaad22v1\" target=\"_blank\">Secure Configuration Baseline policy</a> for instructions on manual check",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.2.3v1",
+            "Requirement": "Sign-ins detected as high-risk SHALL be blocked.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#conditional-access-policy-exclusions' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "1 conditional access policy(s) found that meet(s) all requirements: MS.AAD.2.3v1 Sign-ins detected as high risk SHALL be blocked. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "1 conditional access policy(s) found that meet(s) all requirements:<br/>MS.AAD.2.3v1 Sign-ins detected as high risk SHALL be blocked. <a href='#caps'>View all CA policies</a>",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Strong Authentication and a Secure Registration Process",
+        "GroupNumber": "3",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#3-strong-authentication-and-a-secure-registration-process",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.3.1v1",
+            "Requirement": "Phishing-resistant MFA SHALL be enforced for all users.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#conditional-access-policy-exclusions' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "0 conditional access policy(s) found that meet(s) all requirements. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "0 conditional access policy(s) found that meet(s) all requirements. <a href='#caps'>View all CA policies</a>",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.3.2v2",
+            "Requirement": "MFA SHALL be enforced for all users.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#conditional-access-policy-exclusions' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "1 conditional access policy(s) found that meet(s) all requirements: MS.AAD.3.2v1 If phishing-resistant MFA has not been enforced, an alternative MFA method SHALL be enforced for all users. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "1 conditional access policy(s) found that meet(s) all requirements:<br/>MS.AAD.3.2v1 If phishing-resistant MFA has not been enforced, an alternative MFA method SHALL be enforced for all users. <a href='#caps'>View all CA policies</a>",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.3.3v2",
+            "Requirement": "If Microsoft Authenticator is enabled, it SHALL be configured to show login context information.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.3.4v1",
+            "Requirement": "The \"Authentication methods manage migration\" feature SHALL be set to \"Migration complete.\"<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.3.5v2",
+            "Requirement": "The authentication methods of short message service (SMS), voice call, and email one-time passcode (OTP) SHALL be disabled.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.3.6v1",
+            "Requirement": "Phishing-resistant MFA SHALL be required for highly privileged roles.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#conditional-access-policy-exclusions' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "0 conditional access policy(s) found that meet(s) all requirements. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "0 conditional access policy(s) found that meet(s) all requirements. <a href='#caps'>View all CA policies</a>",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.3.7v1",
+            "Requirement": "Managed devices SHOULD be required for authentication.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#conditional-access-policy-exclusions' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "0 conditional access policy(s) found that meet(s) all requirements. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "0 conditional access policy(s) found that meet(s) all requirements. <a href='#caps'>View all CA policies</a>",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.3.8v1",
+            "Requirement": "Managed devices SHOULD be required to register MFA.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#conditional-access-policy-exclusions' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "0 conditional access policy(s) found that meet(s) all requirements. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "0 conditional access policy(s) found that meet(s) all requirements. <a href='#caps'>View all CA policies</a>",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.3.9v1",
+            "Requirement": "Device code authentication SHOULD be blocked.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#conditional-access-policy-exclusions' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "0 conditional access policy(s) found that meet(s) all requirements.   <strong>Near miss: </strong> MS.AAD.3.9v1 Device code authentication SHOULD be blocked would pass if the config file is updated to include: user exclusions, group exclusions.  Run the Start-SCuBAConfigAnalyzer cmdlet, https://github.com/cisagov/ScubaGear/blob/main/docs/configuration/scubaconfiganalyzer.md and import your ScubaResults JSON file to determine which specific exclusions to add to the configuration file.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "0 conditional access policy(s) found that meet(s) all requirements. <br/><br/><strong>Near miss: </strong> MS.AAD.3.9v1 Device code authentication SHOULD be blocked would pass if the config file is updated to include: user exclusions, group exclusions. <a href='#caps'>View all CA policies</a>. <a href=\"https://github.com/cisagov/ScubaGear/blob/main/docs/configuration/scubaconfiganalyzer.md\" target=\"_blank\">Run the Start-SCuBAConfigAnalyzer cmdlet</a> and import your ScubaResults JSON file to determine which specific exclusions to add to the configuration file.",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Centralized Log Collection",
+        "GroupNumber": "4",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#4-centralized-log-collection",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.4.1v1",
+            "Requirement": "Security logs SHALL be sent to the agency's security operations center for monitoring.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#msaad41v1-instructions' target='_blank' class='indicator indicator-manual' title='Manual'>Manual</a></div>",
+            "Result": "N/A",
+            "Criticality": "Shall/Not-Implemented",
+            "Details": "This product does not currently have the capability to check compliance for this policy. See Secure Configuration Baseline policy, https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#msaad41v1 for instructions on manual check",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "N/A",
+            "OriginalDetails": "This product does not currently have the capability to check compliance for this policy. See <a href=\"https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#msaad41v1\" target=\"_blank\">Secure Configuration Baseline policy</a> for instructions on manual check",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Application Registration and Consent",
+        "GroupNumber": "5",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#5-application-registration-and-consent",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.5.1v1",
+            "Requirement": "Only administrators SHALL be allowed to register applications.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "1 authorization policies found that allow non-admin users to register third-party applications: authorizationPolicy",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "1 authorization policies found that allow non-admin users to register third-party applications:<br/>authorizationPolicy",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.5.2v1",
+            "Requirement": "User consent to applications SHALL be restricted.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "1 authorization policies found that allow non-admin users to consent to third-party applications with risky delegated permission classifications: authorizationPolicy",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "1 authorization policies found that allow non-admin users to consent to third-party applications with risky delegated permission classifications:<br/>authorizationPolicy",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.5.3v1",
+            "Requirement": "An administrative consent workflow SHALL be configured for applications.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.5.5v1",
+            "Requirement": "Application password addition SHOULD be blocked.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.5.6v1",
+            "Requirement": "Application password lifetime SHOULD be restricted to 180 days or less.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.5.7v1",
+            "Requirement": "Application certificate lifetime SHOULD be restricted to 365 days or less.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Passwords",
+        "GroupNumber": "6",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#6-passwords",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.6.1v1",
+            "Requirement": "User passwords SHALL NOT expire.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "Requirement not met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "Requirement not met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Highly Privileged User Access",
+        "GroupNumber": "7",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#7-highly-privileged-user-access",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.7.1v1",
+            "Requirement": "A minimum of two users and a maximum of eight users SHALL be provisioned with the Global Administrator role.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "2 global admin(s) found: Jane Doe, John Public",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "2 global admin(s) found:<br/>Jane Doe, John Public",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.7.2v1",
+            "Requirement": "Privileged users SHALL be provisioned with finer-grained roles instead of the Global Administrator role.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "Requirement not met: Least Privilege Score = 2 (should be 1 or less) Calculated by 2 global admins / 1 privileged users without global admin role",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "Requirement not met: Least Privilege Score = 2 (should be 1 or less)\nCalculated by 2 global admins / 1 privileged users without global admin role",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.7.3v1",
+            "Requirement": "Privileged users SHALL be provisioned cloud-only accounts separate from an on-premises directory or other federated identity providers.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "0 admin(s) that are not cloud-only found",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "0 admin(s) that are not cloud-only found",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.7.4v1",
+            "Requirement": "Permanent active role assignments SHALL NOT be allowed for highly privileged roles.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#privileged-user-policy-exclusions' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "6 role(s) that contain users with permanent active assignment: Application Administrator, Cloud Application Administrator, Exchange Administrator, Global Administrator, SharePoint Administrator, User Administrator",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "6 role(s) that contain users with permanent active assignment:<br/>Application Administrator, Cloud Application Administrator, Exchange Administrator, Global Administrator, SharePoint Administrator, User Administrator",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.7.5v1",
+            "Requirement": "Provisioning users to highly privileged roles SHALL NOT occur outside of a PAM system.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "4 role(s) assigned to users outside of PIM: Exchange Administrator, Global Administrator, SharePoint Administrator, User Administrator",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "4 role(s) assigned to users outside of PIM:<br/>Exchange Administrator, Global Administrator, SharePoint Administrator, User Administrator",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.7.6v1",
+            "Requirement": "Activation of the Global Administrator role SHALL require approval.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "1 role(s) or group(s) allowing activation without approval found: Global Administrator(Directory Role)",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "1 role(s) or group(s) allowing activation without approval found:<br/>Global Administrator(Directory Role)",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.7.7v1",
+            "Requirement": "Eligible and active highly privileged role assignments SHALL trigger an alert.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "6 role(s) or group(s) without notification e-mail configured for role assignments found: Cloud Application Administrator(Directory Role), Exchange Administrator(Directory Role), Global Administrator(Directory Role), Hybrid Identity Administrator(Directory Role), Privileged Role Administrator(Directory Role), SharePoint Administrator(Directory Role)",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "6 role(s) or group(s) without notification e-mail configured for role assignments found:<br/>Cloud Application Administrator(Directory Role), Exchange Administrator(Directory Role), Global Administrator(Directory Role), Hybrid Identity Administrator(Directory Role), Privileged Role Administrator(Directory Role), SharePoint Administrator(Directory Role)",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.7.8v1",
+            "Requirement": "User activation of the Global Administrator role SHALL trigger an alert.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "0 role(s) or group(s) without notification e-mail configured for Global Administrator activations found",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "0 role(s) or group(s) without notification e-mail configured for Global Administrator activations found",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.7.9v1",
+            "Requirement": "User activation of other highly privileged roles SHOULD trigger an alert.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "5 role(s) or group(s) without notification e-mail configured for role activations found: Cloud Application Administrator(Directory Role), Exchange Administrator(Directory Role), Hybrid Identity Administrator(Directory Role), Privileged Role Administrator(Directory Role), SharePoint Administrator(Directory Role)",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "5 role(s) or group(s) without notification e-mail configured for role activations found:<br/>Cloud Application Administrator(Directory Role), Exchange Administrator(Directory Role), Hybrid Identity Administrator(Directory Role), Privileged Role Administrator(Directory Role), SharePoint Administrator(Directory Role)",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Guest User Access",
+        "GroupNumber": "8",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#8-guest-user-access",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.8.1v1",
+            "Requirement": "Guest users SHOULD have limited or restricted access to Microsoft Entra ID directory objects.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Permission level set to \"Limited access\" (authorizationPolicy)",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Permission level set to \"Limited access\" (authorizationPolicy)",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.8.2v1",
+            "Requirement": "Only users with the \"Guest Inviter\" role SHOULD be able to invite guest users.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "Permission level set to \"adminsGuestInvitersAndAllMembers\" (authorizationPolicy)",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "Permission level set to \"adminsGuestInvitersAndAllMembers\" (authorizationPolicy)",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.AAD.8.3v1",
+            "Requirement": "Guest invites SHOULD only be allowed to be sent to specific external domains that have been authorized by the agency for legitimate business purposes.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#msaad83v1-instructions' target='_blank' class='indicator indicator-manual' title='Manual'>Manual</a></div>",
+            "Result": "N/A",
+            "Criticality": "Should/Not-Implemented",
+            "Details": "This product does not currently have the capability to check compliance for this policy. See Secure Configuration Baseline policy, https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#msaad83v1 for instructions on manual check",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "N/A",
+            "OriginalDetails": "This product does not currently have the capability to check compliance for this policy. See <a href=\"https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#msaad83v1\" target=\"_blank\">Secure Configuration Baseline policy</a> for instructions on manual check",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "AI Security",
+        "GroupNumber": "9",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#9-ai-security",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.9.1v1",
+            "Requirement": "Risky AI agents SHALL be blocked.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/aad.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "0 conditional access policy(s) found that meet(s) all requirements. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "0 conditional access policy(s) found that meet(s) all requirements. <a href='#caps'>View all CA policies</a>",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      }
+    ],
+    "EXO": [
+      {
+        "GroupName": "Automatic Forwarding to External Domains",
+        "GroupNumber": "1",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#1-automatic-forwarding-to-external-domains",
+        "Controls": [
+          {
+            "Control ID": "MS.EXO.1.1v2",
+            "Requirement": "Automatic forwarding to external domains SHALL be disabled.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#automatic-forwarding-to-remote-domains' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "No domains allow automatic forwarding.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "No domains allow automatic forwarding.",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Sender Policy Framework",
+        "GroupNumber": "2",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#2-sender-policy-framework",
+        "Controls": [
+          {
+            "Control ID": "MS.EXO.2.2v3",
+            "Requirement": "An SPF policy SHALL be published for each domain that fails all non-approved senders.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/parameters.md#preferreddnsresolvers' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met. View DNS logs, #dns-logs for more details.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met. <a href=\"#dns-logs\">View DNS logs</a> for more details.",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "DomainKeys Identified Mail",
+        "GroupNumber": "3",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#3-domainkeys-identified-mail",
+        "Controls": [
+          {
+            "Control ID": "MS.EXO.3.1v1",
+            "Requirement": "DKIM SHOULD be enabled for all domains.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/parameters.md#preferreddnsresolvers' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "1 agency domain(s) found in violation: example.onmicrosoft.com. View DNS logs, #dns-logs for more details.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "1 agency domain(s) found in violation: example.onmicrosoft.com. <a href=\"#dns-logs\">View DNS logs</a> for more details.",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Domain-Based Message Authentication, Reporting, and Conformance (DMARC)",
+        "GroupNumber": "4",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#4-domain-based-message-authentication-reporting-and-conformance-dmarc",
+        "Controls": [
+          {
+            "Control ID": "MS.EXO.4.1v1",
+            "Requirement": "A DMARC policy SHALL be published for every second-level domain.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/parameters.md#preferreddnsresolvers' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met. View DNS logs, #dns-logs for more details.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met. <a href=\"#dns-logs\">View DNS logs</a> for more details.",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.EXO.4.2v1",
+            "Requirement": "The DMARC message rejection option SHALL be p=reject.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/parameters.md#preferreddnsresolvers' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met. View DNS logs, #dns-logs for more details.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met. <a href=\"#dns-logs\">View DNS logs</a> for more details.",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.EXO.4.3v1",
+            "Requirement": "The DMARC point of contact for aggregate reports SHALL include `reports@dmarc.cyber.dhs.gov`.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/parameters.md#preferreddnsresolvers' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met. View DNS logs, #dns-logs for more details.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met. <a href=\"#dns-logs\">View DNS logs</a> for more details.",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.EXO.4.4v1",
+            "Requirement": "An agency point of contact SHOULD be included for aggregate and failure reports.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/parameters.md#preferreddnsresolvers' target='_blank' class='indicator indicator-configurable' title='Configurable'>Configurable</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met. View DNS logs, #dns-logs for more details.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met. <a href=\"#dns-logs\">View DNS logs</a> for more details.",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Simple Mail Transfer Protocol Authentication",
+        "GroupNumber": "5",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#5-simple-mail-transfer-protocol-authentication",
+        "Controls": [
+          {
+            "Control ID": "MS.EXO.5.1v1",
+            "Requirement": "SMTP AUTH SHALL be disabled.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Calendar and Contact Sharing",
+        "GroupNumber": "6",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#6-calendar-and-contact-sharing",
+        "Controls": [
+          {
+            "Control ID": "MS.EXO.6.1v1",
+            "Requirement": "Contact folders SHALL NOT be shared with all domains.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.EXO.6.2v1",
+            "Requirement": "Calendar details SHALL NOT be shared with all domains.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "External Sender Warnings",
+        "GroupNumber": "7",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#7-external-sender-warnings",
+        "Controls": [
+          {
+            "Control ID": "MS.EXO.7.1v1",
+            "Requirement": "External sender warnings SHALL be implemented.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Mailbox Auditing",
+        "GroupNumber": "13",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#13-mailbox-auditing",
+        "Controls": [
+          {
+            "Control ID": "MS.EXO.13.1v1",
+            "Requirement": "Mailbox auditing SHALL be enabled.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/exo.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      }
+    ],
+    "PowerBI": [
+      {
+        "GroupName": "Publish to Web",
+        "GroupNumber": "1",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#1-publish-to-web",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERBI.1.1v1",
+            "Requirement": "The \"Publish to Web\" feature SHOULD be disabled unless the agency mission requires the capability.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Power BI Guest Access",
+        "GroupNumber": "2",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#2-power-bi-guest-access",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERBI.2.1v1",
+            "Requirement": "Guest user access to the Power BI tenant SHOULD be disabled unless the agency mission requires the capability.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Power BI External Invitations",
+        "GroupNumber": "3",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#3-power-bi-external-invitations",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERBI.3.1v1",
+            "Requirement": "The \"Invite external users to your organization\" feature SHOULD be disabled unless agency mission requires the capability.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "Requirement not met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "Requirement not met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Power BI Service Principals",
+        "GroupNumber": "4",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#4-power-bi-service-principals",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERBI.4.1v1",
+            "Requirement": "Service principals with access to APIs SHOULD be restricted to specific security groups.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.POWERBI.4.2v1",
+            "Requirement": "Service principals' ability to create and use profiles SHOULD be restricted to specific security groups.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Power BI Resource Key Authentication",
+        "GroupNumber": "5",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#5-power-bi-resource-key-authentication",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERBI.5.1v1",
+            "Requirement": "ResourceKey-based authentication SHOULD be blocked unless a specific use case (e.g., streaming and/or \"push\" datasets) merits its use.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "Requirement not met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "Requirement not met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Python and R Visual Sharing",
+        "GroupNumber": "6",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#6-python-and-r-visual-sharing",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERBI.6.1v1",
+            "Requirement": "Python and R interactions SHOULD be disabled.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "Requirement not met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "Requirement not met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Power BI Sensitive Data",
+        "GroupNumber": "7",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#7-power-bi-sensitive-data",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERBI.7.1v1",
+            "Requirement": "Sensitivity labels SHOULD be enabled for Power BI and employed for sensitive data per enterprise data protection policies.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerbi.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      }
+    ],
+    "PowerPlatform": [
+      {
+        "GroupName": "Creation of Power Platform Environments",
+        "GroupNumber": "1",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#1-creation-of-power-platform-environments",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERPLATFORM.1.1v1",
+            "Requirement": "The ability to create production and sandbox environments SHALL be restricted to administrators.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.POWERPLATFORM.1.2v1",
+            "Requirement": "The ability to create trial environments SHALL be restricted to administrators.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Power Platform Data Loss Prevention Policies",
+        "GroupNumber": "2",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#2-power-platform-data-loss-prevention-policies",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERPLATFORM.2.1v1",
+            "Requirement": "A DLP policy SHALL be created to restrict connector access in the default Power Platform environment.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "No policy found that applies to default environment",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "No policy found that applies to default environment",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.POWERPLATFORM.2.2v1",
+            "Requirement": "Non-default environments SHOULD have at least one DLP policy.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "No DLP policies found",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "No DLP policies found",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Power Platform Tenant Isolation",
+        "GroupNumber": "3",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#3-power-platform-tenant-isolation",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERPLATFORM.3.1v1",
+            "Requirement": "Power Platform tenant isolation SHALL be enabled.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.POWERPLATFORM.3.2v1",
+            "Requirement": "An inbound/outbound connection allowlist SHOULD be configured.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#mspowerplatform32v1-instructions' target='_blank' class='indicator indicator-manual' title='Manual'>Manual</a></div>",
+            "Result": "N/A",
+            "Criticality": "Should/Not-Implemented",
+            "Details": "This product does not currently have the capability to check compliance for this policy. See Secure Configuration Baseline policy, https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#mspowerplatform32v1 for instructions on manual check",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "N/A",
+            "OriginalDetails": "This product does not currently have the capability to check compliance for this policy. See <a href=\"https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#mspowerplatform32v1\" target=\"_blank\">Secure Configuration Baseline policy</a> for instructions on manual check",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Power Apps Content Security Policy",
+        "GroupNumber": "4",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#4-power-apps-content-security-policy",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERPLATFORM.4.1v1",
+            "Requirement": "Content Security Policy (CSP) SHALL be enforced for model-driven and canvas Power Apps.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#mspowerplatform41v1-instructions' target='_blank' class='indicator indicator-manual' title='Manual'>Manual</a></div>",
+            "Result": "N/A",
+            "Criticality": "Shall/Not-Implemented",
+            "Details": "This product does not currently have the capability to check compliance for this policy. See Secure Configuration Baseline policy, https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#mspowerplatform41v1 for instructions on manual check",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "N/A",
+            "OriginalDetails": "This product does not currently have the capability to check compliance for this policy. See <a href=\"https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#mspowerplatform41v1\" target=\"_blank\">Secure Configuration Baseline policy</a> for instructions on manual check",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Power Pages Creation",
+        "GroupNumber": "5",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#5-power-pages-creation",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERPLATFORM.5.1v1",
+            "Requirement": "The ability to create Power Pages sites SHOULD be restricted to administrators.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Power Apps Sharing Controls",
+        "GroupNumber": "6",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#6-power-apps-sharing-controls",
+        "Controls": [
+          {
+            "Control ID": "MS.POWERPLATFORM.6.1v1",
+            "Requirement": "The \"Share with everyone\" feature SHOULD be disabled.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/powerplatform.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      }
+    ],
+    "SecuritySuite": [
+      {
+        "GroupName": "Malware Protection",
+        "GroupNumber": "1",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#1-malware-protection",
+        "Controls": [
+          {
+            "Control ID": "MS.SECURITYSUITE.1.1v1",
+            "Requirement": "Emails with click-to-run file attachments SHALL be blocked including, at a minimum, .exe, .cmd, and .vbe files.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met. The highest priority anti-malware policy that applies to all users is: Standard Preset. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met. The highest priority anti-malware policy that applies to all users is: Standard Preset. ",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.1.2v1",
+            "Requirement": "Email scanning SHALL be capable of reviewing emails after delivery.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met. The highest priority anti-malware policy that applies to all users is: Standard Preset. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met. The highest priority anti-malware policy that applies to all users is: Standard Preset. ",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.1.3v1",
+            "Requirement": "Emails identified as containing malware SHALL be quarantined or dropped.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met. The highest priority safe attachments policy that applies to all users is: Standard Preset.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met. The highest priority safe attachments policy that applies to all users is: Standard Preset.",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.1.4v1",
+            "Requirement": "SharePoint, OneDrive, and Teams message attachments SHOULD be scanned for malware.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "Requirement not met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "Requirement not met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Impersonation Protection",
+        "GroupNumber": "2",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#2-impersonation-protection",
+        "Controls": [
+          {
+            "Control ID": "MS.SECURITYSUITE.2.1v1",
+            "Requirement": "User impersonation protection SHOULD be enabled for sensitive accounts.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#security-suite-configuration' target='_blank' class='indicator indicator-requires-config' title='Requires Configuration'>Requires Configuration</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "No users defined as sensitive users in the ScubaGear config file. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "No users defined as sensitive users in the ScubaGear config file.",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.2.2v1",
+            "Requirement": "Domain impersonation protection SHOULD be enabled for domains owned by the agency.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.2.3v1",
+            "Requirement": "Domain impersonation protection SHOULD be added for key suppliers and partners.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/docs/configuration/configuration.md#security-suite-configuration' target='_blank' class='indicator indicator-requires-config' title='Requires Configuration'>Requires Configuration</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "No partner domains defined in the ScubaGear config file. ",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "No partner domains defined in the ScubaGear config file.",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.2.4v1",
+            "Requirement": "User warnings, comparable to the user safety tips included with EOP, SHOULD be displayed.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Data Loss Prevention",
+        "GroupNumber": "3",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#3-data-loss-prevention",
+        "Controls": [
+          {
+            "Control ID": "MS.SECURITYSUITE.3.1v1",
+            "Requirement": "A DLP policy SHALL be configured to protect PII and sensitive information, as defined by the agency, blocking at a minimum: credit card numbers, U.S. Individual Taxpayer Identification Numbers (ITIN), and U.S. Social Security numbers (SSN).<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.3.2v1",
+            "Requirement": "The DLP policy SHOULD be applied to Exchange, OneDrive, SharePoint, Teams chat, and Devices.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Warning",
+            "Criticality": "Should",
+            "Details": "DLP custom policy applied to the following locations: Devices. Custom policy protecting sensitive info types NOT applied to: Exchange, OneDrive, SharePoint, Teams. Teams location requires DLP for Teams included in E5/G5 licenses. For full policy details, see the ActualValue field in the results file: ./RegoOutput.json",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Warning",
+            "OriginalDetails": "DLP custom policy applied to the following locations: Devices. Custom policy protecting sensitive info types NOT applied to: Exchange, OneDrive, SharePoint, Teams. Teams location requires DLP for Teams included in E5/G5 licenses. For full policy details, see the ActualValue field in the results file: ./RegoOutput.json",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.3.3v1",
+            "Requirement": "The action for the DLP policy SHOULD be set to block sharing sensitive information with everyone.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.3.4v1",
+            "Requirement": "Notifications to inform users and help educate them on the proper use of sensitive information SHOULD be enabled in the DLP policy.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.3.5v1",
+            "Requirement": "The DLP policy SHOULD include an action to block access to sensitive information by restricted applications and unwanted Bluetooth applications.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#mssecuritysuite35v1-instructions' target='_blank' class='indicator indicator-manual' title='Manual'>Manual</a></div>",
+            "Result": "N/A",
+            "Criticality": "Should/Not-Implemented",
+            "Details": "This product does not currently have the capability to check compliance for this policy. See Secure Configuration Baseline policy, https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#mssecuritysuite35v1 for instructions on manual check",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "N/A",
+            "OriginalDetails": "This product does not currently have the capability to check compliance for this policy. See <a href=\"https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#mssecuritysuite35v1\" target=\"_blank\">Secure Configuration Baseline policy</a> for instructions on manual check",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Alerts",
+        "GroupNumber": "4",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#4-alerts",
+        "Controls": [
+          {
+            "Control ID": "MS.SECURITYSUITE.4.1v1",
+            "Requirement": "At a minimum, the following alerts SHALL be enabled: a. Suspicious email sending patterns detected. b. Suspicious Connector Activity. c. Suspicious Email Forwarding Activity. d. Messages have been delayed. e. Tenant restricted from sending unprovisioned email. f. Tenant restricted from sending email. g. A potentially malicious URL click was detected. ",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.4.2v1",
+            "Requirement": "The alerts SHOULD be sent to a monitored address or incorporated into a Security Information and Event Management (SIEM).<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#mssecuritysuite42v1-instructions' target='_blank' class='indicator indicator-manual' title='Manual'>Manual</a></div>",
+            "Result": "N/A",
+            "Criticality": "Should/Not-Implemented",
+            "Details": "This product does not currently have the capability to check compliance for this policy. See Secure Configuration Baseline policy, https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#mssecuritysuite42v1 for instructions on manual check",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "N/A",
+            "OriginalDetails": "This product does not currently have the capability to check compliance for this policy. See <a href=\"https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#mssecuritysuite42v1\" target=\"_blank\">Secure Configuration Baseline policy</a> for instructions on manual check",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Audit Logging",
+        "GroupNumber": "5",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#5-audit-logging",
+        "Controls": [
+          {
+            "Control ID": "MS.SECURITYSUITE.5.1v1",
+            "Requirement": "Unified audit logging SHALL be enabled.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.5.2v1",
+            "Requirement": "Audit logs SHALL be retained and searchable for a minimum of 3 months and retrievable for a minimum of 12 months.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#mssecuritysuite52v1-instructions' target='_blank' class='indicator indicator-manual' title='Manual'>Manual</a></div>",
+            "Result": "N/A",
+            "Criticality": "Shall/Not-Implemented",
+            "Details": "This product does not currently have the capability to check compliance for this policy. See Secure Configuration Baseline policy, https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#mssecuritysuite52v1 for instructions on manual check",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "N/A",
+            "OriginalDetails": "This product does not currently have the capability to check compliance for this policy. See <a href=\"https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#mssecuritysuite52v1\" target=\"_blank\">Secure Configuration Baseline policy</a> for instructions on manual check",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Inbound Anti-Spam Protections",
+        "GroupNumber": "6",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#6-inbound-anti-spam-protections",
+        "Controls": [
+          {
+            "Control ID": "MS.SECURITYSUITE.6.1v1",
+            "Requirement": "Emails detected as spam and phishing SHALL NOT be delivered to the user's inbox.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met. Standard preset is active and compliant (Strict not active or non-compliant). Custom and Default policies not evaluated",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met. Standard preset is active and compliant (Strict not active or non-compliant). Custom and Default policies not evaluated",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.6.2v1",
+            "Requirement": "Allowed domains SHALL NOT be added to inbound anti-spam protection policies.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met. Standard preset is active and compliant (Strict not active or non-compliant). Custom and Default policies not evaluated",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met. Standard preset is active and compliant (Strict not active or non-compliant). Custom and Default policies not evaluated",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Link Protection",
+        "GroupNumber": "7",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#7-link-protection",
+        "Controls": [
+          {
+            "Control ID": "MS.SECURITYSUITE.7.1v1",
+            "Requirement": "URL comparison with a block-list SHOULD be enabled for URLs in emails, Teams messages, and Office documents.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "URL comparison with a block-list is enabled via the standard or strict preset security policies.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "URL comparison with a block-list is enabled via the standard or strict preset security policies.",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.7.2v1",
+            "Requirement": "Direct download links SHOULD be scanned for malware.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Direct download links are scanned for malware via the standard or strict preset security policies.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Direct download links are scanned for malware via the standard or strict preset security policies.",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.7.3v1",
+            "Requirement": "User click tracking SHOULD be enabled.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "User click tracking is enabled via the standard or strict preset security policies.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "User click tracking is enabled via the standard or strict preset security policies.",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "IP Allow Lists",
+        "GroupNumber": "8",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#8-ip-allow-lists",
+        "Controls": [
+          {
+            "Control ID": "MS.SECURITYSUITE.8.1v1",
+            "Requirement": "IP allow lists SHOULD NOT be created.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SECURITYSUITE.8.2v1",
+            "Requirement": "Safe lists SHOULD NOT be enabled.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/securitysuite.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      }
+    ],
+    "SharePoint": [
+      {
+        "GroupName": "External Sharing",
+        "GroupNumber": "1",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/sharepoint.md#1-external-sharing",
+        "Controls": [
+          {
+            "Control ID": "MS.SHAREPOINT.1.1v1",
+            "Requirement": "External sharing for SharePoint SHALL be limited to \"Existing guests\" or \"Only people in your organization.\"<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/sharepoint.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "Requirement not met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "Requirement not met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SHAREPOINT.1.2v1",
+            "Requirement": "External sharing for OneDrive SHALL be limited to \"Existing guests\" or \"Only people in your organization.\"<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/sharepoint.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SHAREPOINT.1.3v1",
+            "Requirement": "External sharing SHALL be restricted to approved external domains and/or users in approved security groups per interagency collaboration needs.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/sharepoint.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met: Note that we currently only check for approved external domains. Approved security groups are currently not being checked, see the baseline policy for instructions on a manual check.",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met: Note that we currently only check for approved external domains. Approved security groups are currently not being checked, see the baseline policy for instructions on a manual check.",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "File and Folder Default Sharing Settings",
+        "GroupNumber": "2",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/sharepoint.md#2-file-and-folder-default-sharing-settings",
+        "Controls": [
+          {
+            "Control ID": "MS.SHAREPOINT.2.1v1",
+            "Requirement": "File and folder default sharing scope SHALL be set to \"Specific people (only the people the user specifies).\"<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/sharepoint.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SHAREPOINT.2.2v1",
+            "Requirement": "File and folder default sharing permissions SHALL be set to view only.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/sharepoint.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Securing \"Anyone\" Links and Verification Code Users",
+        "GroupNumber": "3",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/sharepoint.md#3-securing-\"anyone\"-links-and-verification-code-users",
+        "Controls": [
+          {
+            "Control ID": "MS.SHAREPOINT.3.1v1",
+            "Requirement": "Expiration days for \"Anyone\" links SHALL be set to 30 days or less.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/sharepoint.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SHAREPOINT.3.2v1",
+            "Requirement": "The allowable file and folder permissions for links SHALL be set to view only.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/sharepoint.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "Requirement not met: folders are not limited to view for Anyone",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Fail",
+            "OriginalDetails": "Requirement not met: folders are not limited to view for Anyone",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.SHAREPOINT.3.3v2",
+            "Requirement": "Reauthentication days for people who use a verification code SHALL be set to 30 days or less.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/sharepoint.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      }
+    ],
+    "Teams": [
+      {
+        "GroupName": "Meeting Policies",
+        "GroupNumber": "1",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#1-meeting-policies",
+        "Controls": [
+          {
+            "Control ID": "MS.TEAMS.1.1v1",
+            "Requirement": "External meeting participants SHOULD NOT be enabled to request control of shared desktops or windows.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.TEAMS.1.2v2",
+            "Requirement": "Anonymous users SHALL NOT be enabled to start Microsoft Teams meetings.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.TEAMS.1.3v1",
+            "Requirement": "Anonymous users and dial-in callers SHOULD NOT be admitted automatically.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.TEAMS.1.4v1",
+            "Requirement": "Internal users SHOULD be admitted to Microsoft Teams meetings automatically.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.TEAMS.1.5v1",
+            "Requirement": "Dial-in users SHOULD NOT be enabled to bypass the lobby.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.TEAMS.1.6v1",
+            "Requirement": "Meeting recording SHOULD be disabled.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.TEAMS.1.7v2",
+            "Requirement": "\"Record an event\" SHOULD NOT be set to \"Always record.\"<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "External User Access",
+        "GroupNumber": "2",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#2-external-user-access",
+        "Controls": [
+          {
+            "Control ID": "MS.TEAMS.2.1v2",
+            "Requirement": "External access for users SHALL only be enabled on a per-domain basis.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.TEAMS.2.2v2",
+            "Requirement": "Unmanaged users SHALL NOT be enabled to initiate contact with internal users.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "This policy is not applicable to GCC, GCC High, or DOD environments. See Secure Configuration Baseline policy, https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#msteams22v2 for more info",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "This policy is not applicable to GCC, GCC High, or DOD environments. See <a href=\"https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#msteams22v2\" target=\"_blank\">Secure Configuration Baseline policy</a> for more info",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.TEAMS.2.3v2",
+            "Requirement": "Internal users SHOULD NOT be enabled to initiate contact with unmanaged users.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "This policy is not applicable to GCC, GCC High, or DOD environments. See Secure Configuration Baseline policy, https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#msteams23v2 for more info",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "This policy is not applicable to GCC, GCC High, or DOD environments. See <a href=\"https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#msteams23v2\" target=\"_blank\">Secure Configuration Baseline policy</a> for more info",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "Teams Email Integration",
+        "GroupNumber": "4",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#4-teams-email-integration",
+        "Controls": [
+          {
+            "Control ID": "MS.TEAMS.4.1v1",
+            "Requirement": "Microsoft Teams email integration SHALL be disabled.<div class='policy-indicators'><a href='https://www.cisa.gov/news-events/directives/bod-25-01-implementation-guidance-implementing-secure-practices-cloud-services' target='_blank' class='indicator indicator-bod' title='BOD 25-01 Requirement'>BOD 25-01 Requirement</a><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "This policy is not applicable to GCC, GCC High, or DOD environments. See Secure Configuration Baseline policy, https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#msteams41v1 for more info",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "This policy is not applicable to GCC, GCC High, or DOD environments. See <a href=\"https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#msteams41v1\" target=\"_blank\">Secure Configuration Baseline policy</a> for more info",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      },
+      {
+        "GroupName": "App Management",
+        "GroupNumber": "5",
+        "GroupReferenceURL": "https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#5-app-management",
+        "Controls": [
+          {
+            "Control ID": "MS.TEAMS.5.1v2",
+            "Requirement": "Agencies SHOULD only allow installation of Microsoft applications approved by the agency.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.TEAMS.5.2v2",
+            "Requirement": "Agencies SHOULD only allow installation of third-party applications approved by the agency.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          },
+          {
+            "Control ID": "MS.TEAMS.5.3v2",
+            "Requirement": "Agencies SHOULD only allow installation of custom applications approved by the agency.<div class='policy-indicators'><a href='https://github.com/cisagov/ScubaGear/blob/v2.0.0/PowerShell/ScubaGear/baselines/teams.md#key-terminology' target='_blank' class='indicator indicator-automated' title='Automated Check'>Automated Check</a></div>",
+            "Result": "Pass",
+            "Criticality": "Should",
+            "Details": "Requirement met",
+            "OmittedEvaluationResult": "N/A",
+            "OmittedEvaluationDetails": "N/A",
+            "IncorrectResult": "N/A",
+            "IncorrectResultDetails": "N/A",
+            "OriginalResult": "Pass",
+            "OriginalDetails": "Requirement met",
+            "Comments": [],
+            "ResolutionDate": null
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -98,6 +98,7 @@ Every finding class Spackle reports is mapped to each of the three frameworks. A
 | `ssrf` | 2.B | 16 | ID.RA-01, PR.PS-06 |
 | `supply-chain` | 3.P | 2, 16 | PR.PS-02 |
 | `template-injection` | 2.B | 16 | ID.RA-01, PR.PS-06 |
+| `tenant-configuration` | 3.F, 3.H, 3.L | 4, 6 | PR.PS-01, PR.AA-05 |
 | `tls-verification` | 3.K | 3, 16 | PR.DS-02 |
 | `unencrypted-storage` | 3.K | 3 | PR.DS-01 |
 | `unsafe-deserialization` | 2.B | 16 | ID.RA-01, PR.PS-06 |

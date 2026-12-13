@@ -3,14 +3,17 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/TMHSDigital/spackle/internal/engine"
 	"github.com/TMHSDigital/spackle/internal/envelope"
 	"github.com/TMHSDigital/spackle/internal/llm"
 	"github.com/TMHSDigital/spackle/internal/m365"
+	"github.com/TMHSDigital/spackle/internal/sshsig"
 )
 
 // m365Provider builds the model of --summarize; tests replace it.
@@ -20,17 +23,58 @@ func runM365(env Env, args []string) int {
 	if len(args) > 0 && args[0] == "hunt" {
 		return runM365Hunt(env, args[1:])
 	}
-	fs := newFlagSet(env, "m365", "hunt", "Look for signs of a Microsoft 365 account takeover in exported logs. \"spackle m365 hunt <files|dir>\"\nreads Unified Audit Log, Entra sign-in and audit, inbox rule and mailbox forwarding exports; nothing\nconnects to the tenant.")
+	if len(args) > 0 && args[0] == "scuba" {
+		return runM365Scuba(env, args[1:])
+	}
+	fs := newFlagSet(env, "m365", "hunt|scuba", "Review a Microsoft 365 tenant from exported files; nothing connects to the tenant.\n\"spackle m365 hunt <files|dir>\" looks for signs of an account takeover in Unified Audit Log, Entra\nsign-in and audit, inbox rule and mailbox forwarding exports. \"spackle m365 scuba <file>\" imports\na ScubaGear results file: one finding per SCuBA baseline control the tenant does not meet.")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return flagExit(err)
 	}
 	if len(pos) > 0 {
-		fmt.Fprintf(env.Stderr, "spackle m365: unknown subcommand %q: use hunt.\n", pos[0])
+		fmt.Fprintf(env.Stderr, "spackle m365: unknown subcommand %q: use hunt or scuba.\n", pos[0])
 	} else {
-		fmt.Fprintln(env.Stderr, "spackle m365: name a subcommand: hunt.")
+		fmt.Fprintln(env.Stderr, "spackle m365: name a subcommand: hunt or scuba.")
 	}
 	return ExitUsage
+}
+
+func runM365Scuba(env Env, args []string) int {
+	fs := newFlagSet(env, "m365 scuba", "<ScubaResults.json>", "Import the results file of a ScubaGear assessment (ScubaResults_<id>.json) as a stored run: one\nfinding per SCuBA baseline control the tenant does not meet (a SHALL control that failed, a SHOULD\ncontrol with a warning), with the baseline text as the fix. Spackle reads only the file: it never\nruns ScubaGear and never connects to the tenant. The run gets every report format, and spackle\nbaseline can accept its findings.")
+	var g globalFlags
+	g.registerGroups(fs, flagsConfig|flagsOutput|flagsFailOn|flagsBaseline)
+	pos, err := parseInterleaved(fs, args)
+	if err != nil {
+		return flagExit(err)
+	}
+	if len(pos) != 1 {
+		fmt.Fprintln(env.Stderr, "spackle m365 scuba: give one ScubaGear results file (ScubaResults_<id>.json).")
+		return ExitUsage
+	}
+	cfg, err := g.load(env.Stderr)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spackle m365 scuba: %v\n", err)
+		return ExitUsage
+	}
+	signer, err := sshsig.FromEnv(cfg.Output.SigningKeyEnv)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spackle m365 scuba: %v\n", err)
+		return ExitUsage
+	}
+	res, err := engine.RunScuba(context.Background(), engine.Options{Config: cfg, Progress: env.Stderr}, pos[0])
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spackle m365 scuba: %v\n", err)
+		if errors.Is(err, engine.ErrRefused) {
+			return ExitUsage
+		}
+		return ExitError
+	}
+	if err := emit(env, cfg, res.Run, res.RunDir, signer); err != nil {
+		fmt.Fprintf(env.Stderr, "spackle m365 scuba: %v\n", err)
+		return ExitError
+	}
+	fmt.Fprintf(env.Stderr, "Run %s stored in %s\n", res.RunID, res.RunDir)
+	return exitFor(cfg, res.Run)
 }
 
 func runM365Hunt(env Env, args []string) int {

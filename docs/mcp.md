@@ -92,6 +92,7 @@ Every command of the CLI has a tool, or is left out for the reason given here.
 | `ad passwords` | none | Every run writes a consent record naming who authorized the password audit, and its input is a hash export. A model client cannot give that consent |
 | `mailtest send` | none | It sends mail to a recipient the scope names. Scope is authorized by the operator, and a model client cannot authorize itself |
 | `mailtest results` | none | It reads the messages a client exported after a `mailtest send`, which only the operator runs |
+| `m365 scuba` | none | Its input is a ScubaGear results file of the operator's tenant, read from a path; the CLI command is what a script calls. A tool may follow if agents need it |
 | `m365 hunt` | none | Its input is a tenant's exported logs, full of personal data, and `--summarize` sends pseudonymized findings to the model. That data and the spend stay with the operator |
 | `recon` | none | It sends DNS and HTTP traffic to a domain the scope names. A model client cannot authorize itself |
 | `scope add` | none | It widens a scope file. A model client cannot authorize itself |
