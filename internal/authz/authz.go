@@ -52,6 +52,8 @@ type Grant struct {
 	scope    config.Scope
 	hosts    []hostPort
 	prefixes []string
+	// targetScheme is the scheme of the URL the run was started on.
+	targetScheme string
 }
 
 // Gate decides whether target may be tested. Precedence: ScopeFile, then
@@ -65,7 +67,7 @@ func Gate(target *url.URL, opts Options) (*Grant, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &Grant{}
+	g := &Grant{targetScheme: strings.ToLower(target.Scheme)}
 	var raw config.Scope
 	switch {
 	case opts.ScopeFile != "":
@@ -273,6 +275,20 @@ func (g *Grant) HostOf(u *url.URL) string {
 		}
 	}
 	return ""
+}
+
+// CredentialsAllowed reports whether a credential (the operator's header
+// or an identity's session) may be sent on a request to u. A scope host
+// written without a port covers both schemes, so a link or redirect to
+// plain http reaches the same scope host as the https target: the
+// credential goes over https, or over http only when the run's own target
+// is http.
+func (g *Grant) CredentialsAllowed(u *url.URL) bool {
+	if u == nil {
+		return false
+	}
+	s := strings.ToLower(u.Scheme)
+	return s == "https" || (g != nil && g.targetScheme == "http" && s == "http")
 }
 
 // Source is "scope-file", "config" or "interactive". It is empty for a nil

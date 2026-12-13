@@ -56,6 +56,11 @@ func (s *session) name() string {
 	return s.login.Identity.Name
 }
 
+// has reports whether the session has credentials for host.
+func (s *session) has(host string) bool {
+	return s != nil && host != "" && host == s.login.Identity.Host && (len(s.cookies) > 0 || s.header != "")
+}
+
 // apply adds the session's credentials to the headers of a request to
 // host. It returns the names of headers whose value must not be stored.
 // It is safe on a nil session, which adds nothing.

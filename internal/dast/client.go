@@ -327,13 +327,18 @@ func (c *Client) trips(ctx context.Context, who *session, login bool, method, ra
 		if next != nil && c.atCap() {
 			next, note = nil, "redirect not followed: the request cap was reached"
 		}
-		h.ex.Note = note
+		if note != "" {
+			if h.ex.Note != "" {
+				note = h.ex.Note + "; " + note
+			}
+			h.ex.Note = note
+		}
 		c.record(&h)
 		hops = append(hops, h)
 		if err != nil || next == nil {
 			return hops, err
 		}
-		if next.Host != u.Host {
+		if next.Host != u.Host || !strings.EqualFold(next.Scheme, u.Scheme) {
 			// Headers chosen for one host are not replayed to another.
 			extra = nil
 		}
@@ -427,10 +432,18 @@ func (c *Client) send(ctx context.Context, who *session, method string, u *url.U
 	headers := maps.Clone(c.headers)
 	// The operator's credential for this host, and for no other: the hop
 	// decides, so a redirect elsewhere arrives without it.
+	// Over plain http to a run started on https, neither the operator's
+	// credential nor a session goes out, and the exchange says so.
 	var authNames []string
+	withheld := false
+	credOK := c.grant.CredentialsAllowed(u)
 	if host := c.grant.HostOf(u); host != "" {
 		for _, a := range c.auth {
 			if a.Host == host {
+				if !credOK {
+					withheld = true
+					continue
+				}
 				headers[a.Name] = a.Value
 				authNames = append(authNames, a.Name)
 			}
@@ -439,7 +452,11 @@ func (c *Client) send(ctx context.Context, who *session, method string, u *url.U
 	maps.Copy(headers, extra)
 	// The identity's session, for its host only, after the caller's
 	// headers: a caller cannot send another session in its place.
-	authNames = append(authNames, who.apply(c.grant.HostOf(u), headers)...)
+	if credOK {
+		authNames = append(authNames, who.apply(c.grant.HostOf(u), headers)...)
+	} else if who.has(c.grant.HostOf(u)) {
+		withheld = true
+	}
 	h := hop{url: u, ex: Exchange{
 		Method:     method,
 		URL:        redacted(c.hide(u.String())),
@@ -449,6 +466,9 @@ func (c *Client) send(ctx context.Context, who *session, method string, u *url.U
 	for _, name := range authNames {
 		// Whatever the header is called, its value is not stored.
 		h.ex.ReqHeaders[name] = masked
+	}
+	if withheld {
+		h.ex.Note = "credential not sent: plain http, and the run was started on https"
 	}
 
 	var reader io.Reader

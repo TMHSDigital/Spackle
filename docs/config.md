@@ -537,7 +537,7 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 ### Matching rules
 
 - **Hosts match exactly.** No wildcards, no aliases, no DNS. `localhost`, `127.0.0.1` and `[::1]` are three different hosts: list the one your URL uses. Names are compared in lower case.
-- **Ports.** An entry without a port means the default port of the request's scheme (80 for http, 443 for https). An entry with a port matches that port only.
+- **Ports.** An entry without a port means the default port of the request's scheme (80 for http, 443 for https). An entry with a port matches that port only. Because a portless entry covers both schemes, credentials (`[[scope.auth]]` headers and identity sessions) are sent over https only, or also over http when the target of the run is itself an http URL; an exchange whose credential was held back says so in its note.
 - **Host syntax.** A plain host or `host:port`. A scheme, a slash, a wildcard, userinfo or whitespace is refused. IPv6 addresses go in brackets. International names are written in punycode.
 - **Paths.** A request path is decoded and cleaned first, so `/api/../admin` is judged as `/admin`. It is in scope when it equals a prefix or sits under it at a segment boundary: `/api` covers `/api` and `/api/users`, not `/apiv2`. Paths with an encoded slash or backslash, a backslash, or doubly encoded dots are refused outright, because a server may resolve them differently.
 - **Methods.** GET, HEAD and OPTIONS are always permitted in scope. POST, PUT, PATCH and DELETE need `allow_unsafe_methods = true`. No other method is ever sent.
