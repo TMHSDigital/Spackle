@@ -77,6 +77,7 @@ On Windows runners, the action at v0.3.0 and earlier tags cannot install Spackle
 | Output | Meaning |
 | :--- | :--- |
 | `sarif` | Path of the SARIF report |
+| `sarif-category` | Category the SARIF report is uploaded under: the `sarif-category` input, or one derived from `path` when that is empty |
 | `exit-code` | Exit code of the scan: 0, 1, 2 or 3 (see [Exit codes](#exit-codes)) |
 | `has-sarif` | `true` when the scan wrote a SARIF report |
 | `run-id` | Id of the stored run. Empty when the scan was refused before a run was stored |
