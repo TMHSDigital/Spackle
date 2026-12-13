@@ -196,6 +196,9 @@ func normRel(p string) string {
 }
 
 func readLines(root, rel string) ([]string, error) {
+	if walk.Excluded(root, rel) {
+		return nil, errors.New("is excluded by the operator's configuration ([scan] exclude), so it is not part of this scan")
+	}
 	abs, err := walk.Resolve(root, rel)
 	if err != nil {
 		return nil, err

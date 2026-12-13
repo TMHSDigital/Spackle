@@ -135,6 +135,11 @@ type Registry struct {
 // and for Go callers_of, callees_of, symbol_at and trace_to_sink.
 func NewRegistry(env Env) *Registry {
 	r := &Registry{env: env, tools: map[string]Tool{}, cache: env.Cache}
+	// The readers that are given only the root (the quote check of a
+	// drafted finding, the fixer) find the run's exclusions through walk.
+	if filepath.IsAbs(env.Root) {
+		walk.SetExcluded(env.Root, env.Walk.Exclude)
+	}
 	if r.cache == nil {
 		r.cache = NewCache(nil)
 	}
@@ -330,10 +335,22 @@ func (r *Registry) resolve(p string) (abs, rel string, err error) {
 		return "", "", fmt.Errorf("path %s could not be placed inside the target; pass a path relative to the target root", quote(p))
 	}
 	rel = filepath.ToSlash(rr)
+	if r.excluded(p) || r.excluded(rel) {
+		return "", "", excludedError(p)
+	}
 	if MetadataPath(rel) {
 		return "", "", fmt.Errorf("path %s is inside version control or Spackle state, which the tools do not read: it can hold credentials (a git remote header, a stored run). Use git_log and git_show for history", quote(p))
 	}
 	return abs, rel, nil
+}
+
+// excluded reports whether the operator's [scan] exclude covers rel.
+func (r *Registry) excluded(rel string) bool {
+	return walk.ExcludedBy(r.env.Walk.Exclude, rel)
+}
+
+func excludedError(p string) error {
+	return fmt.Errorf("path %s is excluded by the operator's configuration ([scan] exclude), so no tool reads it; it is not part of this scan", quote(p))
 }
 
 // metadataDirs are directories no tool reads from: version control

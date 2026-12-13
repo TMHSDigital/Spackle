@@ -108,7 +108,10 @@ func (r *Registry) gitLogTool() builtin {
 			if n <= 0 {
 				n = defaultLogEntries
 			}
-			out, err := gitx.Log(ctx, r.realRoot, spec, min(n, maxLogEntries))
+			if r.excluded(spec) {
+				return "", "", excludedError(spec)
+			}
+			out, err := gitx.Log(ctx, r.realRoot, spec, min(n, maxLogEntries), r.env.Walk.Exclude...)
 			if err != nil {
 				return "", "", gitError(err)
 			}
@@ -154,7 +157,10 @@ func (r *Registry) gitShowTool() builtin {
 			if err := gitReady(); err != nil {
 				return "", "", err
 			}
-			out, err := gitx.Show(ctx, r.realRoot, a.Rev, spec)
+			if r.excluded(spec) {
+				return "", "", excludedError(spec)
+			}
+			out, err := gitx.Show(ctx, r.realRoot, a.Rev, spec, r.env.Walk.Exclude...)
 			if err != nil {
 				return "", "", gitError(err)
 			}

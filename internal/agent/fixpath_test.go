@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
 func TestFixTargetsAreRegularFilesOutsideMetadata(t *testing.T) {
@@ -45,5 +47,33 @@ func TestFixTargetsAreRegularFilesOutsideMetadata(t *testing.T) {
 		if _, _, err := targetFile(root, name); err == nil || !strings.Contains(err.Error(), "link") {
 			t.Errorf("%s: err = %v", name, err)
 		}
+	}
+}
+
+// A path the operator excluded is neither quoted by a finding nor changed
+// by a fix.
+func TestExcludedFilesAreNotQuotedOrFixed(t *testing.T) {
+	root := t.TempDir()
+	for rel, content := range map[string]string{"private/data.py": "x = 1\n", "app.py": "y = 2\n"} {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	walk.SetExcluded(root, []string{"private/**"})
+	if _, err := readLines(root, "private/data.py"); err == nil || !strings.Contains(err.Error(), "excluded") {
+		t.Errorf("readLines: err = %v", err)
+	}
+	if _, _, err := targetFile(root, `private\data.py`); err == nil || !strings.Contains(err.Error(), "excluded") {
+		t.Errorf("targetFile: err = %v", err)
+	}
+	if _, err := readLines(root, "app.py"); err != nil {
+		t.Errorf("readLines of a file that is not excluded: %v", err)
+	}
+	if _, _, err := targetFile(root, "app.py"); err != nil {
+		t.Errorf("targetFile of a file that is not excluded: %v", err)
 	}
 }

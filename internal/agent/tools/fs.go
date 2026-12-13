@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/llm"
@@ -183,6 +184,9 @@ func (r *Registry) listDir(_ context.Context, raw json.RawMessage) (label, text 
 // the entry is shown at all.
 func (r *Registry) describeEntry(dirRel string, e fs.DirEntry) (suffix string, show bool) {
 	name := e.Name()
+	if child := path.Join(dirRel, name); r.excluded(child) {
+		return "", false
+	}
 	if e.Type()&fs.ModeSymlink != 0 {
 		// Follow a link only through walk.Resolve, so a link that leaves
 		// the target is named but never opened or measured.

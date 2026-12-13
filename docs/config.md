@@ -750,7 +750,7 @@ Things to know:
 
 | Key | Flag | Default | Meaning |
 | :--- | :--- | :--- | :--- |
-| `exclude` | `--exclude` (repeatable) | none | Paths that are not read and whose scanner leads are dropped |
+| `exclude` | `--exclude` (repeatable) | none | Paths that are not read and whose scanner leads are dropped. The model's tools refuse them too: `read_file`, `list_dir`, `git_log` and `git_show` do not show them, a finding may not quote them, and a fix may not change them |
 | `include` | none | none | Directories to read although their name is skipped by default |
 | `disable_rules` | none | none | Rule ids whose leads are dropped |
 | `scanners` | none | every installed scanner | External scanners that may run: `semgrep`, `gitleaks`, `osv-scanner`, `trivy`, `hadolint`, `checkov` |

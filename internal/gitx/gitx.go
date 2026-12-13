@@ -220,12 +220,37 @@ func scrubURLCreds(s string) string { return textx.StripURLCreds(s) }
 
 // Log returns up to n one-line history entries for path (or the whole
 // repository when path is empty).
-func Log(ctx context.Context, dir, path string, n int) (string, error) {
+func Log(ctx context.Context, dir, path string, n int, exclude ...string) (string, error) {
 	args := []string{"log", fmt.Sprintf("-n%d", n), "--date=short", "--pretty=format:%h %ad %an: %s"}
-	if path != "" {
-		args = append(args, "--", path)
+	return run(ctx, dir, append(args, pathspecWithout(path, exclude)...)...)
+}
+
+// pathspecWithout returns the pathspec of path (the whole directory when
+// empty) that leaves out what the walk exclude patterns match: a pattern
+// with no slash matches a name anywhere, and a pattern that matches a
+// directory covers everything below it, as in walk.Match.
+func pathspecWithout(path string, exclude []string) []string {
+	if path == "" && len(exclude) == 0 {
+		return nil
 	}
-	return run(ctx, dir, args...)
+	if path == "" {
+		path = "."
+	}
+	spec := []string{"--", path}
+	for _, e := range exclude {
+		e = strings.TrimSuffix(strings.TrimPrefix(e, "./"), "/")
+		if e == "" {
+			continue
+		}
+		if !strings.Contains(e, "/") {
+			e = "**/" + e
+		}
+		spec = append(spec, ":(exclude,glob)"+e)
+		if !strings.HasSuffix(e, "/**") {
+			spec = append(spec, ":(exclude,glob)"+e+"/**")
+		}
+	}
+	return spec
 }
 
 // MaxShow is how many bytes of a commit Show returns at most.
@@ -235,7 +260,7 @@ const MaxShow = 2 << 20
 // vendoring or formatting commit can be many megabytes and its readers use
 // a few kilobytes, so the output is cut at the last line end within MaxShow
 // and its last line then says how much was left out.
-func Show(ctx context.Context, dir, rev, path string) (string, error) {
+func Show(ctx context.Context, dir, rev, path string, exclude ...string) (string, error) {
 	if strings.HasPrefix(rev, "-") {
 		return "", fmt.Errorf("revision %q is not valid", rev)
 	}
@@ -247,9 +272,7 @@ func Show(ctx context.Context, dir, rev, path string) (string, error) {
 	// "a/<path>" and "b/<path>" whatever the repository configures:
 	// readers key what they hide in a file by these names.
 	args := []string{"show", "--no-color", "--no-textconv", "--no-ext-diff", "--relative", "--src-prefix=a/", "--dst-prefix=b/", "--stat", "--patch", rev}
-	if path != "" {
-		args = append(args, "--", path)
-	}
+	args = append(args, pathspecWithout(path, exclude)...)
 	out, dropped, err := runCapped(ctx, dir, baseEnv(), MaxShow, args...)
 	if err != nil || dropped == 0 {
 		return out, err
