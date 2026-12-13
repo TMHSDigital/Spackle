@@ -6,6 +6,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path"
@@ -586,6 +587,9 @@ type Exposure struct {
 	BreachKeyEnv string `toml:"breach_key_env"`
 }
 
+// finite reports whether v is a number, not NaN or an infinity.
+func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
+
 // Price is the cost of a model per million tokens, in USD.
 type Price struct {
 	InputPerMTok  float64 `toml:"input_per_mtok"`
@@ -751,7 +755,8 @@ func untrust(file *Config, md toml.MetaData) []string {
 	if above("tokens", b.Tokens != 0, b.Tokens > def.Budget.Tokens) {
 		b.Tokens = 0
 	}
-	if above("usd", b.USD != 0, b.USD > def.Budget.USD) {
+	// Written so that a value that is not a number counts as raised.
+	if above("usd", b.USD != 0, !(b.USD <= def.Budget.USD)) {
 		b.USD = 0
 	}
 	if above("wall_time", b.WallTime.Duration != 0, b.WallTime.Duration > def.Budget.WallTime.Duration) {
@@ -1156,6 +1161,22 @@ func (c Config) Validate() error {
 
 	if c.Budget.Tokens < 0 || c.Budget.USD < 0 || c.Budget.WallTime.Duration < 0 || c.Budget.SandboxRuns < 0 || c.Budget.MaxFindings < 0 || c.Budget.MaxTurns < 0 {
 		add("[budget] values cannot be negative")
+	}
+	// Every comparison with a value that is not a number is false, so such
+	// a cap, rate or price would turn its own checks off.
+	if !finite(c.Budget.USD) {
+		add("[budget] usd must be a number, not %v", c.Budget.USD)
+	}
+	if !finite(c.Scope.RequestsPerSecond) {
+		add("[scope] requests_per_second must be a number, not %v", c.Scope.RequestsPerSecond)
+	}
+	for model, p := range c.Pricing {
+		for _, v := range []float64{p.InputPerMTok, p.OutputPerMTok, p.CacheReadPerMTok, p.CacheWritePerMTok} {
+			if !finite(v) || v < 0 {
+				add("[pricing.%s] prices must be numbers of zero or more, not %v", model, v)
+				break
+			}
+		}
 	}
 	if c.Budget.Parallel < 0 || c.Budget.Parallel > MaxParallel {
 		add("[budget] parallel must be from 1 to %d, not %d", MaxParallel, c.Budget.Parallel)

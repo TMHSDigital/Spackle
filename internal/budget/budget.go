@@ -7,6 +7,7 @@ package budget
 import (
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -55,7 +56,8 @@ type Budget struct {
 
 // New starts a budget. clock may be nil for time.Now.
 func New(caps Caps, clock func() time.Time) (*Budget, error) {
-	if caps.Tokens <= 0 || caps.USD <= 0 || caps.Wall <= 0 || caps.SandboxRuns <= 0 {
+	// Written so that a dollar cap that is not a finite number fails too.
+	if caps.Tokens <= 0 || !(caps.USD > 0) || math.IsInf(caps.USD, 0) || caps.Wall <= 0 || caps.SandboxRuns <= 0 {
 		return nil, fmt.Errorf("every budget cap must be positive (tokens %d, usd %.2f, wall %s, sandbox runs %d): caps cannot be turned off", caps.Tokens, caps.USD, caps.Wall, caps.SandboxRuns)
 	}
 	if clock == nil {

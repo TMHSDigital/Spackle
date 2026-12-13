@@ -2,6 +2,7 @@ package budget
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -150,4 +151,12 @@ func TestReservationsHoldTheirEstimate(t *testing.T) {
 	}
 	var none *Reservation
 	none.Release()
+}
+
+func TestCapsMustBeFinite(t *testing.T) {
+	for _, usd := range []float64{math.NaN(), math.Inf(1)} {
+		if _, err := New(Caps{Tokens: 1, USD: usd, Wall: time.Minute, SandboxRuns: 1}, nil); err == nil {
+			t.Errorf("usd cap %v accepted", usd)
+		}
+	}
 }
