@@ -342,6 +342,34 @@ func TestRoutesFromIsRefusedWhereItCannotApply(t *testing.T) {
 	}
 }
 
+func TestTargetKindFlagsAreRefusedWhereTheyCannotApply(t *testing.T) {
+	cases := []struct {
+		name, flag string
+		target     func(t *testing.T) string
+		set        func(o *Options)
+	}{
+		{"archive on a directory", "--archive", func(t *testing.T) string { return t.TempDir() }, func(o *Options) { o.Archive = true }},
+		{"documents on a directory", "--documents", func(t *testing.T) string { return t.TempDir() }, func(o *Options) { o.Documents = true }},
+		{"vuln-feed on a directory", "--vuln-feed", func(t *testing.T) string { return t.TempDir() }, func(o *Options) { o.VulnFeed = "feed.json" }},
+		{"archive on a network", "--archive", func(*testing.T) string { return "net:127.0.0.1" }, func(o *Options) { o.Archive = true }},
+		{"documents on a network", "--documents", func(*testing.T) string { return "net:127.0.0.1" }, func(o *Options) { o.Documents = true }},
+		{"vuln-feed on a running target", "--vuln-feed", func(*testing.T) string { return "http://127.0.0.1:9/" }, func(o *Options) { o.VulnFeed = "feed.json" }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			o := liveOpts(t, c.target(t))
+			c.set(&o)
+			_, err := Run(context.Background(), o)
+			if !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), c.flag) {
+				t.Fatalf("err = %v", err)
+			}
+			if entries, _ := os.ReadDir(RunsDir(o.Config.StateDir)); len(entries) != 0 {
+				t.Fatal("a refused run left a run directory")
+			}
+		})
+	}
+}
+
 func keys(m map[string]finding.Finding) []string {
 	var out []string
 	for k := range m {
