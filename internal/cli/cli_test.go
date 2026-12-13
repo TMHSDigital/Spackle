@@ -34,6 +34,27 @@ func TestHelpListsEveryCommand(t *testing.T) {
 	}
 }
 
+// A command with subcommands names each of them in the top-level help, so
+// none can only be found by reading the code.
+func TestHelpNamesEverySubcommand(t *testing.T) {
+	for name, subs := range map[string][]string{
+		"ad":       {"review", "passwords"},
+		"mailtest": {"send", "results"},
+		"runs":     {"prune", "compare", "verify"},
+	} {
+		for _, c := range commands() {
+			if c.name != name {
+				continue
+			}
+			for _, sub := range subs {
+				if !strings.Contains(c.args, sub) {
+					t.Errorf("help shows %q for %s, which leaves out %s", c.args, name, sub)
+				}
+			}
+		}
+	}
+}
+
 func TestNoArgsIsUsageError(t *testing.T) {
 	code, out, errOut := run()
 	if code != ExitUsage || out != "" || !strings.Contains(errOut, "Usage:") {
