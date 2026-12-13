@@ -23,9 +23,32 @@ import (
 type slowProvider struct {
 	llm.Provider
 	delay time.Duration
+	// gauge, when set, counts the investigation calls in flight.
+	gauge *callGauge
+}
+
+// callGauge records the most investigation calls in flight at once.
+type callGauge struct{ now, peak atomic.Int32 }
+
+func (g *callGauge) enter() {
+	n := g.now.Add(1)
+	for {
+		m := g.peak.Load()
+		if n <= m || g.peak.CompareAndSwap(m, n) {
+			return
+		}
+	}
 }
 
 func (s slowProvider) Complete(ctx context.Context, req llm.Request) (llm.Response, error) {
+	if s.gauge != nil {
+		switch stageOf(req) {
+		case "planner", "reviewer", "correlate":
+		default:
+			s.gauge.enter()
+			defer s.gauge.now.Add(-1)
+		}
+	}
 	select {
 	case <-time.After(s.delay):
 	case <-ctx.Done():
@@ -96,12 +119,18 @@ func poolOpts(t *testing.T, n int, delay time.Duration, fake *llm.Fake) Options 
 	return o
 }
 
-func timedRun(t *testing.T, parallel int) time.Duration {
+// peakRun runs twelve investigations with the given number of workers and
+// returns the most investigation calls that were in flight at once.
+func peakRun(t *testing.T, parallel int) int32 {
 	t.Helper()
 	_, plan := providerLeads(12)
-	o := poolOpts(t, 12, 150*time.Millisecond, keyedProvider(plan, poolUsage))
+	fake := keyedProvider(plan, poolUsage)
+	o := poolOpts(t, 12, 0, fake)
+	gauge := &callGauge{}
+	o.ProviderFactory = func(config.Model) (llm.Provider, error) {
+		return llm.NewRedacting(slowProvider{Provider: fake, delay: 50 * time.Millisecond, gauge: gauge}), nil
+	}
 	o.Config.Budget.Parallel = parallel
-	start := time.Now()
 	res, err := Run(context.Background(), o)
 	if err != nil {
 		t.Fatal(err)
@@ -109,20 +138,19 @@ func timedRun(t *testing.T, parallel int) time.Duration {
 	if res.Run.Outcome != ledger.OutcomeCompleted {
 		t.Fatalf("outcome = %s", res.Run.Outcome)
 	}
-	return time.Since(start)
+	return gauge.peak.Load()
 }
 
-// Four workers finish twelve investigations in about a quarter of the time
-// one takes. The planner, chain analysis and the run's own work stay
-// serial, so the whole run takes about 40% as long; the bound is loose so a
-// busy machine or the race detector does not fail it.
-func TestParallelInvestigationsCutTheWallTime(t *testing.T) {
-	serial := timedRun(t, 1)
-	parallel := timedRun(t, 4)
-	if parallel > serial*65/100 {
-		t.Fatalf("parallel 4 took %s and serial %s, want well under the serial time", parallel, serial)
+// Four workers run investigations at the same time, and never more than
+// four. The test counts calls in flight rather than comparing wall times,
+// which a loaded CI runner (Windows with the race detector) can upset.
+func TestParallelInvestigationsRunAtOnce(t *testing.T) {
+	if got := peakRun(t, 1); got != 1 {
+		t.Fatalf("one worker had %d investigations in flight", got)
 	}
-	t.Logf("serial %s, parallel 4 %s", serial, parallel)
+	if got := peakRun(t, 4); got < 2 || got > 4 {
+		t.Fatalf("four workers had %d investigations in flight, want 2 to 4", got)
+	}
 }
 
 // runFiles returns the ledger and every report of a run, by name.
