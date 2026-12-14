@@ -6,8 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
 ### Added
 
+- Every https running target is checked for its certificate (untrusted issuer, wrong name, expired, or expiring within 21 days) and for TLS 1.0 and 1.1. One request offering only those versions asks whether the server still accepts them; it goes through the scope gate, the request cap and the rate limit like every other request, and follows no redirect. These checks moved from the `domain:` posture checks, where the old version check could not fire. (#222)
+- `mailtest send --json` has a published schema, `docs/schema/mailtest-send.schema.json`. (#298)
 - `spackle m365 scuba ScubaResults_<id>.json` imports a ScubaGear assessment of a Microsoft 365 tenant as a stored run: one `tenant-configuration` finding per SCuBA baseline control the tenant does not meet (high for a failed SHALL control, medium for a SHOULD control with a warning), with the baseline text and a link to its section as the fix. Spackle reads only the file, never runs ScubaGear and never connects to the tenant. Every report format, `--fail-on` and `spackle baseline` work on the run, and a finding keeps its id from one ScubaGear run to the next. Tested with ScubaGear 2.0.0. See `docs/m365.md`. (#225)
 - Known-vulnerable npm and PyPI dependencies say whether the project's own code imports them: `reachability.level` is `direct-import`, naming the first file and line, or `not-imported` when the project's own code does not load them. Python distributions are matched by their import name, with an alias table for names that differ (`PyYAML` is `yaml`). It explains a finding and changes neither its confidence nor its rank, since whether a vulnerable function is called is not checked. (#231)
 - Checkov is a lead source when it is installed: CloudFormation, Bicep, ARM, Ansible, Serverless and Azure Pipelines files, which the built-in rules do not read, are checked by default, and `[scan.checkov] frameworks` chooses others. Failed checks become findings placed by class (public storage, unencrypted storage, network exposure and container classes); checks with no security class are counted and left out. When Checkov also runs on Terraform or Kubernetes, a Checkov lead of the same class on a resource that holds a built-in lead is dropped, and the seeder status says how many. Checkov runs with `--skip-download`, is skipped in offline mode, and a target's `.checkov.yaml`, which Checkov always reads, is named in the status. The Action's `scanners` input and the scanners workflow install it from its PyPI wheel, checked against a pinned SHA-256. (#233)
@@ -24,12 +28,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- A running-target scan whose start URL fails certificate verification, or speaks only TLS 1.1 or older, reports it as a finding and sends nothing more. Before, the scan failed. (#222)
+- `--archive`, `--documents` and `--vuln-feed` are refused for targets that do not read them, instead of being ignored. (#296)
+- `spackle doctor` shows the git version and warns when it is older than 2.26.
+- Running-target credentials (`[[scope.auth]]` headers and identity sessions) for a scope host written without a port are sent over https only, or also over http when the run's own target is http. An exchange whose credential was held back says so.
+- `[scan] exclude` also applies to the model's tools and readers: `read_file`, `list_dir`, `git_log` and `git_show` refuse or leave out excluded paths, a finding may not quote them, and a fix may not change them.
 - `spackle verify` no longer exits 1 for findings accepted in a baseline, as `scan` does not; they are still reported. The command's summary, the `docs/ci.md` row, the MCP `verify_run` description and `verify.schema.json` (which gains `method` and `evidence`) now describe the retest that 0.4.0 introduced. Since 0.4.0, `verify` retests every finding, not only those with a stored proof, and exits 1 when a finding still reproduces or could not be retested. (#272)
 - The `--json` envelope's `error` gains a stable `code` (`usage`, `not_ready` for `doctor`, `failed`), and `docs/ci.md` no longer says exit code 2 always means the command did not run. `--json=false` and `--no-input=false` (and the other boolean forms) are accepted. MCP `list_runs` rows now carry `cost_known` and `extra` and always `findings`, as `runs --json` does, and `runs.schema.json` requires them. (#282)
 - A finding's fingerprint no longer depends on the names of the redaction rules: every secret masked in the flagged lines is hashed the same way, so adding, renaming or widening a redaction rule leaves fingerprints alone. Only findings on lines that hold a masked secret get a new fingerprint, once; they keep the form earlier versions computed in `prior_fingerprints`, and baselines, `runs compare`, engagement reports, `verify` rescans, earlier dismissals and the SARIF `spackle/content/v1` fingerprint all accept it, so existing baseline entries and accepted findings still match. A scan notes the baseline entries that matched only by the earlier form; `spackle baseline latest --out <file>` rewrites them. (#286)
 
 ### Fixed
 
+- `runs prune --older-than` refuses a day count that overflows, instead of selecting every run. (#295)
+- Builds made with `go install` report their version and commit from the build information Go embeds, instead of `dev`. (#294)
+- `spackle help` lists `ad passwords`, and the per-command flag list in `docs/config.md`, CONTRIBUTING.md, the MCP command table and the Action outputs table match the code. (#297, #299, #300, #301, #302)
+- git status and work-tree diffs no longer look into populated submodules.
+- A repository whose git configuration cannot be listed is refused instead of passed, and a relative config include is resolved from the work tree top when the target is a subdirectory.
+- A dollar budget, request rate or price must be a finite number; a found `spackle.toml` cannot set a budget that is not a number.
+- A fix is written only to a regular file with no link on its path, and never inside `.git`, `.hg`, `.svn` or `.spackle`.
+- `git_show` names files relative to the target and with fixed prefixes, so values found in a file of a subdirectory target are hidden in its patches.
+- A link in the target is listed only when the file it points to would be listed itself.
+- A followed redirect's URL is recorded with its parameter values masked, as its Location header is.
 - A sandbox image pull is bounded: it stops after 15 minutes or when the run's wall time runs out, whichever comes first, and the finding keeps the reason. A registry that stopped sending in the middle of a layer used to hold the scan forever, past `[budget] wall_time`. (#263)
 - SIGTERM now stops a command the way Ctrl-C does, so a cancelled CI job, `docker stop` or a closed Windows console reaps the sandbox containers and ends the run, instead of exiting at once and leaving proof containers running. A container that cannot be removed after a stopped run is now reported by name with the command that removes it, and every sandbox container carries the label `spackle.sandbox=1`. (#264)
 - `mailtest send` writes the test record before the first message goes out and again afterwards, prints the test id first, and stops between messages on Ctrl-C or SIGTERM, so a send that is stopped or fails half way still leaves the record `mailtest results` needs. A state directory that cannot hold the record now stops the test before anything is sent. (#265)
@@ -376,7 +395,8 @@ The first release.
 - A target directory that sits inside an unrelated git repository is no longer treated as part of it: fix branches are created only when the fixed files are tracked, and the recorded commit only when the target has tracked files.
 - `git show` is called with text conversion and external diff disabled, so a repository's own git configuration cannot run a program when history is read.
 
-[Unreleased]: https://github.com/TMHSDigital/Spackle/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/TMHSDigital/Spackle/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/TMHSDigital/Spackle/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/TMHSDigital/Spackle/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/TMHSDigital/Spackle/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/TMHSDigital/Spackle/compare/v0.2.2...v0.3.0
