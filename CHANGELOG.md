@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-15
+
 ### Fixed
 
 - `spackle m365 hunt` credits a consent or permission grant in the Entra audit log to the user who gave it instead of to the application, so it joins that user's suspicious sign-in in a likely-takeover finding, and credits a role grant in the unified audit log to the account that gained the role, naming the administrator who made it. (#345)
@@ -405,7 +407,8 @@ The first release.
 - A target directory that sits inside an unrelated git repository is no longer treated as part of it: fix branches are created only when the fixed files are tracked, and the recorded commit only when the target has tracked files.
 - `git show` is called with text conversion and external diff disabled, so a repository's own git configuration cannot run a program when history is read.
 
-[Unreleased]: https://github.com/TMHSDigital/Spackle/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/TMHSDigital/Spackle/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/TMHSDigital/Spackle/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/TMHSDigital/Spackle/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/TMHSDigital/Spackle/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/TMHSDigital/Spackle/compare/v0.3.0...v0.3.1
