@@ -81,6 +81,23 @@ func TestLongLinesAreNotTraced(t *testing.T) {
 	}
 }
 
+// The built-in code seeder's status says when it left long lines untraced.
+func TestBuiltinStatusNamesUntracedLines(t *testing.T) {
+	long := "function h(req){var q=req.query.x;return eval(q)};" + strings.Repeat(" ", maxTraceLine) + "\n"
+	root, files := writeTree(t, map[string]string{"web/a.js": "eval(x)\n", "web/b.min.js": long})
+	_, statuses := RunAll(context.Background(), Builtin(), root, files, nil)
+	for _, st := range statuses {
+		if st.Name != "builtin-code" {
+			continue
+		}
+		if !strings.Contains(st.Note, "1 file(s) have lines over 4096 bytes") {
+			t.Errorf("builtin-code note = %q", st.Note)
+		}
+		return
+	}
+	t.Fatalf("no builtin-code status in %+v", statuses)
+}
+
 func BenchmarkMinifiedRules(b *testing.B) {
 	var rules []*Rule
 	for i := range codeRules {
