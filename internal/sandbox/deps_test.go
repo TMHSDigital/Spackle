@@ -200,7 +200,17 @@ func TestBuildArgsMountsDepsReadOnly(t *testing.T) {
 	}
 }
 
+// resetDepsMemo forgets the installs this process remembers, so a test that
+// expects a fresh install gets one on every run, including repeats with -count.
+func resetDepsMemo(t *testing.T) {
+	t.Helper()
+	depsMemo.Lock()
+	depsMemo.m = map[string]*depsEntry{}
+	depsMemo.Unlock()
+}
+
 func TestInstallDepsFake(t *testing.T) {
+	resetDepsMemo(t)
 	rt, log := fakeRuntime(t)
 	dir := writeManifests(t, map[string]string{"requirements.txt": "flask==3.0.3 # " + t.Name() + "\n"})
 	spec := DepsSpec{Image: testImage, Ecosystem: "pip", Dir: dir}
