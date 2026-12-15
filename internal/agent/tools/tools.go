@@ -154,7 +154,7 @@ func NewRegistry(env Env) *Registry {
 		// directory, which is not the target.
 		r.rootErr = errors.New("the tool environment has no absolute target root; this is a Spackle bug, stop and report it")
 	default:
-		resolved, err := filepath.EvalSymlinks(env.Root)
+		resolved, err := walk.EvalLinks(env.Root)
 		if err == nil {
 			resolved, err = filepath.Abs(resolved)
 		}

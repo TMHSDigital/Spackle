@@ -17,7 +17,7 @@ var (
 // its own stored name relative to the real root, whatever spelling reached it. It returns
 // errMetadataPath or errExcludedPath when the scan does not read that file.
 func checkReached(root, abs string) error {
-	realRoot, err := filepath.EvalSymlinks(root)
+	realRoot, err := walk.EvalLinks(root)
 	if err == nil {
 		realRoot, err = filepath.Abs(realRoot)
 	}

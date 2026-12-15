@@ -21,6 +21,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/sandbox"
 	"github.com/TMHSDigital/spackle/internal/textx"
+	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
 // Limits on what one tool call returns. They keep a reply small enough for a
@@ -171,7 +172,7 @@ func resolveDir(p string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	resolved, err := filepath.EvalSymlinks(abs)
+	resolved, err := walk.EvalLinks(abs)
 	if err != nil {
 		return "", err
 	}
@@ -520,6 +521,9 @@ func (s *server) resolveTarget(p string) (string, error) {
 	// Symlinks are then resolved and checked again, so a link inside a root
 	// that points outside it is judged by where it really leads.
 	resolved, err := evalSymlinks(p)
+	if errors.Is(err, walk.ErrNetworkLink) {
+		return "", errors.New("the path leads through a link to a network location, which this server never follows. Give a directory inside an allowed root that holds no such link")
+	}
 	if err != nil {
 		return "", errors.New("the path does not exist or cannot be read. Give an existing directory inside an allowed root")
 	}
@@ -533,9 +537,10 @@ func (s *server) resolveTarget(p string) (string, error) {
 	return resolved, nil
 }
 
-// evalSymlinks resolves a path through the file system. Tests replace it to
-// see which paths reach the file system.
-var evalSymlinks = filepath.EvalSymlinks
+// evalSymlinks resolves a path through the file system, judging every link
+// target before it is followed (see walk.EvalLinks). Tests replace it to see
+// which paths reach the file system.
+var evalSymlinks = walk.EvalLinks
 
 // looksRemote reports whether p names something other than a local path: a
 // URL of any scheme, or an scp-style git remote such as git@host:owner/repo.
@@ -945,6 +950,9 @@ func (s *server) localTarget(tool, command string, run report.Run) (resolved, ro
 		return "", "", fmt.Errorf("%s refused: run %s scanned %s, which is outside the directories this server may use. The operator sets them with --root when starting \"spackle mcp\"", tool, run.ID, target)
 	}
 	resolved, err = evalSymlinks(target)
+	if errors.Is(err, walk.ErrNetworkLink) {
+		return "", "", fmt.Errorf("%s refused: the target of run %s (%s) leads through a link to a network location, which this server never follows", tool, run.ID, target)
+	}
 	if err != nil {
 		return "", "", fmt.Errorf("%s refused: the target of run %s (%s) does not exist here any more. Scan the directory again", tool, run.ID, target)
 	}

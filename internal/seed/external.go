@@ -549,7 +549,7 @@ func relToRoot(root, abs string) (string, bool) {
 	bases := []string{root}
 	if a, err := filepath.Abs(root); err == nil {
 		bases = append(bases, a)
-		if r, err := filepath.EvalSymlinks(a); err == nil {
+		if r, err := walk.EvalLinks(a); err == nil {
 			bases = append(bases, r)
 		}
 	}

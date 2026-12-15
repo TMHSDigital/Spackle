@@ -21,7 +21,7 @@ func rootKeys(root string) []string {
 	if abs, err := filepath.Abs(root); err == nil && !slices.Contains(keys, abs) {
 		keys = append(keys, abs)
 	}
-	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+	if resolved, err := EvalLinks(root); err == nil {
 		if abs, err := filepath.Abs(resolved); err == nil && !slices.Contains(keys, abs) {
 			keys = append(keys, abs)
 		}

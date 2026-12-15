@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The baseline is applied before the `max_findings` cap, so accepted findings rank after open ones and no longer push a new open finding out of the report and past `--fail-on`, and a baseline entry whose finding the cap left out is no longer called stale. (#303)
 - `spackle ad review` finds attack paths with one search from Domain Admins instead of one search per user, so a BloodHound export of 100,000 users is analyzed in under a second instead of hours. The paths found, their order and the choice among paths of equal length are unchanged. (#344)
 - The built-in code rules read a minified or bundled file in time that grows with its size, not with its square: a 100 KB one-line bundle that took minutes now takes under a second. A line longer than 4,096 bytes is not traced for data flow, so its leads carry no trace. Other files are unaffected. (#360)
+- On Windows, a link whose target is a UNC path (`\\host\share`), a device path (`\\?\`, `\\.\`) or a mapped network drive is no longer followed when a scan lists files, when the agent's file tools read them, when the MCP server checks a path, or when the sandbox copies the source: it is skipped as "symlink to a network location" without the location being opened. Directory junctions are now judged by where they lead, so the MCP server refuses a junction inside a root that points outside it.
 
 ## [0.5.0] - 2026-12-13
 

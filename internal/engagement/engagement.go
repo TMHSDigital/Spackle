@@ -24,6 +24,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/TMHSDigital/spackle/internal/authz"
+	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
 // Files of an engagement folder.
@@ -274,7 +275,7 @@ func resolveDir(p string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	resolved, err := filepath.EvalSymlinks(abs)
+	resolved, err := walk.EvalLinks(abs)
 	if err != nil {
 		return "", fmt.Errorf("it does not exist: %w", err)
 	}

@@ -80,11 +80,11 @@ func aliasTarget(f walk.File) {
 		return
 	}
 	root := filepath.FromSlash(strings.TrimSuffix(abs, "/"+f.Rel))
-	realRoot, err := filepath.EvalSymlinks(root)
+	realRoot, err := walk.EvalLinks(root)
 	if err != nil {
 		return
 	}
-	target, err := filepath.EvalSymlinks(f.Abs)
+	target, err := walk.EvalLinks(f.Abs)
 	if err != nil {
 		return
 	}

@@ -21,6 +21,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/sandbox"
 	"github.com/TMHSDigital/spackle/internal/sshsig"
 	"github.com/TMHSDigital/spackle/internal/textx"
+	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
 // VerifyOptions configure a verify run.
@@ -74,7 +75,7 @@ func realPath(p string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.EvalSymlinks(abs)
+	return walk.EvalLinks(abs)
 }
 
 // checkManifest holds a stored proof to the scan's rules: a known language,

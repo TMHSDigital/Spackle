@@ -53,7 +53,12 @@ func stageSource(src, dst string, exclude []string) error {
 			if lerr != nil {
 				return fail(rel, lerr)
 			}
-			// A host that cannot create links (Windows without the privilege) leaves it out.
+			// A link to a network location is left out: nothing that walks the
+			// copy may follow it there. A host that cannot create links
+			// (Windows without the privilege) leaves every link out.
+			if walk.NetworkPath(target) {
+				return nil
+			}
 			_ = to.Symlink(target, rel)
 		case d.IsDir():
 			if err := to.Mkdir(rel, 0o755); err != nil {

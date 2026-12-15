@@ -263,7 +263,7 @@ func ListWith(root string, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("resolve target %s: %w", root, err)
 	}
-	realRoot, err := filepath.EvalSymlinks(absRoot)
+	realRoot, err := EvalLinks(absRoot)
 	if err != nil {
 		return Result{}, fmt.Errorf("target %s cannot be read: %w", root, err)
 	}
@@ -316,7 +316,11 @@ func ListWith(root string, opts Options) (Result, error) {
 		if d.Type()&fs.ModeSymlink != 0 {
 			// WalkDir does not follow symlinks. Resolve it ourselves and
 			// accept only regular files that stay inside the root.
-			resolved, rerr := filepath.EvalSymlinks(abs)
+			resolved, rerr := EvalLinks(abs)
+			if errors.Is(rerr, ErrNetworkLink) {
+				skip(rel, SkipNetworkLink)
+				return nil
+			}
 			if rerr != nil {
 				skip(rel, "broken symlink")
 				return nil
@@ -415,7 +419,7 @@ func Resolve(root, untrusted string) (string, error) {
 	if filepath.IsAbs(clean) || filepath.VolumeName(clean) != "" || strings.HasPrefix(clean, string(filepath.Separator)) {
 		return "", fmt.Errorf("path %q is absolute; only paths relative to the target are allowed", untrusted)
 	}
-	realRoot, err := filepath.EvalSymlinks(root)
+	realRoot, err := EvalLinks(root)
 	if err != nil {
 		return "", fmt.Errorf("target root: %w", err)
 	}
@@ -427,8 +431,11 @@ func Resolve(root, untrusted string) (string, error) {
 	if !Inside(realRoot, joined) {
 		return "", fmt.Errorf("path %q leaves the target", untrusted)
 	}
-	resolved, err := filepath.EvalSymlinks(joined)
+	resolved, err := EvalLinks(joined)
 	if err != nil {
+		if errors.Is(err, ErrNetworkLink) {
+			return "", fmt.Errorf("path %q leads through a link to a network location, which is never followed", untrusted)
+		}
 		if os.IsNotExist(err) {
 			return "", fmt.Errorf("path %q does not exist in the target", untrusted)
 		}
