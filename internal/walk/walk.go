@@ -43,6 +43,17 @@ type Skip struct {
 // never source, so they are pruned without a skip record.
 var metaDirs = map[string]bool{".git": true, ".hg": true, ".svn": true, ".spackle": true}
 
+// IsMetaDir reports whether name, one path segment, names version control
+// data or Spackle's own state, in any case.
+func IsMetaDir(name string) bool {
+	for d := range metaDirs {
+		if strings.EqualFold(name, d) {
+			return true
+		}
+	}
+	return false
+}
+
 // skipDirs are pruned wherever they appear: their names are specific to
 // dependency trees, caches and editor state.
 var skipDirs = map[string]bool{
@@ -74,17 +85,16 @@ const SkippedDirReason = "dependency, cache or build output directory, not scann
 // Spackle state, excluded by configuration, or in a directory pruned by
 // default and not included.
 func linkDestinationSkipped(realRoot, resolved string, opts Options) string {
-	r, err := filepath.Rel(realRoot, resolved)
+	// The stored name, not the spelling the link's target used: where one
+	// file has several spellings they would judge it differently.
+	rel, err := StoredRel(realRoot, resolved)
 	if err != nil {
 		return "symlink destination cannot be placed in the target"
 	}
-	rel := filepath.ToSlash(r)
 	segs := strings.Split(rel, "/")
 	for _, seg := range segs {
-		for d := range metaDirs {
-			if strings.EqualFold(seg, d) {
-				return "symlink into version control or Spackle state"
-			}
+		if IsMetaDir(seg) {
+			return "symlink into version control or Spackle state"
 		}
 	}
 	if Match(opts.Exclude, rel) {
@@ -295,7 +305,7 @@ func ListWith(root string, opts Options) (Result, error) {
 		if d.IsDir() {
 			switch {
 			case abs == realRoot:
-			case metaDirs[d.Name()]:
+			case IsMetaDir(d.Name()):
 				return filepath.SkipDir
 			case prunedByDefault(abs, rel, d.Name()) && !Match(opts.Include, rel):
 				skip(rel, SkippedDirReason)

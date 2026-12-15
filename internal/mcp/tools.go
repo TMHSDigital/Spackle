@@ -92,15 +92,19 @@ func jsonResult(v any) result {
 
 // server holds the operator's limits, resolved once at start.
 type server struct {
-	roots      []string // absolute, symlinks resolved
-	cfg        config.Config
-	allowModel bool
-	allowWrite bool
-	version    string
-	doctorFn   func(ctx context.Context) []Check
-	scanFn     func(ctx context.Context, opts engine.Options) (engine.Result, error)
-	detectFn   func(ctx context.Context, preferred string) (sandbox.Runtime, error)
-	tools      []tool
+	roots []string // absolute, symlinks resolved
+	// rootSpellings holds every root both as the operator wrote it (made
+	// absolute and cleaned) and resolved. A path is compared with them before
+	// the file system is asked anything about it.
+	rootSpellings []string
+	cfg           config.Config
+	allowModel    bool
+	allowWrite    bool
+	version       string
+	doctorFn      func(ctx context.Context) []Check
+	scanFn        func(ctx context.Context, opts engine.Options) (engine.Result, error)
+	detectFn      func(ctx context.Context, preferred string) (sandbox.Runtime, error)
+	tools         []tool
 
 	logMu sync.Mutex
 	log   io.Writer
@@ -149,6 +153,11 @@ func newServer(opts Options) (*server, error) {
 		}
 		if !slices.Contains(s.roots, dir) {
 			s.roots = append(s.roots, dir)
+		}
+		for _, spelled := range []string{filepath.Clean(r), dir} {
+			if abs, err := filepath.Abs(spelled); err == nil && !slices.Contains(s.rootSpellings, abs) {
+				s.rootSpellings = append(s.rootSpellings, abs)
+			}
 		}
 	}
 	s.tools = s.buildTools()
@@ -502,9 +511,15 @@ func (s *server) resolveTarget(p string) (string, error) {
 	if !filepath.IsAbs(p) {
 		p = filepath.Join(s.roots[0], p)
 	}
-	// Symlinks are resolved before the containment check, so a link inside a
-	// root that points outside it is judged by where it really leads.
-	resolved, err := filepath.EvalSymlinks(p)
+	// The path as written must be inside a root before the file system is
+	// asked anything about it: resolving a path can itself reach out of the
+	// machine (a network share on Windows, for one).
+	if !s.spelledInsideRoot(p) {
+		return "", errors.New("the path is outside the directories this server may scan. The operator sets them with --root when starting \"spackle mcp\"; relative paths are taken from the first root")
+	}
+	// Symlinks are then resolved and checked again, so a link inside a root
+	// that points outside it is judged by where it really leads.
+	resolved, err := evalSymlinks(p)
 	if err != nil {
 		return "", errors.New("the path does not exist or cannot be read. Give an existing directory inside an allowed root")
 	}
@@ -517,6 +532,10 @@ func (s *server) resolveTarget(p string) (string, error) {
 	}
 	return resolved, nil
 }
+
+// evalSymlinks resolves a path through the file system. Tests replace it to
+// see which paths reach the file system.
+var evalSymlinks = filepath.EvalSymlinks
 
 // looksRemote reports whether p names something other than a local path: a
 // URL of any scheme, or an scp-style git remote such as git@host:owner/repo.
@@ -532,6 +551,38 @@ func looksRemote(p string) bool {
 }
 
 func (s *server) insideRoot(dir string) bool { return s.rootOf(dir) != "" }
+
+// spelledInsideRoot reports whether the absolute path p, cleaned but not
+// resolved, is inside a root as the operator wrote it or as it resolved.
+// It makes no file system call. On Windows a path on a network share or a
+// device namespace (\\host\share, //host/share, \\?\, \\.\) is inside
+// only a root on that same volume.
+func (s *server) spelledInsideRoot(p string) bool {
+	if !filepath.IsAbs(p) {
+		return false
+	}
+	p = filepath.Clean(p)
+	vol := filepath.VolumeName(p)
+	for _, root := range s.rootSpellings {
+		if !strings.EqualFold(filepath.VolumeName(root), vol) {
+			continue
+		}
+		if lexicallyWithin(root, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// lexicallyWithin reports whether p is root or below it, comparing the
+// cleaned spellings only.
+func lexicallyWithin(root, p string) bool {
+	rel, err := filepath.Rel(root, p)
+	if err != nil || filepath.IsAbs(rel) {
+		return false
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
 
 // rootOf returns the root that holds dir, or "" when none does. dir must
 // already have its symlinks resolved.
@@ -890,7 +941,10 @@ func (s *server) localTarget(tool, command string, run report.Run) (resolved, ro
 	if !filepath.IsAbs(target) {
 		return "", "", fmt.Errorf("%s refused: run %s recorded its target as %q, relative to where it was scanned, so it cannot be placed here. Run \"%s %s\" on the command line from that directory", tool, run.ID, target, command, run.ID)
 	}
-	resolved, err = filepath.EvalSymlinks(target)
+	if !s.spelledInsideRoot(target) {
+		return "", "", fmt.Errorf("%s refused: run %s scanned %s, which is outside the directories this server may use. The operator sets them with --root when starting \"spackle mcp\"", tool, run.ID, target)
+	}
+	resolved, err = evalSymlinks(target)
 	if err != nil {
 		return "", "", fmt.Errorf("%s refused: the target of run %s (%s) does not exist here any more. Scan the directory again", tool, run.ID, target)
 	}

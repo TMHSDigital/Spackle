@@ -50,6 +50,9 @@ type Box struct {
 	Profile sandbox.Profile
 	Budget  *budget.Budget
 	Root    string
+	// Exclude holds the operator's [scan] exclude patterns, which the copy of the target a
+	// run sees leaves out. Nil means the patterns recorded for Root (walk.SetExcluded).
+	Exclude []string
 	// Record is called after every sandbox run so the engine can write the
 	// ledger event and the evidence file.
 	Record func(purpose string, spec sandbox.Spec, res sandbox.Result) error
@@ -95,7 +98,11 @@ func (b *Box) Exec(ctx context.Context, purpose, image string, cmd []string, fil
 	if sourceDir == "" {
 		sourceDir = b.Root
 	}
-	spec := sandbox.Spec{Image: image, Cmd: cmd, SourceDir: sourceDir, Files: files, Profile: b.Profile, Deps: b.deps(ctx, image)}
+	exclude := b.Exclude
+	if exclude == nil {
+		exclude = walk.ExcludePatterns(b.Root)
+	}
+	spec := sandbox.Spec{Image: image, Cmd: cmd, SourceDir: sourceDir, Exclude: exclude, Files: files, Profile: b.Profile, Deps: b.deps(ctx, image)}
 	// A sandbox run has its own timeout, but one that starts just under
 	// the wall time cap must not outlive the run by that much.
 	runCtx, cancel := context.WithTimeout(ctx, b.Budget.Remaining())

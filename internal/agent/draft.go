@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/TMHSDigital/spackle/internal/agent/tools"
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/textx"
@@ -196,11 +197,19 @@ func normRel(p string) string {
 }
 
 func readLines(root, rel string) ([]string, error) {
+	if tools.MetadataPath(normRel(rel)) {
+		return nil, errMetadataPath
+	}
 	if walk.Excluded(root, rel) {
-		return nil, errors.New("is excluded by the operator's configuration ([scan] exclude), so it is not part of this scan")
+		return nil, errExcludedPath
 	}
 	abs, err := walk.Resolve(root, rel)
 	if err != nil {
+		return nil, err
+	}
+	// The spelling is checked above and the file it reaches here: on some
+	// file systems another spelling reaches the same file.
+	if err := checkReached(root, abs); err != nil {
 		return nil, err
 	}
 	text, err := walk.ReadText(abs)

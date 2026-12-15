@@ -153,6 +153,15 @@ func targetFile(root, name string) (rel, orig string, err error) {
 	if walk.Excluded(root, rel) {
 		return "", "", fmt.Errorf("file %q is excluded by the operator's configuration ([scan] exclude), so a fix may not change it", name)
 	}
+	// The same checks on the file the name reaches, whatever its spelling.
+	switch err := checkReached(root, abs); {
+	case errors.Is(err, errMetadataPath):
+		return "", "", fmt.Errorf("file %q is inside version control or Spackle state, which a fix may not change", name)
+	case errors.Is(err, errExcludedPath):
+		return "", "", fmt.Errorf("file %q is excluded by the operator's configuration ([scan] exclude), so a fix may not change it", name)
+	case err != nil:
+		return "", "", fmt.Errorf("file %q %w", name, err)
+	}
 	// The fix is later written by this name into the fix worktree, where a
 	// link is checked out as a link. Only a path with no link anywhere
 	// below the root names the same file in both places.
