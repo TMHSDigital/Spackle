@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -157,5 +158,70 @@ try { new WebSocket("ws://OTHER/ws"); } catch (e) {}
 	shot, err := p.Screenshot(ctx)
 	if err != nil || len(shot) < 8 || string(shot[1:4]) != "PNG" {
 		t.Fatalf("screenshot: %d bytes, %v", len(shot), err)
+	}
+}
+
+// TestIntegrationBrowserNetworkingStaysOnTheProxy loads a page that asks
+// the browser to gather peer connection candidates from a local UDP
+// address the scope does not list. Nothing may arrive there.
+func TestIntegrationBrowserNetworkingStaysOnTheProxy(t *testing.T) {
+	udp, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = udp.Close() }()
+	var datagrams atomic.Int64
+	go func() {
+		buf := make([]byte, 2048)
+		for {
+			if _, _, rerr := udp.ReadFrom(buf); rerr != nil {
+				return
+			}
+			datagrams.Add(1)
+		}
+	}()
+
+	page := `<!doctype html><html><body><script>
+const servers = {iceServers: [{urls: "stun:UDPADDR"}]};
+const runs = [];
+for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) {
+  try {
+    const PC = window[name];
+    if (!PC) continue;
+    for (let i = 0; i < 3; i++) {
+      const pc = new PC(servers);
+      pc.createDataChannel("d" + i);
+      runs.push(pc.createOffer().then(o => pc.setLocalDescription(o)).catch(() => {}));
+    }
+  } catch (e) {}
+}
+Promise.all(runs).finally(() => { document.body.dataset.done = "1"; });
+</script></body></html>`
+	page = strings.ReplaceAll(page, "UDPADDR", udp.LocalAddr().String())
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, page)
+	}))
+	defer app.Close()
+
+	b := realBrowser(t)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	p, err := b.NewPage(ctx, ClientFetcher(scopedClient(t, app.URL)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if err := p.Navigate(ctx, app.URL+"/", 20*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	var done string
+	if err := p.Eval(ctx, `document.body.dataset.done || ""`, &done); err != nil {
+		t.Fatal(err)
+	}
+	// Candidate gathering runs in the background for a few seconds.
+	time.Sleep(4 * time.Second)
+	if n := datagrams.Load(); n != 0 {
+		t.Fatalf("%d datagram(s) reached %s, which the scope does not list (page done %q)", n, udp.LocalAddr(), done)
 	}
 }

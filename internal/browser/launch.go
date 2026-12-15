@@ -25,8 +25,9 @@ const (
 
 // launchArgs are the browser's command-line flags. The profile is new and
 // thrown away; background traffic (updates, sync, safe browsing, metrics,
-// prefetch) is off; the proxy is dead and no host name resolves, so the only
-// way a page gets a response is through DevTools interception.
+// prefetch) is off; the proxy is dead, no host name resolves and peer
+// connections may only use the proxy, so the only way a page gets a
+// response is through DevTools interception.
 func launchArgs(profile string) []string {
 	return []string{
 		"--headless=new",
@@ -52,6 +53,10 @@ func launchArgs(profile string) []string {
 		// Without this, loopback hosts bypass the proxy.
 		"--proxy-bypass-list=<-loopback>",
 		"--host-resolver-rules=MAP * ~NOTFOUND",
+		// Peer connections may use the proxy only, which is dead. The
+		// second spelling is for older builds.
+		"--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+		"--webrtc-ip-handling-policy=disable_non_proxied_udp",
 		"--window-size=1280,900",
 		"about:blank",
 	}
