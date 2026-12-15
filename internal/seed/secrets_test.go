@@ -178,3 +178,34 @@ func TestRunAllBuiltinsNeverLeakSecrets(t *testing.T) {
 	}
 	assertNoSecret(t, leads)
 }
+
+// Credentials written as unquoted assignments in .env, YAML and
+// .properties files are reported without their values; references and
+// placeholders are not.
+func TestSecretsSeederReportsUnquotedAssignments(t *testing.T) {
+	value := "Xk9vQ2" + "mPz7Lw4Rt8"
+	root, files := writeTree(t, map[string]string{
+		".env":                   "DB_HOST=db\r\nDB_PASSWORD=" + value + "\r\nAPI_TOKEN=${API_TOKEN}\r\n",
+		"config/app.yaml":        "db:\n  user: app\n  password: " + value + "\n  token: changeme\n",
+		"application.properties": "spring.datasource.url=jdbc:postgresql://db/app\nspring.datasource.password=" + value + "\n",
+	})
+	leads, err := secretsSeeder{}.Run(context.Background(), root, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int{".env": 2, "config/app.yaml": 3, "application.properties": 2}
+	if len(leads) != len(want) {
+		for _, l := range leads {
+			t.Logf("lead %s:%d %s", l.File, l.Line, l.RuleID)
+		}
+		t.Fatalf("got %d leads, want %d", len(leads), len(want))
+	}
+	for _, l := range leads {
+		if want[l.File] != l.Line || l.RuleID != "assigned-secret" {
+			t.Errorf("unexpected lead %s:%d %s", l.File, l.Line, l.RuleID)
+		}
+		if strings.Contains(l.Snippet, value) || !strings.Contains(l.Snippet, "[REDACTED:assigned-secret:") {
+			t.Errorf("snippet is not redacted: %q", l.Snippet)
+		}
+	}
+}
