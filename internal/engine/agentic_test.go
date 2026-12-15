@@ -297,14 +297,41 @@ func TestSecretsNeverReachTheModelInAFullRun(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(o.Target, "settings.py"), []byte("DB_PASSWORD = \""+secret+"\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// Plain-word values in assignment forms that are not quoted: an .env
+	// line, a YAML key and a .properties key.
+	others := map[string]string{
+		".env":               "staple-orchard-" + "lantern-52",
+		"config/app.yaml":    "copper-meadow-" + "violin-83",
+		"conf/db.properties": "harbor-tulip-" + "pebble-17",
+	}
+	lines := map[string]string{
+		".env":               "DB_PASSWORD=%s\n",
+		"config/app.yaml":    "database:\n  host: db\n  password: %s\n",
+		"conf/db.properties": "db.user=app\ndb.password=%s\n",
+	}
+	for rel, value := range others {
+		path := filepath.Join(o.Target, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(fmt.Sprintf(lines[rel], value)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := Run(context.Background(), o); err != nil {
 		t.Fatal(err)
 	}
 	if len(fake.Requests) == 0 {
 		t.Fatal("the model was never called; the test proves nothing")
 	}
-	if strings.Contains(fake.Sent(), secret) {
+	sent := fake.Sent()
+	if strings.Contains(sent, secret) {
 		t.Fatal("a secret value from the target was sent to the model")
+	}
+	for rel, value := range others {
+		if strings.Contains(sent, value) {
+			t.Errorf("the value in %s was sent to the model", rel)
+		}
 	}
 }
 
