@@ -68,10 +68,15 @@ func Breaches(ctx context.Context, o BreachOptions) (BreachResult, error) {
 	if base == "" {
 		base = HIBPURL
 	}
-	hc := o.HTTP
-	if hc == nil {
-		hc = &http.Client{Timeout: 30 * time.Second}
+	// The key travels in a custom header, which a followed redirect would
+	// carry to the next host, so a redirect is never followed. A client
+	// the caller passes is copied, not changed.
+	hc := &http.Client{Timeout: 30 * time.Second}
+	if o.HTTP != nil {
+		c := *o.HTTP
+		hc = &c
 	}
+	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(base, "/")+"/breacheddomain/"+url.PathEscape(o.Domain), nil)
 	if err != nil {
 		return BreachResult{}, err
@@ -97,6 +102,8 @@ func Breaches(ctx context.Context, o BreachOptions) (BreachResult, error) {
 		return BreachResult{}, errors.New("the breach service refused the domain: verify control of " + o.Domain + " in your Have I Been Pwned dashboard first")
 	case http.StatusTooManyRequests:
 		return BreachResult{}, errors.New("the breach service rate-limited the request: try again later")
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+		return BreachResult{}, fmt.Errorf("the breach service answered with a redirect (status %d), which is not followed", resp.StatusCode)
 	default:
 		return BreachResult{}, fmt.Errorf("the breach service answered with status %d", resp.StatusCode)
 	}

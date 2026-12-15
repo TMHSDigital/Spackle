@@ -52,7 +52,7 @@ spackle exposure breaches example.gov --breaches
 The lookup asks [Have I Been Pwned](https://haveibeenpwned.com) which accounts of the domain appear in known breaches. The service answers only for a domain whose control the key's owner verified with it, and its API needs a paid key.
 
 - Nothing is sent without `--breaches`, and nothing without a key. The key is read from the environment variable `[exposure] breach_key_env` names, `HIBP_API_KEY` by default; a `spackle.toml` found in the working directory cannot change that name. `--offline` refuses the lookup.
-- Only the domain is sent, with the key, to `https://haveibeenpwned.com/api/v3/breacheddomain/<domain>`.
+- Only the domain is sent, with the key, to `https://haveibeenpwned.com/api/v3/breacheddomain/<domain>`. A redirect in the answer is not followed, so the key goes to no other address; the lookup stops with an error that names the status.
 - Account addresses are masked in the report and the JSON as their first character and the domain (`j***@example.gov`) unless you pass `--show-emails`. Reset the password of each account, make sure it is not reused, and require multi-factor authentication.
 
 ## With --json

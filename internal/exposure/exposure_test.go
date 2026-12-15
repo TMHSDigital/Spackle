@@ -200,6 +200,38 @@ func TestBreachLookupNeedsTheFlagAndAKey(t *testing.T) {
 	}
 }
 
+// The breach lookup does not follow a redirect: the answer is reported as
+// an error that names the status, and nothing reaches the Location host,
+// with the default client and with one the caller passes, which is left as
+// it was.
+func TestBreachLookupDoesNotFollowRedirects(t *testing.T) {
+	other := 0
+	dest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		other++
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(dest.Close)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, dest.URL+"/elsewhere", http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+
+	caller := &http.Client{}
+	for name, hc := range map[string]*http.Client{"default client": nil, "caller client": caller} {
+		o := BreachOptions{Domain: "example.gov", Allowed: true, Key: "k-123", KeyEnv: "SPACKLE_HIBP_KEY", BaseURL: srv.URL, HTTP: hc}
+		_, err := Breaches(context.Background(), o)
+		if err == nil || !strings.Contains(err.Error(), "302") {
+			t.Errorf("%s: err = %v, want an error naming status 302", name, err)
+		}
+	}
+	if other != 0 {
+		t.Errorf("the redirect was followed %d time(s)", other)
+	}
+	if caller.CheckRedirect != nil {
+		t.Error("the caller's client was changed")
+	}
+}
+
 func TestMaskEmail(t *testing.T) {
 	for in, want := range map[string]string{"a@b.gov": "a***@b.gov", "élise@b.gov": "é***@b.gov", "nobody": "***"} {
 		if got := MaskEmail(in); got != want {
