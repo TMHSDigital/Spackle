@@ -43,12 +43,18 @@ func realBrowser(t *testing.T) *Browser {
 // serverURL only.
 func scopedClient(t *testing.T, serverURL string) *dast.Client {
 	t.Helper()
+	return scopedClientWith(t, serverURL, "")
+}
+
+// scopedClientWith is scopedClient with more lines in the scope file.
+func scopedClientWith(t *testing.T, serverURL, extra string) *dast.Client {
+	t.Helper()
 	u, err := url.Parse(serverURL)
 	if err != nil {
 		t.Fatal(err)
 	}
 	file := filepath.Join(t.TempDir(), "scope.toml")
-	if err := os.WriteFile(file, []byte(fmt.Sprintf("hosts = [%q]\nrequests_per_second = 200\nmax_requests = 200\n", u.Host)), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(fmt.Sprintf("hosts = [%q]\nrequests_per_second = 200\nmax_requests = 200\n%s", u.Host, extra)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	g, err := authz.Gate(u, authz.Options{ScopeFile: file})

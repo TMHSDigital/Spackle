@@ -25,6 +25,9 @@ type scripted struct {
 	// evalFn, when set, answers Runtime.evaluate from the expression.
 	evalFn func(expr string) any
 	navErr string
+	// clickPaused are paused after an expression that clicks the first
+	// element.
+	clickPaused []map[string]any
 	// newDocScripts holds the sources given to
 	// Page.addScriptToEvaluateOnNewDocument.
 	newDocScripts []string
@@ -91,6 +94,11 @@ func (s *scripted) serve(c *serverConn) {
 			s.mu.Unlock()
 		}
 		send(map[string]any{"id": m.ID, "result": result})
+		if expr, _ := m.Params["expression"].(string); m.Method == "Runtime.evaluate" && strings.Contains(expr, ".click()") && strings.HasSuffix(strings.TrimSpace(expr), "(0)") {
+			for _, ev := range s.clickPaused {
+				send(map[string]any{"method": "Fetch.requestPaused", "sessionId": "S1", "params": ev})
+			}
+		}
 		s.mu.Lock()
 		navOK := s.navErr == ""
 		s.mu.Unlock()

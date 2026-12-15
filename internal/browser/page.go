@@ -278,6 +278,14 @@ func (p *Page) Navigate(ctx context.Context, rawURL string, timeout time.Duratio
 	return p.Settle(ctx, 500*time.Millisecond)
 }
 
+// touch restarts the quiet period Settle waits for, as if a request had
+// just ended: called after a click, whose requests may start late.
+func (p *Page) touch() {
+	p.mu.Lock()
+	p.last = time.Now()
+	p.mu.Unlock()
+}
+
 // Settle waits until no request has been in flight for quiet, or ctx ends.
 // It returns nil either way: a page that keeps polling is read as it is.
 func (p *Page) Settle(ctx context.Context, quiet time.Duration) error {

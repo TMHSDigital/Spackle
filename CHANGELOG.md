@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The browser crawl no longer clicks tabs, menu items or links whose text or attributes name a destructive or session-ending action (delete, revoke, archive, close, log out and the like), and whatever the scope allows it never sends a DELETE, a state-changing request one of its clicks made, or a navigation to a URL that looks like it logs out or deletes something. The endpoints are still recorded for the probes, and the run notes count what was not clicked or sent. (#304)
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
