@@ -220,6 +220,13 @@ type ualRecord struct {
 		Name  string `json:"Name"`
 		Value string `json:"Value"`
 	} `json:"Parameters"`
+	// OperationProperties holds the rule of an UpdateInboxRules record,
+	// which Outlook, MAPI and EWS clients write: RuleName, RuleActions,
+	// RuleCondition and RuleOperation.
+	OperationProperties []struct {
+		Name  string `json:"Name"`
+		Value string `json:"Value"`
+	} `json:"OperationProperties"`
 	ModifiedProperties []struct {
 		Name     string `json:"Name"`
 		NewValue string `json:"NewValue"`
@@ -243,8 +250,29 @@ func (d *Data) addUAL(auditData, raw string) {
 	for _, p := range a.ModifiedProperties {
 		e.Params[strings.ToLower(p.Name)] = p.NewValue
 	}
+	for _, p := range a.OperationProperties {
+		if k := strings.ToLower(p.Name); e.Params[k] == "" {
+			e.Params[k] = p.Value
+		}
+	}
 	if a.ObjectID != "" {
 		e.Params["objectid"] = a.ObjectID
+	}
+	// In a role grant UserId is the administrator who acted. The account
+	// that gained the role is the ObjectId, or the Target entry that holds
+	// a user principal name when the ObjectId is an object id.
+	if opIs(a.Operation, "add member to role", "add eligible member to role") {
+		target := ""
+		if strings.Contains(a.ObjectID, "@") {
+			target = a.ObjectID
+		}
+		for _, tg := range a.Target {
+			if target == "" && strings.Contains(tg.ID, "@") {
+				target = tg.ID
+			}
+		}
+		e.Params["initiatedby"] = strings.ToLower(a.UserID)
+		e.Params["target"] = strings.ToLower(first(target, a.ObjectID))
 	}
 	d.Events = append(d.Events, e)
 }
@@ -309,18 +337,24 @@ func (d *Data) loadJSON(raw []byte) (string, error) {
 			kind = "sign-in log"
 		case r.ActivityDateTime != "" && r.ActivityDisplayName != "":
 			t, _ := parseTime(r.ActivityDateTime)
-			target := ""
+			target, targetUser := "", ""
 			params := map[string]string{"initiatedby": strings.ToLower(r.InitiatedBy.User.UserPrincipalName)}
 			for i, tr := range r.TargetResources {
 				if i == 0 {
 					target = strings.ToLower(first(tr.UserPrincipalName, tr.DisplayName))
+					targetUser = strings.ToLower(tr.UserPrincipalName)
 				}
 				for _, mp := range tr.ModifiedProperties {
 					params[strings.ToLower(mp.DisplayName)] = strings.Trim(mp.NewValue, `"`)
 				}
 			}
 			params["target"] = target
-			d.Events = append(d.Events, Event{Source: "audit", Time: t, User: first(target, params["initiatedby"]),
+			// The event belongs to the account it changed when that is a
+			// user (a role or MFA change). When the first target is not a
+			// user, such as the application of a consent or a grant, it
+			// belongs to the user who acted; the target name stays in the
+			// params for the title.
+			d.Events = append(d.Events, Event{Source: "audit", Time: t, User: first(targetUser, params["initiatedby"], target),
 				Op: r.ActivityDisplayName, Params: params, Raw: compact(item)})
 			kind = "audit log"
 		}
