@@ -294,56 +294,70 @@ func pathStarts(ps []Path) []string {
 
 // attackPaths finds the shortest path from each enabled user who is not
 // already privileged to the Domain Admins group.
+//
+// One breadth-first search from Domain Admins over the reversed edges gives
+// every principal's distance to it, so the whole search is linear in the
+// size of the graph. A principal's next hop is its first edge, in the order
+// the edges were read, to a principal one step closer. Of the shortest
+// paths from a user, that picks the one a forward breadth-first search from
+// the user would find.
 func (d *Directory) attackPaths(privUsers map[string]bool) []Path {
 	da := d.domainAdmins()
 	if da == nil {
 		return nil
 	}
-	out := map[string][]Edge{}
-	for _, e := range d.Edges {
-		out[e.From] = append(out[e.From], e)
+	in := map[string][]int{}
+	for i, e := range d.Edges {
+		in[e.To] = append(in[e.To], i)
 	}
-	var paths []Path
-	for _, u := range d.sortedPrincipals("user") {
-		if !u.Enabled || privUsers[u.ID] || u.AdminCnt {
-			continue
-		}
-		prev := map[string]Edge{}
-		seen := map[string]bool{u.ID: true}
-		queue := []string{u.ID}
-		found := false
-		for len(queue) > 0 && !found {
-			cur := queue[0]
-			queue = queue[1:]
-			for _, e := range out[cur] {
-				if seen[e.To] {
-					continue
-				}
-				seen[e.To] = true
-				prev[e.To] = e
-				if e.To == da.ID {
-					found = true
-					break
-				}
-				queue = append(queue, e.To)
+	dist := map[string]int{da.ID: 0}
+	queue := []string{da.ID}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, i := range in[cur] {
+			if from := d.Edges[i].From; !hasKey(dist, from) {
+				dist[from] = dist[cur] + 1
+				queue = append(queue, from)
 			}
 		}
-		if !found {
-			continue
+	}
+	next := map[string]int{}
+	for i, e := range d.Edges {
+		to, ok := dist[e.To]
+		if from, okFrom := dist[e.From]; ok && okFrom && from == to+1 && !hasKey(next, e.From) {
+			next[e.From] = i
 		}
+	}
+	var starts []*Principal
+	for _, u := range d.sortedPrincipals("user") {
+		if u.Enabled && !privUsers[u.ID] && !u.AdminCnt && hasKey(next, u.ID) {
+			starts = append(starts, u)
+		}
+	}
+	sort.SliceStable(starts, func(i, j int) bool { return dist[starts[i].ID] < dist[starts[j].ID] })
+	if len(starts) > maxPaths {
+		starts = starts[:maxPaths]
+	}
+	paths := make([]Path, 0, len(starts))
+	for _, u := range starts {
 		var hops []Hop
-		for at := da.ID; at != u.ID; {
-			e := prev[at]
-			hops = append([]Hop{{From: d.name(e.From), Right: e.Right, To: d.name(e.To)}}, hops...)
-			at = e.From
+		for at := u.ID; at != da.ID; {
+			e := d.Edges[next[at]]
+			hops = append(hops, Hop{From: d.name(e.From), Right: e.Right, To: d.name(e.To)})
+			at = e.To
 		}
 		paths = append(paths, Path{Start: u.Name, Hops: hops})
 	}
-	sort.SliceStable(paths, func(i, j int) bool { return len(paths[i].Hops) < len(paths[j].Hops) })
-	if len(paths) > maxPaths {
-		paths = paths[:maxPaths]
+	if len(paths) == 0 {
+		return nil
 	}
 	return paths
+}
+
+func hasKey[V any](m map[string]V, k string) bool {
+	_, ok := m[k]
+	return ok
 }
 
 // PrivilegedAccounts returns the lower-case names of the enabled users who
