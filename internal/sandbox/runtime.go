@@ -201,18 +201,29 @@ func (r *cliRuntime) Run(ctx context.Context, spec Spec) (Result, error) {
 	}
 
 	stageDir := ""
-	if len(spec.Files) > 0 {
+	if len(spec.Files) > 0 || spec.SourceDir != "" {
 		tmp, err := os.MkdirTemp(stageParent(), "spackle-stage-")
 		if err != nil {
 			return Result{}, fmt.Errorf("sandbox: cannot create a staging directory for the run files: %w. Check that the temp directory is writable", err)
 		}
 		defer func() { _ = os.RemoveAll(tmp) }()
-		// The mount is a child of the private 0700 temp directory: other host users cannot
-		// reach it, while inside the container only the child (0755) is visible, so the
-		// unprivileged container user can read it.
-		stageDir = filepath.Join(tmp, "in")
-		if err := writeStage(stageDir, spec.Files); err != nil {
-			return Result{}, err
+		// The mounts are children of the private 0700 temp directory: other host users cannot
+		// reach them, while inside the container only the children (0755) are visible, so the
+		// unprivileged container user can read them.
+		if len(spec.Files) > 0 {
+			stageDir = filepath.Join(tmp, "in")
+			if err := writeStage(stageDir, spec.Files); err != nil {
+				return Result{}, err
+			}
+		}
+		// The run sees a copy of the source that holds only what the scan reads, never the
+		// source directory itself.
+		if spec.SourceDir != "" {
+			src := filepath.Join(tmp, "src")
+			if err := stageSource(v.source, src, spec.Exclude); err != nil {
+				return Result{}, err
+			}
+			spec.SourceDir = src
 		}
 	}
 	if _, err := BuildArgs(spec, stageDir, name); err != nil {

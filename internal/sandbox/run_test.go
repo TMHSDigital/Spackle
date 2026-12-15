@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -115,27 +116,30 @@ func main() {
 				os.Exit(envInt("FAKE_WARM_EXIT"))
 			}
 		}
-		staged := map[string]string{}
-		for _, a := range args {
-			root, ok := strings.CutPrefix(a, "type=bind,source=")
-			if !ok {
-				continue
-			}
-			root, ok = strings.CutSuffix(root, ",target=/spackle-in,readonly")
-			if !ok {
-				continue
-			}
-			filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-				if err != nil || d.IsDir() {
-					return nil
+		read := func(target string) map[string]string {
+			files := map[string]string{}
+			for _, a := range args {
+				root, ok := strings.CutPrefix(a, "type=bind,source=")
+				if !ok {
+					continue
 				}
-				rel, _ := filepath.Rel(root, p)
-				b, _ := os.ReadFile(p)
-				staged[filepath.ToSlash(rel)] = string(b)
-				return nil
-			})
+				root, ok = strings.CutSuffix(root, ",target="+target+",readonly")
+				if !ok {
+					continue
+				}
+				filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+					if err != nil || d.IsDir() {
+						return nil
+					}
+					rel, _ := filepath.Rel(root, p)
+					b, _ := os.ReadFile(p)
+					files[filepath.ToSlash(rel)] = string(b)
+					return nil
+				})
+			}
+			return files
 		}
-		json.NewEncoder(os.Stdout).Encode(map[string]any{"args": args, "staged": staged})
+		json.NewEncoder(os.Stdout).Encode(map[string]any{"args": args, "staged": read("/spackle-in"), "source": read("/src")})
 		fmt.Fprint(os.Stderr, os.Getenv("FAKE_STDERR"))
 		if n := envInt("FAKE_BIG"); n > 0 {
 			os.Stdout.WriteString(strings.Repeat("x", n))
@@ -235,6 +239,7 @@ func readLog(t *testing.T, path string) []string {
 type fakeOutput struct {
 	Args   []string          `json:"args"`
 	Staged map[string]string `json:"staged"`
+	Source map[string]string `json:"source"`
 }
 
 func decodeFake(t *testing.T, stdout string) fakeOutput {
@@ -705,5 +710,63 @@ func TestRunFakeStagesUnderTheCacheDir(t *testing.T) {
 	t.Setenv("FAKE_STDERR", "docker: Error response from daemon: invalid mount config for type \"bind\": bind source path does not exist: /var/folders/x.\n")
 	if _, err := rt.Run(context.Background(), spec); err == nil || !strings.Contains(err.Error(), "share ") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// The source a run sees holds the target's files without version control
+// data, Spackle state or the paths the operator's [scan] exclude names, at
+// any depth, and the copy is removed after the run.
+func TestRunFakeSourceKeepsOnlyScannedFiles(t *testing.T) {
+	rt, _ := fakeRuntime(t)
+	src := t.TempDir()
+	files := map[string]string{
+		"app.py":            "app",
+		"keep/private.txt":  "kept",
+		".git/config":       "vcs",
+		"sub/.svn/entries":  "vcs",
+		"sub/.Hg/store":     "vcs",
+		"deep/.SPACKLE/x":   "state",
+		"private/notes.txt": "left out",
+		"lib/a/b.secret":    "left out",
+		"lib/a/visible.txt": "visible",
+	}
+	for rel, content := range files {
+		p := filepath.Join(src, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	linked := os.Symlink(filepath.Join("private", "notes.txt"), filepath.Join(src, "link.txt")) == nil
+	spec := baseSpec()
+	spec.SourceDir = src
+	spec.Exclude = []string{"private/**", "*.secret"}
+	res, err := rt.Run(context.Background(), spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := decodeFake(t, res.Stdout)
+	want := map[string]string{"app.py": "app", "keep/private.txt": "kept", "lib/a/visible.txt": "visible"}
+	if linked {
+		// A link is copied as a link; what it names was left out.
+		want["link.txt"] = ""
+	}
+	if !maps.Equal(out.Source, want) {
+		t.Errorf("source seen by the run = %v, want %v", out.Source, want)
+	}
+	for _, a := range res.Argv {
+		if strings.Contains(a, "source="+src+",") {
+			t.Errorf("the target directory itself was mounted: %q", a)
+		}
+	}
+	for _, a := range res.Argv {
+		if mount, ok := strings.CutSuffix(a, ",target=/src,readonly"); ok {
+			dir := strings.TrimPrefix(mount, "type=bind,source=")
+			if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("source copy %q was not removed after the run (stat error: %v)", dir, err)
+			}
+		}
 	}
 }

@@ -41,14 +41,17 @@ func SetExcluded(root string, patterns []string) {
 // it, is excluded by the patterns recorded for root. The root itself never
 // is.
 func Excluded(root, rel string) bool {
-	var patterns []string
+	return ExcludedBy(ExcludePatterns(root), rel)
+}
+
+// ExcludePatterns returns the exclude patterns recorded for root, or nil.
+func ExcludePatterns(root string) []string {
 	for _, k := range rootKeys(root) {
 		if v, ok := excludedBy.Load(k); ok {
-			patterns = v.([]string)
-			break
+			return slices.Clone(v.([]string))
 		}
 	}
-	return ExcludedBy(patterns, rel)
+	return nil
 }
 
 // ExcludedBy reports whether rel is excluded by patterns, in its cleaned

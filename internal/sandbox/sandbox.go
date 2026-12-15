@@ -122,6 +122,9 @@ type Spec struct {
 	// SourceDir is a host directory mounted read-only and copied into the writable work
 	// directory before Cmd runs. Empty means start with an empty work directory.
 	SourceDir string
+	// Exclude holds the operator's [scan] exclude patterns, forward-slash paths relative to
+	// SourceDir. Paths they match are not part of the copy a run sees.
+	Exclude []string
 	// Files are extra files written into the work directory after the source copy (the PoC or
 	// a patched file). Keys are forward-slash relative paths; they are validated.
 	Files map[string]string

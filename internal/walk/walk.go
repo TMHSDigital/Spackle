@@ -43,6 +43,17 @@ type Skip struct {
 // never source, so they are pruned without a skip record.
 var metaDirs = map[string]bool{".git": true, ".hg": true, ".svn": true, ".spackle": true}
 
+// IsMetaDir reports whether name, one path segment, names version control
+// data or Spackle's own state, in any case.
+func IsMetaDir(name string) bool {
+	for d := range metaDirs {
+		if strings.EqualFold(name, d) {
+			return true
+		}
+	}
+	return false
+}
+
 // skipDirs are pruned wherever they appear: their names are specific to
 // dependency trees, caches and editor state.
 var skipDirs = map[string]bool{
