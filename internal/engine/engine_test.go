@@ -17,6 +17,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/config"
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/ledger"
+	"github.com/TMHSDigital/spackle/internal/llm"
 	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/seed"
 	"github.com/TMHSDigital/spackle/internal/walk"
@@ -522,6 +523,84 @@ func TestScanConfigExcludesPathsAndDisablesRules(t *testing.T) {
 		if !strings.Contains(notes, want) {
 			t.Errorf("notes lack %q: %s", want, notes)
 		}
+	}
+}
+
+// In an agentic run, a path the [scan] table excludes is not given to the
+// model by the read tools, whatever path the model asks for, and the report
+// still names it as not read.
+func TestExcludedPathNeverReachesTheModelThroughTheReadTools(t *testing.T) {
+	const marker = "kept-out-7Kq2Vw"
+	const name = "hidden_9Rt4.py"
+	fake := llm.NewFake()
+	calls := 0
+	fake.Handler = func(req llm.Request, _ int) (llm.Response, error) {
+		resp := llm.Response{StopReason: llm.StopEnd, Usage: llm.Usage{InputTokens: 100, OutputTokens: 50, CostKnown: true}}
+		switch stageOf(req) {
+		case "planner":
+			resp.Text = planFor(leadID(sqlLead(), "fake"))
+			return resp, nil
+		case "reviewer":
+			resp.Text = `{"verdict":"agree","reason":"x"}`
+			return resp, nil
+		case "correlate":
+			resp.Text = `{"chains":[]}`
+			return resp, nil
+		}
+		if last := req.Messages[len(req.Messages)-1]; len(last.ToolResults) == 0 {
+			calls++
+			resp.StopReason = llm.StopToolUse
+			resp.ToolCalls = []llm.ToolCall{
+				{ID: "1", Name: "read_file", Args: json.RawMessage(`{"path":"fixtures/vuln/` + name + `"}`)},
+				{ID: "2", Name: "list_dir", Args: json.RawMessage(`{"path":"."}`)},
+				{ID: "3", Name: "list_dir", Args: json.RawMessage(`{"path":"fixtures/vuln"}`)},
+				{ID: "4", Name: "grep", Args: json.RawMessage(`{"pattern":"kept-out-7Kq2V[w]"}`)},
+				{ID: "5", Name: "grep", Args: json.RawMessage(`{"pattern":"kept-out-7Kq2V[w]","path":"fixtures"}`)},
+			}
+			return resp, nil
+		}
+		resp.Text = `{"verdict":"no_finding","reason":"x"}`
+		return resp, nil
+	}
+	o := agenticOpts(t, fake, fakeSeeder{name: "fake", leads: []seed.Lead{sqlLead()}})
+	if err := os.MkdirAll(filepath.Join(o.Target, "fixtures", "vuln"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(o.Target, "fixtures", "vuln", name), []byte("# "+marker+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	o.Config.Scan.Exclude = []string{"fixtures/**"}
+	res, err := Run(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls == 0 {
+		t.Fatal("the read tools were never called; the test proves nothing")
+	}
+	results := 0
+	for _, req := range fake.Requests {
+		for _, m := range req.Messages {
+			for _, tr := range m.ToolResults {
+				results++
+				// The read_file call names the file itself, so only the
+				// other calls must not reveal its name.
+				if strings.Contains(tr.Content, marker) || (tr.CallID != "1" && strings.Contains(tr.Content, name)) {
+					t.Errorf("%s result %s shows the excluded file: %s", tr.Name, tr.CallID, tr.Content)
+				}
+				if tr.CallID == "1" && !tr.IsError {
+					t.Errorf("read_file of the excluded file was not refused: %s", tr.Content)
+				}
+			}
+		}
+	}
+	if results == 0 {
+		t.Fatal("no tool result reached the model; the test proves nothing")
+	}
+	if strings.Contains(fake.Sent(), marker) {
+		t.Error("the excluded file's content was sent to the model")
+	}
+	if notes := strings.Join(res.Run.Notes, " | "); !strings.Contains(notes, "Not read: fixtures (excluded by configuration)") {
+		t.Errorf("notes lack the excluded path: %s", notes)
 	}
 }
 
