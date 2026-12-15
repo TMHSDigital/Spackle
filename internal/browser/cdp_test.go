@@ -257,6 +257,7 @@ func TestLaunchArgsKeepTheBrowserOffTheNetwork(t *testing.T) {
 		"--headless=new", "--remote-debugging-port=0", "--user-data-dir=/tmp/p",
 		"--proxy-server=" + deadProxy, "--proxy-bypass-list=<-loopback>", "--host-resolver-rules=MAP * ~NOTFOUND",
 		"--disable-background-networking", "--disable-component-update", "--disable-sync",
+		"--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--webrtc-ip-handling-policy=disable_non_proxied_udp",
 	} {
 		if !strings.Contains(args, want) {
 			t.Errorf("launch flags lack %q: %s", want, args)

@@ -147,3 +147,72 @@ func TestIntegrationCrawlFindsWhatTheSPARenders(t *testing.T) {
 		t.Fatalf("the category parameter was not probed: %q", app.requests()[before:])
 	}
 }
+
+// menuPage has menu items that delete, close an account and log out;
+// three items whose labels name nothing but whose handlers (attached by
+// script, so no attribute shows them) delete, post and go to a logout
+// page; and a tab that calls an ordinary API.
+const menuPage = `<!doctype html><html><body>
+<ul role="menu">
+<li role="menuitem" onclick="fetch('/api/records/all',{method:'DELETE'})">Delete all records</li>
+<li role="menuitem" onclick="fetch('/api/account/close',{method:'POST',headers:{'Content-Type':'application/json'},body:'{&quot;confirm&quot;:true}'})">Close account</li>
+<li role="menuitem" id="tidy">Tidy up</li>
+<li role="menuitem" id="save">Save view</li>
+<li role="menuitem" id="done">Done</li>
+</ul>
+<a onclick="fetch('/api/session',{method:'DELETE'})">Log out</a>
+<span role="tab" onclick="fetch('/api/items?page=2')">Items</span>
+<script>
+document.getElementById("tidy").addEventListener("click", () => fetch("/api/notes/7", {method: "DELETE"}));
+document.getElementById("save").addEventListener("click", () => fetch("/api/views", {method: "POST", headers: {"Content-Type": "application/json"}, body: '{"name":"v"}'}));
+document.getElementById("done").addEventListener("click", () => { location.href = "/session/end?logout=1"; });
+</script>
+</body></html>`
+
+// TestIntegrationCrawlLeavesDestructiveMenuItemsAlone crawls menuPage with
+// a scope that allows unsafe methods. Only the tab's API call reaches the
+// server.
+func TestIntegrationCrawlLeavesDestructiveMenuItemsAlone(t *testing.T) {
+	var mu sync.Mutex
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		got = append(got, r.Method+" "+r.URL.RequestURI())
+		mu.Unlock()
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, "{}")
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, menuPage)
+	}))
+	defer srv.Close()
+	b := realBrowser(t)
+	client := scopedClientWith(t, srv.URL, "allow_unsafe_methods = true\n")
+	start, _ := url.Parse(srv.URL + "/")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	res, err := Crawl(ctx, b, client, start, CrawlOptions{MaxPages: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	sent := strings.Join(got, "\n")
+	mu.Unlock()
+	t.Logf("server got:\n%s\nnotes %q", sent, res.Notes)
+	for _, bad := range []string{"DELETE ", "POST ", "/session/end"} {
+		if strings.Contains(sent, bad) {
+			t.Errorf("%q reached the server:\n%s", bad, sent)
+		}
+	}
+	if !strings.Contains(sent, "GET /api/items?page=2") {
+		t.Errorf("the tab was not clicked:\n%s", sent)
+	}
+	notes := strings.Join(res.Notes, "\n")
+	for _, want := range []string{"did not click 3 element(s)", "state-changing request(s) that a click made", "ends the session or deletes something"} {
+		if !strings.Contains(notes, want) {
+			t.Errorf("notes lack %q:\n%s", want, notes)
+		}
+	}
+}

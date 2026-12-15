@@ -25,6 +25,12 @@ type scripted struct {
 	// evalFn, when set, answers Runtime.evaluate from the expression.
 	evalFn func(expr string) any
 	navErr string
+	// clickPaused are paused after an expression that clicks the first
+	// element.
+	clickPaused []map[string]any
+	// newDocScripts holds the sources given to
+	// Page.addScriptToEvaluateOnNewDocument.
+	newDocScripts []string
 }
 
 func (s *scripted) answered(id string) map[string]any {
@@ -63,6 +69,12 @@ func (s *scripted) serve(c *serverConn) {
 				v = s.evalFn(expr)
 			}
 			result["result"] = map[string]any{"value": v}
+		case "Page.addScriptToEvaluateOnNewDocument":
+			src, _ := m.Params["source"].(string)
+			s.mu.Lock()
+			s.newDocScripts = append(s.newDocScripts, src)
+			s.mu.Unlock()
+			result["identifier"] = "1"
 		case "Page.captureScreenshot":
 			result["data"] = base64.StdEncoding.EncodeToString([]byte("\x89PNG fake"))
 		case "Page.navigate":
@@ -82,6 +94,11 @@ func (s *scripted) serve(c *serverConn) {
 			s.mu.Unlock()
 		}
 		send(map[string]any{"id": m.ID, "result": result})
+		if expr, _ := m.Params["expression"].(string); m.Method == "Runtime.evaluate" && strings.Contains(expr, ".click()") && strings.HasSuffix(strings.TrimSpace(expr), "(0)") {
+			for _, ev := range s.clickPaused {
+				send(map[string]any{"method": "Fetch.requestPaused", "sessionId": "S1", "params": ev})
+			}
+		}
 		s.mu.Lock()
 		navOK := s.navErr == ""
 		s.mu.Unlock()
@@ -279,5 +296,27 @@ func TestCapBufferAndTail(t *testing.T) {
 	}
 	if tailText("") != "no output" || !strings.HasPrefix(tailText(strings.Repeat("x", 700)), "...") {
 		t.Fatal("tailText")
+	}
+}
+
+func TestNewPageRemovesPeerConnectionsFromEveryDocument(t *testing.T) {
+	s := &scripted{}
+	b := fakeBrowser(t, s)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	p, err := b.NewPage(ctx, func(context.Context, Request) (Response, error) { return Response{}, ErrBlocked })
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Close()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.newDocScripts) != 1 {
+		t.Fatalf("scripts added to new documents: %d, want 1", len(s.newDocScripts))
+	}
+	for _, name := range []string{"RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel"} {
+		if !strings.Contains(s.newDocScripts[0], name) {
+			t.Errorf("the script does not remove %s: %s", name, s.newDocScripts[0])
+		}
 	}
 }

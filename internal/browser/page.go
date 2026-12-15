@@ -48,6 +48,15 @@ var dropResponseHeaders = map[string]bool{
 	"content-encoding": true, "content-length": true, "transfer-encoding": true, "connection": true, "keep-alive": true,
 }
 
+// noPeerConnections runs before a document's own scripts and removes the
+// peer connection constructors from it.
+const noPeerConnections = `(() => {
+  for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "RTCIceCandidate", "RTCSessionDescription"]) {
+    try { delete window[name]; } catch (e) {}
+    try { Object.defineProperty(window, name, {value: undefined, configurable: false, writable: false}); } catch (e) {}
+  }
+})();`
+
 // Page is one browser tab whose every request goes through a Fetcher.
 type Page struct {
 	b       *Browser
@@ -97,6 +106,9 @@ func (b *Browser) NewPage(ctx context.Context, fetch Fetcher) (*Page, error) {
 		// its own; the page bypasses it.
 		{"Network.setBypassServiceWorker", map[string]any{"bypass": true}},
 		{"Page.enable", map[string]any{}},
+		// Every document starts without peer connections, so a page
+		// has no way to the network that interception does not see.
+		{"Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": noPeerConnections}},
 		{"Runtime.enable", map[string]any{}},
 	}
 	for _, s := range steps {
@@ -264,6 +276,14 @@ func (p *Page) Navigate(ctx context.Context, rawURL string, timeout time.Duratio
 		return nil
 	}
 	return p.Settle(ctx, 500*time.Millisecond)
+}
+
+// touch restarts the quiet period Settle waits for, as if a request had
+// just ended: called after a click, whose requests may start late.
+func (p *Page) touch() {
+	p.mu.Lock()
+	p.last = time.Now()
+	p.mu.Unlock()
 }
 
 // Settle waits until no request has been in flight for quiet, or ctx ends.
