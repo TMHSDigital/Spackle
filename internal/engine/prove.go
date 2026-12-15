@@ -181,8 +181,11 @@ func (l *lab) image(ctx context.Context, lang string) (string, error) {
 func (l *lab) box(led *ledger.Writer, findingID string, parent int64, onFile func(rel string)) *agent.Box {
 	return &agent.Box{
 		Runtime: l.runtime, Profile: l.profile, Budget: l.r.budget, Root: l.root,
-		Record: evidenceRecorder(l.r.runDir, led, findingID, parent, onFile),
-		Deps:   l.deps.hook(),
+		// Passed directly, so a debug run, which may record no patterns
+		// for its root, copies the source as a scan does.
+		Exclude: l.r.cfg.Scan.Exclude,
+		Record:  evidenceRecorder(l.r.runDir, led, findingID, parent, onFile),
+		Deps:    l.deps.hook(),
 	}
 }
 

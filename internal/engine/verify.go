@@ -301,7 +301,10 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 	var current string // the finding whose proof is running
 	var lastSeq int64  // the sandbox_run event of the last recorded run
 	var recordErr error
+	// A verify run records no exclude patterns for the target, so the
+	// configured ones are passed to the sandbox copy directly.
 	box := &agent.Box{Runtime: rt, Profile: profile, Budget: bud, Root: targetDir,
+		Exclude: opts.Config.Scan.Exclude,
 		Record: func(purpose string, spec sandbox.Spec, res sandbox.Result) error {
 			lastSeq, _, recordErr = recordSandboxRun(opts.RunDir, led, current, 0, purpose, spec, res)
 			return recordErr
