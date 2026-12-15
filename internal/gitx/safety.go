@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // ErrUnsafeConfig is returned, instead of running git, for a repository
@@ -44,6 +45,26 @@ func (e uncheckedConfigError) Error() string {
 
 func (e uncheckedConfigError) Is(target error) bool {
 	return target == ErrUnsafeConfig || target == ErrNotRepo
+}
+
+// lazyFetchError is returned for a partial clone when the installed git
+// cannot be told not to fetch missing objects on demand from the remote
+// the repository names.
+type lazyFetchError struct{ key string }
+
+func (e lazyFetchError) Error() string {
+	return fmt.Sprintf("the repository is a partial clone (%s) and the installed git cannot be told not to fetch missing objects from its remote, so Spackle does not run git on it. Upgrade git to 2.45 or later", e.key)
+}
+
+func (e lazyFetchError) Is(target error) bool {
+	return target == ErrUnsafeConfig || target == ErrNotRepo
+}
+
+// promisorKey reports whether a configuration key makes the repository a
+// partial clone, whose commands can fetch from a remote.
+func promisorKey(key string) bool {
+	k := strings.ToLower(key)
+	return k == "extensions.partialclone" || strings.HasPrefix(k, "remote.") && strings.HasSuffix(k, ".promisor")
 }
 
 // localCommandKey reports whether a repository-level configuration key
@@ -87,6 +108,29 @@ func localCommandKey(key string, network bool) bool {
 	}
 	return false
 }
+
+// canDisableLazyFetch reports whether the installed git can be told not to
+// fetch missing objects of a partial clone on demand. baseEnv sets
+// GIT_NO_LAZY_FETCH, which came with the --no-lazy-fetch option; a git
+// that does not know the option ignores the variable. A test replaces it.
+var canDisableLazyFetch = func(ctx context.Context) bool {
+	lazyFetchOnce.Do(func() {
+		cmd := exec.CommandContext(ctx, "git", "--no-lazy-fetch", "version") //nolint:gosec // fixed program and arguments
+		cmd.Env = baseEnv()
+		lazyFetchOK = cmd.Run() == nil
+	})
+	return lazyFetchOK
+}
+
+// CanDisableLazyFetch reports whether the installed git can be told not to
+// fetch missing objects of a partial clone on demand. Without it a partial
+// clone is refused.
+func CanDisableLazyFetch(ctx context.Context) bool { return canDisableLazyFetch(ctx) }
+
+var (
+	lazyFetchOnce sync.Once
+	lazyFetchOK   bool
+)
 
 // configListArgs list the configuration with scope and origin. A test
 // replaces them to stand in for a git that does not know an option.
@@ -154,10 +198,13 @@ func checkLocalConfig(ctx context.Context, dir string, network bool) error {
 			}
 		}
 		// In a partial clone a local command can fetch from the promisor
-		// remote, so the remote's programs matter to every command.
-		k := strings.ToLower(key)
-		if k == "extensions.partialclone" || strings.HasPrefix(k, "remote.") && strings.HasSuffix(k, ".promisor") {
+		// remote, so the remote's programs matter to every command, and
+		// git must be able to turn that fetching off.
+		if promisorKey(key) {
 			network = true
+			if !canDisableLazyFetch(ctx) {
+				return lazyFetchError{key: strings.ToLower(key)}
+			}
 		}
 	}
 	for _, key := range keys {
@@ -278,7 +325,16 @@ func checkIncluded(ctx context.Context, dir, file string, network bool, depth in
 		// git cannot parse it, so neither can the check: refuse.
 		return unsafeConfigError{key: "include.path"}
 	}
-	for _, key := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+	keys := strings.Split(strings.TrimSpace(string(out)), "\n")
+	for _, key := range keys {
+		if promisorKey(key) {
+			network = true
+			if !canDisableLazyFetch(ctx) {
+				return lazyFetchError{key: strings.ToLower(key)}
+			}
+		}
+	}
+	for _, key := range keys {
 		if key == "" || !localCommandKey(key, network) {
 			continue
 		}

@@ -116,18 +116,26 @@ func doctorJSON(env Env, checks []check) int {
 	return ExitOK
 }
 
+// gitCheck is the doctor line for an installed git of version v (empty
+// when it could not be read). lazyOff says whether that git can be told
+// not to fetch missing objects of a partial clone on demand.
+func gitCheck(v string, lazyOff bool) check {
+	switch {
+	case v == "":
+		return check{"Tools", "git", "warn", "installed, but its version could not be read; Spackle needs git " + gitx.MinGitVersion + " or later to check a repository's configuration"}
+	case !gitx.VersionAtLeast(v, gitx.MinGitVersion):
+		return check{"Tools", "git", "warn", "git " + v + " is older than " + gitx.MinGitVersion + ": repositories are refused because their configuration cannot be checked. Upgrade git"}
+	case !lazyOff:
+		return check{"Tools", "git", "warn", "git " + v + " cannot be told not to fetch missing objects on demand, so partial clones are refused. Upgrade git to 2.45 or later"}
+	}
+	return check{"Tools", "git", "ok", "git " + v + ": history, worktrees and bisect are available"}
+}
+
 func doctorChecks(ctx context.Context, cfg config.Config) []check {
 	var out []check
 
 	if gitx.Available() {
-		switch v := gitx.Version(ctx); {
-		case v == "":
-			out = append(out, check{"Tools", "git", "warn", "installed, but its version could not be read; Spackle needs git " + gitx.MinGitVersion + " or later to check a repository's configuration"})
-		case !gitx.VersionAtLeast(v, gitx.MinGitVersion):
-			out = append(out, check{"Tools", "git", "warn", "git " + v + " is older than " + gitx.MinGitVersion + ": repositories are refused because their configuration cannot be checked. Upgrade git"})
-		default:
-			out = append(out, check{"Tools", "git", "ok", "git " + v + ": history, worktrees and bisect are available"})
-		}
+		out = append(out, gitCheck(gitx.Version(ctx), gitx.CanDisableLazyFetch(ctx)))
 	} else {
 		out = append(out, check{"Tools", "git", "missing", "install git for repository URLs, fix branches and bisect"})
 	}
