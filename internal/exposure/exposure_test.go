@@ -206,7 +206,7 @@ func TestBreachLookupNeedsTheFlagAndAKey(t *testing.T) {
 // it was.
 func TestBreachLookupDoesNotFollowRedirects(t *testing.T) {
 	other := 0
-	dest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	dest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		other++
 		_, _ = w.Write([]byte(`{}`))
 	}))
