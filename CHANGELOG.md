@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `spackle m365 hunt` credits a consent or permission grant in the Entra audit log to the user who gave it instead of to the application, so it joins that user's suspicious sign-in in a likely-takeover finding, and credits a role grant in the unified audit log to the account that gained the role, naming the administrator who made it. (#345)
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
