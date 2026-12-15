@@ -744,14 +744,25 @@ func capFindings(findings []finding.Finding, recorded map[string]bool, limit int
 }
 
 // recordFindings applies the max-findings cap and appends the findings to
-// the ledger when the run ends. findings must be ranked: the cap keeps the
-// first ones and lists the rest in a budget skip event under mapSeq.
+// the ledger when the run ends. findings are ranked again once the baseline
+// is applied: the cap keeps the first ones and lists the rest in a budget
+// skip event under mapSeq.
 // Findings that persist already wrote are kept whatever their rank (see
 // capFindings), because the report would load them anyway; if they alone
 // exceed the cap, a note says so. A finding that does not validate is a
 // Spackle bug, not a target problem, and is recorded as a reject instead
 // of being reported.
 func (r *runner) recordFindings(mapSeq int64, findings []finding.Finding, parent map[string]int64) error {
+	// The baseline is applied before the cap, so an accepted finding ranks
+	// after the open ones instead of taking their places, and an entry
+	// whose finding the cap leaves out still counts as used.
+	findings = append([]finding.Finding(nil), findings...)
+	for i := range findings {
+		if findings[i].Validate() == nil {
+			r.prepare(&findings[i])
+		}
+	}
+	findings = finding.Rank(findings)
 	if limit := r.cfg.Budget.MaxFindings; limit > 0 && len(findings) > limit {
 		var dropped []string
 		var over int

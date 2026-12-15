@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The baseline is applied before the `max_findings` cap, so accepted findings rank after open ones and no longer push a new open finding out of the report and past `--fail-on`, and a baseline entry whose finding the cap left out is no longer called stale. (#303)
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
