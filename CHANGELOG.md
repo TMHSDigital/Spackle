@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `spackle ad review` finds attack paths with one search from Domain Admins instead of one search per user, so a BloodHound export of 100,000 users is analyzed in under a second instead of hours. The paths found, their order and the choice among paths of equal length are unchanged. (#344)
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
