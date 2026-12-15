@@ -75,13 +75,28 @@ func (d *Directory) isPrivilegedGroup(p *Principal) bool {
 	return false
 }
 
-func (d *Directory) domainAdmins() *Principal {
-	for _, p := range d.Principals {
-		if p.Kind == "group" && (strings.HasSuffix(p.ID, "-512") || strings.EqualFold(p.Name, "Domain Admins")) {
-			return p
+// domainAdmins returns the Domain Admins groups, by ID: every group whose
+// SID ends in -512 (an export can cover several domains), or, when no
+// group has such a SID (an LDIF export, keyed by DN), every group named
+// Domain Admins. A group that is only named Domain Admins next to one
+// with the -512 SID is not Domain Admins.
+func (d *Directory) domainAdmins() []*Principal {
+	var bySID, byName []*Principal
+	for _, id := range d.sortedIDs() {
+		p := d.Principals[id]
+		if p.Kind != "group" {
+			continue
+		}
+		if strings.HasSuffix(p.ID, "-512") {
+			bySID = append(bySID, p)
+		} else if strings.EqualFold(p.Name, "Domain Admins") {
+			byName = append(byName, p)
 		}
 	}
-	return nil
+	if len(bySID) > 0 {
+		return bySID
+	}
+	return byName
 }
 
 // effectiveMembers returns every principal that is a member of g, through
@@ -293,25 +308,29 @@ func pathStarts(ps []Path) []string {
 }
 
 // attackPaths finds the shortest path from each enabled user who is not
-// already privileged to the Domain Admins group.
+// already privileged to a Domain Admins group.
 //
-// One breadth-first search from Domain Admins over the reversed edges gives
-// every principal's distance to it, so the whole search is linear in the
-// size of the graph. A principal's next hop is its first edge, in the order
+// One breadth-first search from every Domain Admins group at once, over
+// the reversed edges, gives every principal's distance to the nearest of
+// them, so the whole search is linear in the size of the graph. A principal's next hop is its first edge, in the order
 // the edges were read, to a principal one step closer. Of the shortest
 // paths from a user, that picks the one a forward breadth-first search from
 // the user would find.
 func (d *Directory) attackPaths(privUsers map[string]bool) []Path {
-	da := d.domainAdmins()
-	if da == nil {
+	das := d.domainAdmins()
+	if len(das) == 0 {
 		return nil
 	}
 	in := map[string][]int{}
 	for i, e := range d.Edges {
 		in[e.To] = append(in[e.To], i)
 	}
-	dist := map[string]int{da.ID: 0}
-	queue := []string{da.ID}
+	dist := map[string]int{}
+	var queue []string
+	for _, da := range das {
+		dist[da.ID] = 0
+		queue = append(queue, da.ID)
+	}
 	for len(queue) > 0 {
 		cur := queue[0]
 		queue = queue[1:]
@@ -342,7 +361,7 @@ func (d *Directory) attackPaths(privUsers map[string]bool) []Path {
 	paths := make([]Path, 0, len(starts))
 	for _, u := range starts {
 		var hops []Hop
-		for at := u.ID; at != da.ID; {
+		for at := u.ID; dist[at] > 0; {
 			e := d.Edges[next[at]]
 			hops = append(hops, Hop{From: d.name(e.From), Right: e.Right, To: d.name(e.To)})
 			at = e.To

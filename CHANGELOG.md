@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The pinned Semgrep moves to 1.189.0: the Action's `scanners` input installs it, and `spackle doctor` names it as the tested version. CI and releases move to golangci-lint v2.16.0, GoReleaser v2.20.6, govulncheck v1.11.0 and codeql-action v4.39.7, and the release image builds on Go 1.27.5.
 
+### Fixed
+
+- `spackle ad review` gives the same output on every run of the same export. Attack paths are searched from every Domain Admins group at once, so an export covering two domains, or one with another group named Domain Admins, no longer loses its attack paths on some runs; a group with the Domain Admins SID (RID 512) is used over one that only has the name. Of several shortest paths, the one through the membership read first is shown; accounts and groups with the same name, and the krbtgt account that is checked, are chosen by ID. (#368)
+
 ## [0.5.1] - 2026-12-15
 
 ### Fixed

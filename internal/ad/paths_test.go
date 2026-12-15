@@ -78,9 +78,13 @@ func BenchmarkAttackPaths(b *testing.B) {
 // user, kept to check that the faster search finds the same paths and
 // breaks ties between paths of equal length the same way.
 func (d *Directory) forwardPaths(privUsers map[string]bool) []Path {
-	da := d.domainAdmins()
-	if da == nil {
+	das := d.domainAdmins()
+	if len(das) == 0 {
 		return nil
+	}
+	target := map[string]bool{}
+	for _, da := range das {
+		target[da.ID] = true
 	}
 	out := map[string][]Edge{}
 	for _, e := range d.Edges {
@@ -94,7 +98,7 @@ func (d *Directory) forwardPaths(privUsers map[string]bool) []Path {
 		prev := map[string]Edge{}
 		seen := map[string]bool{u.ID: true}
 		queue := []string{u.ID}
-		found := false
+		found, end := false, ""
 		for len(queue) > 0 && !found {
 			cur := queue[0]
 			queue = queue[1:]
@@ -104,8 +108,8 @@ func (d *Directory) forwardPaths(privUsers map[string]bool) []Path {
 				}
 				seen[e.To] = true
 				prev[e.To] = e
-				if e.To == da.ID {
-					found = true
+				if target[e.To] {
+					found, end = true, e.To
 					break
 				}
 				queue = append(queue, e.To)
@@ -115,7 +119,7 @@ func (d *Directory) forwardPaths(privUsers map[string]bool) []Path {
 			continue
 		}
 		var hops []Hop
-		for at := da.ID; at != u.ID; {
+		for at := end; at != u.ID; {
 			e := prev[at]
 			hops = append([]Hop{{From: d.name(e.From), Right: e.Right, To: d.name(e.To)}}, hops...)
 			at = e.From
