@@ -2,8 +2,10 @@ package seed
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
+	"sync/atomic"
 
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/walk"
@@ -37,9 +39,22 @@ type Rule struct {
 	Fix      string
 }
 
-type codeSeeder struct{ rules []Rule }
+type codeSeeder struct {
+	rules []Rule
+	// untraced, when set, counts the files of the last run with a line
+	// too long to trace, for Note.
+	untraced *atomic.Int64
+}
 
 func (codeSeeder) Name() string { return "builtin-code" }
+
+// Note implements Noter.
+func (s codeSeeder) Note() string {
+	if s.untraced == nil || s.untraced.Load() == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d file(s) have lines over %d bytes (minified or generated code), which were not traced: their leads carry no data-flow trace.", s.untraced.Load(), maxTraceLine)
+}
 
 func (codeSeeder) Available() (bool, string) { return true, "" }
 
@@ -135,17 +150,32 @@ func (s codeSeeder) checks() func(walk.File) func(string) []Lead {
 			byLang[l] = append(byLang[l], &s.rules[i])
 		}
 	}
+	if s.untraced != nil {
+		s.untraced.Store(0)
+	}
 	return func(f walk.File) func(string) []Lead {
 		rules := byLang[f.Lang]
 		if len(rules) == 0 || walk.IsTestPath(f.Rel) {
 			return nil
 		}
-		return func(text string) []Lead { return matchRules(rules, f.Lang, f.Rel, text) }
+		return func(text string) []Lead {
+			leads, untraced := matchRulesTraced(rules, f.Lang, f.Rel, text)
+			if untraced && s.untraced != nil {
+				s.untraced.Add(1)
+			}
+			return leads
+		}
 	}
 }
 
 func matchRules(rules []*Rule, lang, rel, text string) []Lead {
-	var leads []Lead
+	leads, _ := matchRulesTraced(rules, lang, rel, text)
+	return leads
+}
+
+// matchRulesTraced is matchRules that also reports whether a line of the
+// file was too long to trace.
+func matchRulesTraced(rules []*Rule, lang, rel, text string) (leads []Lead, untraced bool) {
 	lines := strings.Split(text, "\n")
 	code := stripComments(lines, commentStyleOf(lang))
 	// The parse is read only for a file with a hit, and only once.
@@ -207,7 +237,7 @@ func matchRules(rules []*Rule, lang, rel, text string) []Lead {
 			leads = append(leads, l)
 		}
 	}
-	return leads
+	return leads, pf != nil && pf.untraced
 }
 
 // nearMatch looks for re in the code part of the lines around i.

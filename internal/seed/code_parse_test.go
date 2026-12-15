@@ -1,9 +1,101 @@
 package seed
 
 import (
+	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
+
+// minified is a bundle on one line: n functions that pass their argument
+// to eval, then one that reads the request.
+func minified(n int) string {
+	return strings.Repeat("var a=function(b){return eval(b)};", n) + "var r=function(req){var q=req.query.x;return eval(q)};"
+}
+
+// The rules read a minified file, where every assignment is on one long
+// line, in time that grows with the file and not with its square.
+func TestMinifiedFileIsLinear(t *testing.T) {
+	n, bound := 6000, 15*time.Second
+	if testing.Short() {
+		n, bound = 3000, 5*time.Second
+	}
+	src := minified(n)
+	done := make(chan []Lead, 1)
+	start := time.Now()
+	go func() { done <- leadsFor(t, "bundle.min.js", "javascript", src) }()
+	select {
+	case leads := <-done:
+		t.Logf("%d bytes: %v", len(src), time.Since(start))
+		if got := ruleLines(leads, "js-eval"); len(got) != 1 || got[0] != 1 {
+			t.Errorf("js-eval lines = %v, want [1]", got)
+		}
+		for _, l := range leads {
+			if len(l.Trace) != 0 {
+				t.Errorf("a lead on a %d-byte line has a trace: %v", len(src), l.Trace)
+			}
+		}
+	case <-time.After(bound):
+		t.Fatalf("rules on a %d-byte minified line still running after %v", len(src), bound)
+	}
+}
+
+// A line just under the limit is still traced, and the seeder says when
+// it left a file's long lines untraced.
+func TestLongLinesAreNotTraced(t *testing.T) {
+	short := "function h(req){var q=req.query.x;return eval(q)}"
+	long := short + ";" + strings.Repeat(" ", maxTraceLine)
+	under := short + ";" + strings.Repeat(" ", maxTraceLine-len(short)-1)
+	if len(under) != maxTraceLine {
+		t.Fatalf("len(under) = %d", len(under))
+	}
+	for name, tc := range map[string]struct {
+		src    string
+		traced bool
+	}{"short": {short, true}, "under": {under, true}, "long": {long, false}} {
+		leads := leadsFor(t, "a.js", "javascript", tc.src+"\n")
+		if got := ruleLines(leads, "js-eval"); len(got) != 1 {
+			t.Fatalf("%s: js-eval lines = %v", name, got)
+		}
+		for _, l := range leads {
+			if (len(l.Trace) > 0) != tc.traced {
+				t.Errorf("%s: trace = %v, want traced %v", name, l.Trace, tc.traced)
+			}
+		}
+	}
+	root, files := writeTree(t, map[string]string{"web/a.js": short + "\n", "web/b.min.js": long + "\n", "web/c.min.js": long + "\n"})
+	s := codeSeeder{rules: codeRules, untraced: new(atomic.Int64)}
+	if _, err := s.Run(context.Background(), root, files); err != nil {
+		t.Fatal(err)
+	}
+	note := s.Note()
+	if !strings.Contains(note, "2 file(s)") || !strings.Contains(note, "not traced") {
+		t.Errorf("note = %q", note)
+	}
+	if _, err := s.Run(context.Background(), root, files[:1]); err != nil {
+		t.Fatal(err)
+	}
+	if note := s.Note(); note != "" {
+		t.Errorf("note after a run with no long line = %q", note)
+	}
+}
+
+func BenchmarkMinifiedRules(b *testing.B) {
+	var rules []*Rule
+	for i := range codeRules {
+		for _, l := range codeRules[i].Langs {
+			if l == "javascript" {
+				rules = append(rules, &codeRules[i])
+			}
+		}
+	}
+	src := minified(5000)
+	b.SetBytes(int64(len(src)))
+	for b.Loop() {
+		matchRules(rules, "javascript", "bundle.min.js", src)
+	}
+}
 
 func leadsFor(t *testing.T, rel, lang, src string) []Lead {
 	t.Helper()

@@ -31,12 +31,29 @@ var requestSources = map[string]*regexp.Regexp{
 // maxTraceSteps bounds the steps a lead carries.
 const maxTraceSteps = 8
 
+// maxTraceLine is the longest line, in bytes, that a trace starts from or
+// is looked up for. Longer lines are generated or minified code: tracing
+// them costs time in proportion to the line for each value on it, and
+// their leads keep no trace.
+const maxTraceLine = 4096
+
 // parsedFile is the parse of one file for the rules, or nil.
 type parsedFile struct {
 	idx     *syntax.Index
 	f       *syntax.File
 	nonCode map[int]bool          // lines that are only comment or docstring
 	reached map[int][]syntax.Step // line -> the first request trail through it
+	// untraced is set when a line was left untraced for its length.
+	untraced bool
+}
+
+// tooLong reports whether line is too long to trace, and notes it.
+func (pf *parsedFile) tooLong(line int) bool {
+	if len(pf.f.Text(line)) > maxTraceLine {
+		pf.untraced = true
+		return true
+	}
+	return false
 }
 
 func parseForRules(lang, rel, text string) *parsedFile {
@@ -49,9 +66,26 @@ func parseForRules(lang, rel, text string) *parsedFile {
 	}
 	pf := &parsedFile{idx: syntax.NewIndex(f), f: f, nonCode: f.NonCodeLines(), reached: map[int][]syntax.Step{}}
 	src := requestSources[familyOf(lang)]
+	if src == nil {
+		return pf
+	}
+	// Whether a line reads the request is matched once per line, and a
+	// function's line is traced once, however many assignments share it
+	// (every one of them in a minified file).
+	reads := map[int]bool{}
 	for _, fn := range f.Funcs {
+		traced := map[int]bool{}
 		for _, a := range fn.Assigns {
-			if src == nil || !src.MatchString(f.Text(a.Line)) {
+			if traced[a.Line] {
+				continue
+			}
+			traced[a.Line] = true
+			r, seen := reads[a.Line]
+			if !seen {
+				r = !pf.tooLong(a.Line) && src.MatchString(f.Text(a.Line))
+				reads[a.Line] = r
+			}
+			if !r {
 				continue
 			}
 			for _, tr := range pf.idx.TraceSteps(fn, syntax.Seeds(fn, a.Line)) {
@@ -111,6 +145,9 @@ func (pf *parsedFile) literalSinkLine(line int) bool {
 // the values line itself defines. They are formatted for a lead and
 // redacted like a snippet.
 func (pf *parsedFile) trace(line int) []string {
+	if pf.tooLong(line) {
+		return nil
+	}
 	tr := pf.reached[line]
 	if tr == nil {
 		if fn := pf.f.Enclosing(line); fn != nil {
