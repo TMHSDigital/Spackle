@@ -123,8 +123,9 @@ func (r *Registry) gitLogTool() builtin {
 	}
 }
 
-// patchFile names a file in a patch header: "--- a/path" or "+++ b/path".
-var patchFile = regexp.MustCompile(`(?m)^(?:---|\+\+\+) [ab]/(.+?)\s*$`)
+// patchFile finds a file in a patch header: "--- a/path" or "+++ b/path",
+// with the name in double quotes when git quoted it (see patchName).
+var patchFile = regexp.MustCompile(`(?m)^(?:---|\+\+\+) ("(?:[^"\\\n]|\\.)*"|[ab]/.+?)\s*$`)
 
 type gitShowArgs struct {
 	Rev  string `json:"rev"`
@@ -211,12 +212,13 @@ func redactPatch(ctx context.Context, out string) (string, error) {
 		// like one. A rename names two files.
 		done := ""
 		for _, m := range patchFile.FindAllStringSubmatch(part, 2) {
-			if m[1] == done {
+			name, ok := patchName(m[1])
+			if !ok || name == done {
 				continue
 			}
-			done = m[1]
-			names[m[1]] = true
-			part, _ = redact.ApplyIn(m[1], part)
+			done = name
+			names[name] = true
+			part, _ = redact.ApplyIn(name, part)
 		}
 		parts = append(parts, part)
 	}
@@ -229,3 +231,60 @@ func redactPatch(ctx context.Context, out string) (string, error) {
 	}
 	return b.String(), nil
 }
+
+// patchName returns the file a patch header names, s being what follows
+// "--- " or "+++ ": "a/<path>" or "b/<path>", or the same in the double
+// quotes git puts around a name that holds a byte outside printable ASCII,
+// a quote or a backslash, with C escapes and octal bytes. It refuses
+// anything else, such as /dev/null.
+func patchName(s string) (string, bool) {
+	if strings.HasPrefix(s, `"`) {
+		if len(s) < 2 || !strings.HasSuffix(s, `"`) {
+			return "", false
+		}
+		var b strings.Builder
+		body := s[1 : len(s)-1]
+		for i := 0; i < len(body); i++ {
+			c := body[i]
+			if c != '\\' {
+				b.WriteByte(c)
+				continue
+			}
+			i++
+			if i >= len(body) {
+				return "", false
+			}
+			switch e := body[i]; e {
+			case 'a':
+				b.WriteByte('\a')
+			case 'b':
+				b.WriteByte('\b')
+			case 't':
+				b.WriteByte('\t')
+			case 'n':
+				b.WriteByte('\n')
+			case 'v':
+				b.WriteByte('\v')
+			case 'f':
+				b.WriteByte('\f')
+			case 'r':
+				b.WriteByte('\r')
+			case '"', '\\':
+				b.WriteByte(e)
+			default:
+				if i+2 >= len(body) || !isOctal(e) || !isOctal(body[i+1]) || !isOctal(body[i+2]) || e > '3' {
+					return "", false
+				}
+				b.WriteByte((e-'0')<<6 | (body[i+1]-'0')<<3 | (body[i+2] - '0'))
+				i += 2
+			}
+		}
+		s = b.String()
+	}
+	if !strings.HasPrefix(s, "a/") && !strings.HasPrefix(s, "b/") || len(s) == 2 {
+		return "", false
+	}
+	return s[2:], true
+}
+
+func isOctal(c byte) bool { return c >= '0' && c <= '7' }

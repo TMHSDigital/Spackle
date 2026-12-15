@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/TMHSDigital/spackle/internal/finding"
+	"github.com/TMHSDigital/spackle/internal/redact"
 )
 
 // jsonString quotes s as a JSON string, which matters for Windows paths.
@@ -752,5 +753,56 @@ func TestParseRealScannerOutput(t *testing.T) {
 		if class != dockerUserRoot.class {
 			t.Errorf("%s puts the root user in %s, the built-in check in %s", file, class, dockerUserRoot.class)
 		}
+	}
+}
+
+// gitleaks runs with --redact, so its report holds no value; the value it
+// located is read back from the file by line and column and hidden in
+// that file from then on. A location that does not fit the file is
+// passed over.
+func TestGitleaksValuesAreHiddenInTheirFiles(t *testing.T) {
+	bare := "hunter!" + "Xk9vQ2mP"
+	assigned := "q!7Zx" + "Lm29Vb"
+	multi := "opal!" + "Riv3rLant"
+	files := map[string]string{
+		"conf/app.ini":   "[db]\r\nlogin " + bare + " via proxy\r\n",
+		"conf/svc.cfg":   "client_ident => '" + assigned + "'\n",
+		"conf/short.txt": "ab\n",
+		"conf/multi.txt": "first " + multi + "\nsecond line\n",
+	}
+	root, _ := writeTree(t, files)
+	match := "client_ident => '" + assigned + "'"
+	report := `[
+	 {"RuleID":"generic-api-key","Description":"d","StartLine":2,"EndLine":2,"StartColumn":7,"EndColumn":` + fmt.Sprint(6+len(bare)) + `,"Match":"REDACTED","Secret":"REDACTED","File":` + jsonString(filepath.Join(root, "conf", "app.ini")) + `},
+	 {"RuleID":"generic-api-key","Description":"d","StartLine":1,"EndLine":1,"StartColumn":1,"EndColumn":` + fmt.Sprint(len(match)) + `,"Match":"REDACTED","Secret":"REDACTED","File":"conf/svc.cfg"},
+	 {"RuleID":"generic-api-key","Description":"d","StartLine":1,"EndLine":1,"StartColumn":1,"EndColumn":40,"Match":"REDACTED","Secret":"REDACTED","File":"conf/short.txt"},
+	 {"RuleID":"generic-api-key","Description":"d","StartLine":9,"EndLine":9,"StartColumn":1,"EndColumn":4,"Match":"REDACTED","Secret":"REDACTED","File":"conf/short.txt"},
+	 {"RuleID":"generic-api-key","Description":"d","StartLine":1,"EndLine":2,"StartColumn":7,"EndColumn":6,"Match":"REDACTED","Secret":"REDACTED","File":"conf/multi.txt"}
+	]`
+	var st parseStats
+	leads, err := gitleaksLeads([]byte(report), root, &st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(leads) != 5 {
+		t.Fatalf("got %d leads, want 5", len(leads))
+	}
+	for rel, v := range map[string]string{"conf/app.ini": bare, "conf/svc.cfg": assigned} {
+		out := redact.KeepLinesIn(rel, files[rel])
+		if strings.Contains(out, v) {
+			t.Errorf("the value gitleaks located in %s is not hidden there: %q", rel, out)
+		}
+		if again, _ := redact.ApplyIn(rel, "echo "+v); strings.Contains(again, v) {
+			t.Errorf("the value gitleaks located in %s is not hidden elsewhere in that file: %q", rel, again)
+		}
+	}
+	if out := redact.KeepLinesIn("conf/svc.cfg", files["conf/svc.cfg"]); !strings.Contains(out, "client_ident => '") {
+		t.Errorf("more than the value was hidden: %q", out)
+	}
+	if out := redact.KeepLinesIn("conf/app.ini", files["conf/app.ini"]); !strings.Contains(out, "login ") || !strings.Contains(out, " via proxy\r\n") {
+		t.Errorf("more than the value was hidden: %q", out)
+	}
+	if out := redact.KeepLinesIn("conf/short.txt", "ab\nother text\n"); out != "ab\nother text\n" {
+		t.Errorf("a location outside the file hid text: %q", out)
 	}
 }

@@ -799,6 +799,8 @@ type gitleaksFinding struct {
 	File        string `json:"File"`
 	StartLine   int    `json:"StartLine"`
 	EndLine     int    `json:"EndLine"`
+	StartColumn int    `json:"StartColumn"`
+	EndColumn   int    `json:"EndColumn"`
 }
 
 // parseGitleaks converts a gitleaks JSON report to leads. Every result is
@@ -813,12 +815,14 @@ func gitleaksLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 		return nil, badReport("gitleaks", err)
 	}
 	var leads []Lead
+	lines := map[string][]string{}
 	for _, f := range found {
 		rel, ok := scannerPath(root, f.File)
 		if !ok {
 			st.outside++
 			continue
 		}
+		rememberGitleaksValue(root, rel, f, lines)
 		rule := scrub(f.RuleID, 100)
 		detail := scrub(f.Description, 300)
 		if detail == "" {
@@ -843,6 +847,71 @@ func gitleaksLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 		leads = append(leads, l)
 	}
 	return leads, nil
+}
+
+// maxGitleaksFile bounds the file read back to find a reported value.
+const maxGitleaksFile = 8 << 20
+
+// gitleaksAssignment is a match that names its value: key = "value",
+// key: value, key => value.
+var gitleaksAssignment = regexp.MustCompile(`^[\w.\-]+["']?\s*(?::=|=>|=|:)\s*(.+)$`)
+
+// rememberGitleaksValue hides in rel the value gitleaks located there.
+// gitleaks runs with --redact, so its report holds no value; the value is
+// read back from the file at the reported line and columns (1-based,
+// inclusive bytes), and given to redaction as the infrastructure checks
+// give theirs. A location that spans lines or does not fit the line is
+// passed over, as is a value with a space or under 8 bytes. lines caches
+// the lines of each file read.
+func rememberGitleaksValue(root, rel string, f gitleaksFinding, lines map[string][]string) {
+	if f.StartLine < 1 || f.EndLine > f.StartLine || f.StartColumn < 1 || f.EndColumn < f.StartColumn {
+		return
+	}
+	ls, ok := lines[rel]
+	if !ok {
+		ls = readLinesForValue(root, rel)
+		lines[rel] = ls
+	}
+	if f.StartLine > len(ls) {
+		return
+	}
+	line := ls[f.StartLine-1]
+	if f.EndColumn > len(line) {
+		return
+	}
+	value := strings.TrimSpace(line[f.StartColumn-1 : f.EndColumn])
+	if m := gitleaksAssignment.FindStringSubmatch(value); m != nil {
+		value = strings.TrimSpace(m[1])
+	}
+	value = strings.TrimRight(value, ";,")
+	if len(value) >= 2 && strings.ContainsRune("\"'`", rune(value[0])) && value[len(value)-1] == value[0] {
+		value = value[1 : len(value)-1]
+	}
+	if len(value) < 8 || strings.ContainsAny(value, " \t") {
+		return
+	}
+	redact.Remember(rel, value)
+}
+
+// readLinesForValue returns the lines of rel without their line ends, or
+// nil when the file cannot be read or is too large.
+func readLinesForValue(root, rel string) []string {
+	abs, err := walk.Resolve(root, rel)
+	if err != nil {
+		return nil
+	}
+	if fi, err := os.Stat(abs); err != nil || !fi.Mode().IsRegular() || fi.Size() > maxGitleaksFile {
+		return nil
+	}
+	data, err := os.ReadFile(abs) //nolint:gosec // resolved inside the target root
+	if err != nil {
+		return nil
+	}
+	ls := strings.Split(string(data), "\n")
+	for i, l := range ls {
+		ls[i] = strings.TrimSuffix(l, "\r")
+	}
+	return ls
 }
 
 // ---- osv-scanner ----

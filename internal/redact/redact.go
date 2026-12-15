@@ -61,6 +61,12 @@ type rule struct {
 	// Kubernetes env value, a short quoted value). They take no part in
 	// Scan, so the secrets seeder does not report those a second time.
 	redactOnly bool
+	// keepIn, when set, replaces keep and redactKeep with a check that
+	// also knows which group holds the value.
+	keepIn func(group int, value string, redaction bool) bool
+	// veto, when not zero, is a capture group whose taking part drops the
+	// match: the text it marks belongs to another rule or seeder.
+	veto int
 }
 
 // notReference keeps a value for redaction unless it is plainly a reference
@@ -86,6 +92,64 @@ func lettersAndDigits(v string) bool {
 // configNames are the names the infrastructure seeders treat as holding a
 // credential (seed.secretName).
 const configNames = `password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credential`
+
+// assignNames are the endings of a name that holds a credential in an
+// unquoted assignment. The name must end in one, so DB_PASSWORD_FILE,
+// MAX_TOKENS and secret_name are not taken; PWD and PASS need a prefix
+// (DB_PWD, SMTP_PASS), so the shell's PWD and words such as bypass are not.
+const assignNames = `passw(?:or)?d|[_.-]pwd|[_.-]pass|secret|token|credentials?|` +
+	`(?:api|access|private|secret|account|master|signing|encryption)[_.-]?key|secret[_.-]?key[_.-]?base`
+
+// assignValueClass is a byte of an unquoted value: no space and no quote.
+// assignSpecial is a byte a value written as "name = value" must hold, a
+// digit or a symbol, because that form is also code (token = tok).
+const (
+	assignValueClass = `[^\s"'` + "`" + `]`
+	assignSpecial    = `[0-9!@#$%^&*+/~]`
+)
+
+var (
+	numberValue     = regexp.MustCompile(`^[+-]?[0-9][0-9._,]*$`)
+	identifierValue = regexp.MustCompile(`^[A-Za-z_][A-Za-z_]*$`)
+	secretWord      = regexp.MustCompile(`(?i)` + configNames + `|auth`)
+)
+
+// typeWords are values that name a type, as in a Python annotation
+// (password: str) or a TypeScript field (token: string).
+var typeWords = map[string]bool{
+	"str": true, "string": true, "int": true, "bool": true, "boolean": true, "bytes": true,
+	"number": true, "any": true, "object": true, "secretstr": true, "text": true, "char": true,
+	"varchar": true, "uuid": true, "unknown": true,
+}
+
+// assignedValue keeps the value of an unquoted assignment unless it is
+// plainly not a credential: too short, a reference or template, a boolean,
+// null, a number, a placeholder, the start of a list or map, a block
+// scalar, a type name, or code (a call, an index, an attribute, and unless
+// words is set, a variable named after the secret it holds).
+func assignedValue(v string, words bool) bool {
+	if len(v) < 4 || !notReference(v) || isPlaceholder(v) || numberValue.MatchString(v) {
+		return false
+	}
+	if strings.ContainsAny(v[:1], "[{(<>|=") {
+		return false
+	}
+	first := v[0]
+	ident := first == '_' || first == '$' || (first|0x20 >= 'a' && first|0x20 <= 'z')
+	if ident && strings.ContainsAny(v, "()[]{}") {
+		return false
+	}
+	if dottedIdentifier.MatchString(v) || typeWords[strings.ToLower(v)] {
+		return false
+	}
+	return words || !identifierValue.MatchString(v) || !secretWord.MatchString(v)
+}
+
+// mixedCase keeps a value that holds both upper and lower case letters, as
+// generated tokens do and identifiers written in snake case do not.
+func mixedCase(v string) bool {
+	return strings.IndexFunc(v, unicode.IsUpper) >= 0 && strings.IndexFunc(v, unicode.IsLower) >= 0
+}
 
 // possible reports whether the rule's literal gate lets text through.
 // lower returns the lower-cased text, computed at most once per scan.
@@ -220,6 +284,77 @@ var rules = []rule{
 		keep:       func(v string) bool { return !isPlaceholder(v) && entropy(v) >= 3.0 },
 		redactKeep: notReference,
 	},
+	{
+		name: "npm-token",
+		any:  []string{"npm_"},
+		re:   regexp.MustCompile(`\bnpm_[A-Za-z0-9]{36}\b`),
+	},
+	{
+		name: "pypi-token",
+		any:  []string{"pypi-AgEIcHlwaS5vcmc"},
+		re:   regexp.MustCompile(`\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}`),
+	},
+	{
+		name: "huggingface-token",
+		any:  []string{"hf_"},
+		re:   regexp.MustCompile(`\bhf_[A-Za-z0-9]{34,}\b`),
+		keep: mixedCase,
+	},
+	{
+		name: "sendgrid-key",
+		any:  []string{"SG."},
+		re:   regexp.MustCompile(`\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b`),
+	},
+	{
+		name: "digitalocean-token",
+		any:  []string{"_v1_"},
+		re:   regexp.MustCompile(`\bdo[opr]_v1_[a-f0-9]{64}\b`),
+	},
+	{
+		// An unquoted assignment: NAME=value in .env files and shell
+		// exports, name: value in YAML, name=value or name = value in
+		// .properties and INI files. The name must end in a credential
+		// word, so DB_PASSWORD_FILE and MAX_TOKENS are not taken, and the
+		// value must end the line (or come before a comment), so most code
+		// is not taken either. A query string parameter is the other form.
+		// An ENV or ARG line is left to config-env-secret and the Docker
+		// seeder (group 1 vetoes the match).
+		name: "assigned-secret",
+		any:  []string{"passw", "pwd", "secret", "token", "key", "credential", "_auth"}, fold: true,
+		re: regexp.MustCompile(`(?im)` +
+			`(?:^[ \t]*(env|arg)[ \t]+(?:[^\n]*?[^a-z0-9_.-])?|^|[^a-z0-9_.-])` +
+			`(?:[a-z0-9_.-]*(?:` + assignNames + `)|_auth)["']?` +
+			`(?:` +
+			`=(` + assignValueClass + `+?)` +
+			`|[ \t]+=[ \t]+(` + assignValueClass + `*` + assignSpecial + assignValueClass + `*?)` +
+			`|[ \t]*:[ \t]+(` + assignValueClass + `+?)` +
+			`)[;,]?(?:[ \t]+#[^\n]*)?[ \t]*\r?$` +
+			`|[?&](?:[a-z0-9_.-]*(?:` + assignNames + `))=([A-Za-z0-9._~%+/=-]+)`),
+		groups: []int{2, 3, 4, 5},
+		veto:   1,
+		// Group 2 is NAME=value with nothing around the "=", the form of
+		// .env files, where a value may be any word; in the other forms a
+		// word named after a secret (token: authToken) is code.
+		keepIn: func(group int, v string, redaction bool) bool {
+			if !assignedValue(v, group == 2) {
+				return false
+			}
+			return redaction || len(v) >= 8 && entropy(v) >= 3.0 && lettersAndDigits(v)
+		},
+	},
+	{
+		// A secret in a semicolon-separated connection string (ADO.NET,
+		// Azure Storage, Service Bus), also inside a quoted value.
+		name: "connection-string-secret",
+		any:  []string{"password", "pwd", "accountkey", "sharedaccesskey"}, fold: true,
+		re: regexp.MustCompile(`(?i);[ \t]*(?:password|pwd|accountkey|sharedaccesskey)[ \t]*=[ \t]*([^;"'\s]{4,})(?:;|["']|\s|$)` +
+			`|(?:^|["'\s])(?:password|pwd|accountkey|sharedaccesskey)[ \t]*=[ \t]*([^;"'\s]{4,});`),
+		groups: []int{1, 2},
+		keep: func(v string) bool {
+			return assignedValue(v, true) && len(v) >= 8 && entropy(v) >= 3.0 && lettersAndDigits(v)
+		},
+		redactKeep: func(v string) bool { return assignedValue(v, true) },
+	},
 	// The rules below only redact. Each covers a form an infrastructure
 	// seeder reports as a hardcoded secret by its name.
 	{
@@ -321,13 +456,16 @@ func scan(text string, redaction bool, file string) []Match {
 			keep = r.redactKeep
 		}
 		for _, loc := range r.re.FindAllStringSubmatchIndex(text, -1) {
-			start, end := -1, -1
+			if r.veto > 0 && loc[2*r.veto] >= 0 {
+				continue
+			}
+			start, end, group := -1, -1, 0
 			if len(r.groups) == 0 {
 				start, end = loc[0], loc[1]
 			}
 			for _, g := range r.groups {
 				if loc[2*g] >= 0 {
-					start, end = loc[2*g], loc[2*g+1]
+					start, end, group = loc[2*g], loc[2*g+1], g
 					break
 				}
 			}
@@ -335,7 +473,11 @@ func scan(text string, redaction bool, file string) []Match {
 				continue
 			}
 			value := text[start:end]
-			if keep != nil && !keep(value) {
+			if r.keepIn != nil {
+				if !r.keepIn(group, value, redaction) {
+					continue
+				}
+			} else if keep != nil && !keep(value) {
 				continue
 			}
 			cands = append(cands, candidate{

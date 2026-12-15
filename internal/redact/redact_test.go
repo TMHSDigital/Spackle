@@ -59,9 +59,9 @@ func TestRulesSortedAndComplete(t *testing.T) {
 		t.Fatalf("Rules() is not sorted: %v", got)
 	}
 	want := []string{
-		"anthropic-key", "authorization-header", "authorization-value", "aws-access-key-id", "aws-secret-access-key", "basic-auth-url",
-		"generic-secret", "github-token", "gitlab-token", "google-api-key", "jwt",
-		"openai-key", "private-key-block", "slack-token", "slack-webhook", "stripe-key",
+		"anthropic-key", "assigned-secret", "authorization-header", "authorization-value", "aws-access-key-id", "aws-secret-access-key", "basic-auth-url",
+		"connection-string-secret", "digitalocean-token", "generic-secret", "github-token", "gitlab-token", "google-api-key", "huggingface-token", "jwt",
+		"npm-token", "openai-key", "private-key-block", "pypi-token", "sendgrid-key", "slack-token", "slack-webhook", "stripe-key",
 	}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("Rules() = %v, want %v", got, want)
@@ -264,6 +264,7 @@ func TestApplyNeverLeaksAnyPlantedSecret(t *testing.T) {
 	secrets := []string{
 		awsKeyID, githubToken, githubPAT, gitlabToken, slackToken, slackWebhook, stripeKey,
 		googleKey, openaiKey, anthropicKey, privateKey, jwtToken,
+		npmToken, pypiToken, hfToken, sendgridKey, doToken,
 	}
 	for _, s := range secrets {
 		for _, wrap := range []string{"%s", "x = \"%s\"", "curl -H 'X: %s' host", "line1\n  %s\nline3"} {
@@ -458,25 +459,32 @@ func TestRedactionCoversWhatTheSeedersReport(t *testing.T) {
 
 func TestRuleGatesNeverHideAMatch(t *testing.T) {
 	samples := map[string]string{
-		"private-key-block":     "-----BEGIN RSA PRIVATE KEY-----\nMIIB\n-----END RSA PRIVATE KEY-----",
-		"aws-access-key-id":     "id = ASIA" + "IOSFODNN7EXAMPLE",
-		"aws-secret-access-key": "AWS_Secret_Access_Key = wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY",
-		"github-token":          "github_pat_" + "11ABCDEFG0123456789_abcdefghij",
-		"gitlab-token":          "glpat-" + "abcdefghij0123456789",
-		"slack-token":           "xoxb-" + "1234567890-abcdefghij",
-		"slack-webhook":         "https://hooks.slack.com/services/" + "T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
-		"stripe-key":            "rk_live_" + "abcdefghijklmnopqrstuvwx",
-		"google-api-key":        "AIza" + "SyA1234567890abcdefghijklmnopqrstuv",
-		"anthropic-key":         "sk-ant-" + "abcdefghijklmnopqrstuv",
-		"openai-key":            "sk-" + "abcdefghijklmnopqrstuvwx",
-		"jwt":                   "eyJhbGciOiJ" + ".eyJzdWIiOiIx" + ".c2lnbmF0dXJl",
-		"basic-auth-url":        "postgres://app:" + "s3cr3t-Pa55w0rd" + "@db.internal/app",
-		"generic-secret":        "Client-Secret: \"" + "q9Zr7Lm2Xv8Tn4Kd" + "\"",
-		"authorization-header":  "Authorization: Basic " + "eC1hY2Nlc3MtdG9rZW46b3BhcXVl",
-		"authorization-value":   "Authorization: " + "eC1hY2Nlc3MtdG9rZW46b3BhcXVl0451",
-		"config-env-secret":     "ENV APP_PASSWORD=" + "hunter22",
-		"config-k8s-secret":     "- name: DB_PASSWORD\n  value: " + "hunter22",
-		"config-short-secret":   `password = "` + "abc1" + `"`,
+		"private-key-block":        "-----BEGIN RSA PRIVATE KEY-----\nMIIB\n-----END RSA PRIVATE KEY-----",
+		"aws-access-key-id":        "id = ASIA" + "IOSFODNN7EXAMPLE",
+		"aws-secret-access-key":    "AWS_Secret_Access_Key = wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY",
+		"github-token":             "github_pat_" + "11ABCDEFG0123456789_abcdefghij",
+		"gitlab-token":             "glpat-" + "abcdefghij0123456789",
+		"slack-token":              "xoxb-" + "1234567890-abcdefghij",
+		"slack-webhook":            "https://hooks.slack.com/services/" + "T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+		"stripe-key":               "rk_live_" + "abcdefghijklmnopqrstuvwx",
+		"google-api-key":           "AIza" + "SyA1234567890abcdefghijklmnopqrstuv",
+		"anthropic-key":            "sk-ant-" + "abcdefghijklmnopqrstuv",
+		"openai-key":               "sk-" + "abcdefghijklmnopqrstuvwx",
+		"jwt":                      "eyJhbGciOiJ" + ".eyJzdWIiOiIx" + ".c2lnbmF0dXJl",
+		"basic-auth-url":           "postgres://app:" + "s3cr3t-Pa55w0rd" + "@db.internal/app",
+		"generic-secret":           "Client-Secret: \"" + "q9Zr7Lm2Xv8Tn4Kd" + "\"",
+		"authorization-header":     "Authorization: Basic " + "eC1hY2Nlc3MtdG9rZW46b3BhcXVl",
+		"authorization-value":      "Authorization: " + "eC1hY2Nlc3MtdG9rZW46b3BhcXVl0451",
+		"npm-token":                "npm_" + strings.Repeat("a1B2", 9),
+		"pypi-token":               "pypi-AgEIcHlwaS5vcmc" + strings.Repeat("a1B2c", 10),
+		"huggingface-token":        "hf_" + strings.Repeat("aB1c", 9),
+		"sendgrid-key":             "SG." + strings.Repeat("a1B_", 5) + "xy." + strings.Repeat("Q2w-", 10) + "abc",
+		"digitalocean-token":       "dop_v1_" + strings.Repeat("0a1b", 16),
+		"assigned-secret":          "DB_PASSWORD=" + "q9Zr7Lm2Xv8Tn4Kd",
+		"connection-string-secret": "Server=db;Password=" + "q9Zr7Lm2Xv8Tn4Kd;",
+		"config-env-secret":        "ENV APP_PASSWORD=" + "hunter22",
+		"config-k8s-secret":        "- name: DB_PASSWORD\n  value: " + "hunter22",
+		"config-short-secret":      `password = "` + "abc1" + `"`,
 	}
 	for _, r := range rules {
 		if len(r.any) == 0 {

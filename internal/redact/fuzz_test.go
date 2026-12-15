@@ -20,6 +20,10 @@ func FuzzApply(f *testing.F) {
 		"ghp_" + strings.Repeat("a1B2", 9),
 		"[REDACTED:generic-secret:0123abcd] and more",
 		"postgres://user:s3cretpassw0rd@db.internal:5432/app",
+		"DB_PASSWORD=Xk9vQ2mPz7Lw4Rt8\r\nexport API_TOKEN=Qw3rTy7uIo9p # note\n",
+		"db:\n  password: Xk9vQ2mPz7Lw4Rt8\n  token: ${TOKEN}\n",
+		"spring.datasource.password=Xk9vQ2mPz7Lw4Rt8\n/cb?client_secret=Xk9vQ2mP&x=1\n",
+		"Server=db;Password=Xk9vQ2mPz7;Database=app",
 	} {
 		f.Add(s)
 	}
