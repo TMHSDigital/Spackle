@@ -220,6 +220,13 @@ type ualRecord struct {
 		Name  string `json:"Name"`
 		Value string `json:"Value"`
 	} `json:"Parameters"`
+	// OperationProperties holds the rule of an UpdateInboxRules record,
+	// which Outlook, MAPI and EWS clients write: RuleName, RuleActions,
+	// RuleCondition and RuleOperation.
+	OperationProperties []struct {
+		Name  string `json:"Name"`
+		Value string `json:"Value"`
+	} `json:"OperationProperties"`
 	ModifiedProperties []struct {
 		Name     string `json:"Name"`
 		NewValue string `json:"NewValue"`
@@ -242,6 +249,11 @@ func (d *Data) addUAL(auditData, raw string) {
 	}
 	for _, p := range a.ModifiedProperties {
 		e.Params[strings.ToLower(p.Name)] = p.NewValue
+	}
+	for _, p := range a.OperationProperties {
+		if k := strings.ToLower(p.Name); e.Params[k] == "" {
+			e.Params[k] = p.Value
+		}
 	}
 	if a.ObjectID != "" {
 		e.Params["objectid"] = a.ObjectID

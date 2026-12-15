@@ -1,6 +1,7 @@
 package m365
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"sort"
@@ -254,6 +255,122 @@ func (h *hunter) rules() {
 	}
 }
 
+// ruleActions is what an Outlook rule does, read from the RuleActions
+// property of an UpdateInboxRules record.
+type ruleActions struct {
+	forward       string // text holding the forward and redirect recipients
+	del, markRead bool
+	folder        string // the folder mail is moved to: its name, or its id
+}
+
+func sortedKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// readRuleActions reads RuleActions. Clients write it as JSON, a list of
+// actions or an object holding one, each with an ActionType; the exact
+// shape varies, so every object with an ActionType is read wherever it
+// sits. Text that is not JSON is read as words: every address in it is a
+// recipient, since the rule's conditions are kept in another property.
+func readRuleActions(s string) ruleActions {
+	var a ruleActions
+	if strings.TrimSpace(s) == "" {
+		return a
+	}
+	var v any
+	if json.Unmarshal([]byte(s), &v) != nil {
+		low := lower(s)
+		a.forward = s
+		a.del = strings.Contains(low, "delete")
+		a.markRead = strings.Contains(low, "markasread") || strings.Contains(low, "mark as read")
+		if strings.Contains(low, "move") {
+			for _, f := range hideFolders {
+				if strings.Contains(low, f) {
+					a.folder = f
+					break
+				}
+			}
+		}
+		return a
+	}
+	a.walk(v)
+	return a
+}
+
+func (a *ruleActions) walk(v any) {
+	switch x := v.(type) {
+	case []any:
+		for _, item := range x {
+			a.walk(item)
+		}
+	case map[string]any:
+		kind := ""
+		for k, val := range x {
+			if s, ok := val.(string); ok && strings.EqualFold(k, "actiontype") {
+				kind = lower(s)
+			}
+		}
+		switch {
+		case kind == "":
+		case strings.Contains(kind, "forward") || strings.Contains(kind, "redirect"):
+			a.forward += " " + strings.Join(leaves(x), " ")
+		case strings.Contains(kind, "delete"):
+			a.del = true
+		case strings.Contains(kind, "markasread") || strings.Contains(kind, "markread"):
+			a.markRead = true
+		case strings.Contains(kind, "move"):
+			if a.folder == "" || !containsAny(a.folder, hideFolders) {
+				a.folder = folderName(x)
+			}
+		}
+		for _, k := range sortedKeys(x) {
+			a.walk(x[k])
+		}
+	}
+}
+
+// folderName returns the name of the folder a move action names, or its
+// id when only that is given.
+func folderName(m map[string]any) string {
+	id := ""
+	for _, k := range sortedKeys(m) {
+		s, ok := m[k].(string)
+		if !ok || !strings.Contains(lower(k), "folder") {
+			continue
+		}
+		if strings.HasSuffix(lower(k), "id") {
+			id = first(id, s)
+			continue
+		}
+		return s
+	}
+	return id
+}
+
+// leaves returns every string inside v, the recipients of an action among
+// them.
+func leaves(v any) []string {
+	var out []string
+	switch x := v.(type) {
+	case string:
+		out = append(out, x)
+	case []any:
+		for _, item := range x {
+			out = append(out, leaves(item)...)
+		}
+	case map[string]any:
+		for _, k := range sortedKeys(x) {
+			out = append(out, leaves(x[k])...)
+		}
+	}
+	return out
+}
+
 func hideReason(name string, del, markRead bool, folder string) string {
 	var why []string
 	if del {
@@ -296,14 +413,20 @@ func (h *hunter) ual() {
 		p := e.Params
 		switch {
 		case opIs(e.Op, "new-inboxrule", "set-inboxrule", "updateinboxrules"):
-			name := first(p["name"], p["identity"], p["objectid"])
-			if ext := h.external(p["forwardto"] + " " + p["redirectto"] + " " + p["forwardasattachmentto"]); len(ext) > 0 {
+			if strings.Contains(lower(p["ruleoperation"]), "remove") {
+				continue
+			}
+			name := first(p["name"], p["rulename"], p["identity"], p["objectid"])
+			acts := readRuleActions(p["ruleactions"])
+			del := strings.EqualFold(p["deletemessage"], "true") || acts.del
+			markRead := strings.EqualFold(p["markasread"], "true") || acts.markRead
+			if ext := h.external(p["forwardto"] + " " + p["redirectto"] + " " + p["forwardasattachmentto"] + " " + acts.forward); len(ext) > 0 {
 				h.add(Finding{Check: "inbox-rule-forward", Severity: "high", User: e.User, Time: e.Time,
 					Title:    fmt.Sprintf("%s created a rule that forwards mail to %s, from %s", e.User, strings.Join(ext, ", "), orUnknown(e.IP)),
 					Detail:   "Attackers who take over a mailbox add a rule that sends copies of incoming mail outside the organization.",
 					Evidence: []string{evidence(e.Raw)}, Contain: ruleContain(e.User, name)})
 			}
-			if why := hideReason(p["name"], strings.EqualFold(p["deletemessage"], "true"), strings.EqualFold(p["markasread"], "true"), p["movetofolder"]); why != "" {
+			if why := hideReason(first(p["name"], p["rulename"]), del, markRead, first(p["movetofolder"], acts.folder)); why != "" {
 				h.add(Finding{Check: "inbox-rule-hide", Severity: "high", User: e.User, Time: e.Time,
 					Title:    fmt.Sprintf("%s created a rule that hides mail (%s), from %s", e.User, why, orUnknown(e.IP)),
 					Detail:   "A rule that deletes mail or moves it to a folder nobody opens is how attackers hide replies and security alerts.",

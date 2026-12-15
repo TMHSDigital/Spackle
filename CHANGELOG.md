@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - `spackle m365 hunt` credits a consent or permission grant in the Entra audit log to the user who gave it instead of to the application, so it joins that user's suspicious sign-in in a likely-takeover finding, and credits a role grant in the unified audit log to the account that gained the role, naming the administrator who made it. (#345)
+- `spackle m365 hunt` reads inbox rules made in Outlook, or through MAPI or EWS, which the unified audit log records as `UpdateInboxRules` with the rule in `OperationProperties`: a rule that forwards or redirects outside the organization, deletes mail, or moves it to RSS Feeds, Conversation History, Archive, Junk or Deleted Items is reported, and joins a suspicious sign-in in a likely-takeover finding. A rule removal is not reported. (#346)
 
 ## [0.5.0] - 2026-12-13
 
