@@ -42,7 +42,7 @@ This is `SPK-8253B6AF`, real output from a running-target scan of the bundled de
 
 ## Quick start
 
-Spackle is one static binary. The first run below needs no model, no key and no container runtime.
+Spackle is one static binary. The first run below needs no model, no key and no container runtime. Scans of a git repository need git 2.26 or later, and git 2.45 or later for a partial clone (`git clone --filter=...`); `spackle doctor` checks the installed git.
 
 <details open>
 <summary><strong>Windows (PowerShell)</strong></summary>
