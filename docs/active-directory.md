@@ -85,7 +85,7 @@ spackle ad passwords hashes.txt --authorized-by "Pat Example, IT Director" --aut
 **Consent record.** Every run needs `--authorized-by`, `--authorization-date` and `--domain`, or it is refused. The record is kept in `<state_dir>/password-audits/<time>/consent.json`, with the counts per check and no hash or account name.
 
 **Input.** A hash export made with an established tool, on a machine the client controls:
-- impacket `secretsdump.py` output (`domain\user:rid:lmhash:nthash:::`, with or without `-user-status`);
+- impacket `secretsdump.py` output (`domain\user:rid:lmhash:nthash:::`, with or without `-user-status` and `-pwd-last-set`); password-history entries (`<user>_history<N>`) are recognized by that suffix only;
 - DSInternals `Get-ADDBAccount -All -DatabasePath ntds.dit -BootKey ... | Format-Custom -View PWDump` (the same format), or `-View HashcatNT` (`user:nthash`).
 
 The file may be UTF-8 or UTF-16 (Windows PowerShell 5.1 writes `>` and `Out-File` as UTF-16); both are read. The same holds for `ldifde -u` exports given to `ad review` and for the Microsoft 365 exports of `m365 hunt`.

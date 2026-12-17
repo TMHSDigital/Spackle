@@ -31,8 +31,14 @@ type Account struct {
 }
 
 var (
-	// impacket secretsdump and DSInternals PWDump: domain\user:rid:lm:nt:::
-	pwdumpRE = regexp.MustCompile(`^([^:]+):(\d+):([0-9a-fA-F]{32}):([0-9a-fA-F]{32}):::(?:\s*\(status=(\w+)\))?\s*$`)
+	// impacket secretsdump and DSInternals PWDump: domain\user:rid:lm:nt:::,
+	// followed by any number of (key=value) groups: secretsdump writes
+	// (pwdLastSet=...) for -pwd-last-set and (status=...) for -user-status.
+	pwdumpRE = regexp.MustCompile(`^([^:]+):(\d+):([0-9a-fA-F]{32}):([0-9a-fA-F]{32}):::((?:\s*\([^()]*\))*)\s*$`)
+	statusRE = regexp.MustCompile(`\(status=(\w+)\)`)
+	// historyRE is the name secretsdump gives a password-history entry:
+	// <name>_history<N>.
+	historyRE = regexp.MustCompile(`(?i)_history\d+$`)
 	// DSInternals HashcatNT and similar: user:nt
 	userNTRE = regexp.MustCompile(`^([^:]+):([0-9a-fA-F]{32})\s*$`)
 )
@@ -67,7 +73,10 @@ func Load(r io.Reader) (*Export, error) {
 		}
 		var name, lmHex, ntHex, status string
 		if m := pwdumpRE.FindStringSubmatch(line); m != nil {
-			name, lmHex, ntHex, status = m[1], m[3], m[4], m[5]
+			name, lmHex, ntHex = m[1], m[3], m[4]
+			if st := statusRE.FindStringSubmatch(m[5]); st != nil {
+				status = st[1]
+			}
 		} else if m := userNTRE.FindStringSubmatch(line); m != nil {
 			name, ntHex = m[1], m[2]
 		} else {
@@ -81,7 +90,7 @@ func Load(r io.Reader) (*Export, error) {
 		case strings.HasSuffix(name, "$"):
 			e.Machine++
 			continue
-		case strings.Contains(strings.ToLower(name), "_history"):
+		case historyRE.MatchString(name):
 			e.History++
 			continue
 		}
