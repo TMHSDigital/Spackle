@@ -162,7 +162,7 @@ Optional. It is skipped when the budget is gone, and it never fails the run. Cha
 ### Reports
 
 - Reads: the ledger only.
-- Writes: terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report.
+- Writes: terminal, Markdown, HTML, JSON, SARIF 2.1.0, a GitLab SAST report, GitHub Actions annotations, and the one-page brief as HTML and Markdown.
 - Model: no.
 
 Rendering uses no clock, no environment and no map iteration order, so the same ledger always produces the same bytes. `spackle report` re-renders a stored run. `spackle verify` retests the findings against the target as it is now (stored proofs in the sandbox, everything else a rule or check found by a deterministic rescan stored as a run of its own), appends the outcomes to the same ledger, writes a dated retest report to the run's `retests/` folder, and rewrites the reports.
@@ -231,7 +231,7 @@ Every directory under `internal/`:
 | `pwaudit` | Password audit from an impacket or DSInternals hash export: empty, shared, breached (sorted HIBP file searched in place), weak and name-equal passwords and LM hashes, as counts and names; MD4 for NT hashes; consent record required |
 | `recon` | The inventory of a domain's internet-facing names from Certificate Transparency and DNS, with brute force and web probes only when the scope allows them; adding chosen hosts to a scope file |
 | `redact` | Secret detection and redaction, used by seeders, tools, evidence writers and the provider wrapper |
-| `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report |
+| `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0, a GitLab SAST report, GitHub Actions annotations, and the brief as HTML and Markdown |
 | `sandbox` | Runs untrusted code in a locked-down container by driving the `docker` or `podman` command line |
 | `schematest` | Checks JSON against the schemas in `docs/schema`; used only by tests, so the CLI's `--json` output and the MCP tools' results are checked against the same files |
 | `secretcheck` | What a found secret is, from its format, and the opt-in read-only identity calls to GitHub, Slack and Stripe at fixed hosts (live, revoked or unknown) |
@@ -303,7 +303,7 @@ The ledger file is created exclusively and opened for append only, with mode 060
 
 The limits are configurable under `[sandbox]`. The flags are not.
 
-The target is mounted read-only at `/src` and copied into `/work` inside the container, so the working tree cannot be modified. Proof files and patched files are staged in a private temporary directory, mounted read-only, and copied over the source. This form of copy-on-write works on Docker Desktop for Windows.
+The target is mounted read-only at `/src` and copied into `/work` inside the container, so the working tree cannot be modified. Proof files and patched files are staged in a private folder, mounted read-only, and copied over the source; the folder is removed when the run ends. It is under `spackle/sandbox-stage/` in the user cache directory, because runtimes that run in a virtual machine share the home directory but not always the system temp directory, which is the fallback. This form of copy-on-write works on Docker Desktop for Windows.
 
 A run of the `go` tool also gets the image's compiled standard library: a volume that one run of `go build std` warms per image (root in that container, no network, the same dropped capabilities and limits, nothing of the target or of a model present), mounted read-only at `/spackle-gocache`. The bootstrap links its entries into the run's own `GOCACHE` on `/tmp`, which stays writable because `go test` writes there. A proof can therefore not change a build output that a later run reads. `[sandbox] go_cache = false` turns it off.
 

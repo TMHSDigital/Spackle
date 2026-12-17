@@ -72,16 +72,22 @@ Spackle has no telemetry. It does not report usage, errors or findings to the pr
 
 ## What is stored locally
 
-Each run writes to the state directory, `.spackle/` in the working directory unless `state_dir` says otherwise. Its directories and files, the clone of a git URL target included, are created with owner-only permissions.
+Each run writes to the state directory, `.spackle/` in the working directory unless `state_dir` says otherwise. Its directories and files, the clone of a git URL target included, are created with owner-only permissions. A few things are kept elsewhere: see [Outside the state directory](#outside-the-state-directory).
 
 | Item | Location | Content |
 | :--- | :--- | :--- |
 | Ledger | `runs/<run-id>/ledger.jsonl` | The record of the run: see below |
 | Findings | `runs/<run-id>/findings/<id>/` | `finding.json`, the proof under `poc/`, sandbox output under `evidence/`, `fix.patch`, `review.md` |
 | Exchanges | `runs/<run-id>/evidence/exchanges/` | Every request and response sent to a running target, redacted, with stored bodies capped in size |
+| Page screenshots | `runs/<run-id>/evidence/browser/` | A PNG of each page the browser crawl rendered. They show what the page showed, which can include personal data held by the target application |
 | DNS answers | `runs/<run-id>/evidence/dns/` | Each query of a posture scan and the public records it returned |
-| Reports | `runs/<run-id>/reports/` | Terminal, Markdown, HTML, JSON, SARIF and GitLab SAST |
+| Reports | `runs/<run-id>/reports/` | Every run writes all nine formats as `report.<ext>`: terminal, Markdown, HTML, JSON, SARIF, GitLab SAST, GitHub annotations, and the brief as HTML and Markdown. A run compared with an earlier one also gets `changes.md`, `changes.html` and `changes.json` |
+| Signatures | `runs/<run-id>/ledger.sig`, `runs/<run-id>/reports/*.sig` | Written only when `[output] signing_key_env` is set |
+| Retests | `runs/<run-id>/retests/` | The report of each `spackle verify` of the run, as Markdown and HTML named by its time |
+| Origin mark | `runs/<run-id>/origin` | An HMAC of the run id under the run key (below), so Spackle runs stored proofs only from runs this user made on this machine |
 | Run summary | `runs/<run-id>/summary.json` | The target, start time, outcome and finding counts of the run, for listings |
+| Password audits | `password-audits/<time>/consent.json` | Written by `spackle ad passwords`: who authorized the audit, the authorization date, the domain, when it was recorded, the export's file name, the number of accounts, and the count of each check. No account name or hash |
+| Mail tests | `mailtests/<test-id>/manifest.json` | Written by `spackle mailtest send`: the recipient address, the relay, when it was sent, and and for each test message its name, marker, and whether the relay accepted it. Not the relay's credentials |
 | Map cache | `cache/` | The target map, keyed by commit |
 | Exploitation data | `cache/intel/` | The CISA KEV catalog (reduced to CVE id, date added and ransomware use), the EPSS scores, and when they were fetched. Written only by `spackle intel update` |
 | Engagements | `engagements/<name>/` | What `spackle engagement new` was given: the client name, the contacts (often names and email addresses), dates, the authorization document's path and SHA-256 (not the document), the scope, the ids of the runs added, and the closeout. Never sent to a model or anywhere else. Delete the folder to remove it. See [engagements.md](engagements.md) |
@@ -89,6 +95,19 @@ Each run writes to the state directory, `.spackle/` in the working directory unl
 | Clones | `clones/<run-id>/` | The shallow clone of a git URL target |
 | Fix worktrees | `worktrees/<run-id>/` | The checkout that holds the fix branch |
 | Staged exports | `staged/<run-id>/` | The staged files a `--staged` scan reads, removed when the scan ends |
+
+### Outside the state directory
+
+Deleting the state directory does not remove these. The user configuration directory is `%AppData%` on Windows, `~/Library/Application Support` on macOS, and `$XDG_CONFIG_HOME` or `~/.config` on Linux. The user cache directory is `%LocalAppData%` on Windows, `~/Library/Caches` on macOS, and `$XDG_CACHE_HOME` or `~/.cache` on Linux.
+
+| Item | Location | Content | Removing it |
+| :--- | :--- | :--- | :--- |
+| Run key | `spackle/run-key` in the user configuration directory | A random key, created on the first run, that signs each run's origin mark | Delete the file. Spackle makes a new one, and `spackle verify` then refuses the runs made with the old key |
+| Sandbox staging | `spackle/sandbox-stage/` in the user cache directory, or the system temp directory when that cannot be used | While a sandbox run lasts: copies of the target's source, the proof and patched files, the manifests of a dependency install, and the egress proxy's configuration | Each run's folder is removed when the run ends. A run that is killed can leave one behind; delete the folder |
+| Parser cache | `spackle/wazero/` in the user cache directory | Machine code compiled from Spackle's own tree-sitter parsers. Nothing of the target | Delete the folder. The next run compiles it again |
+| Dependency volumes | Container volumes named `spackle-deps-<hash>`, with `--install-deps` only | The target's declared third-party packages, kept between scans | `docker volume ls --filter label=spackle.purpose=dependencies`, then `docker volume rm` (or `podman`) |
+| Go build cache volumes | Container volumes named `spackle-gocache-<hash>`, made before the first Go run in a sandbox image unless `[sandbox] go_cache = false` | The image's compiled Go standard library. Nothing of the target | `docker volume ls --filter label=spackle.purpose=go-build-cache`, then `docker volume rm` |
+| Temporary folders | `spackle-*` folders in the system temp directory | The browser profile of a crawl, which holds the target's cookies while it runs, the working folders of external scanners and chart rendering, a commit exported by `spackle debug`, the body of a pull request | Removed when the step ends. A process that is killed can leave one behind |
 
 ### What the ledger stores
 
