@@ -97,6 +97,7 @@ func runADPasswords(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle ad passwords: %v\n", err)
 		return ExitError
 	}
+	ignoreState(env, cfg)
 	counts := map[string]any{}
 	for _, c := range r.Categories {
 		if c.Assessed {

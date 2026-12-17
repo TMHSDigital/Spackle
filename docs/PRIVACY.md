@@ -108,7 +108,7 @@ Each run writes to the state directory, `.spackle/` in the working directory unl
 - **API keys.** They are read from the environment at the moment a provider is built and are never written.
 - **Secret values.** Only the rule, the location and a short hash.
 
-Findings do quote source lines, and evidence files hold sandbox output and captured traffic. Treat the state directory as sensitive. It describes weaknesses in your system and contains working proofs of concept. Add `.spackle/` to `.gitignore` and do not commit or share it without review. Remove real hostnames and unredacted reports before attaching anything to a public issue.
+Findings do quote source lines, and evidence files hold sandbox output and captured traffic. Treat the state directory as sensitive. It describes weaknesses in your system and contains working proofs of concept. Spackle writes a `.gitignore` holding `*` into the state directory when it is named `.spackle` or holds nothing but Spackle's files, so git does not pick it up; for a `state_dir` that is a folder of your own, add it to `.gitignore` yourself. Do not commit or share it without review. Remove real hostnames and unredacted reports before attaching anything to a public issue.
 
 Spackle does not upload this folder anywhere. With `--pr`, it pushes the fix branch to the repository's `origin` remote and opens a draft pull request whose body lists the fixed findings: their ids, titles, locations and severities.
 
