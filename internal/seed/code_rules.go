@@ -62,11 +62,23 @@ func (codeSeeder) Available() (bool, string) { return true, "" }
 type commentStyle struct {
 	hash    bool // "#" starts a comment that runs to the end of the line
 	slashes bool // "//" does, and "/* ... */" is a block comment
+	// backtick strings may span lines: Go raw strings and JavaScript
+	// template literals. rawBacktick says they have no escapes (Go).
+	backtick, rawBacktick bool
+	// triple quotes ("""...""" and '''...''') make strings that may span
+	// lines (Python).
+	triple bool
 }
 
 func commentStyleOf(lang string) commentStyle {
 	switch lang {
-	case "python", "ruby", "shell", "yaml", "toml", "dockerfile", "terraform":
+	case "python":
+		return commentStyle{hash: true, triple: true}
+	case "go":
+		return commentStyle{slashes: true, backtick: true, rawBacktick: true}
+	case "javascript", "typescript":
+		return commentStyle{slashes: true, backtick: true}
+	case "ruby", "shell", "yaml", "toml", "dockerfile", "terraform":
 		return commentStyle{hash: true}
 	case "php":
 		return commentStyle{hash: true, slashes: true}
@@ -81,13 +93,17 @@ func commentStyleOf(lang string) commentStyle {
 // it, so a word in a comment can neither hide a lead nor produce one, and a
 // statement that starts with "*" (Go, Python) or "#" (a JavaScript private
 // member) is still code. Comment markers inside string literals are kept.
+// A string that can span lines (see commentStyle) is carried to the next
+// line like a block comment, so a "/*" or "#" inside it is text and the
+// code after it is still read as code. Other strings end with their line.
 // It is a line scanner, not a parser: when in doubt it keeps the text.
 func stripComments(lines []string, st commentStyle) []string {
 	out := make([]string, len(lines))
 	inBlock := false
+	var quote byte // the open string's quote, carried only for multi-line kinds
+	triple := false
 	for n, line := range lines {
 		var b strings.Builder
-		var quote byte
 		for i := 0; i < len(line); i++ {
 			c := line[i]
 			next := byte(0)
@@ -103,12 +119,24 @@ func stripComments(lines []string, st commentStyle) []string {
 				continue
 			case quote != 0:
 				b.WriteByte(c)
-				if c == '\\' && next != 0 {
+				switch {
+				case c == '\\' && next != 0 && (quote != '`' || !st.rawBacktick):
 					b.WriteByte(next)
 					i++
-				} else if c == quote {
+				case c == quote && triple:
+					if strings.HasPrefix(line[i:], strings.Repeat(string(quote), 3)) {
+						b.WriteString(line[i+1 : i+3])
+						i += 2
+						quote, triple = 0, false
+					}
+				case c == quote:
 					quote = 0
 				}
+				continue
+			case st.triple && (c == '"' || c == '\'') && strings.HasPrefix(line[i:], strings.Repeat(string(c), 3)):
+				b.WriteString(line[i : i+3])
+				i += 2
+				quote, triple = c, true
 				continue
 			case c == '"' || c == '\'' || c == '`':
 				quote = c
@@ -126,6 +154,10 @@ func stripComments(lines []string, st commentStyle) []string {
 			b.WriteByte(c)
 		}
 		out[n] = b.String()
+		// Only a multi-line string stays open past its line.
+		if !triple && (quote != '`' || !st.backtick) {
+			quote = 0
+		}
 	}
 	return out
 }
