@@ -77,7 +77,7 @@ spackle scan ./examples/demo-app
 
 <br>
 
-Download an archive for your platform from [Releases](https://github.com/TMHSDigital/Spackle/releases). Each release has signed checksums, an SBOM and build provenance, and the release notes show how to verify them. A container image is published at `ghcr.io/tmhsdigital/spackle`; it holds only the binary, so use the archive for scans that run proofs in a sandbox.
+Download an archive for your platform from [Releases](https://github.com/TMHSDigital/Spackle/releases). Each release has signed checksums, an SBOM and build provenance. A container image is published at `ghcr.io/tmhsdigital/spackle`, signed and with provenance; it holds only the binary, so use the archive for scans that run proofs in a sandbox. [SECURITY.md](SECURITY.md#verify-a-release) shows how to verify an archive on Linux, macOS or Windows, and the image.
 
 </details>
 

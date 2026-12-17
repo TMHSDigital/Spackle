@@ -357,7 +357,11 @@ Nothing else needs turning off for a headless run: color is written only to a te
 Spackle is one static binary. Download a release archive, verify it, and run it.
 
 ```shell
-# Verify, with the GitHub CLI
+# Verify, with cosign 3 and the GitHub CLI
+cosign verify-blob checksums.txt \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp 'https://github.com/TMHSDigital/Spackle/.github/workflows/release.yml@refs/tags/v.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --ignore-missing -c checksums.txt
 gh attestation verify spackle_<version>_linux_amd64.tar.gz --repo TMHSDigital/Spackle \
   --signer-workflow TMHSDigital/Spackle/.github/workflows/release.yml
@@ -366,7 +370,7 @@ gh attestation verify spackle_<version>_linux_amd64.tar.gz --repo TMHSDigital/Sp
 spackle scan . --yes --format sarif,markdown --out spackle-report --fail-on high --no-fix
 ```
 
-The reports land in `spackle-report/report.sarif` and `spackle-report/report.md`. Status lines go to standard error. Use the exit code to pass or fail the job. All nine formats are also kept under `.spackle/runs/<run-id>/reports/`.
+[SECURITY.md](../SECURITY.md#verify-a-release) explains each check and gives the Windows and container image forms. The reports land in `spackle-report/report.sarif` and `spackle-report/report.md`. Status lines go to standard error. Use the exit code to pass or fail the job. All nine formats are also kept under `.spackle/runs/<run-id>/reports/`.
 
 To add a model, export the key variable from your CI system's secret store and pass `--provider`, `--model` and `--budget-usd`, or commit a `spackle.toml`. To report only on what a change touched, pass `--since <base revision>` after fetching that revision.
 
