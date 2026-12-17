@@ -445,7 +445,7 @@ spackle scan .\examples\demo-app --provider anthropic --model claude-opus-5-5</c
       <div><dt>The attacker's view</dt><dd>Each finding gives preconditions, the attack step by step, what it chains into and the blast radius, written for the person who has to decide what to fix first.</dd></div>
       <div><dt>Fix and verify</dt><dd>The fixer writes the smallest patch. It is accepted only if the changed files still compile, the proof stops working, and a passing test suite still passes.</dd></div>
       <div><dt>Runs offline</dt><dd>Ollama and any local OpenAI-compatible server are first-class. <code class="nb">--offline</code> refuses every connection that would leave the machine.</dd></div>
-      <div><dt>No listening ports</dt><dd>Spackle is a command, not a server. Nothing binds a port, there are no default credentials, and a test fails the build if that ever changes.</dd></div>
+      <div><dt>No listening ports of its own</dt><dd>Spackle is a command, not a server. Its code binds no port, there are no default credentials, and a test fails the build if a listener appears in it. During a running-target crawl, the headless browser it starts listens for DevTools on a random port on 127.0.0.1 until the crawl ends; set <code class="nb">[crawl] browser = "off"</code> to avoid that.</dd></div>
       <div><dt>Evidence ledger</dt><dd>Every run writes an append-only ledger. Reports are rebuilt from it alone, so a report is the same bytes every time.</dd></div>
       <div><dt>Your secrets stay put</dt><dd>Secret detection runs before anything reaches a model. Reports name the rule, the location and a short hash, never the value.</dd></div>
     </dl>

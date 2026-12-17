@@ -22,7 +22,7 @@ Does better than Spackle:
 Spackle does differently:
 
 - Requires an explicit authorized scope before any request to a live target.
-- Opens no listener and has no credentials to default.
+- Opens no listener of its own (the headless browser of a running-target crawl listens for DevTools on loopback while it runs) and has no credentials to default.
 - Redacts detected secrets before any model call.
 - Adds remediation for code findings: it writes a patch and checks it in a sandbox against the proof and the project's tests.
 - Keeps proofs as evidence in a run folder and does not package them as standalone tools.

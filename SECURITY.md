@@ -45,7 +45,7 @@ These are not security problems in Spackle, and a normal issue is the right plac
 The design rests on four principles. [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) describes each one and how it is enforced. [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md) say what has been built so far.
 
 - **Authorized use only.** A running target requires a scope file, a `[scope]` table in config, or a typed confirmation of the exact host before any request is sent. Redirects and links that leave the scope are refused and logged.
-- **No listening ports.** No package opens a listener, and a test fails the build if one appears outside test files. The MCP server speaks over stdin and stdout only, scans only local directories inside the roots you name, and calls a model only when you start it with `--allow-model`.
+- **No listening ports of its own.** No package opens a listener, and a test fails the build if one appears outside test files. The test cannot see a child process: during a running-target crawl, the headless browser Spackle starts listens for DevTools on a random port on 127.0.0.1 until the crawl ends, unless `[crawl] browser = "off"`. The MCP server speaks over stdin and stdout only, scans only local directories inside the roots you name, and calls a model only when you start it with `--allow-model`.
 - **Secrets are redacted before any model call.** Every outbound message and tool result passes through redaction first. A secret finding records the file, line, rule, and a short hash of the value, never the value.
 - **Clean room from ARTEX.** No ARTEX code, prompt, or asset is in this repository.
 

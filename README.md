@@ -103,7 +103,7 @@ Before a paid run Spackle prints an estimate and the hard caps, and waits for a 
 | **The attacker's view** | Each finding gives preconditions, the attack step by step, what it chains into and the blast radius, written for the person who has to decide what to fix first. |
 | **Fix and verify** | The fixer writes the smallest patch. It is accepted only if the changed files still compile, the proof stops working, and a passing test suite still passes. |
 | **Runs offline** | Ollama and any local OpenAI-compatible server are first-class. `--offline` refuses every connection that would leave the machine. |
-| **No listening ports** | Spackle is a command, not a server. Nothing binds a port, there are no default credentials, and a test fails the build if that ever changes. |
+| **No listening ports of its own** | Spackle is a command, not a server. Its code binds no port, there are no default credentials, and a test fails the build if a listener appears in it. During a running-target crawl, the headless browser it starts listens for DevTools on a random port on 127.0.0.1 until the crawl ends; set `[crawl] browser = "off"` to avoid that (see the [threat model](docs/THREAT_MODEL.md#residual-risks)). |
 | **Evidence ledger** | Every run writes an append-only ledger. Reports are rebuilt from it alone, so a report is the same bytes every time. |
 | **Your secrets stay put** | Secret detection runs before anything reaches a model. Reports name the rule, the location and a short hash, never the value. |
 
