@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 )
 
 var hex32 = regexp.MustCompile(`(?i)[0-9a-f]{32}`)
@@ -94,5 +95,47 @@ func TestADPasswordsSameSecondKeepsBothRecords(t *testing.T) {
 	dirs, err := os.ReadDir(filepath.Join(state, "password-audits"))
 	if err != nil || len(dirs) != 2 {
 		t.Fatalf("%d audit folders (%v)", len(dirs), err)
+	}
+}
+
+// The wordlist is read in the encodings Windows editors write, as the hash
+// export is: a UTF-8 byte order mark or UTF-16 must not hide its words.
+func TestADPasswordsWordlistEncodings(t *testing.T) {
+	cfg, _ := stateConfig(t, "none")
+	dir := t.TempDir()
+	export := filepath.Join(dir, "hashes.txt")
+	// The NT hash of Quokka-Lantern-77, a password in no built-in list.
+	if err := os.WriteFile(export, []byte("CORP\\zed:1101:aad3b435b51404eeaad3b435b51404ee:6b664dea28b30972e97cef3671adcb8e:::\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	words := "Summer2026\r\nQuokka-Lantern-77\r\n"
+	utf16le := []byte{0xFF, 0xFE}
+	for _, u := range utf16.Encode([]rune(words)) {
+		utf16le = append(utf16le, byte(u), byte(u>>8))
+	}
+	for name, body := range map[string][]byte{
+		"plain":   []byte(words),
+		"utf8bom": append([]byte{0xEF, 0xBB, 0xBF}, []byte("Quokka-Lantern-77\r\nSummer2026\r\n")...),
+		"utf16":   utf16le,
+	} {
+		t.Run(name, func(t *testing.T) {
+			list := filepath.Join(dir, name+".txt")
+			if err := os.WriteFile(list, body, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			out := filepath.Join(t.TempDir(), "audit.md")
+			code, _, stderr := run("ad", "passwords", export, "--wordlist", list, "--config", cfg, "--out", out,
+				"--authorized-by", "Pat Example", "--authorization-date", "2026-01-01", "--domain", "corp.example.test")
+			if code != ExitOK {
+				t.Fatalf("exit %d\n%s", code, stderr)
+			}
+			b, err := os.ReadFile(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(b), "`zed`") {
+				t.Errorf("the account with a wordlist password is not reported:\n%s", b)
+			}
+		})
 	}
 }
