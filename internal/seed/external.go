@@ -283,7 +283,7 @@ var TestedVersions = map[string]string{
 	"gitleaks":    "8.30.1",
 	"hadolint":    "2.16.1",
 	"osv-scanner": "2.7.1",
-	"semgrep":     "1.188.0",
+	"semgrep":     "1.189.0",
 	"trivy":       "0.77.0",
 	"checkov":     "3.4.15",
 }

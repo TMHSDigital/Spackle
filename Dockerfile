@@ -3,7 +3,7 @@
 # Both base images are pinned by digest, so a rebuild of the same commit
 # starts from the same bytes and a moved tag cannot change a release.
 # Update the digests by hand when the base images change.
-FROM --platform=$BUILDPLATFORM golang:1.27@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev

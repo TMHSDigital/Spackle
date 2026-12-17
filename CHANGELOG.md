@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The pinned Semgrep moves to 1.189.0: the Action's `scanners` input installs it, and `spackle doctor` names it as the tested version. CI and releases move to golangci-lint v2.16.0, GoReleaser v2.20.6, govulncheck v1.11.0 and codeql-action v4.39.7, and the release image builds on Go 1.27.5.
+
 ## [0.5.1] - 2026-12-15
 
 ### Fixed
