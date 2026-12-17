@@ -44,14 +44,21 @@ var (
 )
 
 func workflowLeads(rel, text string) []Lead {
-	docs := yamlDocs(text)
+	leads, _ := workflowLeadsBroken(rel, text)
+	return leads
+}
+
+// workflowLeadsBroken is workflowLeads, with the lines of the documents that did not
+// parse.
+func workflowLeadsBroken(rel, text string) ([]Lead, []int) {
+	docs, broken := yamlDocs(text)
 	if len(docs) == 0 || docs[0].Kind != yaml.MappingNode {
-		return nil
+		return nil, broken
 	}
 	root := docs[0]
 	jobsKey, jobs := yamlGet(root, "jobs")
 	if jobs == nil || jobs.Kind != yaml.MappingNode {
-		return nil // not a workflow
+		return nil, broken // not a workflow
 	}
 	var leads []Lead
 	lines := strings.Split(text, "\n")
@@ -100,7 +107,7 @@ func workflowLeads(rel, text string) []Lead {
 	if !hasPermissions {
 		at(wfNoPermissions, jobsKey.Line)
 	}
-	return leads
+	return leads, broken
 }
 
 // hasTrigger reports whether the workflow's "on" lists event, in any of the

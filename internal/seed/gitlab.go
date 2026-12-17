@@ -66,15 +66,17 @@ func isGitLabCIPath(rel string) bool {
 		strings.HasPrefix(low, ".gitlab/ci/") || strings.Contains(low, "/.gitlab/ci/")
 }
 
-func gitlabLeads(rel, text string) []Lead {
-	docs := yamlDocs(text)
+// gitlabLeadsBroken returns the leads of a GitLab CI file, with the lines of
+// the documents that did not parse.
+func gitlabLeadsBroken(rel, text string) ([]Lead, []int) {
+	docs, broken := yamlDocs(text)
 	if len(docs) == 0 {
-		return nil
+		return nil, broken
 	}
 	// A file with a spec: header has the pipeline in its second document.
 	root := docs[len(docs)-1]
 	if root.Kind != yaml.MappingNode {
-		return nil
+		return nil, broken
 	}
 	var leads []Lead
 	lines := strings.Split(text, "\n")
@@ -141,7 +143,7 @@ func gitlabLeads(rel, text string) []Lead {
 			}
 		}
 	}
-	return leads
+	return leads, broken
 }
 
 // glImageLine returns the line to report for an image or a service that is

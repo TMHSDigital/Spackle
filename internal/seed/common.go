@@ -10,7 +10,7 @@ import (
 
 // Builtin returns the seeders that need nothing installed.
 func Builtin() []Seeder {
-	return []Seeder{codeSeeder{rules: codeRules, untraced: new(atomic.Int64)}, secretsSeeder{}, infraSeeder{}, &renderSeeder{}}
+	return []Seeder{codeSeeder{rules: codeRules, untraced: new(atomic.Int64)}, secretsSeeder{}, infraSeeder{unparsed: &unparsedDocs{}}, &renderSeeder{}}
 }
 
 // All returns the built-in seeders followed by the scanner adapters.
