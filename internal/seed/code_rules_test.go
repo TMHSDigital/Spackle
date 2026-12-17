@@ -493,6 +493,18 @@ func TestCodeRulesCommentHandling(t *testing.T) {
 		{"go-tls-skip-verify", "go", "/* note */ cfg := tls.Config{InsecureSkipVerify: true}", true},
 		// "/*" inside a regular expression literal does not start a comment.
 		{"js-child-process-exec", "javascript", "const re = /\\/*$/\nexec(\"sh \" + cmd)", true},
+		// "/*" inside a string that spans lines is text, so the code after
+		// the string is still checked.
+		{"go-tls-skip-verify", "go", "package p\n\nconst usage = `\nusage: tool src/*.go\n`\n\nvar cfg = tls.Config{InsecureSkipVerify: true}\n", true},
+		{"js-eval", "javascript", "const help = `\n  lint src/*.js\n`;\nfunction run(q) { return eval(q); }\n", true},
+		{"js-eval", "typescript", "const cron = `\n*/5 * * * * run\n`;\nfunction run(q: string) { return eval(q); }\n", true},
+		// A Go raw string has no escapes: a backslash before the closing
+		// backtick does not keep it open.
+		{"go-tls-skip-verify", "go", "var dir = `C:\\`\nvar cfg = tls.Config{InsecureSkipVerify: true}\n", true},
+		// A "#" inside a triple-quoted Python string is text.
+		{"py-eval-exec", "python", "HELP = \"\"\"\ncolor: #fff\n\"\"\"\nresult = eval(user_input)\n", true},
+		// A comment after a closed multi-line string is still a comment.
+		{"js-eval", "javascript", "const t = `a\nb`; // eval(q)\n", false},
 	}
 	for _, c := range cases {
 		r, ok := byID[c.rule]
