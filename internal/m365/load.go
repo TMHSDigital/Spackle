@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const maxFile = 512 << 20
@@ -58,7 +59,15 @@ type Data struct {
 	Rules    []Rule
 	Forwards []Forward
 	Files    []string // "name (kind)"
+	// UnreadableAudit counts unified audit log rows whose AuditData is not
+	// JSON, and ExcelCut those among them exactly excelCellLimit characters
+	// long: cut by Excel when the export was opened and saved there.
+	UnreadableAudit, ExcelCut int
 }
+
+// excelCellLimit is the most characters an Excel cell holds. Excel cuts a
+// longer cell when it saves the file.
+const excelCellLimit = 32767
 
 // Load reads every export among paths (files, or folders one level deep).
 func Load(paths []string) (*Data, []string, error) {
@@ -240,6 +249,10 @@ type ualRecord struct {
 func (d *Data) addUAL(auditData, raw string) {
 	var a ualRecord
 	if json.Unmarshal([]byte(auditData), &a) != nil {
+		d.UnreadableAudit++
+		if utf8.RuneCountInString(auditData) == excelCellLimit {
+			d.ExcelCut++
+		}
 		return
 	}
 	t, _ := parseTime(a.CreationTime)
