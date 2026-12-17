@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/TMHSDigital/spackle/internal/ad"
 	"github.com/TMHSDigital/spackle/internal/pwaudit"
+	"github.com/TMHSDigital/spackle/internal/textx"
 )
 
 func runADPasswords(env Env, args []string) int {
@@ -53,18 +53,19 @@ func runADPasswords(env Env, args []string) int {
 	}
 	opts := pwaudit.Options{Breached: *breached, Words: words, Now: now, Privileged: map[string]bool{}}
 	if *wordlist != "" {
-		f, err := os.Open(*wordlist)
+		// Read whole and decoded like the hash export: Notepad and Windows
+		// PowerShell 5.1 write a byte order mark or UTF-16, and a line
+		// scanner would stop quietly at a very long line.
+		raw, err := os.ReadFile(*wordlist)
 		if err != nil {
 			fmt.Fprintf(env.Stderr, "spackle ad passwords: %v\n", err)
 			return ExitUsage
 		}
-		sc := bufio.NewScanner(f)
-		for sc.Scan() {
-			if w := strings.TrimSpace(sc.Text()); w != "" {
+		for _, line := range strings.Split(string(textx.DecodeBOM(raw)), "\n") {
+			if w := strings.TrimSpace(line); w != "" {
 				opts.Extra = append(opts.Extra, w)
 			}
 		}
-		_ = f.Close()
 	}
 	if *adExport != "" {
 		d, _, err := ad.Load([]string{*adExport})

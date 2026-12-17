@@ -98,8 +98,8 @@ Spackle does not read `ntds.dit` or decrypt anything, so the `spackle` binary ca
 | :--- | :--- |
 | Empty password | The NT hash of the empty password |
 | Password equal to the account name | The account name as written, in lower case, capitalized and in upper case, alone or followed by `1`, `123` or `!` |
-| Common or organization-specific password | A built-in list of common passwords; the words you give with `--word` (the organization's name, town, products) and seasons, each with common suffixes and the years around this one; and your own list with `--wordlist` |
-| Breached password | The Have I Been Pwned NTLM list you download yourself (the version ordered by hash), given with `--breached`. It is searched in place by binary search: never loaded whole, never sent anywhere. Without it the check is reported as not assessed |
+| Common or organization-specific password | A built-in list of common passwords; the words you give with `--word` (the organization's name, town, products) and seasons, each with common suffixes and the years around this one; and your own list with `--wordlist`, one word per line, in UTF-8 or UTF-16 like the hash export |
+| Breached password | The Have I Been Pwned NTLM list you download yourself (the version ordered by hash), given with `--breached`. It is searched in place by binary search: never loaded whole, never sent anywhere. A list that is not sorted by hash (the version ordered by prevalence) is refused, since a search in it would miss hashes. Without it the check is reported as not assessed |
 | Shared password | Accounts with the same hash, grouped. With `--ad` (the export `spackle ad review` reads), privileged accounts are called out, and groups holding them come first |
 | LM hash stored | A non-empty LM hash, which is cracked in minutes |
 

@@ -383,6 +383,12 @@ func searchBreached(path string, accounts []Account) ([]string, error) {
 	if !ok || !hibpLineRE.MatchString(first) {
 		return nil, fmt.Errorf("%s is not a Have I Been Pwned NTLM file: each line must be a 32-digit hash and a count (HASH:COUNT), sorted by hash", path)
 	}
+	notSorted := func() error {
+		return fmt.Errorf("%s is not sorted by hash, so a search in it would miss hashes it holds: download the list ordered by hash (pwned-passwords-ntlm-ordered-by-hash), not by prevalence", path)
+	}
+	if !sampleSorted(f, fi.Size()) {
+		return nil, notSorted()
+	}
 	var out []string
 	cache := map[[16]byte]bool{}
 	for _, a := range accounts {
@@ -392,6 +398,9 @@ func searchBreached(path string, accounts []Account) ([]string, error) {
 		in, seen := cache[a.nt]
 		if !seen {
 			in, err = sortedContains(f, fi.Size(), strings.ToUpper(hex.EncodeToString(a.nt[:])))
+			if errors.Is(err, errNotSorted) {
+				return nil, notSorted()
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -448,23 +457,74 @@ func lineAt(r io.ReaderAt, size, off int64) (line string, start, next int64, ok 
 	return strings.TrimRight(string(b), "\r"), start, next, true
 }
 
+// errNotSorted is returned when keys read from a file that must be sorted
+// by hash are out of order.
+var errNotSorted = errors.New("the file is not sorted by hash")
+
+// keyAt returns the upper-case hash of the first whole line at or after
+// off, and where the line after it starts.
+func keyAt(r io.ReaderAt, size, off int64) (key string, next int64, ok bool) {
+	line, _, next, ok := lineAt(r, size, off)
+	if !ok {
+		return "", 0, false
+	}
+	key, _, _ = strings.Cut(line, ":")
+	return strings.ToUpper(key), next, true
+}
+
+// sampleSorted reads lines spread evenly over the file and reports
+// whether their hashes are in order. A list ordered by prevalence fails it
+// at once.
+func sampleSorted(r io.ReaderAt, size int64) bool {
+	const samples = 64
+	prev := ""
+	for i := int64(0); i < samples; i++ {
+		key, _, ok := keyAt(r, size, size*i/samples)
+		if !ok {
+			break
+		}
+		if key < prev {
+			return false
+		}
+		prev = key
+	}
+	return true
+}
+
+// sortedContains binary-searches r, which must be sorted by hash, for
+// target. A binary search gives wrong answers on a file that is not sorted,
+// so every key it reads must fall between the keys read before it on
+// either side, and a search that ends without the target checks that the
+// line it ends on and the one after it are in order. Either failure is
+// errNotSorted.
 func sortedContains(r io.ReaderAt, size int64, target string) (bool, error) {
 	lo, hi := int64(0), size
+	below, above := "", "" // the greatest key read below target, the least above
 	for lo < hi {
 		mid := lo + (hi-lo)/2
-		line, _, next, ok := lineAt(r, size, mid)
+		key, next, ok := keyAt(r, size, mid)
 		if !ok {
 			hi = mid
 			continue
 		}
-		key, _, _ := strings.Cut(line, ":")
-		switch cmp := strings.Compare(strings.ToUpper(key), target); {
+		if key < below || (above != "" && key > above) {
+			return false, errNotSorted
+		}
+		switch cmp := strings.Compare(key, target); {
 		case cmp == 0:
 			return true, nil
 		case cmp < 0:
-			lo = next
+			lo, below = next, key
 		default:
-			hi = mid
+			hi, above = mid, key
+		}
+	}
+	if key, next, ok := keyAt(r, size, lo); ok {
+		if key < target {
+			return false, errNotSorted
+		}
+		if after, _, ok := keyAt(r, size, next); ok && after < key {
+			return false, errNotSorted
 		}
 	}
 	return false, nil
