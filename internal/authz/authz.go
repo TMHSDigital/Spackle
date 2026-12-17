@@ -26,7 +26,7 @@ const (
 	sourceInteractive = "interactive"
 )
 
-const howToAuthorize = "Pass --authorize <scope-file> or add a [scope] table with hosts to spackle.toml"
+const howToAuthorize = "Pass --authorize <scope-file>, or a config with a [scope] table using --config (a [scope] in a spackle.toml found in the working directory is not used)"
 
 // Options control how authorization is obtained.
 type Options struct {

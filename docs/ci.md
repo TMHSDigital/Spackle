@@ -504,7 +504,7 @@ A scheduled scan with a model spends money without anybody watching: set `--budg
 
 **`--yes` is required.** CI has no terminal. Without `--yes`, a run that would call a paid model is refused, because a pipe is not consent to spend money. With `--yes`, Spackle never prompts: the budgets and any authorization must come from flags or from the config file. A deterministic scan of a directory does not prompt either way, but pass `--yes` so the job never waits on a question.
 
-**A running target in CI needs a committed scope file.** A URL target always goes through the authorized-scope gate. With `--yes`, or with no terminal, the typed confirmation is not offered, so the scope must come from `--authorize <scope-file>` or a `[scope]` table in `spackle.toml`. Without one the run is refused with exit code 2 and nothing is sent.
+**A running target in CI needs a committed scope file.** A URL target always goes through the authorized-scope gate. With `--yes`, or with no terminal, the typed confirmation is not offered, so the scope must come from `--authorize <scope-file>`, or from a `[scope]` table in a config named with `--config` (in the Action, `args: --config spackle.toml`). A `[scope]` table in a `spackle.toml` that Spackle only finds in the working directory is dropped, because a pull request could widen it; keep the scope file or config in a place, and the workflow in a form, the pull request cannot change. Without a scope the run is refused with exit code 2 and nothing is sent.
 
 ```shell
 spackle scan http://localhost:8081 --yes --authorize ci/scope.toml --format sarif --out spackle-report

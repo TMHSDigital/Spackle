@@ -496,7 +496,7 @@ A local directory or a git URL needs no scope. A running target, given as an `ht
 Authorization comes from the first of these that is present:
 
 1. `--authorize <scope-file>`.
-2. A `[scope]` table with `hosts` in `spackle.toml`.
+2. A `[scope]` table with `hosts` in a config named with `--config`. A `[scope]` table in a `spackle.toml` that is only found in the working directory is not used (see the start of this page), so a scanned repository cannot authorize itself.
 3. On a terminal only, a typed confirmation: Spackle shows the host and you type it back. Case and surrounding spaces are ignored; anything else, including `y`, is not accepted. This is never offered with `--yes`, without a terminal, or over MCP.
 
 A source that is present but does not cover the target is a refusal. Spackle never falls through to the next source, so a wrong scope file cannot be papered over by a prompt.
