@@ -164,3 +164,45 @@ func TestCompareJoinsPriorFingerprints(t *testing.T) {
 		t.Fatalf("SARIF fingerprints %v", fp)
 	}
 }
+
+// New code of the same rule inserted above an old finding takes the old
+// finding's line, and so its id. The content decides the pairing: the old
+// code is still present (moved), and the inserted code is new.
+func TestCompareInsertionAboveAnOldFindingOfTheSameRule(t *testing.T) {
+	at := func(id, fp string, line int, severity string) finding.Finding {
+		f := cmpFinding(id, finding.StatusOpen, severity)
+		f.Fingerprint, f.Location = fp, finding.Location{File: "app.py", StartLine: line}
+		return f
+	}
+	older := Run{ID: "old", Findings: []finding.Finding{at("SPK-6841FF71", "fp-ls", 3, "medium")}}
+	newer := Run{ID: "new", Findings: []finding.Finding{
+		at("SPK-6841FF71", "fp-rm", 3, "critical"), // inserted: the old line's id
+		at("SPK-5E241D4B", "fp-ls", 4, "medium"),   // the old call, one line down
+	}}
+	c := Compare(older, newer)
+	if len(c.New) != 1 || c.New[0].ID != "SPK-6841FF71" || c.New[0].Severity != "critical" {
+		t.Errorf("new = %+v, want the inserted call", c.New)
+	}
+	if len(c.StillPresent) != 1 || c.StillPresent[0].ID != "SPK-5E241D4B" || c.StillPresent[0].Change != "moved from app.py:3" {
+		t.Errorf("still present = %+v, want the old call, moved", c.StillPresent)
+	}
+	if len(c.Gone) != 0 {
+		t.Errorf("gone = %+v", c.Gone)
+	}
+}
+
+// Two findings with the same content stay paired with the one at their own
+// place, not with each other's.
+func TestCompareKeepsIdenticalFindingsInPlace(t *testing.T) {
+	at := func(id string, line int) finding.Finding {
+		f := cmpFinding(id, finding.StatusOpen, "high")
+		f.Fingerprint, f.Location = "fp-dup", finding.Location{File: "app.py", StartLine: line}
+		return f
+	}
+	older := Run{ID: "old", Findings: []finding.Finding{at("SPK-00000010", 10), at("SPK-00000020", 20)}}
+	newer := Run{ID: "new", Findings: []finding.Finding{at("SPK-00000020", 20), at("SPK-00000010", 10)}}
+	c := Compare(older, newer)
+	if len(c.StillPresent) != 2 || c.StillPresent[0].Change != "" || c.StillPresent[1].Change != "" {
+		t.Errorf("still present = %+v, want both unchanged", c.StillPresent)
+	}
+}

@@ -28,54 +28,65 @@ type Comparison struct {
 
 // Compare reports which findings are only in the newer run, only in the
 // older run, or in both. Dismissed findings are left out on both sides.
-// Findings are matched by id first. The id includes the line, so the
-// findings left over are then matched by their content fingerprint, which
-// does not: a finding whose code only moved to another line is still
-// present, with the change "moved from <old location>". Runs stored before
-// fingerprints existed are matched by id alone. spackle runs compare and
-// the MCP compare_runs tool both use it.
+// Findings are matched by their content fingerprint first, since the id
+// includes the line: code inserted above an old finding of the same rule
+// takes the old finding's line and id, and only the content tells the two
+// apart. A finding whose code only moved to another line is still present,
+// with the change "moved from <old location>". Among findings with the same
+// content, the one with the same id is taken first, so identical code stays
+// paired in place. What is left is matched by id, which joins runs stored
+// before fingerprints existed and code edited in place. spackle runs compare
+// and the MCP compare_runs tool both use it.
 func Compare(older, newer Run) Comparison {
 	row := func(f finding.Finding) ComparedFinding {
 		return ComparedFinding{ID: f.ID, Title: f.Title, Severity: f.Severity.Label, Location: f.Location.String(), Status: f.Status}
 	}
 	olds, news := older.Active(), newer.Active()
 	pair := make([]int, len(news)) // index into olds, or -1
-	used := make([]bool, len(olds))
-	byID := map[string]int{}
-	for i, f := range olds {
-		if _, dup := byID[f.ID]; !dup {
-			byID[f.ID] = i
-		}
-	}
-	for i, f := range news {
+	for i := range pair {
 		pair[i] = -1
-		if j, ok := byID[f.ID]; ok && !used[j] {
-			pair[i], used[j] = j, true
-		}
 	}
+	used := make([]bool, len(olds))
 	// Every form of a fingerprint joins: a run stored before 0.4.1 has only
 	// the prior form of a newer run's fingerprint.
 	byPrint := map[string][]int{}
 	for j, f := range olds {
-		if used[j] {
-			continue
-		}
 		for _, fp := range f.Fingerprints() {
 			byPrint[fp] = append(byPrint[fp], j)
+		}
+	}
+	// byContent pairs each unpaired newer finding with an unused older one
+	// of the same content that same(new, old) accepts.
+	byContent := func(same func(n, o finding.Finding) bool) {
+		for i, f := range news {
+			if pair[i] >= 0 {
+				continue
+			}
+		search:
+			for _, fp := range f.Fingerprints() {
+				for _, j := range byPrint[fp] {
+					if !used[j] && same(f, olds[j]) {
+						pair[i], used[j] = j, true
+						break search
+					}
+				}
+			}
+		}
+	}
+	byContent(func(n, o finding.Finding) bool { return n.ID == o.ID })
+	byContent(func(finding.Finding, finding.Finding) bool { return true })
+	byID := map[string]int{}
+	for j, f := range olds {
+		if _, dup := byID[f.ID]; !dup && !used[j] {
+			byID[f.ID] = j
 		}
 	}
 	for i, f := range news {
 		if pair[i] >= 0 {
 			continue
 		}
-	search:
-		for _, fp := range f.Fingerprints() {
-			for _, j := range byPrint[fp] {
-				if !used[j] {
-					pair[i], used[j] = j, true
-					break search
-				}
-			}
+		if j, ok := byID[f.ID]; ok && !used[j] {
+			pair[i], used[j] = j, true
 		}
 	}
 
