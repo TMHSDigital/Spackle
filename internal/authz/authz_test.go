@@ -778,3 +778,14 @@ func TestPermitsRefusesRequestPortOutOfRange(t *testing.T) {
 		t.Fatalf("port 80 refused: %v", err)
 	}
 }
+
+// A [scope] table in a spackle.toml found in the working directory is
+// dropped as untrusted, so the refusal must not send the user there: it
+// names --authorize, or a config given with --config.
+func TestNoScopeRefusalPointsAtTrustedSources(t *testing.T) {
+	_, err := Gate(mustURL(t, "http://example.test/"), Options{Yes: true})
+	if err == nil || !strings.Contains(err.Error(), "--authorize <scope-file>") || !strings.Contains(err.Error(), "--config") ||
+		strings.Contains(err.Error(), "to spackle.toml") {
+		t.Fatalf("refusal = %v", err)
+	}
+}

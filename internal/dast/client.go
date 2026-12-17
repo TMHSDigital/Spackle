@@ -149,7 +149,7 @@ type hop struct {
 // build a client without authorization.
 func NewClient(g *authz.Grant, opts ClientOptions) (*Client, error) {
 	if g == nil || g.Source() == "" {
-		return nil, fmt.Errorf("%w: a live-target client needs a grant from the scope gate and none was given. Pass --authorize <scope-file> or add a [scope] table with hosts to spackle.toml", authz.ErrNotAuthorized)
+		return nil, fmt.Errorf("%w: a live-target client needs a grant from the scope gate and none was given. Pass --authorize <scope-file>, or a config with a [scope] table using --config (a [scope] in a spackle.toml found in the working directory is not used)", authz.ErrNotAuthorized)
 	}
 	scope := g.Scope()
 	if scope.MaxRequests <= 0 || !(scope.RequestsPerSecond > 0) { //nolint:staticcheck // written this way so NaN is refused too
