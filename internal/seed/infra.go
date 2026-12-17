@@ -3,7 +3,10 @@ package seed
 import (
 	"context"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/redact"
@@ -13,7 +16,56 @@ import (
 // infraSeeder checks deployment files: Dockerfiles, Kubernetes manifests,
 // Terraform, GitHub workflows and GitLab CI pipelines. Each kind lives in
 // its own file.
-type infraSeeder struct{}
+type infraSeeder struct {
+	// unparsed, when set, holds the YAML documents of the last run that
+	// did not parse, so the run says which were not checked.
+	unparsed *unparsedDocs
+}
+
+// unparsedDocs collects "file (the document at line N)" for the YAML
+// documents a run could not parse. Files are checked concurrently.
+type unparsedDocs struct {
+	mu    sync.Mutex
+	files []string
+}
+
+func (u *unparsedDocs) add(rel string, lines []int) {
+	if u == nil || len(lines) == 0 {
+		return
+	}
+	var at []string
+	for _, l := range lines {
+		at = append(at, "the document at line "+strconv.Itoa(l))
+	}
+	u.mu.Lock()
+	u.files = append(u.files, rel+" ("+strings.Join(at, ", ")+")")
+	u.mu.Unlock()
+}
+
+func (u *unparsedDocs) reset() {
+	if u == nil {
+		return
+	}
+	u.mu.Lock()
+	u.files = nil
+	u.mu.Unlock()
+}
+
+// Note names the YAML documents of the last run that were not checked
+// because they did not parse.
+func (s infraSeeder) Note() string {
+	if s.unparsed == nil {
+		return ""
+	}
+	s.unparsed.mu.Lock()
+	defer s.unparsed.mu.Unlock()
+	if len(s.unparsed.files) == 0 {
+		return ""
+	}
+	files := slices.Clone(s.unparsed.files)
+	slices.Sort(files)
+	return "YAML that did not parse was not checked (a template, or a half-written file): " + strings.Join(files, "; ") + "."
+}
 
 // RememberSecrets runs the infrastructure checks over files only so the
 // credentials they find are registered for redaction (see redact.Remember),
@@ -47,26 +99,36 @@ func (s infraSeeder) Run(ctx context.Context, _ string, files []walk.File) ([]Le
 
 func (infraSeeder) label() string { return "built-in infrastructure checks" }
 
-func (infraSeeder) checks() func(walk.File) func(string) []Lead {
+func (s infraSeeder) checks() func(walk.File) func(string) []Lead {
+	s.unparsed.reset()
 	return func(f walk.File) func(string) []Lead {
 		var check func(rel, text string) []Lead
+		// A YAML check also says which documents did not parse.
+		var yamlCheck func(rel, text string) ([]Lead, []int)
 		switch {
 		case f.Lang == "dockerfile":
 			check = dockerLeads
 		case isTerraformPath(f.Rel):
 			check = terraformLeads
 		case isWorkflowPath(f.Rel):
-			check = workflowLeads
+			yamlCheck = workflowLeadsBroken
 		case isGitLabCIPath(f.Rel):
-			check = gitlabLeads
+			yamlCheck = gitlabLeadsBroken
 		case f.Lang == "yaml":
-			check = k8sLeads
+			yamlCheck = k8sLeadsBroken
 		case isNetdevPath(f.Rel):
 			check = netdevLeads
 		default:
 			return nil
 		}
 		aliasTarget(f)
+		if yamlCheck != nil {
+			return func(text string) []Lead {
+				leads, broken := yamlCheck(f.Rel, text)
+				s.unparsed.add(f.Rel, broken)
+				return leads
+			}
+		}
 		return func(text string) []Lead { return check(f.Rel, text) }
 	}
 }

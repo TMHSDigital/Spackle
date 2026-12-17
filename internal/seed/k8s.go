@@ -3,6 +3,7 @@ package seed
 import (
 	"errors"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -62,23 +63,85 @@ var (
 
 // yamlDocs parses every document in text. A file that does not parse is not
 // an error for a scan: templated manifests (Helm) and half-written files
-// are common, and other tools exist to lint YAML.
-func yamlDocs(text string) []*yaml.Node {
+// are common, and other tools exist to lint YAML. A document that does not
+// parse must not hide the others, though: when the whole file fails, each
+// document is parsed on its own, and broken holds the line each one that
+// failed starts at.
+func yamlDocs(text string) (docs []*yaml.Node, broken []int) {
+	if docs, err := decodeYAML(text); err == nil {
+		return docs, nil
+	}
+	docs = nil
+	for _, d := range splitYAML(text) {
+		got, err := decodeYAML(d.text)
+		if err != nil {
+			broken = append(broken, d.line)
+			continue
+		}
+		docs = append(docs, got...)
+	}
+	return docs, broken
+}
+
+// decodeYAML decodes every document in text.
+func decodeYAML(text string) ([]*yaml.Node, error) {
 	var docs []*yaml.Node
 	dec := yaml.NewDecoder(strings.NewReader(text))
 	for {
 		var doc yaml.Node
 		err := dec.Decode(&doc)
 		if errors.Is(err, io.EOF) {
-			return docs
+			return docs, nil
 		}
 		if err != nil {
-			return nil
+			return docs, err
 		}
 		if doc.Kind == yaml.DocumentNode && len(doc.Content) == 1 {
 			docs = append(docs, doc.Content[0])
 		}
 	}
+}
+
+// yamlChunk is one document of a file, padded with empty lines so that the
+// lines of its nodes are the lines of the file.
+type yamlChunk struct {
+	text string
+	line int // where the document starts, from 1
+}
+
+// yamlSeparatorRE matches a line that starts a document ("---", optionally
+// followed by content) or ends one ("...").
+var yamlSeparatorRE = regexp.MustCompile(`^(?:---(?:[ \t].*)?|\.\.\.[ \t]*)\r?$`)
+
+// splitYAML splits text into its documents at separator lines in the first
+// column. A block scalar's content is indented, so a separator cannot be
+// part of one. Chunks with nothing but blank lines and comments are left
+// out.
+func splitYAML(text string) []yamlChunk {
+	lines := strings.Split(text, "\n")
+	var out []yamlChunk
+	flush := func(from, to int) {
+		body := lines[from:to]
+		blank := true
+		for _, l := range body {
+			if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "#") && t != "---" && t != "..." {
+				blank = false
+				break
+			}
+		}
+		if !blank {
+			out = append(out, yamlChunk{text: strings.Repeat("\n", from) + strings.Join(body, "\n"), line: from + 1})
+		}
+	}
+	start := 0
+	for i, l := range lines {
+		if i > start && yamlSeparatorRE.MatchString(l) {
+			flush(start, i)
+			start = i
+		}
+	}
+	flush(start, len(lines))
+	return out
 }
 
 // yamlGet returns the key and value nodes for key in a mapping, following
@@ -152,16 +215,24 @@ var podSpecPaths = map[string][]string{
 }
 
 func k8sLeads(rel, text string) []Lead {
+	leads, _ := k8sLeadsBroken(rel, text)
+	return leads
+}
+
+// k8sLeadsBroken is k8sLeads, with the lines of the documents that did not
+// parse.
+func k8sLeadsBroken(rel, text string) ([]Lead, []int) {
 	// A workload needs an apiVersion key. Most YAML files (CI, compose,
 	// app settings) have none and are not parsed at all. A backslash
 	// could spell the key with an escape in a quoted scalar, so such a
 	// file is still parsed.
 	if !strings.Contains(text, "apiVersion") && !strings.Contains(text, `\`) {
-		return nil
+		return nil, nil
 	}
 	var leads []Lead
 	lines := strings.Split(text, "\n")
-	for _, doc := range yamlDocs(text) {
+	docs, broken := yamlDocs(text)
+	for _, doc := range docs {
 		if yamlPath(doc, "apiVersion") == nil {
 			continue
 		}
@@ -175,7 +246,7 @@ func k8sLeads(rel, text string) []Lead {
 		}
 		leads = append(leads, podSpecLeads(rel, lines, spec)...)
 	}
-	return leads
+	return leads, broken
 }
 
 func podSpecLeads(rel string, lines []string, spec *yaml.Node) []Lead {
