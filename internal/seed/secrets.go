@@ -3,9 +3,12 @@ package seed
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/redact"
@@ -63,6 +66,7 @@ func (secretsSeeder) checks() func(walk.File) func(string) []Lead {
 
 func secretLeads(rel, text string) []Lead {
 	matches := redact.Scan(text)
+	snippets := secretSnippets(text, matches)
 	leads := make([]Lead, 0, len(matches))
 	for i, m := range matches {
 		sev := "high"
@@ -85,7 +89,7 @@ func secretLeads(rel, text string) []Lead {
 			Severity: sev,
 			File:     rel,
 			Line:     m.Line,
-			Snippet:  truncate(strings.TrimSpace(redactedLine(text, matches, i)), maxSnippet),
+			Snippet:  snippets[i],
 			Detail:   fmt.Sprintf("Rule %s matched a value with fingerprint %s.%s A credential stored in the repository is readable by everyone with access to the code and its history.", m.Rule, m.Hash, kindNote(kind)),
 			Fix:      "Revoke and rotate this credential, then load the new one from the environment or a secret manager. Removing the line is not enough because the value stays in version control history.",
 		}
@@ -98,42 +102,97 @@ func secretLeads(rel, text string) []Lead {
 	return leads
 }
 
-// redactedLine returns the line on which m starts with every match that
-// touches the line replaced by its marker. It works from the matches of the
-// whole text rather than rescanning the line, because a multi-line secret
-// cut down to one line would no longer match and would leak. idx is the
-// index of the match in matches, which are sorted and do not overlap, so
-// only the neighbours that touch the line are visited.
-func redactedLine(text string, matches []redact.Match, idx int) string {
-	m := matches[idx]
-	ls := strings.LastIndexByte(text[:m.Start], '\n') + 1
-	le := len(text)
-	if i := strings.IndexByte(text[m.Start:], '\n'); i >= 0 {
-		le = m.Start + i
-	}
-	first, last := idx, idx
-	for first > 0 && matches[first-1].End > ls {
-		first--
-	}
-	for last+1 < len(matches) && matches[last+1].Start < le {
-		last++
-	}
-	var b strings.Builder
-	pos := ls
-	for _, o := range matches[first : last+1] {
-		if o.End <= ls || o.Start >= le {
+// secretSnippets returns the snippet of each match: the start of the line
+// the match starts on, every match that touches the line replaced by its
+// marker, trimmed and cut to maxSnippet runes. It works from the matches of
+// the whole text rather than rescanning the line, because a multi-line
+// secret cut down to one line would no longer match and would leak.
+//
+// One line of a data file can hold thousands of matches, so the work stays
+// linear in the text: the start of each line is found once, the first match
+// touching it by binary search, only the part of the line the snippet keeps
+// is built, and matches on the same line share it.
+func secretSnippets(text string, matches []redact.Match) []string {
+	out := make([]string, len(matches))
+	ls, prev := -1, 0
+	for i, m := range matches {
+		if ls >= 0 && strings.IndexByte(text[prev:m.Start], '\n') < 0 {
+			out[i] = out[i-1]
+			prev = m.Start
 			continue
 		}
-		if o.Start > pos {
-			b.WriteString(text[pos:o.Start])
+		ls = strings.LastIndexByte(text[:m.Start], '\n') + 1
+		prev = m.Start
+		out[i] = lineSnippet(text, matches, ls)
+	}
+	return out
+}
+
+// lineSnippet builds the snippet of the line that starts at ls.
+func lineSnippet(text string, matches []redact.Match, ls int) string {
+	// The first match that touches the line; one from the line before may
+	// run into it.
+	k := sort.Search(len(matches), func(k int) bool { return matches[k].End > ls })
+	pos := ls
+	// Leading white space is trimmed, up to the first match.
+	for pos < len(text) && (k == len(matches) || pos < matches[k].Start) {
+		r, size := utf8.DecodeRuneInString(text[pos:])
+		if r == '\n' || !unicode.IsSpace(r) {
+			break
 		}
-		b.WriteString(redact.Marker(o.Rule, o.Hash))
-		pos = max(pos, o.End)
+		pos += size
 	}
-	if pos < le {
-		b.WriteString(text[pos:le])
+	var b strings.Builder
+	runes := 0
+	for runes <= maxSnippet && pos < len(text) {
+		if k < len(matches) && matches[k].Start <= pos {
+			o := matches[k]
+			marker := redact.Marker(o.Rule, o.Hash)
+			b.WriteString(marker)
+			runes += utf8.RuneCountInString(marker)
+			k++
+			// A secret that runs past the end of the line ends the line.
+			if strings.IndexByte(text[max(o.Start, ls):o.End], '\n') >= 0 {
+				pos = len(text)
+				break
+			}
+			pos = max(pos, o.End)
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(text[pos:])
+		if r == '\n' {
+			break
+		}
+		b.WriteString(text[pos : pos+size])
+		runes++
+		pos += size
 	}
-	return b.String()
+	snip := b.String()
+	// White space at the end of the line is trimmed; white space where
+	// the snippet is cut is kept when more of the line follows it.
+	if runes <= maxSnippet || restIsBlank(text, matches, k, pos) {
+		snip = strings.TrimRightFunc(snip, unicode.IsSpace)
+	}
+	return truncate(snip, maxSnippet)
+}
+
+// restIsBlank reports whether the line holds nothing but white space from
+// pos on. k is the first match at or after pos.
+func restIsBlank(text string, matches []redact.Match, k, pos int) bool {
+	for pos < len(text) {
+		if k < len(matches) && matches[k].Start <= pos {
+			return false
+		}
+		r, size := utf8.DecodeRuneInString(text[pos:])
+		if r == '\n' {
+			return true
+		}
+		if !unicode.IsSpace(r) {
+			return false
+		}
+		pos += size
+	}
+	return true
 }
 
 // kindNote says what the format shows the secret is.
