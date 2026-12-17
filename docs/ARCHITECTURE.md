@@ -282,7 +282,7 @@ Each run writes `<state_dir>/runs/<run-id>/ledger.jsonl`. Run ids have the form 
 | `evidence` | Files of the run folder with their SHA-256: every evidence file before `run.end`, and the files `spackle verify` adds or changes |
 | `run.end` | Outcome: `completed`, `budget-exhausted`, `interrupted`, `provider-failed` (the model provider failed on three investigations in a row) or `failed`. A later run can continue a `budget-exhausted`, `interrupted` or `provider-failed` scan (`scan --resume`), and retries the investigations its `budget.skip` lists under `failed`; its `run.start` names this run in `resumed_from`, and lists in `handled_leads` the leads the runs before it already investigated, so a run can be resumed more than once |
 
-The ledger file is created exclusively and opened for append only, with mode 0600 in a 0700 directory. The reader rejects a file with a missing, reordered or truncated event. The ledger is not cryptographically chained. See [THREAT_MODEL.md](THREAT_MODEL.md) for what that means.
+The ledger file is created exclusively and opened for append only, with mode 0600 in a 0700 directory. The reader rejects a file with a missing, reordered or truncated event. The hash chain described above lets `spackle runs verify` find an edit, but it carries no secret: someone who can rewrite the whole folder can rebuild a consistent chain. A signature with `[output] signing_key_env` closes that gap. See [THREAT_MODEL.md](THREAT_MODEL.md) for what that means.
 
 ## Sandbox profile
 

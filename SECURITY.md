@@ -27,6 +27,8 @@ Spackle is designed to examine systems on behalf of the person running it. It mu
 - A target repository running code on the host through Spackle's use of git.
 - The MCP server: a tool call that scans or reads outside the directories named with `--root`, reaches a running target, or reads outside the runs directory.
 - The MCP server: a tool call that makes Spackle call a model, and so spend money, when the server was started without `--allow-model`.
+- The MCP server: a tool call that writes into a scanned directory when the server was started without `--allow-write`, or that writes anything but `.spackle-baseline.json` with it.
+- A ledger edit that `spackle runs verify` reports as intact without the whole chain having been rebuilt, or a run whose `ledger.sig` verifies after the ledger was changed.
 - An API key being accepted from a flag or a config file, written to disk, or sent to a host other than its provider.
 - A release artifact whose signature or provenance does not verify.
 
