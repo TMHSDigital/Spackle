@@ -223,9 +223,9 @@ With a model configured, an accepted entry also reaches the reviewer: when it ch
 The report is SARIF 2.1.0. What it carries:
 
 - One result per finding that is not dismissed. Dismissed findings are left out.
-- One rule per finding class, with CWE tags.
+- One rule per finding class and severity, with CWE tags. Code scanning shows every result with its rule's severity, so the findings at a class's highest severity use the class as their rule id (`supply-chain`), a lower severity gets its own rule (`supply-chain/low`), and unscored findings of a scored class `supply-chain/unscored`.
 - `level`: `error` for critical and high, `warning` for medium, `note` for low and none.
-- `security-severity`: the CVSS 4.0 score, which code scanning uses for its own severity labels. Unscored findings carry none.
+- `security-severity`: the CVSS 4.0 score, on each result and, as the highest score of its results, on each rule, which is where code scanning reads its severity labels from. Unscored findings carry none.
 - Two fingerprints. `spackle/v1` is the finding id, derived from the class and the location (and the rule, for a finding made straight from a rule hit), so the same flaw keeps its alert across runs. `spackle/content/v1` is derived from the class, the file and the text of the flagged lines instead of the line number, so a finding moved by an edit elsewhere in the file keeps it too. For a finding on a line that holds a secret it is the form earlier versions sent (`prior_fingerprints` in the JSON report), so an existing alert is not closed and opened again.
 - `confidence` and `proof_status` as result properties.
 

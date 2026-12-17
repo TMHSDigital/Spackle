@@ -171,13 +171,14 @@ type sarifResultProps struct {
 
 func renderSARIF(run Run, w io.Writer) error {
 	active := run.Active()
-	rules, index := sarifRules(active)
+	ids := sarifRuleIDs(active)
+	rules, index := sarifRules(active, ids)
 
 	results := make([]sarifResult, 0, len(active))
-	for _, f := range active {
+	for i, f := range active {
 		res := sarifResult{
-			RuleID:              f.Class,
-			RuleIndex:           index[f.Class],
+			RuleID:              ids[i],
+			RuleIndex:           index[ids[i]],
 			Level:               sarifLevel(f.Severity.Label),
 			Message:             sarifText{Text: sarifMessage(f)},
 			Locations:           []sarifLocation{sarifLocate(f.Location, run.RepoPrefix)},
@@ -233,22 +234,62 @@ func renderSARIF(run Run, w io.Writer) error {
 	})
 }
 
-// sarifRules returns one rule per distinct finding class, sorted by id, and
-// the index of each class in that list.
-func sarifRules(active []finding.Finding) ([]sarifRule, map[string]int) {
+// sarifRuleIDs returns the rule id of each finding. Code scanning shows
+// every result with the security severity of its rule, so one rule per
+// class would show each finding with the class's worst score. A finding at
+// the highest severity label of its class keeps the class as its rule id,
+// so the alerts of the worst findings do not move; one of a lower label gets
+// <class>/<label>, and an unscored one <class>/unscored, a rule without a
+// security severity, so code scanning takes the result's level.
+func sarifRuleIDs(active []finding.Finding) []string {
+	type top struct {
+		score float64
+		label string
+	}
+	tops := map[string]top{}
+	for _, f := range active {
+		if f.Severity.Unscored {
+			continue
+		}
+		if t, ok := tops[f.Class]; !ok || f.Severity.Score > t.score {
+			tops[f.Class] = top{f.Severity.Score, f.Severity.Label}
+		}
+	}
+	ids := make([]string, len(active))
+	for i, f := range active {
+		t, scored := tops[f.Class]
+		switch {
+		case !scored:
+			ids[i] = f.Class // no finding of the class has a score
+		case f.Severity.Unscored:
+			ids[i] = f.Class + "/unscored"
+		case f.Severity.Label == t.label:
+			ids[i] = f.Class
+		default:
+			ids[i] = f.Class + "/" + f.Severity.Label
+		}
+	}
+	return ids
+}
+
+// sarifRules returns one rule per distinct rule id of ids (see
+// sarifRuleIDs), sorted by id, and the index of each id in that list. A
+// rule's security severity is the highest score among its own results.
+func sarifRules(active []finding.Finding, ids []string) ([]sarifRule, map[string]int) {
 	type agg struct {
+		class    string
 		cwes     []int
 		maxScore float64
 		scored   bool
 	}
-	byClass := map[string]*agg{}
-	var classes []string
-	for _, f := range active {
-		a, ok := byClass[f.Class]
+	byID := map[string]*agg{}
+	var order []string
+	for i, f := range active {
+		a, ok := byID[ids[i]]
 		if !ok {
-			a = &agg{}
-			byClass[f.Class] = a
-			classes = append(classes, f.Class)
+			a = &agg{class: f.Class}
+			byID[ids[i]] = a
+			order = append(order, ids[i])
 		}
 		for _, c := range f.CWE {
 			if n, ok := cweNumber(c); ok {
@@ -259,21 +300,27 @@ func sarifRules(active []finding.Finding) ([]sarifRule, map[string]int) {
 			a.maxScore, a.scored = f.Severity.Score, true
 		}
 	}
-	sort.Strings(classes)
+	sort.Strings(order)
 
-	rules := make([]sarifRule, 0, len(classes))
-	index := make(map[string]int, len(classes))
-	for i, class := range classes {
-		a := byClass[class]
+	rules := make([]sarifRule, 0, len(order))
+	index := make(map[string]int, len(order))
+	for i, id := range order {
+		a := byID[id]
+		class := a.class
 		sort.Ints(a.cwes)
+		// "" for the class's own rule, " (low)" for a lower-severity one.
+		suffix := ""
+		if _, sub, ok := strings.Cut(id, "/"); ok {
+			suffix = " (" + sub + ")"
+		}
 		rule := sarifRule{
-			ID:               class,
-			ShortDescription: sarifText{Text: class},
+			ID:               id,
+			ShortDescription: sarifText{Text: class + suffix},
 			Properties:       sarifRuleProps{Tags: []string{"security"}},
 		}
 		if info := finding.Info(class); info.Name != "" {
-			rule.Name = sarifRuleName(info.Name)
-			rule.ShortDescription = sarifText{Text: info.Name}
+			rule.Name = sarifRuleName(info.Name + suffix)
+			rule.ShortDescription = sarifText{Text: info.Name + suffix}
 			if len(info.Gains) > 0 {
 				rule.FullDescription = &sarifText{Text: info.Name + ". What an attacker gains: " + strings.Join(info.Gains, "; ") + "."}
 			}
@@ -296,7 +343,7 @@ func sarifRules(active []finding.Finding) ([]sarifRule, map[string]int) {
 			rule.Properties.SecuritySeverity = fmt.Sprintf("%.1f", a.maxScore)
 		}
 		rules = append(rules, rule)
-		index[class] = i
+		index[id] = i
 	}
 	return rules, index
 }
