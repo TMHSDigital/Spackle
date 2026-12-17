@@ -332,7 +332,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	}
 
 	if opts.DryRun {
-		return Result{Plan: buildPlan(opts, tgt, m, leads, statuses, scanNotes, agentic, defaultProv)}, nil
+		return Result{Plan: buildPlan(opts, tgt, m, leads, statuses, scanNotes, agentic, defaultProv, provs)}, nil
 	}
 	// A scanner that failed is coverage the run does not have: say so where
 	// a CI log shows it, not only in the report's coverage table.
@@ -346,6 +346,9 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 		est := estimate(opts.Config, defaultProv, llm.NewPricer(llm.PricesFromConfig(opts.Config.Pricing)), len(leads))
 		say("%s", est.String())
 		if err := confirmEstimate(opts.Config, opts.Config.ForStage(config.StageInvestigator), est, opts.Confirm); err != nil {
+			return Result{}, err
+		}
+		if err := refuseUnpricedStages(opts.Config, provs, opts.Confirm, config.Stages...); err != nil {
 			return Result{}, err
 		}
 	}
@@ -612,7 +615,7 @@ func prepareTree(ctx context.Context, opts *Options, tgt target.Target, runID st
 }
 
 // buildPlan says what a scan would read, run and cost, for --dry-run.
-func buildPlan(opts Options, tgt target.Target, m mapper.Map, leads []seed.Lead, statuses []seed.Status, scanNotes []string, agentic bool, defaultProv llm.Provider) *Plan {
+func buildPlan(opts Options, tgt target.Target, m mapper.Map, leads []seed.Lead, statuses []seed.Status, scanNotes []string, agentic bool, defaultProv llm.Provider, provs *providers) *Plan {
 	plan := &Plan{
 		Target: tgt.Display, TargetKind: string(tgt.Kind), Mode: ledger.ModeDeterministic,
 		Files: m.FileCount, Languages: m.LanguageNames(), NotRead: []string{}, Seeders: statuses,
@@ -641,7 +644,11 @@ func buildPlan(opts Options, tgt target.Target, m mapper.Map, leads []seed.Lead,
 		// paid model is refused too.
 		switch {
 		case opts.Confirm == nil:
-			if why := unpricedRefusal(opts.Config, opts.Config.ForStage(config.StageInvestigator), est); why != "" {
+			why := unpricedRefusal(opts.Config, opts.Config.ForStage(config.StageInvestigator), est)
+			if why == "" {
+				why = unpricedStage(opts.Config, provs, config.Stages...)
+			}
+			if why != "" {
 				plan.Notes = append(plan.Notes, "A real run with these settings would be refused: "+why)
 			}
 		case !est.Local && !opts.Interactive:

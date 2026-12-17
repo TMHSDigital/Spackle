@@ -127,6 +127,40 @@ func unpricedRefusal(cfg config.Config, m config.Model, est Estimate) string {
 		est.CapUSD, est.Model, est.Model, est.CapTokens)
 }
 
+// unpricedStage is unpricedRefusal for every stage a mode runs, not only
+// the one its estimate is made for: a planner, reviewer, prover or fixer on
+// a remote model without a price escapes the dollar cap as surely as the
+// investigator would. It names the stage and its model, and returns "" when
+// every stage may go ahead. The providers were built by preflightModel, so
+// a stage whose provider cannot be built is not checked again here.
+func unpricedStage(cfg config.Config, provs *providers, stages ...string) string {
+	pricer := llm.NewPricer(llm.PricesFromConfig(cfg.Pricing))
+	for _, stage := range stages {
+		prov, err := provs.forStage(stage)
+		if err != nil {
+			continue
+		}
+		est := estimateN(cfg, prov, pricer, 1)
+		if why := unpricedRefusal(cfg, cfg.ForStage(stage), est); why != "" {
+			return "the " + stage + " stage runs on " + est.Model + ", and " + why
+		}
+	}
+	return ""
+}
+
+// refuseUnpricedStages refuses a run that nobody confirms when one of its
+// stages is on a model whose spend the dollar cap cannot hold. An operator
+// who confirmed the estimate was shown it and chose.
+func refuseUnpricedStages(cfg config.Config, provs *providers, confirm func(Estimate) bool, stages ...string) error {
+	if confirm != nil {
+		return nil
+	}
+	if why := unpricedStage(cfg, provs, stages...); why != "" {
+		return fmt.Errorf("%w: %s", ErrRefused, why)
+	}
+	return nil
+}
+
 // estimate is the estimate of a scan with the given number of leads: one
 // investigation per lead plus four, up to maxIntents.
 func estimate(cfg config.Config, prov llm.Provider, pricer llm.Pricer, leads int) Estimate {

@@ -195,6 +195,9 @@ func Debug(ctx context.Context, opts DebugOptions) (_ Result, err error) {
 	if err := confirmEstimate(cfg, cfg.ForStage(config.StageFixer), est, opts.Confirm); err != nil {
 		return Result{}, err
 	}
+	if err := refuseUnpricedStages(cfg, provs, opts.Confirm, config.StageProver); err != nil {
+		return Result{}, err
+	}
 
 	runID, err := runIDFor(opts.RunID, cfg.StateDir, clock)
 	if err != nil {
