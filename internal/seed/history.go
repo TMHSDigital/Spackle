@@ -35,6 +35,7 @@ func HistorySecretLeads(hunks []gitx.AddedHunk, current func(rel string) (string
 		text    string
 		matches []redact.Match
 		j       int
+		snippet string
 	}
 	type leak struct {
 		first   occurrence
@@ -64,12 +65,16 @@ func HistorySecretLeads(hunks []gitx.AddedHunk, current func(rel string) (string
 			cur.text, cur.exists = current(h.Path)
 			files[h.Path] = cur
 		}
+		var snippets []string // built once per hunk, when a leak needs one
 		for j, m := range matches {
 			value := text[m.Start:m.End]
 			key := sha256.Sum256([]byte(m.Rule + "\x00" + value))
 			lk := leaks[key]
 			if lk == nil {
-				lk = &leak{first: occurrence{h: h, text: text, matches: matches, j: j}, commits: map[string]bool{}}
+				if snippets == nil {
+					snippets = secretSnippets(text, matches)
+				}
+				lk = &leak{first: occurrence{h: h, text: text, matches: matches, j: j, snippet: snippets[j]}, commits: map[string]bool{}}
 				leaks[key] = lk
 				order = append(order, lk)
 			}
@@ -85,15 +90,14 @@ func HistorySecretLeads(hunks []gitx.AddedHunk, current func(rel string) (string
 		if lk.atHead {
 			continue
 		}
-		leads = append(leads, historyLead(lk.first.h, lk.first.text, lk.first.matches, lk.first.j, len(lk.commits)-1))
+		leads = append(leads, historyLead(lk.first.h, lk.first.text, lk.first.matches[lk.first.j], lk.first.snippet, len(lk.commits)-1))
 	}
 	return leads
 }
 
-// historyLead is the lead of match j of text, the lines hunk h added.
-// others is how many other commits added the same value.
-func historyLead(h gitx.AddedHunk, text string, matches []redact.Match, j, others int) Lead {
-	m := matches[j]
+// historyLead is the lead of match m of text, the lines hunk h added, with
+// its snippet. others is how many other commits added the same value.
+func historyLead(h gitx.AddedHunk, text string, m redact.Match, snippet string, others int) Lead {
 	sev := "high"
 	if criticalSecretRules[m.Rule] {
 		sev = "critical"
@@ -126,7 +130,7 @@ func historyLead(h gitx.AddedHunk, text string, matches []redact.Match, j, other
 		Severity: sev,
 		File:     h.Path,
 		Line:     line,
-		Snippet:  truncate(strings.TrimSpace(redactedLine(text, matches, j)), maxSnippet),
+		Snippet:  snippet,
 		Detail:   detail,
 		Fix: "Revoke and rotate this credential first. Removing the line did not remove it: the value stays in the history of every commit that was pushed. " +
 			"Rewriting that history (with git filter-repo, for example) is optional, and it does not help once the value was pushed, because clones, forks and caches keep the old commits.",
