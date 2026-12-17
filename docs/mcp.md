@@ -27,7 +27,7 @@ Arguments a tool does not define are refused, not ignored. A call that passes `m
 
 **`get_finding`** returns one finding of a stored run in full, as JSON: the flaw and its data flow, how it would be exploited, the proof status, the blast radius, the fix and the confidence. It takes a `run_id` and a `finding_id` such as `SPK-1A2B3C4D`.
 
-**`compare_runs`** joins two stored runs on finding id and content fingerprint (so a finding whose code only moved is still present) and returns the findings that are `new` in the newer run, `gone` from it, and `still_present` (with any change of status or severity), as `spackle runs compare --format json` prints them. It takes `older` and `newer`, each a run id, a unique prefix of one, or `latest`.
+**`compare_runs`** joins two stored runs on content fingerprint, then on finding id for what is left (so a finding whose code only moved is still present, and code inserted above it is new) and returns the findings that are `new` in the newer run, `gone` from it, and `still_present` (with any change of status or severity), as `spackle runs compare --format json` prints them. It takes `older` and `newer`, each a run id, a unique prefix of one, or `latest`.
 
 **`verify_run`** re-runs the stored proofs of concept of a run against the code as it is now, as `spackle verify` does for them, and returns each finding's outcome: `fixed` (the proof no longer succeeds), `still_reproduces`, or `not_verified` (the proof could not be run to an answer), with a note, plus the counts of each. `run_id` is required (a run id, a unique prefix of one, or `latest`). `finding_ids` (1 to 100 ids) re-runs only those findings' proofs; an id that is not in the run is refused, like `spackle verify --finding`. The limits are the command's:
 
