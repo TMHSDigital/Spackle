@@ -146,7 +146,7 @@ go test ./internal/report -update
 | `pwaudit` | Password audit from an impacket or DSInternals hash export: empty, shared, breached (sorted HIBP file searched in place), weak and name-equal passwords and LM hashes, as counts and names; MD4 for NT hashes; consent record required |
 | `recon` | The inventory of a domain's internet-facing names from Certificate Transparency and DNS, with brute force and web probes only when the scope allows them; adding chosen hosts to a scope file |
 | `redact` | Secret detection and redaction, used by seeders, tools, evidence writers and the provider wrapper |
-| `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0 and a GitLab SAST report |
+| `report` | Loads a run from its ledger and renders terminal, Markdown, HTML, JSON, SARIF 2.1.0, a GitLab SAST report, GitHub Actions annotations, and the brief as HTML and Markdown |
 | `sandbox` | Runs untrusted code in a locked-down container through the `docker` or `podman` command line |
 | `schematest` | Checks JSON against the schemas in `docs/schema`; used only by tests, so the CLI's `--json` output and the MCP tools' results are checked against the same files |
 | `secretcheck` | What a found secret is, from its format, and the opt-in read-only identity calls to GitHub, Slack and Stripe at fixed hosts (live, revoked or unknown) |
