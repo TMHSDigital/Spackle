@@ -101,6 +101,12 @@ func loadOriginals(root string, files map[string]string) (clean, originals map[s
 		if terr != nil {
 			return nil, nil, terr
 		}
+		// A fix is written as UTF-8. Written into a UTF-16 file it would
+		// change the encoding of the whole file, so such a file is left
+		// for the operator to change by hand.
+		if textx.HasUTF16BOM([]byte(orig)) {
+			return nil, nil, fmt.Errorf("file %q is UTF-16, and a fix would rewrite it in another encoding: change it by hand", name)
+		}
 		// Keep the file's own line endings so the patch touches only what
 		// the fix changes.
 		content = strings.ReplaceAll(content, "\r\n", "\n")

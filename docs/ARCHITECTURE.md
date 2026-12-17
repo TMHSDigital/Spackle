@@ -59,7 +59,7 @@ Everything that can refuse a run (a bad target, a missing key, an offline violat
 
 ### Mapper
 
-- Reads: the target tree, through a file walk that never follows a symbolic link out of the root, skips dependency and version control directories, and skips binary files and files larger than 1 MiB. Everything skipped is recorded.
+- Reads: the target tree, through a file walk that never follows a symbolic link out of the root, skips dependency and version control directories, and skips binary files (a NUL byte in the first 8,000 bytes; a file with a UTF-16 byte order mark is decoded and read as text) and files larger than 1 MiB. Skipped files are recorded, except binary ones, which are left out of the listing.
 - Writes: a map (languages, frameworks, entry points, trust boundaries, infrastructure files, the test command) and a `map` event.
 - Model: no.
 
