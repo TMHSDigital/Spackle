@@ -105,6 +105,9 @@
     },
     "unreadable_times": {
       "type": "integer"
+    },
+    "unreadable_audit_rows": {
+      "type": "integer"
     }
   }
 }

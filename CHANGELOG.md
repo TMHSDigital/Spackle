@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `spackle m365 hunt` counts unified audit log rows whose AuditData cannot be read, in the result and as `unreadable_audit_rows` in the JSON, instead of dropping them so that a clean result claimed to cover them. Rows cut at 32,767 characters are named as an export saved in Excel. (#352)
 - The state directory ignores itself in git: a run, `ad passwords`, `mailtest send` and `engagement new` write `.spackle/.gitignore` holding `*`, so `git add -A` after a scan or the pre-commit hook no longer commits runs, which quote source and hold proofs. A `.gitignore` already there is kept, and a `state_dir` that holds files of the user's own is left alone. (#326)
 - `spackle mailtest results` no longer says every test message was stopped when the relay refused the control message or sent nothing: a refused control makes the results inconclusive, a send the relay refused entirely is reported as "No test message was sent", and messages that were not sent are left out of the count of gaps and named in the summary. (#322)
 - A dollar cap now holds for every stage: a run nobody confirms (`--yes`, the Action, the MCP server) is refused when any stage it uses, not only the investigator, is on a remote model with no known price, and the refusal and the dry-run note name the stage. `spackle debug` checks its prover stage as well as its fixer. (#318)

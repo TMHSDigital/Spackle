@@ -36,7 +36,10 @@ type Report struct {
 	Result     string    `json:"result"`
 	// UnreadableTimes counts log rows whose time could not be read. They
 	// are left out of the sign-in and download checks, which compare times.
-	UnreadableTimes int    `json:"unreadable_times,omitempty"`
+	UnreadableTimes int `json:"unreadable_times,omitempty"`
+	// UnreadableAudit counts unified audit log rows whose AuditData could
+	// not be read. Every check misses them.
+	UnreadableAudit int    `json:"unreadable_audit_rows,omitempty"`
 	Summary         string `json:"summary,omitempty"`
 }
 
@@ -212,6 +215,12 @@ func Hunt(d *Data, opts Options) Report {
 	}
 	if r.UnreadableTimes > 0 {
 		r.Result += fmt.Sprintf(" %d log row(s) had a time in a form that could not be read; they were left out of the sign-in and download checks. Export with ISO 8601 times (for example 2026-12-01T09:30:00Z) to include them.", r.UnreadableTimes)
+	}
+	if r.UnreadableAudit = d.UnreadableAudit; r.UnreadableAudit > 0 {
+		r.Result += fmt.Sprintf(" %d unified audit log row(s) had AuditData that could not be read, so no check saw them.", r.UnreadableAudit)
+		if d.ExcelCut > 0 {
+			r.Result += fmt.Sprintf(" %d of them end at %d characters, the most an Excel cell holds: the export was probably opened and saved in Excel, which cuts longer cells. Use the file as downloaded.", d.ExcelCut, excelCellLimit)
+		}
 	}
 	return r
 }
