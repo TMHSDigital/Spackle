@@ -98,7 +98,7 @@ func runScan(env Env, args []string) (code int) {
 	scopeFile := g.authorize
 	var eng *engagement.Engagement
 	if *engName != "" {
-		e, file, err := engagementScope(&cfg, *engName, tgt, g.authorize)
+		e, file, err := engagementScope(&cfg, *engName, tgt, g.authorize, engagementNow(), env.Stderr)
 		if err != nil {
 			fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
 			return ExitUsage

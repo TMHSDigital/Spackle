@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -273,8 +274,10 @@ func runEngagementClose(env Env, args []string) int {
 // engagementScope checks a scan's target against the engagement it is made
 // for, and returns the engagement and the scope file to use for a running
 // target. The engagement's scope replaces every other: --authorize and the
-// config's [scope] are not used.
-func engagementScope(cfg *config.Config, name, tgt, authorize string) (engagement.Engagement, string, error) {
+// config's [scope] are not used. A running target is probed only within the
+// engagement's dates; a directory scan sends nothing to the client, so
+// outside them it is only warned about on warn.
+func engagementScope(cfg *config.Config, name, tgt, authorize string, now time.Time, warn io.Writer) (engagement.Engagement, string, error) {
 	e, err := engagement.Load(cfg.StateDir, name)
 	if err != nil {
 		return e, "", err
@@ -291,10 +294,19 @@ func engagementScope(cfg *config.Config, name, tgt, authorize string) (engagemen
 	}
 	switch t.Kind {
 	case target.KindPath:
-		return e, "", e.CheckDirectory(tgt)
+		if err := e.CheckDirectory(tgt); err != nil {
+			return e, "", err
+		}
+		if why := e.OutsideWindow(now); why != "" {
+			fmt.Fprintf(warn, "Warning: %s. The directory is scanned, since that sends nothing to the client.\n", why)
+		}
+		return e, "", nil
 	case target.KindURL:
 		if e.ScopeFile() == "" {
 			return e, "", fmt.Errorf("engagement %q has no running targets in its scope: it was created without --scope-file", e.Name)
+		}
+		if why := e.OutsideWindow(now); why != "" {
+			return e, "", fmt.Errorf("%s, and its running targets are probed only within its dates (--start and --end of engagement new)", why)
 		}
 		cfg.Scope = config.Scope{}
 		return e, e.ScopeFile(), nil

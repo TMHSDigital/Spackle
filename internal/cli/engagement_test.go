@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // reflectingApp is a running target with a reflected parameter and an open
@@ -37,6 +38,19 @@ func reflectingApp(t *testing.T) *httptest.Server {
 	return srv
 }
 
+// inWindow sets the clock of the engagement commands to noon of a local
+// date for the rest of the test.
+func inWindow(t *testing.T, date string) {
+	t.Helper()
+	d, err := time.ParseInLocation(time.DateOnly, date, time.Local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := engagementNow
+	engagementNow = func() time.Time { return d.Add(12 * time.Hour) }
+	t.Cleanup(func() { engagementNow = old })
+}
+
 type engagementFixture struct {
 	cfg, state, code, other, auth, scope, app string
 }
@@ -45,6 +59,7 @@ type engagementFixture struct {
 // directory and one running application.
 func newEngagementFixture(t *testing.T) engagementFixture {
 	t.Helper()
+	inWindow(t, "2027-01-10")
 	cfg, state := stateConfig(t, "none")
 	targets := plantedTargets(t, criticalFlaw, mediumFlaw)
 	app := reflectingApp(t)
@@ -304,5 +319,31 @@ func TestEngagementNewMakesTheStateDirectoryIgnoreItself(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(state, ".gitignore"))
 	if err != nil || string(b) != "*\n" {
 		t.Fatalf(".gitignore = %q, %v", b, err)
+	}
+}
+
+// A running target is probed only within the engagement's dates. A
+// directory scan sends nothing to the client, so outside them it is
+// only warned about.
+func TestScanWithEngagementKeepsToItsDates(t *testing.T) {
+	fx := newEngagementFixture(t)
+	if code, _, stderr := run("engagement", "new", "window", "--client", "Acme Ltd", "--start", "2027-01-04", "--end", "2027-01-31",
+		"--authorization", fx.auth, "--dir", fx.code, "--scope-file", fx.scope, "--config", fx.cfg); code != ExitOK {
+		t.Fatalf("engagement new: exit %d\n%s", code, stderr)
+	}
+	for date, want := range map[string]string{"2027-01-03": "starts on 2027-01-04", "2027-02-01": "ended on 2027-01-31"} {
+		inWindow(t, date)
+		code, _, stderr := run("scan", fx.app, "--engagement", "window", "--yes", "--config", fx.cfg)
+		if code != ExitUsage || !strings.Contains(stderr, want) {
+			t.Errorf("%s: exit %d, want %d with %q\n%s", date, code, ExitUsage, want, stderr)
+		}
+	}
+	if left := runDirs(t, fx.state); len(left) != 0 {
+		t.Errorf("refused scans stored %d run(s)", len(left))
+	}
+	inWindow(t, "2027-02-01")
+	code, _, stderr := run("scan", fx.code, "--engagement", "window", "--offline", "--yes", "--config", fx.cfg)
+	if code == ExitUsage || !strings.Contains(stderr, "ended on 2027-01-31") {
+		t.Errorf("directory scan after the end: exit %d, want a warning\n%s", code, stderr)
 	}
 }

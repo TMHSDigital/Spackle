@@ -386,3 +386,31 @@ func TestMergeJoinsPriorFingerprints(t *testing.T) {
 		t.Fatalf("%d merged findings: %+v", len(rep.Findings), rep.Findings)
 	}
 }
+
+// The dates are the operator's local days, and either may be empty.
+func TestOutsideWindow(t *testing.T) {
+	day := func(s string) time.Time {
+		d, err := time.ParseInLocation(time.DateOnly, s, time.Local)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.Add(12 * time.Hour)
+	}
+	e := Engagement{Name: "acme", Start: "2027-01-04", End: "2027-01-31"}
+	for now, want := range map[string]string{
+		"2027-01-03": `engagement "acme" starts on 2027-01-04`,
+		"2027-01-04": "",
+		"2027-01-31": "",
+		"2027-02-01": `engagement "acme" ended on 2027-01-31`,
+	} {
+		if got := e.OutsideWindow(day(now)); got != want {
+			t.Errorf("%s: %q, want %q", now, got, want)
+		}
+	}
+	if got := (Engagement{Name: "open"}).OutsideWindow(day("2001-01-01")); got != "" {
+		t.Errorf("no dates: %q", got)
+	}
+	if got := (Engagement{Name: "x", End: "2027-01-31"}).OutsideWindow(day("2020-01-01")); got != "" {
+		t.Errorf("end only, before it: %q", got)
+	}
+}

@@ -366,6 +366,20 @@ func List(stateDir string) ([]Engagement, []error) {
 	return out, errs
 }
 
+// OutsideWindow says why now falls outside the engagement's dates, or ""
+// when it falls within them. The dates are days in the operator's local
+// time, and both are inclusive; an engagement without them has no window.
+func (e Engagement) OutsideWindow(now time.Time) string {
+	today := now.Local().Format(time.DateOnly)
+	switch {
+	case e.Start != "" && today < e.Start:
+		return fmt.Sprintf("engagement %q starts on %s", e.Name, e.Start)
+	case e.End != "" && today > e.End:
+		return fmt.Sprintf("engagement %q ended on %s", e.Name, e.End)
+	}
+	return ""
+}
+
 // CheckDirectory refuses a directory that is not one of the engagement's
 // directories or inside one, judged after its links are resolved.
 func (e Engagement) CheckDirectory(target string) error {

@@ -22,6 +22,7 @@ spackle engagement new acme-2027-q1 \
 - The name is 1 to 63 lowercase letters, digits, dots, dashes and underscores.
 - `--client` and `--authorization` are required. Spackle records the authorization document's path and its SHA-256. Every report says whether the document still has that hash. If the document was changed or cannot be read, the report says so in bold and the command warns on standard error.
 - `--dir` names a directory whose code may be scanned for the engagement. Repeat it for each repository. A scan of the directory or of anything inside it is in scope.
+- `--start` and `--end` are the dates of the authorized test window, `YYYY-MM-DD`, both included. Running targets are probed only within them (see below). Either may be left out.
 - `--scope-file` is a scope file for running targets, the same file `spackle scan --authorize` takes (see [config.md](config.md)). Spackle copies it into the engagement folder, so editing the original later cannot widen the engagement's scope.
 - An engagement needs at least one `--dir` or a `--scope-file`.
 
@@ -40,6 +41,7 @@ A scan with `--engagement` must stay inside the engagement's scope. Spackle refu
 - `--authorize` is also given: the engagement's scope replaces it, and the `[scope]` of a config file is not used either;
 - the target is a git URL: clone it into one of the engagement's directories and scan that;
 - the engagement is closed.
+- the target is a running application and today, in your local time, is before the engagement's `--start` date or after its `--end` date. A directory scan outside the dates goes ahead with a warning, since it sends nothing to the client.
 
 Once the run is stored, the scan adds it to the engagement and says so: `Added run <id> to engagement acme-2027-q1.` Every other flag of `scan` works as usual, including a model, `--resume` and `--fix`.
 
