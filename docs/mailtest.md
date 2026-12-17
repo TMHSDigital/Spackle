@@ -73,5 +73,6 @@ spackle mailtest results <test id> --inbox ./inbox-export --junk ./junk-export -
 Each test is reported as delivered, junk or not received, by its marker:
 - **Gap:** a test message reached the inbox. It is reported with the filter setting that closes the gap.
 - **Partial:** it went to junk, where users still open mail.
+- **Not sent:** the relay refused the message, so it says nothing about the filter and is not counted. A refused control makes the results inconclusive, and when the relay accepted nothing the report says that no test message was sent.
 
 Spackle never logs on to the mailbox.

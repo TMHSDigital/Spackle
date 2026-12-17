@@ -317,3 +317,74 @@ func TestJudge(t *testing.T) {
 		t.Errorf("summary %q", r.Summary)
 	}
 }
+
+// A control message the relay refused is as good as a missing one: the
+// results say nothing about the filter.
+func TestJudgeRefusedControlIsInconclusive(t *testing.T) {
+	inbox := filepath.Join(t.TempDir(), "inbox")
+	writeEML(t, inbox, "1.eml", "an unrelated message of the client")
+	m := manifest()
+	for i := range m.Messages {
+		if m.Messages[i].Test == "control" {
+			m.Messages[i].Accepted, m.Messages[i].Error = false, "550 relay not permitted"
+		}
+	}
+	r, err := Judge(m, []string{inbox}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(r.Summary, "inconclusive") || strings.Contains(r.Summary, "stopped") {
+		t.Errorf("summary %q", r.Summary)
+	}
+	for _, x := range r.Results {
+		if x.Test == "control" && (x.Verdict != "control-missing" || !strings.Contains(x.Detail, "550 relay not permitted")) {
+			t.Errorf("control: %s %q", x.Verdict, x.Detail)
+		}
+	}
+}
+
+// When nothing was sent, nothing was stopped.
+func TestJudgeNothingSent(t *testing.T) {
+	inbox := filepath.Join(t.TempDir(), "inbox")
+	writeEML(t, inbox, "1.eml", "an unrelated message of the client")
+	m := manifest()
+	for i := range m.Messages {
+		m.Messages[i].Accepted, m.Messages[i].Error = false, "connection refused"
+	}
+	r, err := Judge(m, []string{inbox}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(r.Summary, "No test message was sent") || strings.Contains(r.Summary, "stopped") {
+		t.Errorf("summary %q", r.Summary)
+	}
+}
+
+// Messages that were not sent are left out of the count of gaps, and the
+// summary says they were not sent.
+func TestJudgeCountsOnlySentMessages(t *testing.T) {
+	inbox := filepath.Join(t.TempDir(), "inbox")
+	writeEML(t, inbox, "1.eml", Marker("0a1b2c3d", "control"))
+	writeEML(t, inbox, "2.eml", Marker("0a1b2c3d", "spoof-own-domain"))
+	m := manifest()
+	for i := range m.Messages {
+		if m.Messages[i].Test == "eicar-zip" || m.Messages[i].Test == "eicar-attachment" {
+			m.Messages[i].Accepted, m.Messages[i].Error = false, "552 attachment refused"
+		}
+	}
+	r, err := Judge(m, []string{inbox}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(r.Summary, "1 of 4 ") || !strings.Contains(r.Summary, "2 test message(s) were not sent") {
+		t.Errorf("summary %q", r.Summary)
+	}
+	// With no gap among the sent ones, the summary does not claim that
+	// the unsent ones were stopped.
+	inbox2 := filepath.Join(t.TempDir(), "inbox")
+	writeEML(t, inbox2, "1.eml", Marker("0a1b2c3d", "control"))
+	r, _ = Judge(m, []string{inbox2}, nil)
+	if !strings.HasPrefix(r.Summary, "Every test message that was sent was stopped") || !strings.Contains(r.Summary, "2 test message(s) were not sent") {
+		t.Errorf("summary %q", r.Summary)
+	}
+}
