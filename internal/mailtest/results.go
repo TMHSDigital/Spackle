@@ -108,6 +108,9 @@ func Judge(m Manifest, inbox, junk []string) (Report, error) {
 		tests[t.ID] = t
 	}
 	controlArrived := true
+	// sent counts the tests other than the control that the relay
+	// accepted: the ones the filter had a chance to stop.
+	sent, notSent := 0, 0
 	for _, s := range m.Messages {
 		t := tests[s.Test]
 		res := Result{Test: s.Test, Title: s.Title, Marker: s.Marker}
@@ -120,6 +123,11 @@ func Judge(m Manifest, inbox, junk []string) (Report, error) {
 			res.Outcome = NotReceived
 		}
 		switch {
+		case !s.Accepted && t.Control:
+			// A control the relay refused shows nothing about the
+			// filter, exactly like one that did not arrive.
+			controlArrived = false
+			res.Verdict, res.Detail = "control-missing", "The relay did not accept the plain control message ("+s.Error+"), so the other results do not show what the filter does with ordinary senders."
 		case !s.Accepted:
 			res.Verdict, res.Detail = "not-sent", "The relay did not accept this message ("+s.Error+"), so it says nothing about the filter."
 		case t.Control && res.Outcome == Delivered:
@@ -134,6 +142,12 @@ func Judge(m Manifest, inbox, junk []string) (Report, error) {
 		default:
 			res.Verdict, res.Detail = "stopped", "The message did not arrive: the filter blocked or quarantined it."
 		}
+		switch {
+		case !s.Accepted:
+			notSent++
+		case !t.Control:
+			sent++
+		}
 		r.Results = append(r.Results, res)
 	}
 	sort.SliceStable(r.Results, func(i, j int) bool { return rank(r.Results[i]) < rank(r.Results[j]) })
@@ -143,13 +157,23 @@ func Judge(m Manifest, inbox, junk []string) (Report, error) {
 			gaps++
 		}
 	}
+	unsent := ""
+	if notSent > 0 {
+		unsent = fmt.Sprintf(" %d test message(s) were not sent, so they say nothing about the filter.", notSent)
+	}
 	switch {
+	case notSent == len(m.Messages):
+		r.Summary = "No test message was sent: the relay accepted none of them, so the results say nothing about the filter. Check the relay settings and the errors below, and run it again."
 	case !controlArrived:
-		r.Summary = "The control message did not arrive, so the results are inconclusive. Ask the client's IT to allow the relay's address for the test, or check the recipient's quarantine, and run it again."
+		r.Summary = "The control message did not arrive or was not sent, so the results are inconclusive. Ask the client's IT to allow the relay's address for the test, or check the recipient's quarantine, and run it again."
 	case gaps == 0:
-		r.Summary = fmt.Sprintf("Every test message was stopped. %d message file(s) were read.", r.Files)
+		if notSent > 0 {
+			r.Summary = fmt.Sprintf("Every test message that was sent was stopped.%s %d message file(s) were read.", unsent, r.Files)
+		} else {
+			r.Summary = fmt.Sprintf("Every test message was stopped. %d message file(s) were read.", r.Files)
+		}
 	default:
-		r.Summary = fmt.Sprintf("%d of %d test message(s) got through the filter to the inbox or junk folder.", gaps, len(r.Results)-1)
+		r.Summary = fmt.Sprintf("%d of %d test message(s) got through the filter to the inbox or junk folder.%s", gaps, sent, unsent)
 	}
 	return r, nil
 }
