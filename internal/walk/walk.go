@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/TMHSDigital/spackle/internal/textx"
 )
 
 // MaxFileSize is the largest file Spackle reads as source. Larger files are
@@ -467,11 +469,13 @@ func ReadText(abs string) (string, error) {
 // BOM is the UTF-8 byte order mark some editors put at the start of a file.
 const BOM = "\xEF\xBB\xBF"
 
-// Text is the form in which a file's bytes are read everywhere: without a
-// leading byte order mark and with CRLF as LF. Code that maps what a model
-// was shown back onto the file uses it to rebuild that view.
+// Text is the form in which a file's bytes are read everywhere: UTF-16 with a
+// byte order mark decoded (Windows saves PowerShell scripts and .reg exports
+// that way), without a leading byte order mark, and with CRLF as LF. Code
+// that maps what a model was shown back onto the file uses it to rebuild
+// that view.
 func Text(b []byte) string {
-	b = bytes.TrimPrefix(b, []byte(BOM))
+	b = textx.DecodeBOM(b)
 	return strings.ReplaceAll(string(b), "\r\n", "\n")
 }
 
@@ -519,7 +523,13 @@ func looksBinary(path string) (bool, error) {
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return false, err
 	}
-	return bytes.IndexByte(buf[:n], 0) >= 0, nil
+	b := buf[:n]
+	// UTF-16 has a NUL in every ASCII character, but with a byte order mark
+	// it is text: what decides is a NUL in the decoded characters.
+	if textx.HasUTF16BOM(b) {
+		b = textx.DecodeBOM(b[:n&^1])
+	}
+	return bytes.IndexByte(b, 0) >= 0, nil
 }
 
 // IsTestPath reports whether a forward-slash relative path is test code: a

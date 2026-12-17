@@ -5,6 +5,12 @@ import (
 	"unicode/utf8"
 )
 
+// HasUTF16BOM reports whether b starts with a UTF-16 byte order mark, little
+// or big endian.
+func HasUTF16BOM(b []byte) bool {
+	return len(b) >= 2 && (b[0] == 0xFF && b[1] == 0xFE || b[0] == 0xFE && b[1] == 0xFF)
+}
+
 // DecodeBOM returns b as UTF-8 text: UTF-16 with a byte order mark (little
 // or big endian, as Windows PowerShell 5.1 writes with > and Out-File) is
 // decoded, and a UTF-8 byte order mark is dropped. Anything else is
@@ -13,7 +19,7 @@ func DecodeBOM(b []byte) []byte {
 	switch {
 	case len(b) >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF:
 		return b[3:]
-	case len(b) >= 2 && (b[0] == 0xFF && b[1] == 0xFE || b[0] == 0xFE && b[1] == 0xFF):
+	case HasUTF16BOM(b):
 		le := b[0] == 0xFF
 		u := make([]uint16, 0, len(b)/2)
 		for i := 2; i+1 < len(b); i += 2 {

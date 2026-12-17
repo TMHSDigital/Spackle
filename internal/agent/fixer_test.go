@@ -677,3 +677,15 @@ func TestFixStopsOnARefusal(t *testing.T) {
 		t.Fatalf("%d sandbox runs happened although no patch was written", len(rt.runs))
 	}
 }
+
+// A fix is written as UTF-8, so writing it into a UTF-16 file would change
+// the encoding of the whole file. Such a file is refused.
+func TestLoadOriginalsRefusesUTF16Files(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "run.ps1"), []byte{0xFF, 0xFE, 'x', 0, '\n', 0}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := loadOriginals(root, map[string]string{"run.ps1": "y\n"}); err == nil || !strings.Contains(err.Error(), "UTF-16") {
+		t.Fatalf("err = %v, want a refusal that names UTF-16", err)
+	}
+}
