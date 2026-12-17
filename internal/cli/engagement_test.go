@@ -289,3 +289,20 @@ func TestEngagementCommandErrors(t *testing.T) {
 		t.Errorf("a changed authorization was not reported:\nstdout: %s\nstderr: %s", stdout, stderr)
 	}
 }
+
+// A command that writes to the state directory without starting a run
+// still makes the directory ignore itself in git.
+func TestEngagementNewMakesTheStateDirectoryIgnoreItself(t *testing.T) {
+	cfg, state := stateConfig(t, "none")
+	auth := filepath.Join(t.TempDir(), "sow.pdf")
+	if err := os.WriteFile(auth, []byte("statement of work, signed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := run("engagement", "new", "acme", "--client", "Acme Ltd", "--authorization", auth, "--dir", t.TempDir(), "--config", cfg); code != ExitOK {
+		t.Fatalf("engagement new: exit %d\n%s", code, stderr)
+	}
+	b, err := os.ReadFile(filepath.Join(state, ".gitignore"))
+	if err != nil || string(b) != "*\n" {
+		t.Fatalf(".gitignore = %q, %v", b, err)
+	}
+}

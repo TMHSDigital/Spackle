@@ -84,6 +84,7 @@ func runEngagementNew(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle engagement new: %v\n", err)
 		return ExitUsage
 	}
+	ignoreState(env, cfg)
 	fmt.Fprintf(env.human(), "Created engagement %s in %s.\nScan for it with: spackle scan <target> --engagement %s\n", e.Name, filepath.ToSlash(e.Folder()), e.Name)
 	env.setResult(struct {
 		Engagement engagement.Engagement `json:"engagement"`

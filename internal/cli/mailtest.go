@@ -122,6 +122,7 @@ func runMailTestSend(env Env, args []string) int {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return refuse("%v; nothing was sent.", err)
 	}
+	ignoreState(env, cfg)
 	manifest := filepath.Join(dir, "manifest.json")
 	m := mailtest.Manifest{TestID: p.TestID, Recipient: recipient, Relay: cfg.MailTest.Relay, SentAt: now.UTC().Truncate(time.Second), Messages: pendingMessages(msgs, nil, "not sent yet")}
 	if err := writeManifest(manifest, m); err != nil {

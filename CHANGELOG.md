@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The state directory ignores itself in git: a run, `ad passwords`, `mailtest send` and `engagement new` write `.spackle/.gitignore` holding `*`, so `git add -A` after a scan or the pre-commit hook no longer commits runs, which quote source and hold proofs. A `.gitignore` already there is kept, and a `state_dir` that holds files of the user's own is left alone. (#326)
 - `spackle ad review` gives the same output on every run of the same export. Attack paths are searched from every Domain Admins group at once, so an export covering two domains, or one with another group named Domain Admins, no longer loses its attack paths on some runs; a group with the Domain Admins SID (RID 512) is used over one that only has the name. Of several shortest paths, the one through the membership read first is shown; accounts and groups with the same name, and the krbtgt account that is checked, are chosen by ID. (#368)
 
 ## [0.5.1] - 2026-12-15

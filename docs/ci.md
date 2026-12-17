@@ -45,6 +45,8 @@ What the action does, in order:
 6. With `upload-run: true`, uploads the run directory as a workflow artifact.
 7. Fails the job with the scan's exit code. The uploads run first, so a failing scan still shows its alerts.
 
+The run is stored in `.spackle` in the workspace, which ignores itself in git (it holds a `.gitignore` of `*`), so a later step that commits the workspace does not commit the reports.
+
 Release archives exist for Linux, macOS and Windows runners on x64 and arm64.
 
 On Windows runners, the action at v0.3.0 and earlier tags cannot install Spackle: it unpacks the release archive with `unzip`, which current `windows-latest` images do not have, so the job stops at the install step with `unzip: command not found`. From v0.3.1 on, the action uses `unzip` when the runner has it and PowerShell's `Expand-Archive` otherwise. Linux and macOS runners are not affected.
@@ -177,6 +179,8 @@ repos:
 `--staged` and the hooks file are new in v0.2.0. Since v0.3.0 the staged content is read from the index, and a hook started with `GIT_DIR` set acts on the right repository; earlier versions read the working-tree version of the staged files.
 
 The hooks run with `--offline`. When the repository's own `spackle.toml` names a model that would send requests to another machine (`anthropic` or `openai`), an offline scan drops that model with a note and runs the deterministic stages, so the hook keeps working in a repository that commits a `[model]` table for the Action. A config named with `--config` is still refused offline.
+
+Every hook run is stored in the state directory (`.spackle/runs/<run-id>`), with reports that quote the flagged lines. Spackle writes `.spackle/.gitignore` holding `*` the first time it stores something there, so `git add -A` after the hook does not commit the runs; a `.gitignore` already in that folder is kept. A `state_dir` of another name gets the file only while it holds nothing but what Spackle put there. Nothing deletes hook runs on its own: `spackle runs prune --keep 20 --yes` keeps the newest twenty.
 
 Pull requests from forks do not receive repository secrets, so a model step has no key there. Keep the deterministic default for those runs.
 

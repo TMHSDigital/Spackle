@@ -105,6 +105,9 @@ func newRun(opts Options, cfg config.Config, runID string, clock func() time.Tim
 	if err := markOrigin(runDir, runID); err != nil {
 		progressf(opts.Progress, "Warning: this run has no origin mark, so spackle verify will not run its stored proofs: %v. Make the user configuration directory writable, or set XDG_CONFIG_HOME (APPDATA on Windows) to a writable folder", err)
 	}
+	if err := IgnoreStateDir(cfg.StateDir); err != nil {
+		progressf(opts.Progress, "Warning: could not write %s, so git does not ignore the state directory: %v. Add %s to the project's .gitignore", filepath.ToSlash(filepath.Join(cfg.StateDir, ".gitignore")), err, filepath.ToSlash(cfg.StateDir))
+	}
 	led.StreamTo(opts.Events)
 	return &runner{opts: opts, cfg: cfg, led: led, runDir: runDir, runID: runID, progress: lockWriter(opts.Progress), clock: clock, provs: provs, signer: signer}, nil
 }
