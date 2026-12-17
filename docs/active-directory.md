@@ -42,7 +42,7 @@ Both exports need only the read access every domain user has. Neither includes p
 | krbtgt password age | Last set more than 180 days ago |
 | LAPS coverage | Enabled workstations and member servers without a LAPS password, when the export has LAPS data |
 | Functional level | A domain functional level below 2016 |
-| Attack paths | The shortest path from each enabled account that is not already privileged to Domain Admins |
+| Attack paths | The shortest path from each enabled account that is not already privileged to Domain Admins: to the nearest Domain Admins group when the export covers several domains. A group is Domain Admins by its SID (RID 512), or by its name in an export without SIDs |
 
 A finding that includes a privileged account is raised one severity level. A Kerberoastable Domain Admin, for example, is critical.
 

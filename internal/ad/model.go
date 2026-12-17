@@ -88,17 +88,21 @@ func (d *Directory) principal(id, kind string) *Principal {
 
 func normID(id string) string { return strings.ToUpper(strings.TrimSpace(id)) }
 
-// byName returns the principal with a name, case-insensitively.
+// byName returns the principal with a name, case-insensitively. When
+// several have it (an export covering two domains), it returns the one
+// with the lowest ID, so the choice does not depend on map order.
 func (d *Directory) byName(name string) *Principal {
+	var out *Principal
 	for _, p := range d.Principals {
-		if strings.EqualFold(p.Name, name) {
-			return p
+		if strings.EqualFold(p.Name, name) && (out == nil || p.ID < out.ID) {
+			out = p
 		}
 	}
-	return nil
+	return out
 }
 
-// sortedPrincipals returns the principals of a kind, by name.
+// sortedPrincipals returns the principals of a kind, by name, and by ID
+// among principals with the same name.
 func (d *Directory) sortedPrincipals(kind string) []*Principal {
 	var out []*Principal
 	for _, p := range d.Principals {
@@ -106,17 +110,35 @@ func (d *Directory) sortedPrincipals(kind string) []*Principal {
 			out = append(out, p)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	sort.Slice(out, func(i, j int) bool {
+		if a, b := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name); a != b {
+			return a < b
+		}
+		return out[i].ID < out[j].ID
+	})
 	return out
 }
 
-// groupIDsFromMembers adds a MemberOf edge for every group member.
+// sortedIDs returns the IDs of every principal, in order.
+func (d *Directory) sortedIDs() []string {
+	ids := make([]string, 0, len(d.Principals))
+	for id := range d.Principals {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+// linkMembers adds a MemberOf edge for every group member. It walks the
+// groups by ID, so the edges, and the attack paths that follow them, come
+// out in the same order on every run.
 func (d *Directory) linkMembers() {
 	seen := map[Edge]bool{}
 	for _, e := range d.Edges {
 		seen[e] = true
 	}
-	for _, g := range d.Principals {
+	for _, id := range d.sortedIDs() {
+		g := d.Principals[id]
 		for _, m := range g.Members {
 			e := Edge{From: normID(m), To: g.ID, Right: "MemberOf"}
 			if !seen[e] {
