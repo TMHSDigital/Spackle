@@ -89,3 +89,5 @@ release:
     gh attestation verify <archive> --repo TMHSDigital/Spackle \
       --signer-workflow TMHSDigital/Spackle/.github/workflows/release.yml
     ```
+
+    Windows (PowerShell) and the container image: see [Verify a release](https://github.com/TMHSDigital/Spackle/blob/main/SECURITY.md#verify-a-release).
