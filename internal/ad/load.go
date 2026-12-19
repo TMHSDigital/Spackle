@@ -3,6 +3,7 @@ package ad
 import (
 	"bufio"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -68,6 +70,9 @@ func Load(paths []string) (*Directory, []string, error) {
 	}
 	if len(d.Principals) == 0 {
 		return nil, skipped, errors.New("no directory data was found: give the JSON files a BloodHound CE collector wrote (users, groups, computers, domains), or an LDIF export from ldifde, or a folder of them")
+	}
+	for _, id := range sortedKeys(d.primary) {
+		d.addPrimaryMember(id, d.primary[id])
 	}
 	d.linkMembers()
 	return d, skipped, nil
@@ -212,6 +217,9 @@ func loadBloodHound(d *Directory, raw []byte) (string, error) {
 		} else {
 			p.IsDC = boolOr(props["isdc"], false)
 		}
+		if g := normID(o.PrimaryGroupSID); g != "" && g != p.ID {
+			d.primary[p.ID] = g
+		}
 		p.SPNs = append(p.SPNs, strs(props["serviceprincipalnames"])...)
 		p.PwdLastSet = filetime(num(props["pwdlastset"]))
 		p.LastLogon = filetime(num(props["lastlogontimestamp"]))
@@ -353,13 +361,16 @@ func loadLDIF(d *Directory, r io.Reader) error {
 			continue
 		}
 		if strings.HasPrefix(v, ":") {
+			// A base64 value is kept byte for byte: objectSid is binary,
+			// and trimming would cut a byte that happens to be a space.
 			b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(v[1:]))
 			if err != nil {
 				continue
 			}
 			v = string(b)
+		} else {
+			v = strings.TrimSpace(v)
 		}
-		v = strings.TrimSpace(v)
 		k = strings.ToLower(strings.TrimSpace(k))
 		if k == "dn" {
 			cur.dn = v
@@ -367,9 +378,24 @@ func loadLDIF(d *Directory, r io.Reader) error {
 		}
 		cur.attrs[k] = append(cur.attrs[k], v)
 	}
+	// An entry is keyed by its SID when the export has objectSid, so the
+	// privileged groups are known by RID whatever their name (a localized
+	// or renamed Domain Admins), and by its DN otherwise.
 	dnToID := map[string]string{}
 	for _, e := range entries {
-		dnToID[strings.ToUpper(e.dn)] = normID(e.dn)
+		id := normID(e.dn)
+		if sids := e.attrs["objectsid"]; len(sids) > 0 {
+			if sid := sidString([]byte(sids[0])); sid != "" {
+				id = sid
+			}
+		}
+		dnToID[normID(e.dn)] = id
+	}
+	idOf := func(dn string) string {
+		if id, ok := dnToID[normID(dn)]; ok {
+			return id
+		}
+		return normID(dn)
 	}
 	accounts, computers := 0, 0
 	seen := map[string]bool{}
@@ -411,7 +437,12 @@ func loadLDIF(d *Directory, r io.Reader) error {
 		default:
 			continue
 		}
-		p := d.principal(e.dn, kind)
+		p := d.principal(idOf(e.dn), kind)
+		if rid := first("primarygroupid"); rid != "" && strings.HasPrefix(p.ID, "S-1-5-21-") {
+			if i := strings.LastIndex(p.ID, "-"); i > 0 {
+				d.primary[p.ID] = p.ID[:i] + "-" + rid
+			}
+		}
 		if kind == "user" || kind == "computer" {
 			accounts++
 			for _, a := range []string{"useraccountcontrol", "pwdlastset", "lastlogontimestamp"} {
@@ -450,10 +481,46 @@ func loadLDIF(d *Directory, r io.Reader) error {
 			}
 		}
 		for _, m := range e.attrs["member"] {
-			p.Members = append(p.Members, normID(m))
+			p.Members = append(p.Members, idOf(m))
 		}
 	}
 	return nil
+}
+
+// addPrimaryMember makes an account a member of its primary group, when
+// that group is in the export and does not list it already.
+func (d *Directory) addPrimaryMember(id, group string) {
+	g := d.Principals[normID(group)]
+	if g == nil || g.Kind != "group" || slices.Contains(g.Members, id) {
+		return
+	}
+	g.Members = append(g.Members, id)
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// sidString converts a binary SID to its string form (S-1-5-21-...), or
+// returns "" when b is not a well-formed SID.
+func sidString(b []byte) string {
+	if len(b) < 8 || b[0] != 1 || len(b) != 8+4*int(b[1]) {
+		return ""
+	}
+	var auth uint64
+	for _, x := range b[2:8] {
+		auth = auth<<8 | uint64(x)
+	}
+	s := "S-1-" + strconv.FormatUint(auth, 10)
+	for i := 0; i < int(b[1]); i++ {
+		s += "-" + strconv.FormatUint(uint64(binary.LittleEndian.Uint32(b[8+4*i:])), 10)
+	}
+	return s
 }
 
 func dnToDomain(dn string) string {

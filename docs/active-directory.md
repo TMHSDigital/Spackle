@@ -18,10 +18,10 @@ Use either export, or both together.
 **LDIF from `ldifde`, which ships with Windows Server.** On a domain controller, or any machine with the AD DS tools, as any domain user:
 
 ```shell
-ldifde -f corp.ldf -d "DC=corp,DC=example,DC=test" -r "(|(objectClass=user)(objectClass=group)(objectClass=computer)(objectClass=domainDNS))" -l "objectClass,sAMAccountName,cn,member,userAccountControl,servicePrincipalName,adminCount,pwdLastSet,lastLogonTimestamp,msDS-AllowedToDelegateTo,operatingSystem,ms-Mcs-AdmPwdExpirationTime,msLAPS-PasswordExpirationTime,msDS-Behavior-Version"
+ldifde -f corp.ldf -d "DC=corp,DC=example,DC=test" -r "(|(objectClass=user)(objectClass=group)(objectClass=computer)(objectClass=domainDNS))" -l "objectClass,objectSid,primaryGroupID,sAMAccountName,cn,member,userAccountControl,servicePrincipalName,adminCount,pwdLastSet,lastLogonTimestamp,msDS-AllowedToDelegateTo,operatingSystem,ms-Mcs-AdmPwdExpirationTime,msLAPS-PasswordExpirationTime,msDS-Behavior-Version"
 ```
 
-LDIF has account settings and group membership but no permissions or sessions. With it alone, attack paths follow group membership only, and the report says so.
+LDIF has account settings and group membership but no permissions or sessions. With it alone, attack paths follow group membership only, and the report says so. `objectSid` lets the review find the privileged groups by SID, so a renamed or localized Domain Admins group (such as Domänen-Admins) is still recognized, and `primaryGroupID` adds the membership Active Directory leaves out of the group's `member` list (an account whose primary group is Domain Admins). Without `objectSid`, the groups are found by their English names.
 
 Both exports need only the read access every domain user has. Neither includes passwords or password hashes.
 
@@ -29,7 +29,7 @@ Both exports need only the read access every domain user has. Neither includes p
 
 | Check | Finding |
 | :--- | :--- |
-| Privileged membership | Enabled accounts that are effective members (through nested groups) of Domain Admins, Enterprise Admins, Schema Admins, Administrators, and the Account, Backup, Server and Print Operators |
+| Privileged membership | Enabled accounts that are effective members (through nested groups, and through the primary group) of Domain Admins, Enterprise Admins, Schema Admins, Administrators, and the Account, Backup, Server and Print Operators |
 | Nested privileged groups | A privileged group that contains other groups |
 | Password never expires | Enabled accounts with `DONT_EXPIRE_PASSWORD` |
 | Password not required | `PASSWD_NOTREQD` |

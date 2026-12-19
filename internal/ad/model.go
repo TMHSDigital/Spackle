@@ -71,10 +71,14 @@ type Directory struct {
 	// made without them), so the checks that need them are not assessed
 	// rather than reported clean.
 	Missing map[string]bool
+	// primary holds, by account ID, the group its primaryGroupID names.
+	// Active Directory leaves that membership out of the group's member
+	// attribute, so Load adds it once every file is read.
+	primary map[string]string
 }
 
 func newDirectory() *Directory {
-	return &Directory{Principals: map[string]*Principal{}, Replication: map[string]map[string]bool{}, Has: map[string]bool{}, Missing: map[string]bool{}}
+	return &Directory{Principals: map[string]*Principal{}, Replication: map[string]map[string]bool{}, Has: map[string]bool{}, Missing: map[string]bool{}, primary: map[string]string{}}
 }
 
 func (d *Directory) replication(id string) map[string]bool {
