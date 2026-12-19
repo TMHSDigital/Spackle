@@ -520,13 +520,7 @@ func actionURL(u *url.URL) bool {
 	if u == nil {
 		return false
 	}
-	low := strings.ToLower(u.Path + "?" + u.RawQuery)
-	for _, w := range []string{"logout", "log-out", "signout", "sign-out", "logoff", "delete", "remove", "destroy"} {
-		if strings.Contains(low, w) {
-			return true
-		}
-	}
-	return false
+	return dast.LogoutLike(u.Path) || dast.LogoutLike(u.RawQuery)
 }
 
 var staticExt = map[string]bool{

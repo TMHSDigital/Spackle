@@ -119,7 +119,10 @@ type Client struct {
 	secrets []string
 	// sessions holds the identities that logged in, by name, in login
 	// order; active is the one whose session ordinary requests carry.
-	sessions    []*session
+	sessions []*session
+	// renewed counts, by identity, the sessions logged in again after they
+	// ended mid-run.
+	renewed     map[string]int
 	active      *session
 	maxRequests int
 	refused     int // requests not sent because the cap was reached

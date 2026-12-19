@@ -914,12 +914,16 @@ func TestParamHeuristics(t *testing.T) {
 	if fileParam("q", "hello") || fileParam("id", "1.5") {
 		t.Error("an ordinary parameter was treated as a file")
 	}
-	for _, p := range []string{"/logout", "/user/SignOut", "/items/delete", "/a/remove/3", "/session/destroy"} {
-		if !logoutLike(p) {
+	// The framework defaults of #311 are matched too.
+	for _, p := range []string{"/logout", "/user/SignOut", "/items/delete", "/a/remove/3", "/session/destroy",
+		"/users/sign_out", "/account/log-out", "/Account/LogOff", "/auth/log_out", "/sign-out", "/connect/endsession", "/oauth/end_session", "/sign.off"} {
+		if !LogoutLike(p) {
 			t.Errorf("%s should be skipped", p)
 		}
 	}
-	if logoutLike("/login") || logoutLike("/items") {
-		t.Error("ordinary paths were treated as logout-like")
+	for _, p := range []string{"/login", "/items", "/blog-outline", "/catalog/outlet", "/signing-out-policy"} {
+		if LogoutLike(p) {
+			t.Errorf("%s was treated as logout-like", p)
+		}
 	}
 }

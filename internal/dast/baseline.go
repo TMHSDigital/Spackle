@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -242,7 +243,7 @@ func (s *scanner) discover(t *target) bool {
 		}
 		return false
 	}
-	if logoutLike(t.u.Path) || logoutLike(t.u.RawQuery) || logoutLike(t.values.Encode()) {
+	if LogoutLike(t.u.Path) || LogoutLike(t.u.RawQuery) || LogoutLike(t.values.Encode()) {
 		s.logoutSkipped++
 		return false
 	}
@@ -570,8 +571,12 @@ func (s *scanner) probeAll() {
 
 // finish adds the notes that summarize what the run left out.
 func (s *scanner) finish() {
+	renewed := s.c.Renewed()
+	for _, name := range slices.Sorted(maps.Keys(renewed)) {
+		s.notes = append(s.notes, fmt.Sprintf("The session of %s ended %d time(s) during the run (a 401, or a redirect to the login page) and was renewed by logging in again.", name, renewed[name]))
+	}
 	if s.logoutSkipped > 0 {
-		s.notes = append(s.notes, fmt.Sprintf("%d link(s) or form(s) that look like they end a session or delete data (%s) were skipped on purpose.", s.logoutSkipped, strings.Join(logoutWords, ", ")))
+		s.notes = append(s.notes, fmt.Sprintf("%d link(s) or form(s) that look like they end a session or delete data (%s) were skipped on purpose.", s.logoutSkipped, strings.Join(LogoutWords, ", ")))
 	}
 	if s.specFound > 0 {
 		answered := 0

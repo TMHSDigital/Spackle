@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -131,15 +132,47 @@ func extract(body []byte, base *url.URL) ([]*url.URL, []form) {
 	return links, forms
 }
 
-// logoutWords mark URLs the crawl leaves alone so it does not delete the
-// operator's data or end a session. The client itself holds no session; the
-// words are about what a request could do on the target's side.
-var logoutWords = []string{"logout", "signout", "delete", "remove", "destroy"}
+// endSessionWords and deleteWords mark URLs the crawlers leave alone so they
+// do not end a session or delete the operator's data. The client itself
+// holds no session; the words are about what a request could do on the
+// target's side. Both crawlers use LogoutLike, so they skip the same URLs.
+var (
+	endSessionWords = []string{"logout", "logoff", "signout", "signoff", "endsession"}
+	deleteWords     = []string{"delete", "remove", "destroy"}
+	// LogoutWords are all of them, as the run notes name them.
+	LogoutWords = append(append([]string{}, endSessionWords...), deleteWords...)
+)
 
-func logoutLike(s string) bool {
+var nonAlnum = regexp.MustCompile(`[^a-z0-9]+`)
+
+// LogoutLike reports a path, query or form body that looks like it ends a
+// session or deletes something. Words split by "-", "_", "." or "/" count
+// too, so /users/sign_out (Devise), /Account/LogOff (ASP.NET) and
+// /auth/log-out match, while /blog-outline does not.
+func LogoutLike(s string) bool {
 	low := strings.ToLower(s)
-	for _, w := range logoutWords {
+	for _, w := range LogoutWords {
 		if strings.Contains(low, w) {
+			return true
+		}
+	}
+	toks := nonAlnum.Split(low, -1)
+	for i := 0; i+1 < len(toks); i++ {
+		if slices.Contains(endSessionWords, toks[i]+toks[i+1]) {
+			return true
+		}
+	}
+	return false
+}
+
+// loginLike reports a path that looks like a login page, in the same way.
+func loginLike(path string) bool {
+	toks := nonAlnum.Split(strings.ToLower(path), -1)
+	for i, t := range toks {
+		if t == "login" || t == "signin" || t == "logon" {
+			return true
+		}
+		if i+1 < len(toks) && (t == "log" || t == "sign") && (toks[i+1] == "in" || toks[i+1] == "on") {
 			return true
 		}
 	}

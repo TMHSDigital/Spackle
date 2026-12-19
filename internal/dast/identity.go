@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -328,11 +329,15 @@ func (c *Client) DoAs(ctx context.Context, identity, method, rawURL string, head
 }
 
 // roundTripsAs sends a request with the session of who. When the answer is
-// 401 the session has ended: the identity is logged in again, at most
-// maxRelogins times in a run, and the request is sent once more.
+// 401, or the request was redirected to the login page, the session has
+// ended: the identity is logged in again, at most maxRelogins times in a
+// run, and the request is sent once more.
 func (c *Client) roundTripsAs(ctx context.Context, who *session, method, rawURL string, headers map[string]string, body []byte) ([]hop, error) {
 	hops, err := c.trips(ctx, who, false, method, rawURL, headers, body)
-	if err != nil || who == nil || len(hops) == 0 || hops[len(hops)-1].ex.Status != http.StatusUnauthorized {
+	if err != nil || who == nil || len(hops) == 0 {
+		return hops, err
+	}
+	if hops[len(hops)-1].ex.Status != http.StatusUnauthorized && !c.sentToLogin(who, rawURL, hops) {
 		return hops, err
 	}
 	if who.relogins >= maxRelogins || c.remaining() < 2 {
@@ -340,8 +345,41 @@ func (c *Client) roundTripsAs(ctx context.Context, who *session, method, rawURL 
 	}
 	who.relogins++
 	if c.signIn(ctx, who) != nil {
-		// The 401 stands; the failed login is in the recorded exchanges.
+		// The answer stands; the failed login is in the recorded exchanges.
 		return hops, err
 	}
+	c.mu.Lock()
+	if c.renewed == nil {
+		c.renewed = map[string]int{}
+	}
+	c.renewed[who.name()]++
+	c.mu.Unlock()
 	return c.trips(ctx, who, false, method, rawURL, headers, body)
+}
+
+// sentToLogin reports a request as who that was redirected to a login page
+// of the identity's host: most applications answer a lost session that way
+// rather than with a 401 (#311). A request for a login page itself does not
+// count.
+func (c *Client) sentToLogin(who *session, rawURL string, hops []hop) bool {
+	if len(hops) < 2 {
+		return false
+	}
+	req, err := url.Parse(rawURL)
+	if err != nil || req.Path == who.login.Identity.Path || loginLike(req.Path) {
+		return false
+	}
+	last := hops[len(hops)-1].url
+	if last == nil || c.grant.HostOf(last) != who.login.Identity.Host {
+		return false
+	}
+	return last.Path == who.login.Identity.Path || loginLike(last.Path)
+}
+
+// Renewed counts, by identity, the sessions that ended during the run and
+// were renewed by logging in again.
+func (c *Client) Renewed() map[string]int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return maps.Clone(c.renewed)
 }

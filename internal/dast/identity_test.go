@@ -362,3 +362,63 @@ func TestIdentityScopeProblems(t *testing.T) {
 		t.Errorf("too many identities: %v", p)
 	}
 }
+
+// Most applications answer a lost session with a redirect to the login
+// page, not a 401. The client takes that as the end of the session too,
+// logs in again and resends the request, and counts the renewal (#311).
+func TestSessionIsRenewedAfterARedirectToTheLogin(t *testing.T) {
+	var mu sync.Mutex
+	logins, expire := 0, 0
+	const sid = "sid-" + "Wq5Rt9Ym3Kc7"
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.URL.Path {
+		case "/login":
+			if r.Method == http.MethodPost {
+				logins++
+				http.SetCookie(w, &http.Cookie{Name: "sid", Value: sid})
+				return
+			}
+			_, _ = io.WriteString(w, "<form method=post action=/login></form>")
+		case "/dashboard":
+			c, err := r.Cookie("sid")
+			if expire > 0 || err != nil || c.Value != sid {
+				if expire > 0 {
+					expire--
+				}
+				http.Redirect(w, r, "/login?next=/dashboard", http.StatusFound)
+				return
+			}
+			_, _ = io.WriteString(w, "welcome dave")
+		}
+	}))
+	t.Cleanup(app.Close)
+	ident := fmt.Sprintf("requests_per_second = 50\n[[identity]]\nname = \"dave\"\nhost = %q\nlogin = \"form\"\npath = \"/login\"\nusername_env = \"U\"\npassword_env = \"P\"\n", hostOf(t, app.URL))
+	c := clientFor(t, app.URL, ident, ClientOptions{})
+	ctx := context.Background()
+	if err := c.Login(ctx, loginOf(t, c, "dave", "dave", testPassword)); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	expire = 1
+	mu.Unlock()
+	ex, err := c.Do(ctx, "GET", app.URL+"/dashboard", nil, nil)
+	if err != nil || ex.Status != http.StatusOK || !strings.Contains(ex.RespBody, "welcome dave") {
+		t.Fatalf("after the session ended: status %d body %q: %v", ex.Status, ex.RespBody, err)
+	}
+	mu.Lock()
+	n := logins
+	mu.Unlock()
+	if n != 2 || c.Renewed()["dave"] != 1 {
+		t.Errorf("logins = %d, renewed = %v, want a second login after the redirect", n, c.Renewed())
+	}
+	// Asking for the login page is not a lost session.
+	if _, err := c.Do(ctx, "GET", app.URL+"/login", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if c.Renewed()["dave"] != 1 {
+		t.Errorf("renewed = %v after a request for the login page", c.Renewed())
+	}
+	assertClean(t, c, testPassword, sid)
+}
