@@ -694,7 +694,7 @@ Every secret finding says what its format shows it is, with no network involved.
 
 | Provider | Call | Live | Revoked |
 | :--- | :--- | :--- | :--- |
-| GitHub tokens (`ghp_`, `github_pat_`, `gho_`, `ghu_`, `ghs_`) | `GET https://api.github.com/user` | 200 (with the login), or 403 for a valid token that may not read the user | 401 |
+| GitHub tokens (`ghp_`, `github_pat_`, `gho_`, `ghu_`, `ghs_`) | `GET https://api.github.com/user` | 200 (with the login), or 403 for a valid token that may not read the user. A 403 for a rate limit or a login lockout (`X-RateLimit-Remaining: 0`, `Retry-After`, or a "rate limit" or "login attempts" message) is unknown | 401 |
 | Slack bot and user tokens (`xoxb-`, `xoxp-`) | `POST https://slack.com/api/auth.test` | `ok` (with the workspace and user) | `invalid_auth`, `token_revoked`, `token_expired`, `account_inactive`, `not_authed` |
 | Stripe secret and restricted keys | `GET https://api.stripe.com/v1/balance` | 200 (with live or test mode), or 403 for a restricted key | 401 |
 

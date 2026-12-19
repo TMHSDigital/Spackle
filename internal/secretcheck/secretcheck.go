@@ -188,7 +188,7 @@ func (v Verifier) Verify(ctx context.Context, k Kind, value string) Result {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	switch k.Provider {
 	case "github":
-		judgeGitHub(&res, resp.StatusCode, body)
+		judgeGitHub(&res, resp.StatusCode, resp.Header, body)
 	case "slack":
 		judgeSlack(&res, resp.StatusCode, body)
 	case "stripe":
@@ -205,7 +205,7 @@ func scrub(msg, value string) string {
 	return msg
 }
 
-func judgeGitHub(r *Result, code int, body []byte) {
+func judgeGitHub(r *Result, code int, h http.Header, body []byte) {
 	switch code {
 	case http.StatusOK:
 		var u struct {
@@ -218,12 +218,38 @@ func judgeGitHub(r *Result, code int, body []byte) {
 	case http.StatusUnauthorized:
 		r.Status, r.Detail = Revoked, "GitHub answered 401: the token is revoked, expired or not valid."
 	case http.StatusForbidden:
+		// GitHub also answers 403 to a caller that is rate limited, or
+		// locked out after too many bad logins: that says nothing about
+		// the token.
+		if limited, why := githubThrottled(h, body); limited {
+			r.Detail = "GitHub answered 403 (" + why + "), which does not say whether the token works. Check it again later."
+			return
+		}
 		// An installation token, or a token without user scope, is valid
 		// but may not read /user.
 		r.Status, r.Detail = Live, "GitHub answered 403: the token is valid but may not read the user, as for an app installation token."
 	default:
 		r.Detail = fmt.Sprintf("GitHub answered %d, which does not say whether the token works.", code)
 	}
+}
+
+// githubThrottled reports whether a 403 from GitHub is a rate limit or a
+// login lockout rather than an answer about the token, and which.
+func githubThrottled(h http.Header, body []byte) (bool, string) {
+	if h.Get("X-RateLimit-Remaining") == "0" || h.Get("Retry-After") != "" {
+		return true, "rate limited"
+	}
+	var b struct {
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(body, &b)
+	switch msg := strings.ToLower(b.Message); {
+	case strings.Contains(msg, "rate limit"):
+		return true, "rate limited"
+	case strings.Contains(msg, "login attempts"):
+		return true, "too many login attempts"
+	}
+	return false, ""
 }
 
 func judgeSlack(r *Result, code int, body []byte) {

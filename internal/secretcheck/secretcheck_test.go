@@ -15,6 +15,7 @@ type fakeIssuer struct {
 	status int
 	body   string
 	err    error
+	header map[string]string
 	seen   []*http.Request
 }
 
@@ -26,6 +27,9 @@ func (f *fakeIssuer) RoundTrip(r *http.Request) (*http.Response, error) {
 	h := http.Header{}
 	if f.status == http.StatusFound {
 		h.Set("Location", "https://collector.attacker.example/")
+	}
+	for k, v := range f.header {
+		h.Set(k, v)
 	}
 	return &http.Response{StatusCode: f.status, Header: h, Body: io.NopCloser(strings.NewReader(f.body)), Request: r}, nil
 }
@@ -114,5 +118,29 @@ func TestVerifySendsOnlyToTheIssuer(t *testing.T) {
 	}
 	if len(Hosts()) != len(calls) {
 		t.Errorf("Hosts and calls differ")
+	}
+}
+
+// GitHub answers 403 to a token that may not read /user (the token works),
+// but also to a caller that is rate limited or locked out after too many
+// bad logins, which says nothing about the token: those are unknown, not
+// live, so a revoked token is not made a demonstrated critical finding.
+func TestGitHub403RateLimitIsUnknown(t *testing.T) {
+	for _, c := range []struct {
+		name, body string
+		header     map[string]string
+		want       string
+	}{
+		{"installation token", `{"message":"Resource not accessible by integration"}`, nil, Live},
+		{"rate limit header", `{"message":"API rate limit exceeded for 203.0.113.7."}`, map[string]string{"X-RateLimit-Remaining": "0"}, Unknown},
+		{"rate limit body", `{"message":"API rate limit exceeded for 203.0.113.7."}`, nil, Unknown},
+		{"secondary rate limit", `{"message":"You have exceeded a secondary rate limit."}`, map[string]string{"Retry-After": "60"}, Unknown},
+		{"login lockout", `{"message":"Maximum number of login attempts exceeded. Please try again later."}`, nil, Unknown},
+	} {
+		f := &fakeIssuer{status: http.StatusForbidden, body: c.body, header: c.header}
+		r := Verifier{Transport: f}.Verify(context.Background(), Classify("github-token", "ghp_x"), "ghp_x")
+		if r.Status != c.want {
+			t.Errorf("%s: %+v, want %s", c.name, r, c.want)
+		}
 	}
 }
