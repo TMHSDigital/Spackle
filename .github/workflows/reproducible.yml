@@ -1,0 +1,69 @@
+name: reproducible
+
+# The release archives are meant to be reproducible: building the same
+# commit again gives archives with the same bytes, so checksums.txt, the
+# SBOM and the provenance can be checked by an independent rebuild (#354).
+# This job builds a snapshot of the release twice, from two clones made at
+# different times and with different file modes, and fails when their
+# checksums differ.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .goreleaser.yaml
+      - .github/workflows/reproducible.yml
+      - .github/tool-versions.env
+  pull_request:
+    paths:
+      - .goreleaser.yaml
+      - .github/workflows/reproducible.yml
+      - .github/tool-versions.env
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  archives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          path: first
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27'
+          cache-dependency-path: first/go.sum
+      - name: Load tool versions
+        run: grep -E '^[A-Z_]+=v[0-9.]+$' first/.github/tool-versions.env >> "$GITHUB_ENV"
+      # The second clone is made later and with another umask, so its files
+      # have other times and modes than the first checkout's.
+      - name: Make a second clone of the same commit
+        run: |
+          sleep 2
+          umask 077
+          git clone --quiet first second
+          git -C second checkout --quiet "$(git -C first rev-parse HEAD)"
+      - name: Build a snapshot from the first clone
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: ${{ env.GORELEASER_VERSION }}
+          workdir: first
+          args: release --snapshot --clean --skip=sign,sbom
+      - name: Build a snapshot from the second clone
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: ${{ env.GORELEASER_VERSION }}
+          workdir: second
+          args: release --snapshot --clean --skip=sign,sbom
+      - name: The two builds are byte for byte the same
+        run: |
+          set -euo pipefail
+          tar -tvzf first/dist/*_linux_amd64.tar.gz
+          if ! diff first/dist/checksums.txt second/dist/checksums.txt; then
+            echo "::error file=.goreleaser.yaml::two builds of the same commit gave different archives: an archive entry takes its time, mode or owner from the checkout"
+            exit 1
+          fi
+          echo "The $(wc -l < first/dist/checksums.txt) artifacts of both builds have the same checksums."

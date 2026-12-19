@@ -1,5 +1,8 @@
 # GoReleaser configuration. Builds are reproducible: no cgo, trimmed paths,
-# and file timestamps taken from the commit.
+# and every archive entry (the binary and the documents) gets the commit's
+# time, a fixed mode and root as its owner, so the archives and
+# checksums.txt do not depend on when or by whom the checkout was made. The
+# reproducible workflow builds a snapshot twice and compares them.
 version: 2
 
 project_name: spackle
@@ -36,12 +39,22 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
+    builds_info:
+      owner: root
+      group: root
+      mode: 0755
+      mtime: '{{ .CommitDate }}'
     files:
-      - LICENSE
-      - NOTICE
-      - THIRD_PARTY_NOTICES
-      - README.md
-      - CHANGELOG.md
+      - src: LICENSE
+        info: { owner: root, group: root, mode: 0644, mtime: '{{ .CommitDate }}' }
+      - src: NOTICE
+        info: { owner: root, group: root, mode: 0644, mtime: '{{ .CommitDate }}' }
+      - src: THIRD_PARTY_NOTICES
+        info: { owner: root, group: root, mode: 0644, mtime: '{{ .CommitDate }}' }
+      - src: README.md
+        info: { owner: root, group: root, mode: 0644, mtime: '{{ .CommitDate }}' }
+      - src: CHANGELOG.md
+        info: { owner: root, group: root, mode: 0644, mtime: '{{ .CommitDate }}' }
 
 checksum:
   name_template: checksums.txt
