@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The readers of untrusted files added since the last fuzz targets now have their own, run on their seeds in every test run and for five minutes each in the weekly fuzz job: documents from public archives, DMARC aggregate reports, API descriptions, Microsoft 365 exports and ScubaGear results, and Active Directory exports (#357).
 - Release archives are reproducible again: the documents in them (LICENSE, NOTICE, THIRD_PARTY_NOTICES, README.md, CHANGELOG.md) took the checkout's time and the runner's user, so a rebuild of a tag gave other checksums. Every archive entry now has the commit's time, a fixed mode and root as owner, and a `reproducible` workflow builds a snapshot twice from two clones and compares the checksums (#354).
 - The weekly tool-versions check now compares the Checkov pin with its latest PyPI release too, so a new Checkov release is reported like those of the other scanners (#355).
 - Docs: the class list in `docs/findings.md` names all 42 classes (a test now compares it with the code), the `report.md` excerpt of the worked example is the same finding as the JSON above it and is regenerated with it by `tools/demoassets`, the scanner counts in `docs/config.md` and `CONTRIBUTING.md` say six, `docs/PRIVACY.md` lists Checkov among the scanners `--offline` skips, and `ROADMAP.md` no longer calls released behavior "on `main`" (#343).

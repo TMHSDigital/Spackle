@@ -32,6 +32,12 @@ jobs:
           - { pkg: ./internal/seed, target: FuzzInfraReaders }
           - { pkg: ./internal/syntax, target: FuzzParsePython }
           - { pkg: ./internal/syntax, target: FuzzParseScript }
+          - { pkg: ./internal/docmeta, target: FuzzExtract }
+          - { pkg: ./internal/exposure, target: FuzzDMARCReport }
+          - { pkg: ./internal/dast, target: FuzzParseAPISpec }
+          - { pkg: ./internal/m365, target: FuzzLoadExport }
+          - { pkg: ./internal/m365, target: FuzzParseScuba }
+          - { pkg: ./internal/ad, target: FuzzLoad }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

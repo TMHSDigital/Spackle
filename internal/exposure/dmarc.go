@@ -215,6 +215,12 @@ func readReportFile(path string) ([][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return readReport(raw)
+}
+
+// readReport unpacks the XML documents of one report file: gzip, zip or
+// plain XML. Mail receivers write these files, so they are untrusted.
+func readReport(raw []byte) ([][]byte, error) {
 	switch {
 	case bytes.HasPrefix(raw, []byte{0x1f, 0x8b}):
 		zr, err := gzip.NewReader(bytes.NewReader(raw))
