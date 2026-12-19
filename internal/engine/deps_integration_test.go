@@ -40,6 +40,18 @@ assert "1337" in body, "the expression was not evaluated: " + body
 print("MARKER")
 `
 
+// registryFlake reports whether an install's output shows the package
+// registry timing out through the egress proxy, or the proxy answering 503
+// after such a timeout (#415). The sandbox package tests the same list.
+func registryFlake(out string) bool {
+	for _, s := range []string{"ReadTimeoutError", "ConnectTimeoutError", "Read timed out", "timed out", "Tunnel connection failed: 503"} {
+		if strings.Contains(out, s) {
+			return true
+		}
+	}
+	return false
+}
+
 // TestIntegrationInstalledDependenciesLetAProofRun scans a Flask target
 // twice against a real container runtime, with a scripted model whose proof
 // imports Flask. Without --install-deps the proof cannot import Flask and
@@ -149,6 +161,15 @@ func TestIntegrationInstalledDependenciesLetAProofRun(t *testing.T) {
 	}
 
 	with, runDir := scan(true)
+	// The registry times out through the egress proxy now and then on CI
+	// runners (#415): scan once more, with a new proxy, when the install
+	// failed for that reason only.
+	if runs, _, _ := gateEvents(t, runDir); len(runs) > 0 && runs[0].Purpose == "dependency-install" && runs[0].ExitCode != 0 {
+		if ev, _ := os.ReadFile(filepath.Join(runDir, filepath.FromSlash(runs[0].OutputRef))); registryFlake(string(ev)) {
+			t.Logf("the install timed out reaching the registry; scanning once more:\n%s", ev)
+			with, runDir = scan(true)
+		}
+	}
 	var volume string
 	t.Cleanup(func() {
 		if volume != "" {

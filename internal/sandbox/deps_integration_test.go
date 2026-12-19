@@ -47,10 +47,33 @@ def attempt(label, fn):
     except Exception as e:
         print(label, "refused", type(e).__name__, e)
 proxy = urllib.request.build_opener(urllib.request.ProxyHandler({"https": PROXY}))
-attempt("allowed", lambda: proxy.open("https://pypi.org/simple/flask/", timeout=20).read(100))
+def allowed():
+    # The registry is slow through the proxy now and then on CI runners
+    # (#415): one retry with a longer timeout. The refusals get none.
+    for t in (20, 60):
+        try:
+            return proxy.open("https://pypi.org/simple/flask/", timeout=t).read(100)
+        except Exception as e:
+            last = e
+            print("allowed retry after", type(e).__name__, e)
+    raise last
+attempt("allowed", allowed)
 attempt("other-host", lambda: proxy.open("https://example.com/", timeout=20).read(100))
 attempt("direct", lambda: socket.create_connection(("1.1.1.1", 443), timeout=5).close())
 `
+
+// installDepsRetry runs an install, and runs it once more, with a new
+// proxy and network, when the first failed only because the registry timed
+// out through the proxy (#415). Any other failure is returned as it is.
+func installDepsRetry(ctx context.Context, t *testing.T, rt *cliRuntime, spec DepsSpec) (Deps, error) {
+	t.Helper()
+	d, err := rt.InstallDeps(ctx, spec)
+	if err != nil && registryFlake(d.Transcript) {
+		t.Logf("the install timed out reaching the registry; retrying once:\n%s\nproxy log:\n%s", d.Transcript, d.ProxyLog)
+		d, err = rt.InstallDeps(ctx, spec)
+	}
+	return d, err
+}
 
 // TestIntegrationDepsEgressAllowsOnlyTheRegistries checks the network an
 // install runs on: an allowed registry is reachable through the proxy, any
@@ -99,7 +122,7 @@ func TestIntegrationInstallDepsPip(t *testing.T) {
 		t.Fatal(err)
 	}
 	spec := DepsSpec{Image: depsTestImage, Ecosystem: "pip", Dir: dir}
-	d, err := rt.InstallDeps(ctx, spec)
+	d, err := installDepsRetry(ctx, t, rt, spec)
 	t.Cleanup(func() {
 		_, _ = runCLI(context.Background(), probeTimeout, rt.cli, "volume", "rm", "-f", d.Volume)
 	})
