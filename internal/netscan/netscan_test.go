@@ -229,3 +229,78 @@ func TestFeedAndVersions(t *testing.T) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// dropping behaves like a firewall that drops the SYN: every dial waits
+// until its context ends.
+type dropping struct {
+	mu     sync.Mutex
+	dialed []string
+}
+
+func (d *dropping) DialContext(ctx context.Context, _, address string) (net.Conn, error) {
+	d.mu.Lock()
+	d.dialed = append(d.dialed, address)
+	d.mu.Unlock()
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+// On a network that drops SYNs, connections run side by side, so the scan
+// reaches the scope's rate instead of one dial timeout per port (#305).
+func TestScanReachesTheRateOnAFilteredNetwork(t *testing.T) {
+	d := &dropping{}
+	g := grant(t, "192.0.2.0/24", "networks = [\"192.0.2.0/24\"]\nmax_connections = 100\nconnections_per_second = 50\n")
+	start := time.Now()
+	res, err := Scan(context.Background(), Options{Grant: g, Dialer: d, DialTimeout: 200 * time.Millisecond})
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Attempts != 100 || len(d.dialed) != 100 {
+		t.Fatalf("attempts %d dialed %d, want 100", res.Attempts, len(d.dialed))
+	}
+	// One at a time this takes 100 x (200ms + 20ms) = 22s; at the rate, 2s.
+	if rate := float64(res.Attempts) / elapsed.Seconds(); rate < 25 {
+		t.Errorf("effective rate %.1f/s over %v, want at least half the scope's 50/s", rate, elapsed)
+	}
+}
+
+// The work goes port by port across every address, so a capped scan is an
+// even pass, and the note says how far it got.
+func TestScanCapLeavesAnEvenPass(t *testing.T) {
+	fn := &fakeNet{services: map[string]func(net.Conn){}}
+	g := grant(t, "192.0.2.0/29", "networks = [\"192.0.2.0/29\"]\nmax_connections = 10\nconnections_per_second = 200\n")
+	res, err := Scan(context.Background(), Options{Grant: g, Dialer: fn, Sleep: func(time.Duration) {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ports := map[string]int{}
+	for _, a := range fn.dialed {
+		_, p, _ := net.SplitHostPort(a)
+		ports[p]++
+	}
+	first, second := itoa(authz.TopPorts[0]), itoa(authz.TopPorts[1])
+	if len(fn.dialed) != 10 || ports[first] != 8 || ports[second] != 2 {
+		t.Errorf("dialed %v, want port %s on all 8 addresses and port %s on 2", fn.dialed, first, second)
+	}
+	want := "All 8 addresses were tried on the first 1 of the " + itoa(len(authz.TopPorts)) + " ports in the policy (up to port " + first +
+		"), and port " + second + " on 2 of them (192.0.2.0 to 192.0.2.1)"
+	if len(res.Notes) != 1 || !strings.Contains(res.Notes[0], want) || !strings.Contains(res.Notes[0], "10 of the 296 connections") {
+		t.Errorf("notes = %v, want one containing %q", res.Notes, want)
+	}
+}
+
+// Cancelling the context stops the scan promptly, even mid-wait.
+func TestScanStopsWhenCancelled(t *testing.T) {
+	g := grant(t, "192.0.2.0/24", "networks = [\"192.0.2.0/24\"]\nconnections_per_second = 0.5\n")
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(100*time.Millisecond, cancel)
+	start := time.Now()
+	_, err := Scan(ctx, Options{Grant: g, Dialer: &dropping{}})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	if e := time.Since(start); e > time.Second {
+		t.Errorf("scan took %v to stop", e)
+	}
+}

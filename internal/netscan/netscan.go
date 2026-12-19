@@ -14,18 +14,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/TMHSDigital/spackle/internal/textx"
 	"net"
 	"net/netip"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/TMHSDigital/spackle/internal/authz"
 	"github.com/TMHSDigital/spackle/internal/finding"
 	"github.com/TMHSDigital/spackle/internal/seed"
+	"github.com/TMHSDigital/spackle/internal/textx"
 )
 
 // Source is the seeder name of network leads.
@@ -69,8 +71,13 @@ type Options struct {
 	Dialer Dialer
 	Feed   *Feed
 	Now    func() time.Time
+	// Record is called once per open port, never from two goroutines at once.
 	Record func(Banner) error
-	Sleep  func(time.Duration)
+	// Sleep waits between connection starts; the default ends early when
+	// the context does.
+	Sleep func(time.Duration)
+	// DialTimeout bounds one connection attempt; zero means two seconds.
+	DialTimeout time.Duration
 }
 
 // Result is what a scan found.
@@ -81,66 +88,151 @@ type Result struct {
 	Attempts int
 }
 
+// maxInFlight bounds the connections open at once. A port behind a firewall
+// that drops the SYN holds a worker for the whole dial timeout, so the pool
+// is what lets the scan reach the scope's rate on a filtered network.
+const maxInFlight = 256
+
 // Scan connects to every address of the grant's target on the ports of
-// its policy, within its connection cap and rate.
+// its policy, within its connection cap and rate. Connections start at the
+// scope's rate and run side by side, and the work goes port by port across
+// all addresses, so a cap or an interruption leaves an even pass over every
+// host rather than whole hosts untried.
 func Scan(ctx context.Context, o Options) (Result, error) {
 	if o.Grant == nil {
 		return Result{}, fmt.Errorf("%w: a network scan needs a grant from authz.GateNetwork", authz.ErrNotAuthorized)
 	}
+	if o.DialTimeout <= 0 {
+		o.DialTimeout = dialTimeout
+	}
 	if o.Dialer == nil {
-		o.Dialer = &net.Dialer{Timeout: dialTimeout}
+		o.Dialer = &net.Dialer{Timeout: o.DialTimeout}
 	}
 	if o.Now == nil {
 		o.Now = time.Now
 	}
 	if o.Sleep == nil {
-		o.Sleep = time.Sleep
+		o.Sleep = func(d time.Duration) {
+			t := time.NewTimer(d)
+			defer t.Stop()
+			select {
+			case <-ctx.Done():
+			case <-t.C:
+			}
+		}
 	}
 	interval := time.Duration(float64(time.Second) / o.Grant.Rate())
-	var res Result
-	nextID := 0
-	var recordErr error
 	ports := o.Grant.Ports()
-	capped := false
+	var addrs []netip.Addr
 	target := o.Grant.Target()
-	for addr := target.Addr(); target.Contains(addr) && !capped; addr = addr.Next() {
-		for _, port := range ports {
-			if ctx.Err() != nil {
-				return res, ctx.Err()
+	for addr := target.Addr(); addr.IsValid() && target.Contains(addr); addr = addr.Next() {
+		addrs = append(addrs, addr)
+	}
+	total := len(addrs) * len(ports)
+	limit := min(total, o.Grant.MaxConnections())
+
+	type job struct {
+		addr netip.Addr
+		port int
+	}
+	type found struct {
+		svc   Service
+		leads []seed.Lead
+	}
+	var (
+		mu        sync.Mutex
+		nextID    int
+		recordErr error
+		all       []found
+		wg        sync.WaitGroup
+	)
+	jobs := make(chan job)
+	workers := min(maxInFlight, max(1, limit), max(1, int(o.Grant.Rate()*(o.DialTimeout+bannerTimeout).Seconds())))
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range jobs {
+				b, open := probe(ctx, o.Dialer, j.addr, j.port, o.DialTimeout)
+				if !open {
+					continue
+				}
+				mu.Lock()
+				nextID++
+				b.ID, b.At = fmt.Sprintf("N-%04d", nextID), o.Now().UTC()
+				if o.Record != nil && recordErr == nil {
+					recordErr = o.Record(b)
+				}
+				mu.Unlock()
+				svc := identify(b)
+				f := found{svc: svc, leads: serviceLeads(svc, b)}
+				if o.Feed != nil {
+					f.leads = append(f.leads, o.Feed.leads(svc, b)...)
+				}
+				mu.Lock()
+				all = append(all, f)
+				mu.Unlock()
 			}
-			if res.Attempts >= o.Grant.MaxConnections() {
-				res.Notes = append(res.Notes, fmt.Sprintf("The scope's cap of %d connections was reached before every address and port was tried. Raise max_connections in the scope to cover more.", o.Grant.MaxConnections()))
-				capped = true
-				break
-			}
-			if err := o.Grant.Permits(addr, port); err != nil {
-				continue
-			}
-			if res.Attempts > 0 {
-				o.Sleep(interval)
-			}
-			res.Attempts++
-			b, open := probe(ctx, o.Dialer, addr, port)
-			if !open {
-				continue
-			}
-			nextID++
-			b.ID, b.At = fmt.Sprintf("N-%04d", nextID), o.Now().UTC()
-			if o.Record != nil && recordErr == nil {
-				recordErr = o.Record(b)
-			}
-			svc := identify(b)
-			res.Services = append(res.Services, svc)
-			res.Leads = append(res.Leads, serviceLeads(svc, b)...)
-			if o.Feed != nil {
-				res.Leads = append(res.Leads, o.Feed.leads(svc, b)...)
-			}
+		}()
+	}
+
+	var res Result
+	for i := 0; i < limit; i++ {
+		j := job{addr: addrs[i%len(addrs)], port: ports[i/len(addrs)]}
+		if err := o.Grant.Permits(j.addr, j.port); err != nil {
+			continue
 		}
-		if addr == target.Addr() && target.Bits() == target.Addr().BitLen() {
-			break // a single address
+		if res.Attempts > 0 {
+			o.Sleep(interval)
+		}
+		if ctx.Err() != nil {
+			break
+		}
+		select {
+		case jobs <- j:
+			res.Attempts++
+		case <-ctx.Done():
 		}
 	}
+	close(jobs)
+	wg.Wait()
+
+	slices.SortFunc(all, func(a, b found) int {
+		if c := netip.MustParseAddr(a.svc.Address).Compare(netip.MustParseAddr(b.svc.Address)); c != 0 {
+			return c
+		}
+		return a.svc.Port - b.svc.Port
+	})
+	for _, f := range all {
+		res.Services = append(res.Services, f.svc)
+		res.Leads = append(res.Leads, f.leads...)
+	}
+	if err := ctx.Err(); err != nil {
+		return res, err
+	}
+	if limit < total {
+		res.Notes = append(res.Notes, capNote(o.Grant.MaxConnections(), total, addrs, ports))
+	}
 	return res, recordErr
+}
+
+// capNote says how far a capped scan got. The work goes port by port across
+// all addresses, so the coverage is a number of ports tried everywhere and
+// part of one more.
+func capNote(capped, total int, addrs []netip.Addr, ports []int) string {
+	full, part := capped/len(addrs), capped%len(addrs)
+	var b strings.Builder
+	fmt.Fprintf(&b, "The scope's cap of %d connections was reached before every address and port was tried: %d of the %d connections the scope allows were made. ", capped, capped, total)
+	switch {
+	case full == 0:
+		fmt.Fprintf(&b, "Only port %d was tried, on %d of the %d addresses (%s to %s). ", ports[0], part, len(addrs), addrs[0], addrs[part-1])
+	case part == 0:
+		fmt.Fprintf(&b, "All %d addresses were tried on the first %d of the %d ports in the policy (up to port %d); ports %d and above were not tried. ", len(addrs), full, len(ports), ports[full-1], ports[full])
+	default:
+		fmt.Fprintf(&b, "All %d addresses were tried on the first %d of the %d ports in the policy (up to port %d), and port %d on %d of them (%s to %s); the rest were not tried. ", len(addrs), full, len(ports), ports[full-1], ports[full], part, addrs[0], addrs[part-1])
+	}
+	b.WriteString("Raise max_connections in the scope to cover more.")
+	return b.String()
 }
 
 // httpPorts get a HEAD request; tlsPorts a TLS handshake first.
@@ -151,9 +243,9 @@ var (
 
 // probe connects, and reads what the service says first or what it
 // answers to a harmless request.
-func probe(ctx context.Context, d Dialer, addr netip.Addr, port int) (Banner, bool) {
+func probe(ctx context.Context, d Dialer, addr netip.Addr, port int, timeout time.Duration) (Banner, bool) {
 	hostport := netip.AddrPortFrom(addr, uint16(port)).String() //nolint:gosec // ports come from the grant, 1 to 65535
-	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	dctx, cancel := context.WithTimeout(ctx, timeout)
 	conn, err := d.DialContext(dctx, "tcp", hostport)
 	cancel()
 	if err != nil {

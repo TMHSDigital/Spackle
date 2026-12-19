@@ -21,13 +21,13 @@ statement = "Engagement letter of 2027-01-04"
 
 - A range in `networks` or as the target may cover at most 4096 addresses (an IPv4 /20). List the smaller ranges you mean.
 - The target must lie wholly inside one of the scope's networks. Anything else is refused before a single connection is made.
-- Every connection is checked against the scope first: the address must be inside the target and the scope's networks, and the port in the port policy. The scan stops at `max_connections`, and the run notes say so.
+- Every connection is checked against the scope first: the address must be inside the target and the scope's networks, and the port in the port policy. The scan stops at `max_connections`, and the run notes say how far it got: how many of the connections the scope allows were made, and which ports were tried on every address.
 - The `top` ports are 21, 22, 23, 25, 53, 80, 110, 111, 135, 139, 143, 389, 443, 445, 465, 587, 636, 993, 995, 1433, 1521, 1723, 2049, 2375, 3306, 3389, 5432, 5900, 5985, 5986, 6379, 8000, 8080, 8443, 9200, 11211 and 27017.
 - `--offline` allows a network scan of a loopback address only.
 
 ## What it does
 
-The scan connects to each address and port over TCP from Go, without raw sockets or administrator rights. On an open port it reads what the service says first (SSH, FTP, SMTP and Telnet greet), sends one `HEAD /` request on web ports, and does a TLS handshake on TLS ports. That answer is the banner, stored as `evidence/net/N-0001.json` (and on) with a note in the ledger. Nothing else is sent: no login is attempted, and no exploit is run.
+The scan connects to each address and port over TCP from Go, without raw sockets or administrator rights. Connections start at `connections_per_second` and run side by side (at most 256 at once), so a firewall that drops connections to closed ports slows a dial, not the scan. The scan goes port by port across every address in the range: the first port on every address, then the next, so a scan that reaches `max_connections` or is interrupted has covered every host on the same ports. A connection that gets no answer within two seconds counts as closed. On an open port it reads what the service says first (SSH, FTP, SMTP and Telnet greet), sends one `HEAD /` request on web ports, and does a TLS handshake on TLS ports. That answer is the banner, stored as `evidence/net/N-0001.json` (and on) with a note in the ledger. Nothing else is sent: no login is attempted, and no exploit is run.
 
 From the banner it identifies the service and, where the service says it, the product and version: OpenSSH and other SSH servers, ProFTPD, vsFTPd, Pure-FTPd, FileZilla Server and Microsoft FTP, Postfix, Exim, Sendmail and Microsoft SMTP, and web servers from their `Server` header.
 
