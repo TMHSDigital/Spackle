@@ -195,7 +195,7 @@ go run ./tools/demorec record -cast demo-scan.cast -append -show "spackle report
 go run ./tools/demorec render -cast demo-scan.cast -out docs/assets/demo-scan.svg -max-idle 0.7 -title "..." -keep "Run summary|Counts:|Findings summary|Usage|Patches available|Summary:;[CRITICAL|Exploitation scenario|Proof of concept|Remediation|Summary:"
 ```
 
-`-keep` names, per command, the report blocks the picture shows; every other stretch of the report becomes one line that says how many lines were left out. Waits longer than `-max-idle` seconds are shortened, so an hour's run plays in about a minute. Search the cast for local paths and personal details before you commit it. `docs/assets/report-finding.webp` is a screenshot of the same run's HTML report (`spackle report latest --format html`) at the finding the recording shows. Update the captions in `README.md` and `docs/index.html` with the run's real numbers.
+`-keep` names, per command, the report blocks the picture shows; every other stretch of the report becomes one line that says how many lines were left out. Waits longer than `-max-idle` seconds are shortened, so an hour's run plays in about a minute. Search the cast for local paths and personal details before you commit it. `docs/assets/report-finding.webp` is a screenshot of the same run's HTML report (`spackle report latest --format html`) at the finding the recording shows. Update the captions in `README.md` and `docs/index.html` with the run's real numbers and the version the recording prints.
 
 ## Preview the site
 
@@ -227,6 +227,7 @@ A release is a `v*` tag on `main`. The release workflow first runs the whole `ci
 - [ ] `SECURITY.md` "Supported versions" is still true for the new release.
 - [ ] The version examples in `README.md`, `docs/ci.md` and `docs/index.html` (`TMHSDigital/Spackle@vX.Y.Z`, `version: vX.Y.Z`, `rev: vX.Y.Z`) name the new version. `go test ./tools/readme` fails until they match the newest release heading in `CHANGELOG.md`, so update them in the same commit that adds that heading.
 - [ ] The `go` directive in `go.mod` names a current patch release of the oldest supported Go line.
+- [ ] If the scan output changed since the recording was made, reshoot `docs/assets/demo-scan.cast` and `docs/assets/report-finding.webp` as described in [The recording and the report screenshot](#the-recording-and-the-report-screenshot), with the release build. Either way, the captions in `README.md` and `docs/index.html` name the version the recording prints.
 - [ ] `go run ./tools/demoassets -live -check` passes, so the finding in `README.md` and on the site is what this version prints. If it does not, run `make demo-assets` and commit the result.
 
 After the release workflow has finished, run the `action` workflow by hand (`gh workflow run action.yml`). Its "install the latest release" job installs the new release through the GitHub Action on Linux, macOS and Windows, as a consumer's workflow does: it fails when the archive name, the checksum file or the build provenance of the release is not what `action.yml` expects. The job also runs once a week. `go test ./tools/readme` keeps the archive name in `.goreleaser.yaml` and in `action.yml` the same.
