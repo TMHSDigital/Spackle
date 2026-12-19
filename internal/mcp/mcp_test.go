@@ -1063,8 +1063,17 @@ func TestCancelledNotificationStopsACall(t *testing.T) {
 	if string(r.ID) == "5" || r.Error != nil {
 		t.Errorf("after the cancellation: id %s error %+v, want the ping's reply", r.ID, r.Error)
 	}
-	if !strings.Contains(c.log.String(), "request 5 (tools/call) was cancelled by the client; no reply is sent") {
-		t.Errorf("log: %s", c.log.String())
+	// The call's goroutine logs the drop when the handler returns, which
+	// may be after the ping's reply.
+	const want = "request 5 (tools/call) was cancelled by the client; no reply is sent"
+	for deadline := time.Now().Add(10 * time.Second); !strings.Contains(c.log.String(), want); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("log: %s", c.log.String())
+		}
+	}
+	// And still no reply for the cancelled id arrives later.
+	if r := c.request("ping", nil); string(r.ID) == "5" || r.Error != nil {
+		t.Errorf("a reply for the cancelled id arrived: %+v", r)
 	}
 }
 
