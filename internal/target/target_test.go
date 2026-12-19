@@ -131,3 +131,28 @@ func TestClassifyImage(t *testing.T) {
 		}
 	}
 }
+
+// Forms, which the scan help and the target errors print, names every
+// prefixed kind of target Classify accepts, and the errors for a target
+// that is none of them list it (#313).
+func TestFormsNameEveryKindOfTarget(t *testing.T) {
+	for _, arg := range []string{"net:192.0.2.0/30", "domain:example.gov", "image:alpine:3.20"} {
+		if _, err := Classify(arg); err != nil {
+			t.Fatalf("%s: %v", arg, err)
+		}
+		prefix, _, _ := strings.Cut(arg, ":")
+		if !strings.Contains(Forms, prefix+":<") {
+			t.Errorf("Forms does not name %s:<...>: %s", prefix, Forms)
+		}
+	}
+	for _, want := range []string{"a directory", "a git URL", "http(s) URL"} {
+		if !strings.Contains(Forms, want) {
+			t.Errorf("Forms lacks %q", want)
+		}
+	}
+	for _, arg := range []string{"ftp://x.example", filepath.Join(t.TempDir(), "missing")} {
+		if _, err := Classify(arg); err == nil || !strings.Contains(err.Error(), Forms) {
+			t.Errorf("%s: %v, want an error that lists the forms", arg, err)
+		}
+	}
+}

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `spackle scan --help` and the errors for a target that does not exist or has an unsupported scheme now name every kind of target, including `net:<address or CIDR>` and `domain:<name>`, and say which need an authorized scope. The usage line reads `spackle scan [flags] [target]` (#313).
 - `--json`: `spackle m365 scuba` now names its command `m365 scuba`, and `docs/ci.md` lists its result. `--format` is checked before `--json` replaces it, so `--format xml --json` on `runs`, `runs compare`, `runs verify`, `rules`, `doctor` and `verify` exits 2 as it does without `--json` (#312).
 - The HTML and browser crawls now skip the same logout and delete URLs, including words split by `-`, `_` or `.` such as `/users/sign_out`, `/auth/log_out` and `/Account/LogOff`. A request as an identity that is redirected to the login page now ends the session as a 401 does: the identity logs in again and the request is resent, and the run notes say how often each session was renewed (#311).
 - A boolean flag given as false now overrides true in the config file: `--offline=false`, `--pr=false`, `--install-deps=false`, `--allow-unpriced=false`, `--fix=false`, `--secrets-history=false` and `--ignore-earlier-runs=false` were accepted and changed nothing. The offline refusals now say that `--offline=false` turns off `offline = true` from the config (#309).

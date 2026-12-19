@@ -22,10 +22,11 @@ import (
 	"github.com/TMHSDigital/spackle/internal/report"
 	"github.com/TMHSDigital/spackle/internal/seed"
 	"github.com/TMHSDigital/spackle/internal/sshsig"
+	"github.com/TMHSDigital/spackle/internal/target"
 )
 
 func runScan(env Env, args []string) (code int) {
-	fs := newFlagSet(env, "scan", "[path|url]", "Find, demonstrate, explain and fix flaws in a target.\nThe target is a directory, a git URL, the URL of an application you run, or image:<name> for a container image in the local Docker or Podman store.\nWith no target, the current directory is scanned.")
+	fs := newFlagSet(env, "scan", "[target]", "Find, demonstrate, explain and fix flaws in a target.\nThe target is "+target.Forms+".\nA running application, a network and a domain need an authorized scope (--authorize).\nWith no target, the current directory is scanned.")
 	var g globalFlags
 	g.register(fs)
 	dryRun := fs.Bool("dry-run", false, "show what would be scanned and the cost estimate; call no model and store no run")

@@ -51,6 +51,10 @@ type Target struct {
 // authorized-scope gate.
 func (t Target) Live() bool { return t.Kind == KindURL }
 
+// Forms names every kind of target Classify accepts, for the scan help and
+// for the errors about a target that is none of them.
+const Forms = "a directory, a git URL, the http(s) URL of an application you run, image:<name> for a container image in the local Docker or Podman store, net:<address or CIDR> for the services on a network range, or domain:<name> for the mail and web posture of a domain"
+
 // Classify decides what arg is. An empty arg means the current directory.
 func Classify(arg string) (Target, error) {
 	arg = strings.TrimSpace(arg)
@@ -114,7 +118,7 @@ func Classify(arg string) (Target, error) {
 
 	if strings.Contains(arg, "://") {
 		scheme, _, _ := strings.Cut(arg, "://")
-		return Target{}, fmt.Errorf("target scheme %q is not supported: use a local path, a git URL, or an http(s) URL", scheme)
+		return Target{}, fmt.Errorf("target scheme %q is not supported: the target is %s", scheme, Forms)
 	}
 
 	// A local path. An existing path always wins, so a directory that
@@ -129,7 +133,7 @@ func Classify(arg string) (Target, error) {
 	if looksLikeHost(arg) {
 		return Target{}, fmt.Errorf("target %q is not an existing path and looks like a host: to test a running application give the full URL (for example http://%s) so the authorized-scope check applies", arg, arg)
 	}
-	return Target{}, fmt.Errorf("target %q does not exist: give a directory, a git URL, or an http(s) URL", arg)
+	return Target{}, fmt.Errorf("target %q does not exist: the target is %s", arg, Forms)
 }
 
 // imageRefRe is what an image reference may look like. It never starts

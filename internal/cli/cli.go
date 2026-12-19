@@ -50,7 +50,7 @@ type command struct {
 
 func commands() []command {
 	return []command{
-		{"scan", "[path|url]", "Find, demonstrate, explain and fix flaws in a target", runScan},
+		{"scan", "[target]", "Find, demonstrate, explain and fix flaws in a target", runScan},
 		{"debug", "[path] --test <name> | --issue <file|text>", "Reproduce a failure, find the root cause, fix and verify", runDebug},
 		{"verify", "[run-id]", "Retest a run's findings: re-run stored proofs and rescan with the rules that found them", runVerify},
 		{"report", "[run-id]", "Render a stored run in any format", runReport},
