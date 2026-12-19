@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/completion.schema.json",
+  "title": "Result of spackle completion --json",
+  "type": "object",
+  "required": [
+    "shell",
+    "script"
+  ],
+  "properties": {
+    "shell": {
+      "type": "string",
+      "enum": ["bash", "fish", "powershell", "zsh"]
+    },
+    "script": {
+      "type": "string"
+    }
+  }
+}

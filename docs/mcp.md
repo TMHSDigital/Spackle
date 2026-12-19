@@ -88,6 +88,7 @@ Every command of the CLI has a tool, or is left out for the reason given here.
 | `doctor` | `doctor` | |
 | `version` | none | The server reports its version when the session starts, and `doctor` returns it |
 | `mcp` | none | It is the server |
+| `completion` | none | It prints a script for a person's interactive shell, which a model client has no use for |
 | `bench` | none | It runs the benchmark corpus with the operator's model and budget, a maintainer task |
 | `engagement` | none | It records a client's authorization and the scope every scan in the engagement uses. A model client cannot authorize itself |
 | `ad review` | none | Its input is a client's directory export, which names every account and group, and it writes a remediation script for an administrator to run. Both stay with the operator |

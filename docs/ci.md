@@ -333,6 +333,7 @@ The JSON Schemas are in [`docs/schema`](https://github.com/TMHSDigital/Spackle/t
 | `engagement close` | The final state that was recorded | `engagement-close` | 0, 2, 3 |
 | `bench` | The results and their file, or with `--table` the table | `bench` | 0, 2, 3 |
 | `version` | Version, commit and build date | `version` | 0 |
+| `completion` | The shell and its completion script | `completion` | 0, 2 |
 | `help` | The commands and the exit codes | `help` | 0 |
 
 Exit code 2 means the command did not run: bad flags, bad configuration, a refused target, or a question that could not be asked. The one exception is `doctor`, which exits 2 when a required check fails and still prints its result. Exit code 3 means it ran and failed. With `--json`, `error.code` tells these apart: `usage`, `not_ready` (doctor) or `failed`. `spackle mcp` is the exception to `--json`: the server already speaks JSON-RPC on standard output, and `mcp --json` is refused with exit code 2 (and a document that says so).

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `spackle completion bash|zsh|fish|powershell` prints a shell completion script for commands, subcommands, flags, the fixed values of flags such as `--fail-on`, `--format` and `--diff-scope`, and run ids. The scripts ask the binary for the next words, so they stay in step with it (#316).
+
 ### Fixed
 
 - Python, JavaScript and TypeScript parsing no longer runs one file at a time: up to four instances of the parser module (fewer on smaller machines) parse side by side, each with its own memory cap. 400 parses of a 5 KB file on eight workers took 0.9 s instead of 3.3 s (#365).

@@ -81,6 +81,25 @@ Download an archive for your platform from [Releases](https://github.com/TMHSDig
 
 </details>
 
+<details>
+<summary><strong>Shell completion</strong></summary>
+
+<br>
+
+`spackle completion <shell>` prints a completion script for commands, subcommands, flags, the fixed values of flags such as `--fail-on` and `--format`, and run ids. Load it in the current session, or put the line in the shell's startup file:
+
+```sh
+source <(spackle completion bash)        # bash
+source <(spackle completion zsh)         # zsh
+spackle completion fish | source         # fish
+```
+
+```powershell
+spackle completion powershell | Out-String | Invoke-Expression
+```
+
+</details>
+
 <img src="docs/assets/demo.svg" alt="spackle in a terminal: a scan of the bundled demo app lists findings with their severity and confidence, then prints a one-line summary." width="860"/>
 
 That scan is deterministic: built-in rules plus any scanners you have installed. Every finding it prints is labelled `plausible`, because nothing has confirmed it yet. To have Spackle investigate, prove and fix, give it a model and a container runtime:

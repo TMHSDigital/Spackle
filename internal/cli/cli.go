@@ -70,6 +70,7 @@ func commands() []command {
 		{"doctor", "", "Check the sandbox runtime, scanners and model configuration", runDoctor},
 		{"mcp", "", "Serve Spackle tools over MCP on stdin and stdout", runMCP},
 		{"version", "", "Print version information", runVersion},
+		{"completion", "bash|zsh|fish|powershell", "Print a shell completion script", runCompletion},
 	}
 }
 
@@ -111,6 +112,10 @@ func dispatch(env Env, args []string) int {
 	// out of commands() so it does not appear in the user-facing help.
 	if args[0] == "bench" {
 		return runBench(env, args[1:])
+	}
+	// The completion scripts call this; it is not a command for people.
+	if args[0] == completeCmd {
+		return runComplete(env, args[1:])
 	}
 	for _, c := range commands() {
 		if c.name == args[0] {
