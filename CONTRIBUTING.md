@@ -223,6 +223,7 @@ A release is a `v*` tag on `main`. The release workflow first runs the whole `ci
 - [ ] `make lint`, `make test` and `make build` pass on `main`, and CI is green.
 - [ ] In `CHANGELOG.md`, the "Unreleased" entries are moved under a heading for the new version with today's date, and "Unreleased" is left empty.
 - [ ] `ROADMAP.md` "Status" names the new version and its date.
+- [ ] `CITATION.cff` has the new `version` and its `date-released`. `go test ./tools/readme` fails until they match the newest release heading in `CHANGELOG.md`.
 - [ ] `SECURITY.md` "Supported versions" is still true for the new release.
 - [ ] The version examples in `README.md`, `docs/ci.md` and `docs/index.html` (`TMHSDigital/Spackle@vX.Y.Z`, `version: vX.Y.Z`, `rev: vX.Y.Z`) name the new version. `go test ./tools/readme` fails until they match the newest release heading in `CHANGELOG.md`, so update them in the same commit that adds that heading.
 - [ ] The `go` directive in `go.mod` names a current patch release of the oldest supported Go line.
