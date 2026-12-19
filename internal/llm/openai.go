@@ -193,7 +193,7 @@ func (o *OpenAI) Complete(ctx context.Context, req Request) (Response, error) {
 
 	var out oaResponse
 	if err := doJSON(ctx, o.client, o.kind, http.MethodPost, o.endpoint("/chat/completions"), o.headers(), body, &out); err != nil {
-		return Response{}, err
+		return Response{Usage: spentOn(err, req)}, err
 	}
 	if len(out.Choices) == 0 {
 		return Response{}, fmt.Errorf("%s returned no choices: the endpoint may not implement Chat Completions; check base_url", o.kind)

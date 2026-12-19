@@ -211,10 +211,13 @@ func (c *ClaudeCode) Complete(ctx context.Context, req Request) (Response, error
 		if msg == "" {
 			msg = out.Subtype
 		}
+		// The CLI may have run several model turns before it gave up
+		// (error_max_structured_output_retries): the usage it reports is
+		// returned with the error, to be charged.
 		if status, err := strconv.Atoi(strings.TrimSpace(string(out.APIErrorStatus))); err == nil && status > 0 {
-			return Response{}, &APIError{Provider: claudeCodeName, Status: status, Message: msg}
+			return Response{Usage: usage}, &APIError{Provider: claudeCodeName, Status: status, Message: msg}
 		}
-		return Response{}, fmt.Errorf("%s: the claude CLI reported an error (%s): %s", claudeCodeName, out.Subtype, msg)
+		return Response{Usage: usage}, fmt.Errorf("%s: the claude CLI reported an error (%s): %s", claudeCodeName, out.Subtype, msg)
 	}
 
 	var reply claudeReply
@@ -226,7 +229,7 @@ func (c *ClaudeCode) Complete(ctx context.Context, req Request) (Response, error
 		if out.StopReason == "max_tokens" {
 			return Response{Text: out.Result, StopReason: StopMaxTokens, Usage: usage}, nil
 		}
-		return Response{}, fmt.Errorf("%s: the reply was not the JSON object Spackle asked for: %s", claudeCodeName, textx.Clip(out.Result, 200))
+		return Response{Usage: usage}, fmt.Errorf("%s: the reply was not the JSON object Spackle asked for: %s", claudeCodeName, textx.Clip(out.Result, 200))
 	}
 	resp := Response{Text: reply.Text, Usage: usage, StopReason: StopEnd}
 	for i, call := range reply.ToolCalls {

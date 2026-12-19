@@ -102,6 +102,19 @@ type errUndecodable struct{ err error }
 func (e *errUndecodable) Error() string { return e.err.Error() }
 func (e *errUndecodable) Unwrap() error { return e.err }
 
+// spentOn returns what a failed call still used. When the provider
+// answered with a success status and a body that could not be decoded, it
+// did the work and charged for it: the request's input is counted,
+// estimated from its length, and the output, which cannot be read, is not.
+// Any other failure used nothing.
+func spentOn(err error, req Request) Usage {
+	var u *errUndecodable
+	if errors.As(err, &u) {
+		return Usage{InputTokens: EstimateRequestTokens(req), Estimated: true}
+	}
+	return Usage{}
+}
+
 // doJSON sends a JSON request and decodes a JSON response, retrying
 // transient failures with backoff. headers must not be logged: they carry
 // the API key.

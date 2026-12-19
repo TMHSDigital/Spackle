@@ -130,7 +130,7 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (Response, error)
 
 	var out anthResponse
 	if err := doJSON(ctx, a.client, "anthropic", http.MethodPost, a.baseURL+"/v1/messages", a.headers(), body, &out); err != nil {
-		return Response{}, err
+		return Response{Usage: spentOn(err, req)}, err
 	}
 
 	resp := Response{}

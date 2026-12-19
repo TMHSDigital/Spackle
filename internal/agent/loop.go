@@ -193,6 +193,14 @@ func (r *Runner) complete(ctx context.Context, parent int64, req llm.Request) (l
 	}
 	if err != nil {
 		rec.Error = textx.Clip(err.Error(), 300)
+		// A call can fail after the provider did, and charged for, some
+		// work: that usage counts against the caps like any other.
+		if resp.Usage != (llm.Usage{}) {
+			usage := r.Pricer.Cost(r.Provider.Model(), r.Provider.Local(), resp.Usage)
+			r.Budget.Charge(usage)
+			rec.InputTokens, rec.OutputTokens = usage.InputTokens, usage.OutputTokens
+			rec.Estimated, rec.CostUSD, rec.CostKnown = usage.Estimated, usage.CostUSD, usage.CostKnown
+		}
 		// A failed call is recorded so the ledger shows it happened.
 		if _, lerr := r.Ledger.Append(parent, ledger.TypeModelCall, rec); lerr != nil {
 			return llm.Response{}, 0, lerr

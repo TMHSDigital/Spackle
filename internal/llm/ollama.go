@@ -109,7 +109,7 @@ func (o *Ollama) Complete(ctx context.Context, req Request) (Response, error) {
 		if errors.As(err, &apiErr) && apiErr.Status == 400 && strings.Contains(apiErr.Message, "does not support tools") {
 			return Response{}, fmt.Errorf("ollama model %s does not support tool calling, which Spackle's agents need: choose a tool-capable model (run \"spackle doctor\" to check)", o.model)
 		}
-		return Response{}, err
+		return Response{Usage: spentOn(err, req)}, err
 	}
 	resp := Response{Text: out.Message.Content}
 	for i, tc := range out.Message.ToolCalls {

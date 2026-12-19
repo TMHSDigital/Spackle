@@ -125,6 +125,10 @@ type Provider interface {
 	Model() string
 	// Local reports whether the provider's endpoint is on this machine.
 	Local() bool
+	// Complete sends one request. With an error, the Response is empty but
+	// for Usage, which holds what the provider already did and charged for
+	// before the call failed (zero when it did nothing), so the caller can
+	// count it against the budget.
 	Complete(ctx context.Context, req Request) (Response, error)
 }
 
