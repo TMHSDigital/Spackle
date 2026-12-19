@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A scope file given with `--authorize` now refuses a negative or non-numeric `max_requests`, `requests_per_second`, `max_connections` or `connections_per_second` instead of silently replacing it with the default, and `spackle.toml` now refuses a negative `max_connections` and a non-numeric `connections_per_second` as it already did the request limits. A rate above the cap is still lowered, and the run's scope line now shows the rate that is used and names the value it replaced (#321).
+
 ### Changed
 
 - The pinned Semgrep moves to 1.189.0: the Action's `scanners` input installs it, and `spackle doctor` names it as the tested version. CI and releases move to golangci-lint v2.16.0, GoReleaser v2.20.6, govulncheck v1.11.0 and codeql-action v4.39.7, and the release image builds on Go 1.27.5.

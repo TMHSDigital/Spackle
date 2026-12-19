@@ -318,6 +318,8 @@ func TestValidationProblems(t *testing.T) {
 		"[sandbox]\ntimeout = \"20m\"\n":                                                                    "above the hard cap",
 		"[sandbox]\nmemory_mb = -1\n":                                                                       "must be positive",
 		"[scope]\nmax_requests = -5\n":                                                                      "cannot be negative",
+		"[scope]\nmax_connections = -3\n":                                                                   "max_connections cannot be negative",
+		"[scope]\nconnections_per_second = nan\n":                                                           "connections_per_second must be a number",
 		"[fix]\nmax_attempts = -1\n":                                                                        "max_attempts cannot be negative",
 		"[model]\nprovider = \"ollama\"\nmodel = \"x\"\nmax_output_tokens = -1\n":                           "max_output_tokens cannot be negative",
 	}

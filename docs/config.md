@@ -519,15 +519,15 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 | `hosts` | none, required | Hosts that may receive requests, as `host` or `host:port` |
 | `path_prefixes` | `["/"]` | Paths that may be requested |
 | `allow_unsafe_methods` | `false` | Permit POST, PUT, PATCH and DELETE |
-| `max_requests` | 400 | Requests for the whole run, counting every redirect hop. When the cap is reached while a model assesses the findings, the run ends with outcome `budget-exhausted` and the report lists the findings that were not assessed |
-| `requests_per_second` | 5 | Rate limit. Values above 50 are lowered to 50 |
+| `max_requests` | 400 | Requests for the whole run, counting every redirect hop. When the cap is reached while a model assesses the findings, the run ends with outcome `budget-exhausted` and the report lists the findings that were not assessed. A negative value is refused in the config and in a scope file |
+| `requests_per_second` | 5 | Rate limit. Values above 50 are lowered to 50, and the run's scope line says so. A negative or non-numeric value is refused |
 | `statement` | empty | Your note on why you are authorized. Recorded in the ledger |
 | `auth` | none | Headers sent to one host, each with its value read from an environment variable. See [Authenticated scans](#authenticated-scans) |
 | `api_spec` | empty | An OpenAPI, Swagger or Postman file on this machine whose operations are added to the crawl, as with `--api-spec`. See [API descriptions](#api-descriptions) |
 | `networks` | none | IP addresses and CIDR ranges a network scan (`net:<range>`) may connect to, each at most 4096 addresses. See [network.md](network.md) |
 | `ports` | `"top"` | The port policy of a network scan: `top` (common service ports) or `all` (1 to 65535) |
-| `max_connections` | 2000 | TCP connections of one network scan |
-| `connections_per_second` | 20 | Rate of a network scan's connections. Values above 200 are lowered to 200 |
+| `max_connections` | 2000 | TCP connections of one network scan. A negative value is refused |
+| `connections_per_second` | 20 | Rate of a network scan's connections. Values above 200 are lowered to 200, and the scope line says so. A negative or non-numeric value is refused |
 | `mail_test_recipient` | empty | The one address `spackle mailtest send` may send its test messages to. See [mailtest.md](mailtest.md) |
 | `mail_test_lookalike` | empty | A lookalike of the client's domain that you own, for the lookalike-sender test |
 | `allow_secret_verification` | `false` | Lets `spackle scan --verify-secrets` send each found credential of a known kind to its issuer's identity call. See [Secret identity checks](#secret-identity-checks) |
