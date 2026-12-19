@@ -19,7 +19,17 @@ type Relay struct {
 	// TLSConfig is for tests; nil uses the system roots and the relay's
 	// host name.
 	TLSConfig *tls.Config
+	// ImplicitTLS starts TLS before SMTP, for a relay that expects it from
+	// the first byte (SMTPS). A relay on port 465 always gets it.
+	ImplicitTLS bool
 }
+
+// greetingTimeout bounds the wait for the relay's 220 greeting, and
+// sessionTimeout the rest of one message's session.
+var (
+	greetingTimeout = 20 * time.Second
+	sessionTimeout  = 60 * time.Second
+)
 
 // Sent is what happened to one message.
 type Sent struct {
@@ -71,28 +81,57 @@ func Send(ctx context.Context, r Relay, scopeRecipient, confirmed string, msgs [
 	return out, nil
 }
 
-func sendOne(ctx context.Context, r Relay, host, from, to string, raw []byte) error {
+func sendOne(ctx context.Context, r Relay, host, from, to string, raw []byte) (err error) {
 	d := net.Dialer{Timeout: 20 * time.Second}
 	conn, err := d.DialContext(ctx, "tcp", r.Addr)
 	if err != nil {
 		return err
 	}
-	_ = conn.SetDeadline(time.Now().Add(60 * time.Second))
-	c, err := smtp.NewClient(conn, host)
+	// Ctrl+C ends the session at once, whatever it is waiting for (#330).
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer func() {
+		stop()
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
+	}()
+	cfg := r.TLSConfig
+	if cfg == nil {
+		cfg = &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
+	}
+	_, port, _ := net.SplitHostPort(r.Addr)
+	implicit := r.ImplicitTLS || port == "465"
+	_ = conn.SetDeadline(time.Now().Add(greetingTimeout))
+	sc := conn
+	if implicit {
+		tc := tls.Client(conn, cfg)
+		if err := tc.HandshakeContext(ctx); err != nil {
+			_ = conn.Close()
+			return fmt.Errorf("the TLS handshake with the relay failed: %w", err)
+		}
+		sc = tc
+	}
+	c, err := smtp.NewClient(sc, host)
 	if err != nil {
 		_ = conn.Close()
+		var ne net.Error
+		if errors.As(err, &ne) && ne.Timeout() && ctx.Err() == nil {
+			hint := "Check the relay address and port."
+			if !implicit {
+				hint = "A relay that expects TLS from the first byte (SMTPS) is usually on port 465, which Spackle connects to with TLS; port 587 takes STARTTLS."
+			}
+			return fmt.Errorf("the relay sent no SMTP greeting within %s. %s", greetingTimeout, hint)
+		}
 		return err
 	}
+	_ = conn.SetDeadline(time.Now().Add(sessionTimeout))
 	defer func() { _ = c.Close() }()
-	if ok, _ := c.Extension("STARTTLS"); ok {
-		cfg := r.TLSConfig
-		if cfg == nil {
-			cfg = &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
-		}
+	// With implicit TLS the session is already encrypted.
+	if ok, _ := c.Extension("STARTTLS"); !implicit && ok {
 		if err := c.StartTLS(cfg); err != nil {
 			return err
 		}
-	} else if !isLoopback(host) {
+	} else if !implicit && !isLoopback(host) {
 		return errors.New("the relay does not offer STARTTLS, and the relay credentials and messages are not sent in clear")
 	}
 	if r.Username != "" {

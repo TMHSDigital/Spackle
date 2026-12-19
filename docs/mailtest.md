@@ -20,7 +20,7 @@ username_env = "SPACKLE_SMTP_USERNAME"  # names of the variables that hold the r
 password_env = "SPACKLE_SMTP_PASSWORD"
 ```
 
-A relay that is not on this machine must offer STARTTLS, or nothing is sent. The spoofing test needs a relay that lets you send with a From header in another domain. Microsoft 365, Google and most transactional services refuse or rewrite that, so use a relay you control.
+A relay that is not on this machine must offer STARTTLS, or nothing is sent. A relay on port 465 (SMTPS) gets TLS from the first byte instead. A relay that sends no SMTP greeting within 20 seconds is given up on for that message, with a hint about the port, and Ctrl+C stops a send at once. The spoofing test needs a relay that lets you send with a From header in another domain. Microsoft 365, Google and most transactional services refuse or rewrite that, so use a relay you control.
 
 In the scope file:
 

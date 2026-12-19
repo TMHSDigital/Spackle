@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `spackle mailtest send` now connects to a relay on port 465 with implicit TLS (SMTPS), gives up on a relay that sends no SMTP greeting within 20 seconds with a hint about the port instead of waiting 60 seconds per message for a bare "i/o timeout", and stops at once on Ctrl+C (#330).
 - `spackle exposure dmarc` now reads reports that declare `us-ascii`, `ISO-8859-1` or `windows-1252` instead of skipping them as "not a DMARC aggregate report", reads every entry of a zip whatever its name, lists a zip with no report under "Files not read", and gives the real reason for a file it skips. `spackle exposure lookalikes --resolve` counts a variant whose A or MX lookup failed and that showed no records as not looked up, instead of dropping it silently (#328).
 - `spackle help <command>` (and `spackle help <command> <subcommand>`) now shows that command's help instead of the list of commands. Help that was asked for with `--help` goes to standard output, so `spackle scan --help | less` works; the usage printed after a bad flag stays on standard error, as does help under `--json`. `spackle version` refuses flags and arguments with exit 2, like every other command (#314).
 - `spackle scan --help` and the errors for a target that does not exist or has an unsupported scheme now name every kind of target, including `net:<address or CIDR>` and `domain:<name>`, and say which need an authorized scope. The usage line reads `spackle scan [flags] [target]` (#313).
