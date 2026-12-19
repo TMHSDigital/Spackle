@@ -321,6 +321,7 @@ The JSON Schemas are in [`docs/schema`](https://github.com/TMHSDigital/Spackle/t
 | `mailtest send` | The test id, the manifest path and each message sent, with whether the relay accepted it | `mailtest-send` | 0, 2, 3 (also when the relay accepted no message) |
 | `mailtest results` | The mail filter test results | `mailtest-results` | 0, 2, 3 |
 | `m365 hunt` | The takeover hunt | `m365-hunt` | 0, 2, 3 |
+| `m365 scuba` | The JSON report of the run the ScubaGear results were imported into | `scan` | 0, 1 findings at the threshold, 2, 3 |
 | `recon` | The inventory of the domain | `recon` | 0, 2, 3 |
 | `scope add` | The scope file and the hosts added | `scope-add` | 0, 2 |
 | `exposure dmarc` | The senders of the DMARC reports and those a reject policy would refuse | `exposure-dmarc` | 0, 2 |

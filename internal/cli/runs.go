@@ -54,15 +54,11 @@ func runRuns(env Env, args []string) int {
 	if err != nil {
 		return flagExit(err)
 	}
-	if env.JSON {
-		*format = "json"
+	if !textOrJSON(env, "spackle runs", format) {
+		return ExitUsage
 	}
 	if len(pos) > 0 {
 		fmt.Fprintf(env.Stderr, "spackle runs: unexpected argument %q. Use \"spackle runs\" to list, \"spackle runs compare\" to compare two runs, \"spackle runs verify\" to check one was not edited or \"spackle runs prune\" to delete.\n", pos[0])
-		return ExitUsage
-	}
-	if *format != "text" && *format != "json" {
-		fmt.Fprintf(env.Stderr, "spackle runs: unknown format %q: choose text or json\n", *format)
 		return ExitUsage
 	}
 	cfg, err := g.load(env.Stderr)
@@ -307,15 +303,11 @@ func runRunsCompare(env Env, args []string) int {
 	if err != nil {
 		return flagExit(err)
 	}
-	if env.JSON {
-		*format = "json"
+	if !textOrJSON(env, "spackle runs compare", format) {
+		return ExitUsage
 	}
 	if len(pos) != 2 {
 		fmt.Fprintf(env.Stderr, "spackle runs compare: expected two run ids (older, then newer), got %d.\n", len(pos))
-		return ExitUsage
-	}
-	if *format != "text" && *format != "json" {
-		fmt.Fprintf(env.Stderr, "spackle runs compare: unknown format %q: choose text or json\n", *format)
 		return ExitUsage
 	}
 	cfg, err := g.load(env.Stderr)

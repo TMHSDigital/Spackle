@@ -42,8 +42,8 @@ func runVerify(env Env, args []string) (code int) {
 	if err != nil {
 		return flagExit(err)
 	}
-	if env.JSON {
-		*format = "json"
+	if !textOrJSON(env, "spackle verify", format) {
+		return ExitUsage
 	}
 	env, stream, err := startEvents(env, "verify", *events, *format)
 	if err != nil {
@@ -53,10 +53,6 @@ func runVerify(env Env, args []string) (code int) {
 	defer func() { stream.finish(code) }()
 	if len(pos) > 1 {
 		fmt.Fprintf(env.Stderr, "spackle verify: expected one run id, got %d.\n", len(pos))
-		return ExitUsage
-	}
-	if *format != "text" && *format != "json" {
-		fmt.Fprintf(env.Stderr, "spackle verify: unknown format %q: choose text or json\n", *format)
 		return ExitUsage
 	}
 	cfg, err := g.load(env.Stderr)

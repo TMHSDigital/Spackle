@@ -109,13 +109,32 @@ func splitGlobal(args []string) (rest []string, asJSON, noInput bool) {
 	return rest, asJSON, noInput
 }
 
+// subcommands are the subcommands the --json document names along with
+// their command. A new subcommand must be added here, and to the test that
+// runs every command with --json.
+var subcommands = map[string][]string{"runs": {"prune", "compare", "verify"}, "intel": {"update", "status"}, "engagement": {"new", "list", "show", "report", "close"},
+	"exposure": {"dmarc", "lookalikes", "breaches"}, "scope": {"add"}, "ad": {"review", "passwords"}, "m365": {"hunt", "scuba"}, "mailtest": {"send", "results"}}
+
+// textOrJSON checks a --format value of a command whose output is text or
+// json, before --json replaces it with json, so the same arguments are
+// refused with and without --json (#312).
+func textOrJSON(env Env, cmd string, format *string) bool {
+	if *format != "text" && *format != "json" {
+		fmt.Fprintf(env.Stderr, "%s: unknown format %q: choose text or json\n", cmd, *format)
+		return false
+	}
+	if env.JSON {
+		*format = "json"
+	}
+	return true
+}
+
 // commandName is the command as the --json document names it: the command
 // and, where it has them, the subcommand.
 func commandName(args []string) string {
 	if len(args) == 0 {
 		return ""
 	}
-	subs := map[string][]string{"runs": {"prune", "compare", "verify"}, "intel": {"update", "status"}, "engagement": {"new", "list", "show", "report", "close"}, "exposure": {"dmarc", "lookalikes", "breaches"}, "scope": {"add"}, "ad": {"review", "passwords"}, "m365": {"hunt"}, "mailtest": {"send", "results"}}
 	name := args[0]
 	switch name {
 	case "-h", "--help":
@@ -124,7 +143,7 @@ func commandName(args []string) string {
 		name = "version"
 	}
 	if len(args) > 1 {
-		for _, s := range subs[name] {
+		for _, s := range subcommands[name] {
 			if args[1] == s {
 				return name + " " + s
 			}

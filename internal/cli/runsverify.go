@@ -20,15 +20,11 @@ func runRunsVerify(env Env, args []string) int {
 	if err != nil {
 		return flagExit(err)
 	}
-	if env.JSON {
-		*format = "json"
+	if !textOrJSON(env, "spackle runs verify", format) {
+		return ExitUsage
 	}
 	if len(pos) > 1 {
 		fmt.Fprintf(env.Stderr, "spackle runs verify: expected one run id, got %d.\n", len(pos))
-		return ExitUsage
-	}
-	if *format != "text" && *format != "json" {
-		fmt.Fprintf(env.Stderr, "spackle runs verify: unknown format %q: choose text or json\n", *format)
 		return ExitUsage
 	}
 	cfg, err := g.load(env.Stderr)

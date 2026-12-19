@@ -109,6 +109,7 @@ func TestJSONOnEveryCommand(t *testing.T) {
 		{[]string{"ad", "passwords", filepath.Join("..", "pwaudit", "testdata", "sample.txt"), "--config", cfg, "--authorized-by", "Pat Example", "--authorization-date", "2026-01-01", "--domain", "corp.example.test"}, "ad passwords", "ad-passwords", ExitOK},
 		{[]string{"mailtest", "results", "0a1b2c3d", "--config", cfg, "--junk", mailJunk}, "mailtest results", "mailtest-results", ExitOK},
 		{[]string{"m365", "hunt", filepath.Join("..", "m365", "testdata", "hunt")}, "m365 hunt", "m365-hunt", ExitOK},
+		{[]string{"m365", "scuba", filepath.Join("..", "m365", "testdata", "ScubaResults-2.0.0.json"), "--config", cfg}, "m365 scuba", "scan", ExitFindings},
 		{[]string{"report", "latest", "--config", cfg, "--format", "sarif"}, "report", "scan", ExitOK},
 		{[]string{"runs", "--config", cfg}, "runs", "runs", ExitOK},
 		{[]string{"runs", "compare", "latest", "latest", "--config", cfg}, "runs compare", "runs-compare", ExitOK},
@@ -132,6 +133,7 @@ func TestJSONOnEveryCommand(t *testing.T) {
 		}
 		name := strings.Join(tc.args[:min(len(tc.args), 2)], " ")
 		doc, stderr := runJSON(t, tc.args...)
+		covered[tc.command] = true
 		covered[strings.Fields(tc.command)[0]] = true
 		if doc.ExitCode != tc.exit {
 			t.Errorf("%s: exit %d, want %d\nstderr: %s", name, doc.ExitCode, tc.exit, stderr)
@@ -163,15 +165,21 @@ func TestJSONOnEveryCommand(t *testing.T) {
 	} {
 		doc, _ := runJSON(t, args...)
 		covered[args[0]] = true
+		covered[commandName(args)] = true
 		if doc.ExitCode != ExitUsage || doc.Result != nil || doc.Error == nil || doc.Error.Code != "usage" || !strings.HasPrefix(doc.Error.Message, "spackle "+args[0]) {
 			t.Errorf("%s: exit %d result %v error %+v, want a refusal with its reason", args[0], doc.ExitCode, doc.Result, doc.Error)
 		}
 	}
 
-	// A command added later must be added here too.
+	// A command or subcommand added later must be added here too.
 	for _, c := range commands() {
 		if !covered[c.name] {
 			t.Errorf("command %q has no --json test: add it to this test and its result to docs/schema", c.name)
+		}
+		for _, sub := range subcommands[c.name] {
+			if !covered[c.name+" "+sub] {
+				t.Errorf("subcommand %q has no --json test: add it to this test and its result to docs/schema", c.name+" "+sub)
+			}
 		}
 	}
 }
@@ -506,4 +514,27 @@ func mailTestFixture(t *testing.T, stateDir string) string {
 		t.Fatal(err)
 	}
 	return junk
+}
+
+// A --format that is not text or json is refused with --json as it is
+// without, before --json replaces it (#312).
+func TestJSONDoesNotHideABadFormat(t *testing.T) {
+	cfg, _ := stateConfig(t, "none")
+	for _, args := range [][]string{
+		{"runs", "--config", cfg},
+		{"runs", "compare", "a", "b", "--config", cfg},
+		{"runs", "verify", "latest", "--config", cfg},
+		{"rules"},
+		{"doctor", "--config", cfg, "--offline"},
+		{"verify", "latest", "--config", cfg},
+	} {
+		args = append(args, "--format", "xml")
+		if code, _, stderr := run(args...); code != ExitUsage || !strings.Contains(stderr, `"xml"`) {
+			t.Errorf("%v: exit %d, want %d\nstderr: %s", args, code, ExitUsage, stderr)
+		}
+		doc, _ := runJSON(t, args...)
+		if doc.ExitCode != ExitUsage || doc.Error == nil || !strings.Contains(doc.Error.Message, `"xml"`) {
+			t.Errorf("%v --json: exit %d error %+v, want a refusal of the format", args, doc.ExitCode, doc.Error)
+		}
+	}
 }

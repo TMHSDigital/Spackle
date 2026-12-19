@@ -37,11 +37,7 @@ func runDoctor(env Env, args []string) int {
 	if _, err := parseInterleaved(fs, args); err != nil {
 		return flagExit(err)
 	}
-	if env.JSON {
-		*format = "json"
-	}
-	if *format != "text" && *format != "json" {
-		fmt.Fprintf(env.Stderr, "spackle doctor: unknown format %q: choose text or json\n", *format)
+	if !textOrJSON(env, "spackle doctor", format) {
 		return ExitUsage
 	}
 	cfg, err := g.load(env.Stderr)

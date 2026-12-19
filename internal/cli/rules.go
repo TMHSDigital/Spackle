@@ -16,8 +16,8 @@ func runRules(env Env, args []string) int {
 	if err != nil {
 		return flagExit(err)
 	}
-	if env.JSON {
-		*format = "json"
+	if !textOrJSON(env, "spackle rules", format) {
+		return ExitUsage
 	}
 	if len(pos) > 0 {
 		fmt.Fprintf(env.Stderr, "spackle rules: unexpected argument %q\n", pos[0])
