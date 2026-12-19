@@ -64,7 +64,7 @@ The send is recorded in `<state_dir>/mailtests/<test id>/manifest.json`: the rec
 
 ## Results
 
-After an hour or so, ask the client to search the mailbox for `Spackle mail filter test <test id>`. They should export every match as `.eml` files, from the inbox and from junk separately. Messages in the quarantine are "not received" for this purpose. Then:
+After an hour or so, ask the client to search the mailbox for `Spackle mail filter test <test id>`. They should export every match as `.eml` files, from the inbox and from junk separately. Outlook `.msg` files and messages saved as Unicode text (UTF-16) are read too. Messages in the quarantine are "not received" for this purpose. A file that holds none of the test's markers is named in the summary, so a message saved in a format the reader cannot see into is not silently taken for a blocked one. Then:
 
 ```shell
 spackle mailtest results <test id> --inbox ./inbox-export --junk ./junk-export --out mail-filter.md
