@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The weekly tool-versions check now compares the Checkov pin with its latest PyPI release too, so a new Checkov release is reported like those of the other scanners (#355).
 - Docs: the class list in `docs/findings.md` names all 42 classes (a test now compares it with the code), the `report.md` excerpt of the worked example is the same finding as the JSON above it and is regenerated with it by `tools/demoassets`, the scanner counts in `docs/config.md` and `CONTRIBUTING.md` say six, `docs/PRIVACY.md` lists Checkov among the scanners `--offline` skips, and `ROADMAP.md` no longer calls released behavior "on `main`" (#343).
 - The GitLab CI example in `docs/ci.md` installed 0.4.0; it now pins 0.5.1, the test that keeps the examples on the newest release also reads its `SPACKLE_VERSION`, and the example says that the checksum alone does not prove where the archive came from and how to add the signature and provenance checks (#336).
 - The Action's `critical`, `high`, `medium` and `low` outputs no longer need `jq` on the runner: they were silently empty on self-hosted runners and container jobs without it, so a gate such as `steps.spackle.outputs.critical > 0` passed with critical findings. A count that cannot be read now logs a warning (#335).

@@ -91,6 +91,7 @@ jobs:
           report OSV_SCANNER_VERSION "$(pin OSV_SCANNER_VERSION)" "$(release google/osv-scanner)"
           report TRIVY_VERSION "$(pin TRIVY_VERSION)" "$(release aquasecurity/trivy)"
           report SEMGREP_VERSION "$(pin SEMGREP_VERSION)" "$(curl -fsSL https://pypi.org/pypi/semgrep/json | jq -r .info.version)"
+          report CHECKOV_VERSION "$(pin CHECKOV_VERSION)" "$(curl -fsSL https://pypi.org/pypi/checkov/json | jq -r .info.version)"
           exit "${behind}"
       - name: Default sandbox images are not near end of life
         if: ${{ !cancelled() }}
