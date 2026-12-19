@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Python, JavaScript and TypeScript parsing no longer runs one file at a time: up to four instances of the parser module (fewer on smaller machines) parse side by side, each with its own memory cap. 400 parses of a 5 KB file on eight workers took 0.9 s instead of 3.3 s (#365).
 - The captions of the terminal recording in `README.md` and on the site say which build it shows (a development build of `main` made after v0.3.0), and the release checklist has a step to reshoot it and the report screenshot when the scan output changed (#387).
 - The readers of untrusted files added since the last fuzz targets now have their own, run on their seeds in every test run and for five minutes each in the weekly fuzz job: documents from public archives, DMARC aggregate reports, API descriptions, Microsoft 365 exports and ScubaGear results, and Active Directory exports (#357).
 - Release archives are reproducible again: the documents in them (LICENSE, NOTICE, THIRD_PARTY_NOTICES, README.md, CHANGELOG.md) took the checkout's time and the runner's user, so a rebuild of a tag gave other checksums. Every archive entry now has the commit's time, a fixed mode and root as owner, and a `reproducible` workflow builds a snapshot twice from two clones and compares the checksums (#354).

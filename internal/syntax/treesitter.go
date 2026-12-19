@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -120,16 +121,29 @@ func (t *tsTree) errorShare() float64 {
 	return float64(covered) / float64(len(t.src))
 }
 
-// tsEngine is the instantiated module. Calls into it are serialized: the
-// module is single threaded and keeps the last node table.
+// tsEngine is the compiled module and a pool of instances of it. One
+// instance is single threaded and keeps the last node table, so each parse
+// takes an instance to itself; several instances, each with its own
+// memory, let parses run side by side (#365).
 type tsEngine struct {
-	mu       sync.Mutex
 	rt       wazero.Runtime
 	compiled wazero.CompiledModule
-	mod      api.Module
 	kinds    [tsLangs][]string
 	fields   [tsLangs][]string
+	// slots holds one token per instance that may exist; idle holds the
+	// instances not in use.
+	slots chan struct{}
+	idle  chan *tsInstance
 }
+
+// tsInstance is one instance of the module.
+type tsInstance struct {
+	mod api.Module
+}
+
+// maxInstances bounds the instances, and so the memory they may take: each
+// can grow to memoryLimitPages.
+var maxInstances = min(runtime.GOMAXPROCS(0), 4)
 
 var (
 	engineOnce sync.Once
@@ -194,37 +208,74 @@ func newEngine(ctx context.Context) (*tsEngine, error) {
 		_ = rt.Close(ctx)
 		return nil, fmt.Errorf("the parser module does not compile: %w", err)
 	}
-	e := &tsEngine{rt: rt, compiled: compiled}
-	if err := e.instantiate(ctx); err != nil {
+	e := &tsEngine{rt: rt, compiled: compiled, slots: make(chan struct{}, maxInstances), idle: make(chan *tsInstance, maxInstances)}
+	in, err := e.instantiate(ctx)
+	if err != nil {
 		_ = rt.Close(ctx)
 		return nil, err
 	}
 	for l := tsLang(0); l < tsLangs; l++ {
-		if e.kinds[l], err = e.names(ctx, "spk_symbol_count", "spk_symbol_name", l); err != nil {
+		if e.kinds[l], err = in.names(ctx, "spk_symbol_count", "spk_symbol_name", l); err != nil {
 			return nil, err
 		}
-		if e.fields[l], err = e.names(ctx, "spk_field_count", "spk_field_name", l); err != nil {
+		if e.fields[l], err = in.names(ctx, "spk_field_count", "spk_field_name", l); err != nil {
 			return nil, err
 		}
 	}
+	e.slots <- struct{}{}
+	e.idle <- in
 	return e, nil
 }
 
-// instantiate starts a fresh instance of the compiled module. It runs
-// again after a call fails, since a trap or a cancellation closes it.
-func (e *tsEngine) instantiate(ctx context.Context) error {
+// instantiate starts a fresh instance of the compiled module. Instances
+// have no name, so the runtime keeps any number of them apart.
+func (e *tsEngine) instantiate(ctx context.Context) (*tsInstance, error) {
 	cfg := wazero.NewModuleConfig().WithName("").WithStartFunctions("_initialize")
 	mod, err := e.rt.InstantiateModule(ctx, e.compiled, cfg)
 	if err != nil {
-		return fmt.Errorf("the parser module cannot start: %w", err)
+		return nil, fmt.Errorf("the parser module cannot start: %w", err)
 	}
-	e.mod = mod
-	return nil
+	return &tsInstance{mod: mod}, nil
+}
+
+// acquire takes an idle instance, or starts one while fewer than
+// maxInstances exist, or waits for one to be released.
+func (e *tsEngine) acquire(ctx context.Context) (*tsInstance, error) {
+	select {
+	case in := <-e.idle:
+		return in, nil
+	default:
+	}
+	select {
+	case in := <-e.idle:
+		return in, nil
+	case e.slots <- struct{}{}:
+		in, err := e.instantiate(ctx)
+		if err != nil {
+			<-e.slots
+			return nil, err
+		}
+		return in, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// release returns an instance to the pool, or, after a failed call (a
+// trap, the memory cap, a cancellation), closes it and frees its slot, so
+// a later parse starts a new one.
+func (e *tsEngine) release(in *tsInstance, failed bool) {
+	if !failed {
+		e.idle <- in
+		return
+	}
+	_ = in.mod.Close(context.Background())
+	<-e.slots
 }
 
 // call calls an export of the module. Every export takes and returns
 // 32-bit values (wasm32 pointers, counts and indices).
-func (e *tsEngine) call(ctx context.Context, fn string, args ...uint32) (uint32, error) {
+func (e *tsInstance) call(ctx context.Context, fn string, args ...uint32) (uint32, error) {
 	f := e.mod.ExportedFunction(fn)
 	if f == nil {
 		return 0, fmt.Errorf("the parser module has no function %s", fn)
@@ -245,7 +296,7 @@ func (e *tsEngine) call(ctx context.Context, fn string, args ...uint32) (uint32,
 
 // names reads a table of names (node kinds or fields) of a grammar. Index
 // 0 of the field table has no name.
-func (e *tsEngine) names(ctx context.Context, countFn, nameFn string, l tsLang) ([]string, error) {
+func (e *tsInstance) names(ctx context.Context, countFn, nameFn string, l tsLang) ([]string, error) {
 	n, err := e.call(ctx, countFn, uint32(l))
 	if err != nil {
 		return nil, err
@@ -263,7 +314,7 @@ func (e *tsEngine) names(ctx context.Context, countFn, nameFn string, l tsLang) 
 	return out, nil
 }
 
-func (e *tsEngine) cstring(p uint32) string {
+func (e *tsInstance) cstring(p uint32) string {
 	mem := e.mod.Memory()
 	var b strings.Builder
 	for i := p; ; i++ {
@@ -275,32 +326,26 @@ func (e *tsEngine) cstring(p uint32) string {
 	}
 }
 
-// parse parses src with grammar l. A failed call (a trap, the memory cap,
-// a cancelled context) closes the instance, so the next parse starts a
-// new one.
+// parse parses src with grammar l on an instance of its own. A failed call
+// (a trap, the memory cap, a cancelled context) closes the instance, so a
+// later parse starts a new one.
 func (e *tsEngine) parse(ctx context.Context, l tsLang, src string) (*tsTree, error) {
 	if len(src) > maxParseBytes {
 		return nil, errors.New("file too large to parse")
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.mod == nil {
-		if err := e.instantiate(ctx); err != nil {
-			return nil, err
-		}
-	}
-	words, err := e.parseLocked(ctx, l, src)
+	in, err := e.acquire(ctx)
 	if err != nil {
-		if e.mod != nil {
-			_ = e.mod.Close(context.Background())
-			e.mod = nil
-		}
+		return nil, err
+	}
+	words, err := in.parse(ctx, l, src)
+	e.release(in, err != nil)
+	if err != nil {
 		return nil, err
 	}
 	return e.tree(l, src, words)
 }
 
-func (e *tsEngine) parseLocked(ctx context.Context, l tsLang, src string) ([]byte, error) {
+func (e *tsInstance) parse(ctx context.Context, l tsLang, src string) ([]byte, error) {
 	// len(src) is at most maxParseBytes, checked by parse.
 	size := uint32(len(src)) //nolint:gosec // bounded by maxParseBytes
 	alloc := max(size, 1)

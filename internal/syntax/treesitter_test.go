@@ -2,7 +2,9 @@ package syntax
 
 import (
 	"context"
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -64,4 +66,55 @@ func FuzzParseScript(f *testing.F) {
 		}
 		_, _ = ParseFile(context.Background(), "f.js", "javascript", src)
 	})
+}
+
+// Parses run side by side on instances of their own: two can be held at
+// once, and parses made at the same time give the same trees as one made
+// alone (#365).
+func TestParsesRunSideBySide(t *testing.T) {
+	e, err := tsParser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cap(e.slots) < 2 {
+		t.Skipf("one instance at GOMAXPROCS %d", cap(e.slots))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	a, err := e.acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := e.acquire(ctx)
+	if err != nil {
+		t.Fatalf("a second instance could not be taken while the first was in use: %v", err)
+	}
+	if a == b {
+		t.Fatal("the same instance was handed out twice")
+	}
+	e.release(a, false)
+	e.release(b, false)
+
+	want, err := parseTS(context.Background(), tsPython, pySrc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	errs := make(chan string, 16)
+	for range 16 {
+		wg.Go(func() {
+			got, err := parseTS(context.Background(), tsPython, pySrc)
+			switch {
+			case err != nil:
+				errs <- fmt.Sprintf("parse: %v", err)
+			case len(got.nodes) != len(want.nodes):
+				errs <- fmt.Sprintf("parse: %d nodes, want %d", len(got.nodes), len(want.nodes))
+			}
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for e := range errs {
+		t.Error(e)
+	}
 }
