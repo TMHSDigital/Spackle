@@ -152,6 +152,32 @@ func TestFsmonitorProgramBehindABooleanIsRefused(t *testing.T) {
 	}
 }
 
+// core.fsmonitor in a conditional include, which git config --includes does
+// not read until the condition holds, is judged by checkIncluded: a boolean
+// is let through, a program is refused. core.sshCommand there is refused
+// when the command can reach the network, and allowed when it cannot.
+func TestFsmonitorInAConditionalInclude(t *testing.T) {
+	ctx := context.Background()
+	dir := newRepo(t)
+	other := t.TempDir()
+	writeFile(t, other, "branch.config", "[core]\n\tfsmonitor = true\n")
+	git(t, dir, "config", "includeIf.onbranch:spackle/**.path", filepath.ToSlash(filepath.Join(other, "branch.config")))
+	if err := checkLocalConfig(ctx, dir, true); err != nil {
+		t.Fatalf("a boolean fsmonitor behind a branch condition was refused: %v", err)
+	}
+	writeFile(t, other, "branch.config", "[core]\n\tfsmonitor = touch ran\n")
+	if err := checkLocalConfig(ctx, dir, true); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("an fsmonitor program behind a branch condition was not refused: %v", err)
+	}
+	writeFile(t, other, "branch.config", "[core]\n\tsshCommand = touch ran\n")
+	if err := checkLocalConfig(ctx, dir, true); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("an sshCommand behind a branch condition was not refused with network: %v", err)
+	}
+	if err := checkLocalConfig(ctx, dir, false); err != nil {
+		t.Fatalf("an sshCommand behind a branch condition was refused without network: %v", err)
+	}
+}
+
 // The include directives come from the one listing of the config (#200).
 // A conditional include in the worktree config is read whatever its
 // condition, a relative include is resolved against the file that holds
