@@ -392,7 +392,7 @@ claude mcp add spackle -- spackle mcp --root /absolute/path/to/project
 
 ## Configuration
 
-Spackle ships no model and no key. Configuration lives in `spackle.toml`; flags override it; API keys come only from environment variables. A `spackle.toml` that Spackle finds in the working directory, usually the project being scanned, is not trusted with endpoints, key variables, prices, scope, sandbox images or budget raises; keep a file like the one below outside the project and pass it with `--config`.
+Spackle ships no model and no key. Configuration lives in `spackle.toml`; flags override it; API keys come only from environment variables. A `spackle.toml` that Spackle finds in the working directory, usually the project being scanned, is not trusted with endpoints, key variables, prices, scope, sandbox images or budget raises; keep a file like the one below outside the project and pass it with `--config`. `spackle config` (with the same `--config` and flags as a scan) shows the configuration a run would use, where each value came from, and which keys of a found file were not applied.
 
 ```toml
 [model]

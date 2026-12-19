@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `spackle config` shows the configuration a run would use, with the same `--config` and flags as `scan`: every setting with where its value came from (the default, the file or a flag), the keys of a found `spackle.toml` that were not applied, and the environment variables it names with whether each is set, never their values. `--json` gives the same as data (#317).
 - `spackle completion bash|zsh|fish|powershell` prints a shell completion script for commands, subcommands, flags, the fixed values of flags such as `--fail-on`, `--format` and `--diff-scope`, and run ids. The scripts ask the binary for the next words, so they stay in step with it (#316).
 
 ### Fixed

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tmhsdigital.github.io/Spackle/schema/config.schema.json",
+  "title": "Result of spackle config --json",
+  "type": "object",
+  "required": ["file", "named", "settings", "not_applied", "env"],
+  "properties": {
+    "file": {"type": "string", "description": "The config file read, or empty when none was"},
+    "named": {"type": "boolean", "description": "The file was named with --config, not found in the working directory"},
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "value", "origin"],
+        "properties": {
+          "key": {"type": "string"},
+          "value": {"type": "string", "description": "The value as TOML writes it"},
+          "origin": {"type": "string", "enum": ["default", "file", "flag"]}
+        }
+      }
+    },
+    "not_applied": {"type": "array", "items": {"type": "string"}, "description": "Keys of a found file that were not applied"},
+    "env": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "for", "set"],
+        "properties": {
+          "name": {"type": "string"},
+          "for": {"type": "string"},
+          "set": {"type": "boolean", "description": "Whether the variable is set; its value is never shown"}
+        }
+      }
+    }
+  }
+}

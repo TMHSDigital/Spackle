@@ -68,6 +68,7 @@ func commands() []command {
 		{"rules", "", "List the built-in rules that [scan] disable_rules can name", runRules},
 		{"intel", "[update|status]", "Download or show the CISA KEV and EPSS data that ranks CVE findings", runIntel},
 		{"doctor", "", "Check the sandbox runtime, scanners and model configuration", runDoctor},
+		{"config", "", "Show the configuration a run would use and where each value came from", runConfig},
 		{"mcp", "", "Serve Spackle tools over MCP on stdin and stdout", runMCP},
 		{"version", "", "Print version information", runVersion},
 		{"completion", "bash|zsh|fish|powershell", "Print a shell completion script", runCompletion},
