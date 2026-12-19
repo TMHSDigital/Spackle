@@ -51,6 +51,7 @@ func ParseNetwork(raw string) (netip.Prefix, error) {
 // nothing; only GateNetwork makes a usable one.
 type NetGrant struct {
 	source, detail string
+	capNote        string
 	scope          config.Scope
 	networks       []netip.Prefix
 	target         netip.Prefix
@@ -65,22 +66,26 @@ type NetGrant struct {
 func GateNetwork(target netip.Prefix, opts Options) (*NetGrant, error) {
 	g := &NetGrant{}
 	var raw config.Scope
+	var written float64
 	var err error
 	switch {
 	case opts.ScopeFile != "":
 		g.source, g.detail = sourceScopeFile, filepath.ToSlash(opts.ScopeFile)
-		if raw, err = LoadScopeFile(opts.ScopeFile); err != nil {
+		if raw, err = readScopeFile(opts.ScopeFile); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrNotAuthorized, err)
 		}
+		written = raw.ConnectionsPerSecond
 	case len(opts.Config.Networks) > 0:
 		g.source = sourceConfig
 		raw = opts.Config
+		written = raw.ConnectionsPerSecond
 	default:
 		return nil, fmt.Errorf("%w: a network scan needs a scope file that lists the ranges you may scan: pass --authorize <scope file> with networks = [\"%s\"]", ErrNotAuthorized, target)
 	}
 	if g.scope, _, _, err = normalize(raw); err != nil {
 		return nil, fmt.Errorf("%w: the scope from %s is not valid: %w", ErrNotAuthorized, g.origin(), err)
 	}
+	g.capNote = capNote("connections_per_second", written, g.scope.ConnectionsPerSecond)
 	for _, n := range g.scope.Networks {
 		p, err := netip.ParsePrefix(n)
 		if err != nil {
@@ -150,8 +155,12 @@ func (g *NetGrant) Statement() string { return g.scope.Statement }
 
 // Summary describes the grant for the ledger.
 func (g *NetGrant) Summary() string {
+	origin := g.origin()
+	if g.capNote != "" {
+		origin += "; " + g.capNote
+	}
 	return fmt.Sprintf("networks %s; target %s; ports %s (%d); max %d connections at %g per second (%s)", strings.Join(g.scope.Networks, ", "), g.target,
-		g.scope.Ports, len(g.ports), g.scope.MaxConnections, g.scope.ConnectionsPerSecond, g.origin())
+		g.scope.Ports, len(g.ports), g.scope.MaxConnections, g.scope.ConnectionsPerSecond, origin)
 }
 
 // Source names where the scope came from.

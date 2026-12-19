@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"math"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -640,6 +641,14 @@ statement = "my own staging box"
 		{"bad prefix", "hosts = [\"localhost\"]\npath_prefixes = [\"api\"]\n", "prefix"},
 		{"wrong type", "hosts = \"localhost\"\n", "TOML"},
 		{"not toml", "hosts = [\n", "TOML"},
+		{"negative max_requests", "hosts = [\"localhost\"]\nmax_requests = -5\n", "max_requests cannot be negative"},
+		{"negative requests_per_second", "hosts = [\"localhost\"]\nrequests_per_second = -1.5\n", "requests_per_second cannot be negative"},
+		{"negative max_connections", "hosts = [\"localhost\"]\nmax_connections = -3\n", "max_connections cannot be negative"},
+		{"negative connections_per_second", "hosts = [\"localhost\"]\nconnections_per_second = -2.0\n", "connections_per_second cannot be negative"},
+		{"nan requests_per_second", "hosts = [\"localhost\"]\nrequests_per_second = nan\n", "requests_per_second must be a number"},
+		{"inf connections_per_second", "hosts = [\"localhost\"]\nconnections_per_second = inf\n", "connections_per_second must be a number"},
+		{"negative inf requests_per_second", "hosts = [\"localhost\"]\nrequests_per_second = -inf\n", "requests_per_second must be a number"},
+		{"negative under [scope]", "[scope]\nhosts = [\"localhost\"]\nmax_requests = -5\n", "max_requests cannot be negative"},
 	}
 	for _, tc := range bad {
 		t.Run(tc.name, func(t *testing.T) {
@@ -700,7 +709,7 @@ func TestGrantAccessors(t *testing.T) {
 	if g.Source() != "scope-file" || g.Statement() != "I own this box" {
 		t.Errorf("source %q statement %q", g.Source(), g.Statement())
 	}
-	want := "hosts localhost:8081; paths /; safe methods only; max 400 requests (scope-file " + filepath.ToSlash(file) + ")"
+	want := "hosts localhost:8081; paths /; safe methods only; max 400 requests at 5 per second (scope-file " + filepath.ToSlash(file) + ")"
 	if g.Summary() != want {
 		t.Errorf("Summary() =\n %s\nwant\n %s", g.Summary(), want)
 	}
@@ -708,7 +717,7 @@ func TestGrantAccessors(t *testing.T) {
 	g = grantFor(t, "https://a.test/api", config.Scope{
 		Hosts: []string{"a.test", "b.test:9000"}, PathPrefixes: []string{"/api", "/v2"}, AllowUnsafeMethods: true, MaxRequests: 10, Statement: "contract 12",
 	})
-	want = "hosts a.test, b.test:9000; paths /api, /v2; unsafe methods allowed; max 10 requests (config)"
+	want = "hosts a.test, b.test:9000; paths /api, /v2; unsafe methods allowed; max 10 requests at 5 per second (config)"
 	if g.Summary() != want {
 		t.Errorf("Summary() =\n %s\nwant\n %s", g.Summary(), want)
 	}
@@ -787,5 +796,37 @@ func TestNoScopeRefusalPointsAtTrustedSources(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "--authorize <scope-file>") || !strings.Contains(err.Error(), "--config") ||
 		strings.Contains(err.Error(), "to spackle.toml") {
 		t.Fatalf("refusal = %v", err)
+	}
+}
+
+// A written rate above the cap is still lowered, but the summary says so, so
+// the operator can see what was actually used (#321).
+func TestSummaryNamesRateAboveCap(t *testing.T) {
+	file := writeScope(t, "hosts = [\"localhost:8081\"]\nrequests_per_second = 500\n")
+	g, err := Gate(mustURL(t, "http://localhost:8081/"), Options{ScopeFile: file, Yes: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Scope().RequestsPerSecond != maxRequestsPerSecond {
+		t.Fatalf("rate = %v, want %v", g.Scope().RequestsPerSecond, maxRequestsPerSecond)
+	}
+	for _, want := range []string{"at 50 per second", "requests_per_second 500 is above the cap of 50, so 50 is used"} {
+		if !strings.Contains(g.Summary(), want) {
+			t.Errorf("Summary() = %s, want it to contain %q", g.Summary(), want)
+		}
+	}
+	// At or below the cap there is no note.
+	g = grantFor(t, "http://example.test/", config.Scope{Hosts: []string{"example.test"}, RequestsPerSecond: 50})
+	if strings.Contains(g.Summary(), "above the cap") {
+		t.Errorf("Summary() = %s, want no cap note at the cap", g.Summary())
+	}
+
+	netScope := netScopeFile(t, "networks = [\"192.0.2.0/28\"]\nconnections_per_second = 900\n")
+	ng, err := GateNetwork(netip.MustParsePrefix("192.0.2.4/30"), Options{ScopeFile: netScope})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ng.Rate() != maxConnectionsPerSecond || !strings.Contains(ng.Summary(), "connections_per_second 900 is above the cap of 200, so 200 is used") {
+		t.Errorf("network grant = %s, rate %v", ng.Summary(), ng.Rate())
 	}
 }

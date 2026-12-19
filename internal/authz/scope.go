@@ -85,6 +85,21 @@ type scopeFile struct {
 // requests_per_second, statement, auth, api_spec. Unknown keys are an error. The returned
 // scope is validated and has its defaults and caps applied.
 func LoadScopeFile(file string) (config.Scope, error) {
+	raw, err := readScopeFile(file)
+	if err != nil {
+		return config.Scope{}, err
+	}
+	norm, _, _, err := normalize(raw)
+	if err != nil {
+		return config.Scope{}, fmt.Errorf("scope file %s: %w", file, err)
+	}
+	return norm, nil
+}
+
+// readScopeFile reads and validates a scope file and returns it as written,
+// before defaults and caps are applied. The gate compares the two, so it can
+// say when a cap replaced a value the operator wrote.
+func readScopeFile(file string) (config.Scope, error) {
 	raw, err := os.ReadFile(file) //nolint:gosec // the operator names their own scope file
 	if err != nil {
 		return config.Scope{}, fmt.Errorf("read scope file %s: %w. Pass --authorize with the path of a TOML file that lists the hosts you may test", file, err)
@@ -122,11 +137,10 @@ func LoadScopeFile(file string) (config.Scope, error) {
 		}
 		scope = *f.Scope
 	}
-	norm, _, _, err := normalize(scope)
-	if err != nil {
-		return config.Scope{}, fmt.Errorf("scope file %s: %w", file, err)
+	if problems := config.ScopeProblems(scope); len(problems) > 0 {
+		return config.Scope{}, fmt.Errorf("scope file %s: %s", file, strings.Join(problems, "; "))
 	}
-	return norm, nil
+	return scope, nil
 }
 
 // normalize validates a scope and returns it with defaults and caps applied,

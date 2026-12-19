@@ -48,7 +48,9 @@ type Options struct {
 type Grant struct {
 	source string
 	// detail is the scope file path for the summary.
-	detail   string
+	detail string
+	// capNote names a request rate the cap replaced, for the summary.
+	capNote  string
 	scope    config.Scope
 	hosts    []hostPort
 	prefixes []string
@@ -69,16 +71,19 @@ func Gate(target *url.URL, opts Options) (*Grant, error) {
 	}
 	g := &Grant{targetScheme: strings.ToLower(target.Scheme)}
 	var raw config.Scope
+	var written float64
 	switch {
 	case opts.ScopeFile != "":
 		g.source, g.detail = sourceScopeFile, filepath.ToSlash(opts.ScopeFile)
-		raw, err = LoadScopeFile(opts.ScopeFile)
+		raw, err = readScopeFile(opts.ScopeFile)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrNotAuthorized, err)
 		}
+		written = raw.RequestsPerSecond
 	case len(opts.Config.Hosts) > 0:
 		g.source = sourceConfig
 		raw = opts.Config
+		written = raw.RequestsPerSecond
 	case opts.Yes:
 		return nil, fmt.Errorf("%w: %s is a live target and no scope was given; --yes and CI runs never prompt for one. %s", ErrNotAuthorized, ep, howToAuthorize)
 	case !opts.Interactive:
@@ -99,11 +104,13 @@ func Gate(target *url.URL, opts Options) (*Grant, error) {
 			RequestsPerSecond: opts.Config.RequestsPerSecond,
 			APISpec:           opts.Config.APISpec,
 		}
+		written = raw.RequestsPerSecond
 	}
 	g.scope, g.hosts, g.prefixes, err = normalize(raw)
 	if err != nil {
 		return nil, fmt.Errorf("%w: the scope from %s is not valid: %w", ErrNotAuthorized, g.origin(), err)
 	}
+	g.capNote = capNote("requests_per_second", written, g.scope.RequestsPerSecond)
 	if err := g.Permits(target, "GET"); err != nil {
 		return nil, fmt.Errorf("%w (the scope came from %s). Add the target to that scope if you are authorized to test it, or pass --authorize <scope-file> with a scope that covers it", err, g.origin())
 	}
@@ -300,8 +307,17 @@ func (g *Grant) Source() string {
 	return g.source
 }
 
+// capNote names a value a cap replaced, or "" when nothing was lowered. The
+// summary prints it so a written rate that did not take effect is visible.
+func capNote(name string, written, used float64) string {
+	if written > used {
+		return fmt.Sprintf("%s %g is above the cap of %g, so %g is used", name, written, used, used)
+	}
+	return ""
+}
+
 // Summary is one line for the ledger and reports, e.g.
-// "hosts localhost:8081; paths /; safe methods only; max 400 requests (scope-file ./scope.toml)".
+// "hosts localhost:8081; paths /; safe methods only; max 400 requests at 5 per second (scope-file ./scope.toml)".
 func (g *Grant) Summary() string {
 	if !g.usable() {
 		return "no authorized scope"
@@ -314,8 +330,11 @@ func (g *Grant) Summary() string {
 	if g.detail != "" {
 		src += " " + g.detail
 	}
-	return fmt.Sprintf("hosts %s; paths %s; %s; max %d requests (%s)",
-		strings.Join(g.scope.Hosts, ", "), strings.Join(g.scope.PathPrefixes, ", "), methods, g.scope.MaxRequests, src)
+	if g.capNote != "" {
+		src += "; " + g.capNote
+	}
+	return fmt.Sprintf("hosts %s; paths %s; %s; max %d requests at %g per second (%s)",
+		strings.Join(g.scope.Hosts, ", "), strings.Join(g.scope.PathPrefixes, ", "), methods, g.scope.MaxRequests, g.scope.RequestsPerSecond, src)
 }
 
 // Statement returns the operator's authorization statement, if any.

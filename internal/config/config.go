@@ -322,6 +322,34 @@ type ScopeAuth struct {
 // envName is the form of an environment variable name.
 var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+// ScopeProblems returns what is wrong with the [scope] limits. A negative or
+// non-number limit would otherwise be silently replaced by a default, so a
+// scope file and a config file refuse it the same way.
+func ScopeProblems(s Scope) []string {
+	var out []string
+	if s.MaxRequests < 0 {
+		out = append(out, "[scope] max_requests cannot be negative")
+	}
+	if s.MaxConnections < 0 {
+		out = append(out, "[scope] max_connections cannot be negative")
+	}
+	for _, c := range []struct {
+		name string
+		v    float64
+	}{
+		{"requests_per_second", s.RequestsPerSecond},
+		{"connections_per_second", s.ConnectionsPerSecond},
+	} {
+		switch {
+		case !finite(c.v):
+			out = append(out, fmt.Sprintf("[scope] %s must be a number, not %v", c.name, c.v))
+		case c.v < 0:
+			out = append(out, "[scope] "+c.name+" cannot be negative")
+		}
+	}
+	return out
+}
+
 // AuthProblems returns what is wrong with the [[scope.auth]] entries.
 // inScope reports whether an entry's host is one of the scope's hosts; the
 // scope gate passes one that compares parsed hosts, Validate one that
@@ -1167,9 +1195,6 @@ func (c Config) Validate() error {
 	if !finite(c.Budget.USD) {
 		add("[budget] usd must be a number, not %v", c.Budget.USD)
 	}
-	if !finite(c.Scope.RequestsPerSecond) {
-		add("[scope] requests_per_second must be a number, not %v", c.Scope.RequestsPerSecond)
-	}
 	for model, p := range c.Pricing {
 		for _, v := range []float64{p.InputPerMTok, p.OutputPerMTok, p.CacheReadPerMTok, p.CacheWritePerMTok} {
 			if !finite(v) || v < 0 {
@@ -1221,8 +1246,8 @@ func (c Config) Validate() error {
 			add("[sandbox.images] %s: %s", l, strings.TrimPrefix(err.Error(), "sandbox: "))
 		}
 	}
-	if c.Scope.MaxRequests < 0 || c.Scope.RequestsPerSecond < 0 {
-		add("[scope] max_requests and requests_per_second cannot be negative")
+	for _, p := range ScopeProblems(c.Scope) {
+		add("%s", p)
 	}
 	if c.Fix.MaxAttempts < 0 {
 		add("[fix] max_attempts cannot be negative")
