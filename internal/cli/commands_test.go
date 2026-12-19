@@ -653,7 +653,7 @@ func TestDoctorUsageErrors(t *testing.T) {
 	if code, _, stderr := run("doctor", "--no-such-flag"); code != ExitUsage || !strings.Contains(stderr, "no-such-flag") {
 		t.Errorf("unknown flag: code=%d stderr=%q", code, stderr)
 	}
-	if code, stdout, stderr := run("doctor", "--help"); code != ExitOK || stdout != "" || !strings.Contains(stderr, "spackle doctor [flags]") {
+	if code, stdout, stderr := run("doctor", "--help"); code != ExitOK || stderr != "" || !strings.Contains(stdout, "spackle doctor [flags]") {
 		t.Errorf("help: code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 }

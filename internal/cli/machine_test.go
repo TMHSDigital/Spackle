@@ -486,7 +486,7 @@ func TestHelpNamesTheSharedFlags(t *testing.T) {
 		if name == "version" {
 			continue // takes no flags of its own and has no help page
 		}
-		_, _, stderr := run(name, "--help")
+		_, stderr, _ := run(name, "--help")
 		if !strings.Contains(stderr, "--json") || !strings.Contains(stderr, "--no-input") {
 			t.Errorf("spackle %s --help does not list --json and --no-input", name)
 		}

@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 
@@ -90,7 +91,16 @@ func dispatch(env Env, args []string) int {
 		return ExitUsage
 	}
 	switch args[0] {
-	case "-h", "--help", "help":
+	case "help":
+		// "spackle help scan" is "spackle scan --help", as in git and go
+		// (#314); a subcommand is passed on too.
+		if len(args) > 1 && !strings.HasPrefix(args[1], "-") {
+			return dispatch(env, append(slices.Clone(args[1:]), "--help"))
+		}
+		usage(env.human())
+		env.setResult(helpResult())
+		return ExitOK
+	case "-h", "--help":
 		usage(env.human())
 		env.setResult(helpResult())
 		return ExitOK
@@ -126,11 +136,22 @@ func usage(w io.Writer) {
 		fmt.Fprintf(w, "  %-*s  %s\n", width, c.name, c.summary)
 	}
 	fmt.Fprintln(w, "\nEvery command takes --json (one JSON document on standard output, text for people on standard\nerror, no questions asked) and --no-input (never ask a question; fail with exit code 2 instead).")
-	fmt.Fprintln(w, "\nRun \"spackle <command> --help\" for the flags of one command.")
+	fmt.Fprintln(w, "\nRun \"spackle help <command>\" (or \"spackle <command> --help\") for the flags of one command.")
 	fmt.Fprintln(w, "Live hosts and URLs require an authorized scope: see \"spackle scan --help\".")
 }
 
-func runVersion(env Env, _ []string) int {
+func runVersion(env Env, args []string) int {
+	// version takes no flags and no arguments; anything else is a usage
+	// error, as on every other command (#314).
+	fs := newFlagSet(env, "version", "", "Print the version, commit and build date.")
+	pos, err := parseInterleaved(fs, args)
+	if err != nil {
+		return flagExit(err)
+	}
+	if len(pos) > 0 {
+		fmt.Fprintf(env.Stderr, "spackle version: unexpected argument %q\n", pos[0])
+		return ExitUsage
+	}
 	fmt.Fprintf(env.human(), "spackle %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
 	env.setResult(struct {
 		Version string `json:"version"`
@@ -188,9 +209,18 @@ func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
 // authorized-use notice and lists flags in a stable order.
 func newFlagSet(env Env, name, args, summary string) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(env.Stderr)
+	// The flag package prints a parse error to the output and then calls
+	// Usage. Help that was asked for (no error before it) goes where the
+	// command's text goes, standard output unless --json, so it can be
+	// piped into a pager; usage after a bad flag stays on standard error
+	// (#314).
+	errOut := &watchWriter{w: env.Stderr}
+	fs.SetOutput(errOut)
 	fs.Usage = func() {
-		w := fs.Output()
+		w := env.Stderr
+		if !errOut.wrote {
+			w = env.human()
+		}
 		fmt.Fprintf(w, "%s\n\n%s\n\nUsage:\n  spackle %s %s\n\nFlags:\n", AuthorizedUse, summary, name, strings.TrimSpace("[flags] "+args))
 		var lines []string
 		fs.VisitAll(func(f *flag.Flag) {
@@ -213,6 +243,17 @@ func newFlagSet(env Env, name, args, summary string) *flag.FlagSet {
 		fmt.Fprintln(w, strings.Join(lines, "\n"))
 	}
 	return fs
+}
+
+// watchWriter remembers whether anything was written through it.
+type watchWriter struct {
+	w     io.Writer
+	wrote bool
+}
+
+func (ww *watchWriter) Write(p []byte) (int, error) {
+	ww.wrote = true
+	return ww.w.Write(p)
 }
 
 // flagExit maps a flag parsing error to an exit code. Asking for help is

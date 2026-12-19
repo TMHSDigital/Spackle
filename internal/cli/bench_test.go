@@ -50,7 +50,7 @@ func TestBenchIsNotInHelp(t *testing.T) {
 }
 
 func TestBenchHelpStatesTheHonestyRule(t *testing.T) {
-	code, _, errOut := run("bench", "--help")
+	code, errOut, _ := run("bench", "--help")
 	if code != ExitOK {
 		t.Fatalf("exit = %d", code)
 	}
@@ -162,7 +162,7 @@ func TestBenchPaidRunNeedsConsent(t *testing.T) {
 // Bench takes only the flags it reads: one that would do nothing is a
 // usage error.
 func TestBenchRefusesFlagsItIgnores(t *testing.T) {
-	code, _, stderr := run("bench", "--help")
+	code, stderr, _ := run("bench", "--help")
 	for _, gone := range []string{"-authorize", "-fail-on", "-fail-on-confidence", "-format", "-pr "} {
 		if strings.Contains(stderr, gone) {
 			t.Errorf("bench --help lists %s", gone)

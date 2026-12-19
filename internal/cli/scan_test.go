@@ -377,13 +377,14 @@ func TestScanUsageErrors(t *testing.T) {
 }
 
 func TestScanHelpIsNotAnError(t *testing.T) {
-	code, stdout, stderr := run("scan", "--help")
-	if code != ExitOK || stdout != "" {
-		t.Fatalf("code=%d stdout=%q", code, stdout)
+	// Help that was asked for goes to standard output, so it can be piped.
+	code, help, stderr := run("scan", "--help")
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("code=%d stderr=%q", code, stderr)
 	}
 	for _, want := range []string{AuthorizedUse, "spackle scan [flags] [target]", "net:<address or CIDR>", "domain:<name>", "--authorize", "--fail-on severity", "--out directory", "--yes"} {
-		if !strings.Contains(stderr, want) {
-			t.Errorf("help lacks %q:\n%s", want, stderr)
+		if !strings.Contains(help, want) {
+			t.Errorf("help lacks %q:\n%s", want, help)
 		}
 	}
 }

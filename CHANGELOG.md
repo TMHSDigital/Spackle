@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `spackle help <command>` (and `spackle help <command> <subcommand>`) now shows that command's help instead of the list of commands. Help that was asked for with `--help` goes to standard output, so `spackle scan --help | less` works; the usage printed after a bad flag stays on standard error, as does help under `--json`. `spackle version` refuses flags and arguments with exit 2, like every other command (#314).
 - `spackle scan --help` and the errors for a target that does not exist or has an unsupported scheme now name every kind of target, including `net:<address or CIDR>` and `domain:<name>`, and say which need an authorized scope. The usage line reads `spackle scan [flags] [target]` (#313).
 - `--json`: `spackle m365 scuba` now names its command `m365 scuba`, and `docs/ci.md` lists its result. `--format` is checked before `--json` replaces it, so `--format xml --json` on `runs`, `runs compare`, `runs verify`, `rules`, `doctor` and `verify` exits 2 as it does without `--json` (#312).
 - The HTML and browser crawls now skip the same logout and delete URLs, including words split by `-`, `_` or `.` such as `/users/sign_out`, `/auth/log_out` and `/Account/LogOff`. A request as an identity that is redirected to the login page now ends the session as a 401 does: the identity logs in again and the request is resent, and the run notes say how often each session was renewed (#311).

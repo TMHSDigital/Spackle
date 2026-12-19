@@ -88,3 +88,38 @@ func TestParseInterleaved(t *testing.T) {
 		t.Fatalf("yes=%v format=%q pos=%q", *yes, *format, pos)
 	}
 }
+
+// "spackle help <command>" shows that command's help, help that was asked
+// for goes to standard output while usage after a bad flag goes to standard
+// error, and version refuses flags and arguments (#314).
+func TestHelpAndVersionLikeOtherCommands(t *testing.T) {
+	for _, args := range [][]string{{"help", "scan"}, {"scan", "--help"}, {"scan", "-h"}} {
+		code, stdout, stderr := run(args...)
+		if code != ExitOK || stderr != "" || !strings.Contains(stdout, "spackle scan [flags]") {
+			t.Errorf("%v: exit %d, stdout %.80q, stderr %q", args, code, stdout, stderr)
+		}
+	}
+	if code, stdout, _ := run("help", "m365", "scuba"); code != ExitOK || !strings.Contains(stdout, "spackle m365 scuba [flags]") {
+		t.Errorf("help m365 scuba: exit %d, stdout %.200q", code, stdout)
+	}
+	if code, _, stderr := run("help", "nosuch"); code != ExitUsage || !strings.Contains(stderr, `unknown command "nosuch"`) {
+		t.Errorf("help nosuch: exit %d, stderr %q", code, stderr)
+	}
+	code, stdout, stderr := run("scan", "--bogus")
+	if code != ExitUsage || stdout != "" || !strings.Contains(stderr, "-bogus") || !strings.Contains(stderr, "spackle scan [flags]") {
+		t.Errorf("scan --bogus: exit %d, stdout %.80q, stderr %.200q", code, stdout, stderr)
+	}
+	for _, args := range [][]string{{"version", "--bogus"}, {"version", "extra"}} {
+		if code, stdout, _ := run(args...); code != ExitUsage || strings.Contains(stdout, "commit") {
+			t.Errorf("%v: exit %d, stdout %q, want a usage error", args, code, stdout)
+		}
+	}
+	if code, stdout, _ := run("version"); code != ExitOK || !strings.Contains(stdout, "commit") {
+		t.Errorf("version: exit %d, stdout %q", code, stdout)
+	}
+	// Under --json the document stays alone on standard output.
+	doc, stderr := runJSON(t, "help", "scan")
+	if doc.ExitCode != ExitOK || !strings.Contains(stderr, "spackle scan [flags]") {
+		t.Errorf("help scan --json: exit %d, stderr %.80q", doc.ExitCode, stderr)
+	}
+}
