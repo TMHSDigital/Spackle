@@ -26,8 +26,8 @@ max_requests = 200
 | :--- | :--- | :--- |
 | SPF: missing, more than one record, `+all`, `?all`, no `all` | `email-authentication` | TXT record of the domain |
 | DMARC: missing, `p=none`, no `rua` reporting address | `email-authentication` | TXT record of `_dmarc.<domain>` |
-| MTA-STS: not published although the domain receives mail | `email-authentication` | MX of the domain, TXT record of `_mta-sts.<domain>` |
-| DKIM: no key for Microsoft 365 (`selector1`, `selector2`) or Google (`google`), when the MX points there | `email-authentication` | TXT records of `<selector>._domainkey.<domain>` |
+| MTA-STS: not published although the domain receives mail. A domain with a null MX (`0 .`, RFC 7505) receives none and is not checked; an MX lookup that fails is noted | `email-authentication` | MX of the domain, TXT record of `_mta-sts.<domain>` |
+| DKIM: no key for Microsoft 365 (`selector1`, `selector2`; MX at `mail.protection.outlook.com` or `mx.microsoft`) or Google (`google`), when the MX points there. A revoked key (`p=` with no value) is no key | `email-authentication` | TXT records of `<selector>._domainkey.<domain>` |
 | Certificate not valid for the name, expired, or from an untrusted issuer | `insecure-transport` | The baseline's first HTTPS request fails verification |
 | Certificate expiring within 21 days | `insecure-transport` | The certificate of an HTTPS response in the baseline |
 | TLS 1.0 or 1.1 accepted, or the only versions offered | `insecure-transport` | One baseline request that offers only TLS 1.0 and 1.1, or a first request refused for its TLS version |

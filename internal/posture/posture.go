@@ -245,15 +245,25 @@ func (c *checker) checkEmail() {
 	}
 
 	mxQ := c.query("MX", d)
+	if mxQ.Error != "" {
+		c.note("The MX records of %s could not be read (%s), so MTA-STS and DKIM were not checked.", d, mxQ.Error)
+		return
+	}
 	var hosts []string
-	if mxQ.Error == "" {
-		for _, a := range mxQ.Answer {
-			if _, h, ok := strings.Cut(a, " "); ok {
-				hosts = append(hosts, h)
-			}
+	nullMX := false
+	for _, a := range mxQ.Answer {
+		_, h, _ := strings.Cut(a, " ")
+		// A null MX ("0 .", RFC 7505) says the domain accepts no mail.
+		if h = strings.TrimSuffix(strings.TrimSpace(h), "."); h == "" {
+			nullMX = true
+			continue
 		}
+		hosts = append(hosts, h)
 	}
 	if len(hosts) == 0 {
+		if nullMX {
+			c.note("%s publishes a null MX record (RFC 7505): it receives no mail, so MTA-STS and DKIM were not checked.", d)
+		}
 		return
 	}
 	stsQ := c.query("TXT", "_mta-sts."+d)
@@ -267,7 +277,10 @@ func (c *checker) checkEmail() {
 	// the provider's signing is not switched on.
 	var selectors []string
 	switch {
-	case slices.ContainsFunc(hosts, func(h string) bool { return strings.HasSuffix(h, ".mail.protection.outlook.com") }):
+	case slices.ContainsFunc(hosts, func(h string) bool {
+		// .mx.microsoft is Microsoft 365's DNSSEC-signed inbound host.
+		return strings.HasSuffix(h, ".mail.protection.outlook.com") || strings.HasSuffix(h, ".mx.microsoft")
+	}):
 		selectors = []string{"selector1", "selector2"}
 	case slices.ContainsFunc(hosts, func(h string) bool {
 		return strings.HasSuffix(h, ".google.com") || strings.HasSuffix(h, ".googlemail.com")
@@ -279,7 +292,7 @@ func (c *checker) checkEmail() {
 		var last Query
 		for _, sel := range selectors {
 			last = c.query("TXT", sel+"._domainkey."+d)
-			if slices.ContainsFunc(last.Answer, func(t string) bool { return strings.Contains(strings.ToLower(t), "p=") }) {
+			if slices.ContainsFunc(last.Answer, dkimKey) {
 				found = true
 			}
 		}
@@ -289,6 +302,18 @@ func (c *checker) checkEmail() {
 				"Turn on DKIM signing for the domain in the mail provider and publish the keys it gives.", last)
 		}
 	}
+}
+
+// dkimKey reports whether a DKIM record publishes a key: a p= tag with a
+// value. An empty p= is how RFC 6376 revokes a key, so it does not count.
+func dkimKey(rec string) bool {
+	for _, tag := range strings.Split(rec, ";") {
+		k, v, ok := strings.Cut(tag, "=")
+		if ok && strings.EqualFold(strings.TrimSpace(k), "p") {
+			return strings.Join(strings.Fields(v), "") != ""
+		}
+	}
+	return false
 }
 
 // spfAll returns the all mechanism that ends an SPF record ("-all", "~all",
