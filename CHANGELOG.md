@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The GitLab CI example in `docs/ci.md` installed 0.4.0; it now pins 0.5.1, the test that keeps the examples on the newest release also reads its `SPACKLE_VERSION`, and the example says that the checksum alone does not prove where the archive came from and how to add the signature and provenance checks (#336).
 - The Action's `critical`, `high`, `medium` and `low` outputs no longer need `jq` on the runner: they were silently empty on self-hosted runners and container jobs without it, so a gate such as `steps.spackle.outputs.critical > 0` passed with critical findings. A count that cannot be read now logs a warning (#335).
 - `CITATION.cff`, which GitHub's "Cite this repository" reads, now names 0.5.1 of 2026-12-15 instead of 0.4.0, and a test keeps it at the newest release in the changelog (#334).
 - MCP server: a request the client cancels with `notifications/cancelled` no longer gets a reply, which SDK clients reported as a protocol error. `scan`, `verify_run` and `baseline_accept` now state `destructiveHint` and `idempotentHint`, so a client no longer treats a scan as destructive, and `verify_run` is marked open-world unless the server is offline, since it may pull a sandbox image (#331).

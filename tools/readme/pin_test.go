@@ -13,9 +13,10 @@ import (
 
 var (
 	releaseHeading = regexp.MustCompile(`(?m)^## \[(\d+\.\d+\.\d+)\]`)
-	// uses: TMHSDigital/Spackle@vX.Y.Z, the Action's version: vX.Y.Z input
-	// and the pre-commit rev: vX.Y.Z.
-	versionPin = regexp.MustCompile(`(?:TMHSDigital/Spackle@|\bversion: |\brev: )v(\d+\.\d+\.\d+)\b`)
+	// uses: TMHSDigital/Spackle@vX.Y.Z, the Action's version: vX.Y.Z input,
+	// the pre-commit rev: vX.Y.Z and the GitLab job's SPACKLE_VERSION:
+	// "X.Y.Z" (#336).
+	versionPin = regexp.MustCompile(`(?:(?:TMHSDigital/Spackle@|\bversion: |\brev: )v|\bSPACKLE_VERSION: ")(\d+\.\d+\.\d+)\b`)
 )
 
 func TestDocsPinTheLatestRelease(t *testing.T) {
@@ -52,6 +53,7 @@ func TestVersionPinPattern(t *testing.T) {
 		"      - uses: TMHSDigital/Spackle@v0.2.2\n": "0.2.2",
 		"          version: v1.10.0\n":               "1.10.0",
 		"    rev: v0.3.0\n":                          "0.3.0",
+		"    SPACKLE_VERSION: \"0.4.0\"\n":           "0.4.0",
 		"for example `v0.2.2`":                       "",
 		"uses: TMHSDigital/Spackle@<tag>":            "",
 	} {

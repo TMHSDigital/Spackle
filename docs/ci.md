@@ -411,7 +411,7 @@ spackle:
   stage: test
   image: debian:bookworm-slim
   variables:
-    SPACKLE_VERSION: "0.4.0"
+    SPACKLE_VERSION: "0.5.1"
   script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git >/dev/null
     - base="https://github.com/TMHSDigital/Spackle/releases/download/v${SPACKLE_VERSION}"
@@ -427,6 +427,8 @@ spackle:
     reports:
       sast: spackle-report/report.gl-sast.json
 ```
+
+`sha256sum` checks that the download is whole, not where it came from: `checksums.txt` comes from the same place as the archive. To check that the release was built by this repository's release workflow, add the `cosign verify-blob` and `gh attestation verify` commands from [Other CI systems](#other-ci-systems) before the scan (the job then needs `cosign` and `gh`, and `gh` needs a `GH_TOKEN` CI variable). [SECURITY.md](../SECURITY.md#verify-a-release) explains each check.
 
 `--format gitlab-sast` is new in v0.3.0. An earlier binary refuses it as an unknown report format and exits with code 2.
 
