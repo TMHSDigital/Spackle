@@ -66,7 +66,11 @@ func LookalikeMarkdown(domain string, vs []Variant, reg []Registered, resolved b
 		} else {
 			b.WriteString("These variants exist in DNS. One with MX records can receive mail, which phishing in the domain's name needs. Consider registering the most convincing ones yourself, and report one that impersonates you to its registrar.\n\n| Name | Kind | Addresses | MX |\n| :--- | :--- | :--- | :--- |\n")
 			for _, r := range reg {
-				fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", code(r.Name), r.Kind, md(strings.Join(r.Addresses, ", ")), md(strings.Join(r.MX, ", ")))
+				name := code(r.Name)
+				if r.Unicode != "" {
+					name += " (" + code(r.Unicode) + ")"
+				}
+				fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", name, r.Kind, md(strings.Join(r.Addresses, ", ")), md(strings.Join(r.MX, ", ")))
 			}
 		}
 		for _, n := range notes {
@@ -75,9 +79,13 @@ func LookalikeMarkdown(domain string, vs []Variant, reg []Registered, resolved b
 	} else {
 		b.WriteString("They were not looked up. `--resolve` looks each one up in DNS and lists those that exist.\n")
 	}
-	b.WriteString("\n## Variants\n\n| Name | Kind |\n| :--- | :--- |\n")
+	b.WriteString("\n## Variants\n\nA name in punycode (`xn--`) is shown as a reader sees it in the third column.\n\n| Name | Kind | Shown as |\n| :--- | :--- | :--- |\n")
 	for _, v := range vs {
-		fmt.Fprintf(&b, "| %s | %s |\n", code(v.Name), v.Kind)
+		shown := ""
+		if v.Unicode != "" {
+			shown = code(v.Unicode)
+		}
+		fmt.Fprintf(&b, "| %s | %s | %s |\n", code(v.Name), v.Kind, shown)
 	}
 	return b.String()
 }

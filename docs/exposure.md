@@ -25,7 +25,7 @@ spackle exposure lookalikes example.gov              # list the variants
 spackle exposure lookalikes example.gov --resolve    # and look each one up in DNS
 ```
 
-The variants are generated from the label left of the last dot (`example` in `example.gov`; in `mail.example.gov` the `example` label, keeping `mail.`). For a name under a two-part suffix such as `example.co.uk` this varies `co`: give `example.co.uk` with care, or review the list. The generation is deterministic: the same domain always gives the same list, sorted by kind in the order below, then by name, without duplicates and without the domain itself.
+The variants are generated from the name just left of the public suffix, taken from the public suffix list: `example` in `example.gov`, `client` in `client.co.uk`, and in `mail.client.co.uk` the `client` label, keeping `mail.`. A public suffix itself (`co.uk`, `github.io`) is refused. An internationalized domain can be given in Unicode (`bücher.de`) or punycode (`xn--bcher-kva.de`): its name is varied in Unicode and each variant is listed in punycode, which is what DNS resolves, with the Unicode form next to it. The generation is deterministic: the same domain always gives the same list, sorted by kind in the order below, then by name, without duplicates and without the domain itself.
 
 | Kind | Rule | `example.gov` gives, for instance |
 | :--- | :--- | :--- |
@@ -34,11 +34,13 @@ The variants are generated from the label left of the last dot (`example` in `ex
 | `transposition` | Each pair of neighbouring letters swapped | `exmaple.gov` |
 | `replacement` | Each letter replaced by each of its neighbours on a QWERTY keyboard | `exanple.gov` |
 | `homoglyph` | Each occurrence of a look-alike sequence swapped: `o`/`0`, `l`/`1`, `i`/`1`, `i`/`l`, `m`/`rn`, `w`/`vv`, `d`/`cl`, `g`/`q`, `e`→`3`, `a`→`4`, `s`→`5` | `examp1e.gov`, `exarnple.gov` |
+| `script-homoglyph` | Each Latin letter that has one replaced by the Cyrillic or Greek letter that looks the same (`a`, `c`, `e`, `i`, `j`, `o`, `p`, `s`, `x`, `y` by Cyrillic; `o`, `u`, `v` by Greek), then every such letter at once by its Cyrillic lookalike | `xn--xample-2of.gov`, shown as `еxample.gov` |
+| `ascii-form` | For an internationalized name, the name without its accents | `bucher.de` for `bücher.de` |
 | `bitsquatting` | Each single-bit flip of each letter that gives a letter, digit or hyphen | `exampme.gov` |
 | `hyphenation` | A hyphen inserted between each pair of letters | `ex-ample.gov` |
-| `tld` | The label under `com`, `net`, `org`, `co`, `us`, `info`, `biz`, `io`, `app` and `online` | `example.com` |
+| `tld` | The name with its whole public suffix replaced by `com`, `net`, `org`, `co`, `us`, `info`, `biz`, `io`, `app` and `online`, and for a two-part suffix also by its last part | `example.com`; `client.com` and `client.uk` for `client.co.uk` |
 
-A variant that is not a valid DNS label (empty, longer than 63 characters, starting or ending with a hyphen) is left out.
+A variant that is not a valid DNS label (empty, longer than 63 characters, starting or ending with a hyphen), or not a valid internationalized label, is left out.
 
 With `--resolve`, each variant is looked up through this machine's resolver: its addresses and its MX records. The report then lists the ones that exist; one with MX records can receive mail, which phishing in the domain's name needs. Only DNS queries are sent: nothing reaches the lookalike sites, and their content and registration dates are not fetched. `--offline` refuses `--resolve`. Register the most convincing variants yourself, and report one that impersonates you to its registrar.
 

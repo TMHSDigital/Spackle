@@ -8,24 +8,40 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+
+	"golang.org/x/net/idna"
+	"golang.org/x/net/publicsuffix"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Lookalike kinds, in the order they are generated.
 const (
-	KindOmission      = "omission"      // a letter left out: exmple
-	KindRepetition    = "repetition"    // a letter doubled: exxample
-	KindTransposition = "transposition" // two neighbouring letters swapped: abc becomes bac
-	KindReplacement   = "replacement"   // a letter replaced by a neighbouring key: exanple
-	KindHomoglyph     = "homoglyph"     // a letter replaced by one that looks alike: examp1e
-	KindBitsquatting  = "bitsquatting"  // one bit of one letter flipped: exampme
-	KindHyphenation   = "hyphenation"   // a hyphen inserted: ex-ample
-	KindTLD           = "tld"           // the same name under another top-level domain
+	KindOmission      = "omission"         // a letter left out: exmple
+	KindRepetition    = "repetition"       // a letter doubled: exxample
+	KindTransposition = "transposition"    // two neighbouring letters swapped: abc becomes bac
+	KindReplacement   = "replacement"      // a letter replaced by a neighbouring key: exanple
+	KindHomoglyph     = "homoglyph"        // a letter replaced by one that looks alike: examp1e
+	KindScript        = "script-homoglyph" // a Latin letter replaced by the Cyrillic or Greek letter that looks the same
+	KindASCII         = "ascii-form"       // an internationalized name without its accents: bucher for bücher
+	KindBitsquatting  = "bitsquatting"     // one bit of one letter flipped: exampme
+	KindHyphenation   = "hyphenation"      // a hyphen inserted: ex-ample
+	KindTLD           = "tld"              // the same name under another public suffix
 )
+
+// kindOrder is the order of the kinds in the output.
+var kindOrder = map[string]int{KindOmission: 0, KindRepetition: 1, KindTransposition: 2, KindReplacement: 3, KindHomoglyph: 4,
+	KindScript: 5, KindASCII: 6, KindBitsquatting: 7, KindHyphenation: 8, KindTLD: 9}
 
 // Variant is one lookalike name.
 type Variant struct {
+	// Name is the name as DNS knows it, internationalized labels in
+	// punycode (xn--).
 	Name string `json:"name"`
 	Kind string `json:"kind"`
+	// Unicode is the name as a reader sees it, set when it differs from
+	// Name.
+	Unicode string `json:"unicode,omitempty"`
 }
 
 // keyboard lists, for each letter and digit, its neighbours on a QWERTY
@@ -43,38 +59,73 @@ var homoglyphs = [][2]string{
 	{"m", "rn"}, {"rn", "m"}, {"w", "vv"}, {"vv", "w"}, {"d", "cl"}, {"cl", "d"}, {"g", "q"}, {"q", "g"}, {"e", "3"}, {"a", "4"}, {"s", "5"},
 }
 
+// scriptHomoglyphs are, for Latin letters, the Cyrillic and Greek letters
+// that look the same in most fonts.
+var scriptHomoglyphs = map[rune][]rune{
+	'a': {'\u0430'},           // Cyrillic a
+	'c': {'\u0441'},           // Cyrillic es
+	'e': {'\u0435'},           // Cyrillic ie
+	'i': {'\u0456'},           // Cyrillic byelorussian-ukrainian i
+	'j': {'\u0458'},           // Cyrillic je
+	'o': {'\u043e', '\u03bf'}, // Cyrillic o, Greek omicron
+	'p': {'\u0440'},           // Cyrillic er
+	's': {'\u0455'},           // Cyrillic dze
+	'u': {'\u03c5'},           // Greek upsilon
+	'v': {'\u03bd'},           // Greek nu
+	'x': {'\u0445'},           // Cyrillic ha
+	'y': {'\u0443'},           // Cyrillic u
+}
+
 // otherTLDs are the top-level domains a lookalike may move the name to.
 var otherTLDs = []string{"com", "net", "org", "co", "us", "info", "biz", "io", "app", "online"}
 
-// Lookalikes generates the lookalike names of a domain. It changes the
-// label left of the last dot (example in example.gov) and keeps the rest;
-// for a name under a two-part suffix such as example.co.uk it therefore
-// varies "co". The output is deterministic: sorted by kind in the order of
-// the Kind constants, then by name, without duplicates and without the
-// domain itself.
+// Lookalikes generates the lookalike names of a domain. It varies the
+// label left of the public suffix (example in example.gov, client in
+// mail.client.co.uk), keeps the labels before it, and for the tld kind
+// replaces the whole suffix. An internationalized label (xn--) is varied
+// in its Unicode form and each variant encoded back to punycode; its
+// unaccented ASCII form is a variant too. The output is deterministic:
+// sorted by kind in the order of the Kind constants, then by name,
+// without duplicates and without the domain itself.
 func Lookalikes(domain string) ([]Variant, error) {
 	domain = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(domain)), ".")
-	dot := strings.LastIndex(domain, ".")
-	if dot <= 0 || dot == len(domain)-1 {
-		return nil, fmt.Errorf("%q is not a domain: give a name such as example.gov", domain)
+	if a, err := idna.Lookup.ToASCII(domain); err == nil {
+		domain = a
 	}
-	prefix, rest := domain[:dot], domain[dot:] // rest is ".gov"
-	head, label := "", prefix
-	if i := strings.LastIndex(prefix, "."); i >= 0 {
-		head, label = prefix[:i+1], prefix[i+1:]
+	bad := fmt.Errorf("%q is not a domain: give a name such as example.gov", domain)
+	if dot := strings.LastIndex(domain, "."); dot <= 0 || dot == len(domain)-1 || strings.Contains(domain, "..") {
+		return nil, bad
+	}
+	reg, err := publicsuffix.EffectiveTLDPlusOne(domain)
+	if err != nil {
+		return nil, fmt.Errorf("%q is a public suffix, under which anyone registers names, not an organization's domain: give a name such as example.gov", domain)
+	}
+	head := strings.TrimSuffix(domain, reg)
+	ascii, suffix, _ := strings.Cut(reg, ".")
+	rest := "." + suffix
+	label := ascii
+	if strings.HasPrefix(ascii, "xn--") {
+		if u, err := idna.Lookup.ToUnicode(ascii); err == nil {
+			label = u
+		}
 	}
 	seen := map[string]bool{domain: true}
 	var out []Variant
 	add := func(kind, l string) {
-		if l == "" || !validLabel(l) {
+		enc, ok := encodeLabel(l)
+		if !ok {
 			return
 		}
-		name := head + l + rest
+		name := head + enc + rest
 		if seen[name] {
 			return
 		}
 		seen[name] = true
-		out = append(out, Variant{Name: name, Kind: kind})
+		v := Variant{Name: name, Kind: kind}
+		if enc != l {
+			v.Unicode = head + l + rest
+		}
+		out = append(out, v)
 	}
 	r := []rune(label)
 	for i := range r {
@@ -106,36 +157,95 @@ func Lookalikes(domain string) ([]Variant, error) {
 			i = at + 1
 		}
 	}
-	for i := 0; i < len(label); i++ {
-		for bit := 0; bit < 8; bit++ {
-			c := label[i] ^ (1 << bit)
-			if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' {
-				add(KindBitsquatting, label[:i]+string(c)+label[i+1:])
+	// One letter at a time, then every letter that has a Cyrillic
+	// lookalike at once: a name in a single script is the one a browser
+	// shows in Unicode rather than as punycode.
+	all := append([]rune{}, r...)
+	for i, c := range r {
+		for _, h := range scriptHomoglyphs[c] {
+			s := append([]rune{}, r...)
+			s[i] = h
+			add(KindScript, string(s))
+		}
+		if hs := scriptHomoglyphs[c]; len(hs) > 0 {
+			all[i] = hs[0]
+		}
+	}
+	add(KindScript, string(all))
+	if a := unaccented(label); a != label {
+		add(KindASCII, a)
+	}
+	for i, c := range r {
+		if c >= 0x80 {
+			continue
+		}
+		for bit := 0; bit < 7; bit++ {
+			f := c ^ (1 << bit)
+			if (f >= 'a' && f <= 'z') || (f >= '0' && f <= '9') || f == '-' {
+				s := append([]rune{}, r...)
+				s[i] = f
+				add(KindBitsquatting, string(s))
 			}
 		}
 	}
-	for i := 1; i < len(label); i++ {
-		add(KindHyphenation, label[:i]+"-"+label[i:])
+	for i := 1; i < len(r); i++ {
+		add(KindHyphenation, string(r[:i])+"-"+string(r[i:]))
 	}
-	tld := rest[1:]
-	for _, t := range otherTLDs {
-		if t == tld {
+	tlds := append([]string{}, otherTLDs...)
+	if i := strings.LastIndex(suffix, "."); i >= 0 {
+		tlds = append(tlds, suffix[i+1:]) // client.uk for client.co.uk
+	}
+	for _, t := range tlds {
+		name := head + ascii + "." + t
+		if t == suffix || seen[name] {
 			continue
 		}
-		name := head + label + "." + t
-		if !seen[name] {
-			seen[name] = true
-			out = append(out, Variant{Name: name, Kind: KindTLD})
+		seen[name] = true
+		v := Variant{Name: name, Kind: KindTLD}
+		if label != ascii {
+			v.Unicode = head + label + "." + t
 		}
+		out = append(out, v)
 	}
-	order := map[string]int{KindOmission: 0, KindRepetition: 1, KindTransposition: 2, KindReplacement: 3, KindHomoglyph: 4, KindBitsquatting: 5, KindHyphenation: 6, KindTLD: 7}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Kind != out[j].Kind {
-			return order[out[i].Kind] < order[out[j].Kind]
+			return kindOrder[out[i].Kind] < kindOrder[out[j].Kind]
 		}
 		return out[i].Name < out[j].Name
 	})
 	return out, nil
+}
+
+// encodeLabel returns a label as DNS knows it: an ASCII label as it is, an
+// internationalized one in punycode. ok is false for a label DNS or IDNA
+// does not allow.
+func encodeLabel(l string) (string, bool) {
+	ascii := true
+	for i := 0; i < len(l); i++ {
+		if l[i] >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		return l, validLabel(l)
+	}
+	enc, err := idna.Lookup.ToASCII(l)
+	if err != nil || strings.Contains(enc, ".") || !strings.HasPrefix(enc, "xn--") || !validLabel(enc) {
+		return "", false
+	}
+	return enc, true
+}
+
+// unaccented removes the accents of a label: bücher becomes bucher.
+func unaccented(l string) string {
+	var b strings.Builder
+	for _, c := range norm.NFD.String(l) {
+		if !unicode.Is(unicode.Mn, c) {
+			b.WriteRune(c)
+		}
+	}
+	return b.String()
 }
 
 func validLabel(l string) bool {

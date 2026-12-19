@@ -38,6 +38,11 @@ func TestExposureCommands(t *testing.T) {
 	if code != ExitOK || !strings.Contains(stdout, "`exmple.gov`") || !strings.Contains(stdout, "were not looked up") {
 		t.Errorf("lookalikes: exit %d\n%.400s", code, stdout)
 	}
+	// An internationalized domain may be given in Unicode.
+	code, stdout, _ = run("exposure", "lookalikes", "bücher.de")
+	if code != ExitOK || !strings.Contains(stdout, "of xn--bcher-kva.de") || !strings.Contains(stdout, "`bucher.de`") {
+		t.Errorf("lookalikes bücher.de: exit %d\n%.400s", code, stdout)
+	}
 	lookalikeResolver = fakeNames{"exmple.gov": {"192.0.2.9"}}
 	t.Cleanup(func() { lookalikeResolver = nil })
 	code, stdout, _ = run("exposure", "lookalikes", "example.gov", "--resolve", "--config", cfg)

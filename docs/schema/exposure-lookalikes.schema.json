@@ -24,7 +24,8 @@
         ],
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "The name as DNS knows it, internationalized labels in punycode (xn--)"
           },
           "kind": {
             "enum": [
@@ -33,10 +34,16 @@
               "transposition",
               "replacement",
               "homoglyph",
+              "script-homoglyph",
+              "ascii-form",
               "bitsquatting",
               "hyphenation",
               "tld"
             ]
+          },
+          "unicode": {
+            "type": "string",
+            "description": "The name as a reader sees it, present when it differs from name"
           }
         }
       }
@@ -72,6 +79,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "unicode": {
+            "type": "string"
           }
         }
       }

@@ -8,9 +8,11 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/authz"
 	"github.com/TMHSDigital/spackle/internal/exposure"
+	"golang.org/x/net/idna"
 )
 
 // lookalikeResolver and breachBase are replaced by tests.
@@ -101,7 +103,7 @@ func runExposureDMARC(env Env, args []string) int {
 }
 
 func runExposureLookalikes(env Env, args []string) int {
-	fs := newFlagSet(env, "exposure lookalikes", "<domain>", "List lookalike domains of a domain: letters left out, doubled, swapped or replaced by a neighbouring key,\nletters that look alike, single flipped bits, hyphens, and other top-level domains. The list is the same\nevery time. With --resolve each one is looked up in DNS (addresses and MX) and those that exist are\nlisted; nothing is sent to the lookalike sites.")
+	fs := newFlagSet(env, "exposure lookalikes", "<domain>", "List lookalike domains of a domain: letters left out, doubled, swapped or replaced by a neighbouring key,\nletters that look alike (also Cyrillic and Greek ones), single flipped bits, hyphens, and other top-level\ndomains. The name left of the public suffix is varied (client in client.co.uk), and an internationalized\nname (bücher.de or xn--bcher-kva.de) in its Unicode form. The list is the same every time. With --resolve each one is looked up in DNS (addresses and MX) and those that exist are\nlisted; nothing is sent to the lookalike sites.")
 	var g globalFlags
 	g.registerGroups(fs, flagsConfig|flagsOffline)
 	resolve := fs.Bool("resolve", false, "look every lookalike up in DNS through this machine's resolver")
@@ -118,7 +120,11 @@ func runExposureLookalikes(env Env, args []string) int {
 	if !exposureFormat(env, "lookalikes", *format) {
 		return ExitUsage
 	}
-	domain, err := authz.ParseDomain(pos[0])
+	name := pos[0]
+	if a, err := idna.Lookup.ToASCII(strings.TrimSpace(name)); err == nil {
+		name = a // bücher.de becomes xn--bcher-kva.de
+	}
+	domain, err := authz.ParseDomain(name)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle exposure lookalikes: %v\n", err)
 		return ExitUsage
