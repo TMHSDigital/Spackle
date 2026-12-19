@@ -79,6 +79,10 @@
         }
       }
     },
+    "attack_path_accounts": {
+      "type": "integer",
+      "description": "Every non-administrator account with a path to Domain Admins; attack_paths lists the shortest 25."
+    },
     "attack_paths": {
       "type": "array",
       "items": {

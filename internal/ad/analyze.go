@@ -39,9 +39,12 @@ type Review struct {
 	Counts          map[string]int `json:"counts"`
 	Findings        []Finding      `json:"findings"`
 	Paths           []Path         `json:"attack_paths"`
-	Scores          map[string]int `json:"scores"`
-	NotAssessed     []string       `json:"not_assessed"`
-	Generated       time.Time      `json:"generated"`
+	// PathAccounts counts every account with a path; Paths lists the
+	// shortest maxPaths of them.
+	PathAccounts int            `json:"attack_path_accounts"`
+	Scores       map[string]int `json:"scores"`
+	NotAssessed  []string       `json:"not_assessed"`
+	Generated    time.Time      `json:"generated"`
 }
 
 // Categories of the score.
@@ -251,15 +254,30 @@ func Analyze(d *Directory, now time.Time) Review {
 			Detail:   "Levels below 2016 lack protections such as automatic rolling of NTLM secrets for smart-card accounts and make older, weaker Kerberos settings available.",
 			Accounts: []string{}, Fix: "Raise the domain and forest functional level once every domain controller runs a supported Windows Server version."})
 	}
-	r.Paths = d.attackPaths(privUsers)
-	if len(r.Paths) > 0 {
+	if names := d.dcsyncHolders(privUsers); len(names) > 0 {
+		r.add(Finding{Check: "dcsync-rights", Category: "privileged-access", Severity: "critical",
+			Title:    fmt.Sprintf("%d non-administrator principal(s) can replicate every password hash (DCSync)", len(names)),
+			Detail:   "These principals hold Replicating Directory Changes and Replicating Directory Changes All on the domain object (directly, or through GenericAll or AllExtendedRights). Whoever controls one can request the password hash of any account, krbtgt included, as a domain controller would, which is a direct takeover of the domain.",
+			Accounts: names, Fix: "Remove the replication rights from these principals on the domain object. If one is a directory synchronization account you know (Microsoft Entra Connect), keep it and protect it like a Domain Admin."})
+	}
+	var starts []string
+	r.Paths, starts = d.attackPaths(privUsers)
+	r.PathAccounts = len(starts)
+	if len(starts) > 0 {
+		title := fmt.Sprintf("%d non-administrator account(s) have a path to Domain Admins", len(starts))
+		if len(starts) > len(r.Paths) {
+			title += fmt.Sprintf(" (the %d shortest paths are shown)", len(r.Paths))
+		}
 		r.add(Finding{Check: "attack-paths", Category: "privileged-access", Severity: "critical",
-			Title:    fmt.Sprintf("%d non-administrator account(s) have a path to Domain Admins", len(r.Paths)),
+			Title:    title,
 			Detail:   "Each path below is a chain of group memberships, permissions, local administrator rights and logon sessions that lets the account at its start take over Domain Admins.",
-			Accounts: pathStarts(r.Paths), Fix: "Break each path at its weakest link: remove the permission or membership of a hop, or stop administrators logging on to the computers in it."})
+			Accounts: starts, Fix: "Break each path at its weakest link: remove the permission or membership of a hop, or stop administrators logging on to the computers in it."})
 	}
 	if !d.Has["acl"] {
 		r.NotAssessed = append(r.NotAssessed, "permissions in attack paths (no ACL data: use BloodHound collector output)")
+	}
+	if !d.Has["localadmins"] {
+		r.NotAssessed = append(r.NotAssessed, "local administrator rights in attack paths (not collected)")
 	}
 	if !d.Has["sessions"] {
 		r.NotAssessed = append(r.NotAssessed, "logon sessions in attack paths (not collected)")
@@ -299,16 +317,44 @@ func raise(sev string) string {
 	return "critical"
 }
 
-func pathStarts(ps []Path) []string {
-	out := make([]string, 0, len(ps))
-	for _, p := range ps {
-		out = append(out, p.Start)
+// dcsyncHolders returns the names of the principals that hold both
+// replication rights on a domain object, other than domain controllers,
+// the administrator groups and their members. A group is named itself;
+// its members inherit the right.
+func (d *Directory) dcsyncHolders(privUsers map[string]bool) []string {
+	var names []string
+	for _, id := range d.sortedIDs() {
+		rights := d.Replication[id]
+		both := rights["GetChanges"] && rights["GetChangesAll"]
+		if !rights["GenericAll"] && !rights["AllExtendedRights"] && !both {
+			continue
+		}
+		p := d.Principals[id]
+		if p == nil || privUsers[id] || p.Kind == "computer" && p.IsDC || d.isPrivilegedGroup(p) || isDCGroup(id) {
+			continue
+		}
+		names = append(names, d.name(id))
 	}
-	return out
+	sort.SliceStable(names, func(i, j int) bool { return strings.ToLower(names[i]) < strings.ToLower(names[j]) })
+	return names
+}
+
+// isDCGroup reports the groups of domain controllers, which replicate by
+// design: Domain Controllers (-516), Read-only Domain Controllers (-521),
+// Enterprise Read-only Domain Controllers (-498) and Enterprise Domain
+// Controllers (S-1-5-9, which BloodHound prefixes with the domain name).
+func isDCGroup(id string) bool {
+	for _, s := range []string{"-516", "-521", "-498"} {
+		if strings.HasPrefix(id, "S-1-5-21-") && strings.HasSuffix(id, s) {
+			return true
+		}
+	}
+	return id == "S-1-5-9" || strings.HasSuffix(id, "-S-1-5-9")
 }
 
 // attackPaths finds the shortest path from each enabled user who is not
-// already privileged to a Domain Admins group.
+// already privileged to a Domain Admins group. It returns the shortest
+// maxPaths paths and the names of every user with a path.
 //
 // One breadth-first search from every Domain Admins group at once, over
 // the reversed edges, gives every principal's distance to the nearest of
@@ -316,10 +362,10 @@ func pathStarts(ps []Path) []string {
 // the edges were read, to a principal one step closer. Of the shortest
 // paths from a user, that picks the one a forward breadth-first search from
 // the user would find.
-func (d *Directory) attackPaths(privUsers map[string]bool) []Path {
+func (d *Directory) attackPaths(privUsers map[string]bool) ([]Path, []string) {
 	das := d.domainAdmins()
 	if len(das) == 0 {
-		return nil
+		return nil, nil
 	}
 	in := map[string][]int{}
 	for i, e := range d.Edges {
@@ -355,6 +401,10 @@ func (d *Directory) attackPaths(privUsers map[string]bool) []Path {
 		}
 	}
 	sort.SliceStable(starts, func(i, j int) bool { return dist[starts[i].ID] < dist[starts[j].ID] })
+	names := make([]string, 0, len(starts))
+	for _, u := range starts {
+		names = append(names, u.Name)
+	}
 	if len(starts) > maxPaths {
 		starts = starts[:maxPaths]
 	}
@@ -369,9 +419,9 @@ func (d *Directory) attackPaths(privUsers map[string]bool) []Path {
 		paths = append(paths, Path{Start: u.Name, Hops: hops})
 	}
 	if len(paths) == 0 {
-		return nil
+		return nil, nil
 	}
-	return paths
+	return paths, names
 }
 
 func hasKey[V any](m map[string]V, k string) bool {

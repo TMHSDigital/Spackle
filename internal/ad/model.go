@@ -60,6 +60,10 @@ type Directory struct {
 	FunctionalLevel string
 	Principals      map[string]*Principal
 	Edges           []Edge
+	// Replication holds, by principal ID, the replication rights it has on
+	// a domain object (GetChanges, GetChangesAll, or a right that includes
+	// them).
+	Replication map[string]map[string]bool
 	// Sources names the files read, and Has what kinds of data they held.
 	Sources []string
 	Has     map[string]bool // "acl", "sessions", "localadmins", "laps"
@@ -70,7 +74,16 @@ type Directory struct {
 }
 
 func newDirectory() *Directory {
-	return &Directory{Principals: map[string]*Principal{}, Has: map[string]bool{}, Missing: map[string]bool{}}
+	return &Directory{Principals: map[string]*Principal{}, Replication: map[string]map[string]bool{}, Has: map[string]bool{}, Missing: map[string]bool{}}
+}
+
+func (d *Directory) replication(id string) map[string]bool {
+	r := d.Replication[id]
+	if r == nil {
+		r = map[string]bool{}
+		d.Replication[id] = r
+	}
+	return r
 }
 
 func (d *Directory) principal(id, kind string) *Principal {

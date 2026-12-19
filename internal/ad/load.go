@@ -107,10 +107,29 @@ type bhObject struct {
 	Aces              []bhACE        `json:"Aces"`
 	Members           []bhMember     `json:"Members"`
 	AllowedToDelegate []bhMember     `json:"AllowedToDelegate"`
-	LocalAdmins       bhResults      `json:"LocalAdmins"`
-	Sessions          bhSessions     `json:"Sessions"`
-	PrimaryGroupSID   string         `json:"PrimaryGroupSID"`
-	IsDC              *bool          `json:"IsDC"`
+	// AllowedToAct lists who may delegate to this computer
+	// (resource-based constrained delegation), and HasSIDHistory the
+	// principals whose SIDs this one carries in sIDHistory.
+	AllowedToAct  []bhMember `json:"AllowedToAct"`
+	HasSIDHistory []bhMember `json:"HasSIDHistory"`
+	// LocalAdmins is the legacy SharpHound layout. SharpHound CE writes
+	// local groups under LocalGroups instead, one entry per group.
+	LocalAdmins        bhResults      `json:"LocalAdmins"`
+	LocalGroups        []bhLocalGroup `json:"LocalGroups"`
+	Sessions           bhSessions     `json:"Sessions"`
+	PrivilegedSessions bhSessions     `json:"PrivilegedSessions"`
+	RegistrySessions   bhSessions     `json:"RegistrySessions"`
+	PrimaryGroupSID    string         `json:"PrimaryGroupSID"`
+	IsDC               *bool          `json:"IsDC"`
+}
+
+// bhLocalGroup is a local group of a computer as SharpHound CE writes it.
+// The Administrators group is the one whose ObjectIdentifier ends in -544.
+type bhLocalGroup struct {
+	ObjectIdentifier string     `json:"ObjectIdentifier"`
+	Name             string     `json:"Name"`
+	Results          []bhMember `json:"Results"`
+	Collected        bool       `json:"Collected"`
 }
 
 type bhMember struct {
@@ -132,8 +151,17 @@ type bhSessions struct {
 }
 
 // controlRights are the ACE rights that give control of the target.
+// ReadLAPSPassword and ReadGMSAPassword read the account's password;
+// AddAllowedToAct and WriteAccountRestrictions let the holder set up
+// resource-based constrained delegation to the computer.
 var controlRights = map[string]bool{"GenericAll": true, "GenericWrite": true, "WriteDacl": true, "WriteOwner": true, "Owns": true,
-	"AddMember": true, "ForceChangePassword": true, "AllExtendedRights": true, "AddSelf": true, "WriteSPN": true, "AddKeyCredentialLink": true}
+	"AddMember": true, "ForceChangePassword": true, "AllExtendedRights": true, "AddSelf": true, "WriteSPN": true, "AddKeyCredentialLink": true,
+	"ReadLAPSPassword": true, "ReadGMSAPassword": true, "AddAllowedToAct": true, "WriteAccountRestrictions": true}
+
+// replicationRights are the rights on the domain object that, together,
+// let the holder replicate every password hash (DCSync). GenericAll and
+// AllExtendedRights include both extended rights.
+var replicationRights = map[string]bool{"GetChanges": true, "GetChangesAll": true, "GenericAll": true, "AllExtendedRights": true}
 
 func loadBloodHound(d *Directory, raw []byte) (string, error) {
 	var f bhFile
@@ -198,26 +226,49 @@ func loadBloodHound(d *Directory, raw []byte) (string, error) {
 			d.Has["acl"] = true
 		}
 		for _, a := range o.Aces {
+			if kind == "domain" && replicationRights[a.RightName] {
+				d.principal(a.PrincipalSID, strings.ToLower(a.PrincipalType))
+				d.replication(normID(a.PrincipalSID))[a.RightName] = true
+			}
 			if controlRights[a.RightName] {
 				d.principal(a.PrincipalSID, strings.ToLower(a.PrincipalType))
 				d.Edges = append(d.Edges, Edge{From: normID(a.PrincipalSID), To: p.ID, Right: a.RightName})
 			}
 		}
-		if o.LocalAdmins.Collected {
-			d.Has["localadmins"] = true
-		}
-		for _, m := range o.LocalAdmins.Results {
+		for _, m := range o.AllowedToAct {
 			d.principal(m.ObjectIdentifier, strings.ToLower(m.ObjectType))
-			d.Edges = append(d.Edges, Edge{From: normID(m.ObjectIdentifier), To: p.ID, Right: "AdminTo"})
+			d.Edges = append(d.Edges, Edge{From: normID(m.ObjectIdentifier), To: p.ID, Right: "AllowedToAct"})
 		}
-		if o.Sessions.Collected {
-			d.Has["sessions"] = true
+		for _, m := range o.HasSIDHistory {
+			// The account is treated as the principal whose SID it carries.
+			d.principal(m.ObjectIdentifier, strings.ToLower(m.ObjectType))
+			d.Edges = append(d.Edges, Edge{From: p.ID, To: normID(m.ObjectIdentifier), Right: "HasSIDHistory"})
 		}
-		for _, s := range o.Sessions.Results {
-			// A session leaves the user's credentials on the computer, so
-			// control of the computer gives control of the user.
-			d.principal(s.UserSID, "user")
-			d.Edges = append(d.Edges, Edge{From: p.ID, To: normID(s.UserSID), Right: "HasSession"})
+		admins := []bhResults{o.LocalAdmins}
+		for _, g := range o.LocalGroups {
+			if strings.HasSuffix(normID(g.ObjectIdentifier), "-544") {
+				admins = append(admins, bhResults{Results: g.Results, Collected: g.Collected})
+			}
+		}
+		for _, a := range admins {
+			if a.Collected {
+				d.Has["localadmins"] = true
+			}
+			for _, m := range a.Results {
+				d.principal(m.ObjectIdentifier, strings.ToLower(m.ObjectType))
+				d.Edges = append(d.Edges, Edge{From: normID(m.ObjectIdentifier), To: p.ID, Right: "AdminTo"})
+			}
+		}
+		for _, ss := range []bhSessions{o.Sessions, o.PrivilegedSessions, o.RegistrySessions} {
+			if ss.Collected {
+				d.Has["sessions"] = true
+			}
+			for _, s := range ss.Results {
+				// A session leaves the user's credentials on the computer, so
+				// control of the computer gives control of the user.
+				d.principal(s.UserSID, "user")
+				d.Edges = append(d.Edges, Edge{From: p.ID, To: normID(s.UserSID), Right: "HasSession"})
+			}
 		}
 	}
 	return "bloodhound " + kind + "s", nil

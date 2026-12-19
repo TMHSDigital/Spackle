@@ -42,17 +42,19 @@ Both exports need only the read access every domain user has. Neither includes p
 | krbtgt password age | Last set more than 180 days ago |
 | LAPS coverage | Enabled workstations and member servers without a LAPS password, when the export has LAPS data |
 | Functional level | A domain functional level below 2016 |
+| DCSync rights | Principals other than domain controllers and the administrator groups that hold both Replicating Directory Changes rights (`GetChanges` and `GetChangesAll`, or `GenericAll` or `AllExtendedRights`) on the domain object, so they can replicate every password hash. Needs BloodHound collector output |
 | Attack paths | The shortest path from each enabled account that is not already privileged to Domain Admins: to the nearest Domain Admins group when the export covers several domains. A group is Domain Admins by its SID (RID 512), or by its name in an export without SIDs |
 
 A finding that includes a privileged account is raised one severity level. A Kerberoastable Domain Admin, for example, is critical.
 
-**Attack paths** follow four kinds of hop, each named in the report:
+**Attack paths** follow these hops, each named in the report:
 - `MemberOf`: group membership.
-- Permissions on an object: `GenericAll`, `GenericWrite`, `WriteDacl`, `WriteOwner`, `Owns`, `AddMember`, `ForceChangePassword`, `AllExtendedRights`, `AddSelf`, `WriteSPN`, `AddKeyCredentialLink`.
-- `AdminTo`: local administrator rights on a computer.
-- `HasSession`: a logon session that leaves a user's credentials on a computer, so control of the computer gives that user.
+- Permissions on an object: `GenericAll`, `GenericWrite`, `WriteDacl`, `WriteOwner`, `Owns`, `AddMember`, `ForceChangePassword`, `AllExtendedRights`, `AddSelf`, `WriteSPN`, `AddKeyCredentialLink`, `ReadLAPSPassword`, `ReadGMSAPassword`, `AddAllowedToAct`, `WriteAccountRestrictions`.
+- `AllowedToAct`: resource-based constrained delegation to a computer. `HasSIDHistory`: an account that carries another principal's SID in its SID history.
+- `AdminTo`: local administrator rights on a computer, from the computer's Administrators group (`LocalGroups` in SharpHound CE output, `LocalAdmins` in older collectors).
+- `HasSession`: a logon session that leaves a user's credentials on a computer, so control of the computer gives that user (`Sessions`, `PrivilegedSessions` and `RegistrySessions`).
 
-Up to 25 paths are listed, shortest first.
+The finding counts and names every account with a path; the report lists the 25 shortest paths. When local administrator rights or sessions were not collected, the report lists them as not assessed.
 
 **Scores.** Each category (privileged access, accounts, Kerberos, delegation, hygiene) starts at 100 and loses 40 for a critical finding, 25 for a high, 10 for a medium and 5 for a low.
 
@@ -60,7 +62,7 @@ Up to 25 paths are listed, shortest first.
 
 ## The remediation script
 
-`--script` writes a PowerShell script with one command per account and finding: `Set-ADUser`, `Set-ADAccountControl`, `Disable-ADAccount`, and comments for what needs a person (the krbtgt reset procedure, LAPS deployment, and permissions in attack paths).
+`--script` writes a PowerShell script with one command per account and finding: `Set-ADUser`, `Set-ADAccountControl`, `Disable-ADAccount`, and comments for what needs a person (the krbtgt reset procedure, LAPS deployment, permissions in attack paths, and DCSync rights).
 - **Every command carries `-WhatIf`.** It changes nothing until an administrator reviews it and removes `-WhatIf` from the changes they mean to make. Spackle never runs it.
 - **Account names are treated as untrusted.** They come from the directory, so they are quoted and have their control characters removed. A crafted name cannot end a line or a quoted string.
 

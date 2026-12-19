@@ -44,6 +44,9 @@ func Markdown(r Review) string {
 	}
 	if len(r.Paths) > 0 {
 		b.WriteString("## Attack paths to Domain Admins\n\n")
+		if r.PathAccounts > len(r.Paths) {
+			fmt.Fprintf(&b, "Showing the %d shortest of %d paths; the attack-paths finding names every account with one.\n\n", len(r.Paths), r.PathAccounts)
+		}
 		for _, p := range r.Paths {
 			fmt.Fprintf(&b, "- %s:", code(p.Start))
 			for _, h := range p.Hops {
@@ -127,6 +130,10 @@ func Script(r Review) string {
 			b.WriteString("# Reset krbtgt twice, waiting for replication in between, with Microsoft's New-KrbtgtKeys.ps1. Not scripted here.\n")
 		case "laps-missing":
 			b.WriteString("# Deploy Windows LAPS by Group Policy or Intune to the computers listed in the report.\n")
+		case "dcsync-rights":
+			for _, a := range f.Accounts {
+				fmt.Fprintf(&b, "# Review: %s can replicate password hashes (DCSync). Inspect the domain object's permissions with dsacls and remove Replicating Directory Changes (All) from it.\n", psClean(a))
+			}
 		case "attack-paths":
 			for _, p := range r.Paths {
 				for _, h := range p.Hops {

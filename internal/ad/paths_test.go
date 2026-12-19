@@ -54,7 +54,7 @@ func TestAttackPathsScaleWithDomainSize(t *testing.T) {
 	d := largeDomain(users, hosts, 50)
 	done := make(chan []Path, 1)
 	start := time.Now()
-	go func() { done <- d.attackPaths(map[string]bool{}) }()
+	go func() { done <- firstOf(d.attackPaths(map[string]bool{})) }()
 	select {
 	case p := <-done:
 		if len(p) != 0 {
@@ -65,6 +65,8 @@ func TestAttackPathsScaleWithDomainSize(t *testing.T) {
 		t.Fatalf("attack-path search on %d users and %d edges still running after %v", users, len(d.Edges), bound)
 	}
 }
+
+func firstOf(p []Path, _ []string) []Path { return p }
 
 func BenchmarkAttackPaths(b *testing.B) {
 	d := largeDomain(100000, 2000, 50)
@@ -178,7 +180,7 @@ func TestAttackPathsMatchPerUserSearch(t *testing.T) {
 			priv[p.ID] = true
 		}
 	}
-	if got, want := d.attackPaths(priv), d.forwardPaths(priv); len(want) == 0 || !reflect.DeepEqual(got, want) {
+	if got, want := firstOf(d.attackPaths(priv)), d.forwardPaths(priv); len(want) == 0 || !reflect.DeepEqual(got, want) {
 		t.Errorf("fixture paths = %+v\nwant %+v", got, want)
 	}
 	rng := rand.New(rand.NewSource(344))
@@ -191,7 +193,7 @@ func TestAttackPathsMatchPerUserSearch(t *testing.T) {
 				priv[p.ID] = true
 			}
 		}
-		if got, want := d.attackPaths(priv), d.forwardPaths(priv); !reflect.DeepEqual(got, want) {
+		if got, want := firstOf(d.attackPaths(priv)), d.forwardPaths(priv); !reflect.DeepEqual(got, want) {
 			t.Fatalf("case %d: paths = %+v\nwant %+v", i, got, want)
 		}
 	}

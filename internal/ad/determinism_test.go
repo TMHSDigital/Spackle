@@ -80,7 +80,7 @@ func TestAttackPathsSearchEveryDomainAdminsGroup(t *testing.T) {
 		mallet.Name, mallet.Enabled = "mallet", true
 		d.Edges = append(d.Edges, Edge{From: mallet.ID, To: "S-1-5-21-2-512", Right: "AddMember"})
 		var starts []string
-		for _, p := range d.attackPaths(map[string]bool{}) {
+		for _, p := range firstOf(d.attackPaths(map[string]bool{})) {
 			starts = append(starts, p.Start)
 		}
 		if got := strings.Join(starts, ","); got != "mallet,eve,frank,mallory" {
@@ -101,7 +101,7 @@ func TestDomainAdminsPrefersTheSID(t *testing.T) {
 	u.Name, u.Enabled = "zed", true
 	d.Edges = append(d.Edges, Edge{From: u.ID, To: decoy.ID, Right: "GenericAll"})
 	for range 20 {
-		if got := d.attackPaths(map[string]bool{}); len(got) != 0 {
+		if got := firstOf(d.attackPaths(map[string]bool{})); len(got) != 0 {
 			t.Fatalf("paths = %+v, want none: the decoy group is not Domain Admins", got)
 		}
 	}
