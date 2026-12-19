@@ -25,7 +25,7 @@ max_requests = 200
 | Check | Finding class | How |
 | :--- | :--- | :--- |
 | SPF: missing, more than one record, `+all`, `?all`, no `all` | `email-authentication` | TXT record of the domain |
-| DMARC: missing, `p=none`, no `rua` reporting address | `email-authentication` | TXT record of `_dmarc.<domain>` |
+| DMARC: missing, more than one record (receivers then apply none), `p=none`, a `p=` that is not `none`, `quarantine` or `reject`, `pct` below 100, `sp=none`, no `rua` reporting address. A subdomain with no record of its own is judged by its organizational domain's record (`sp=`, or else `p=`), as receivers do; the organizational domain comes from the public suffix list, so `mail.client.co.uk` falls back to `client.co.uk`. If the scope's `domains` do not include the organizational domain, it is not queried and a note says so | `email-authentication` | TXT record of `_dmarc.<domain>`, and of `_dmarc.<organizational domain>` for a subdomain without one |
 | MTA-STS: not published although the domain receives mail. A domain with a null MX (`0 .`, RFC 7505) receives none and is not checked; an MX lookup that fails is noted | `email-authentication` | MX of the domain, TXT record of `_mta-sts.<domain>` |
 | DKIM: no key for Microsoft 365 (`selector1`, `selector2`; MX at `mail.protection.outlook.com` or `mx.microsoft`) or Google (`google`), when the MX points there. A revoked key (`p=` with no value) is no key | `email-authentication` | TXT records of `<selector>._domainkey.<domain>` |
 | Certificate not valid for the name, expired, or from an untrusted issuer | `insecure-transport` | The baseline's first HTTPS request fails verification |

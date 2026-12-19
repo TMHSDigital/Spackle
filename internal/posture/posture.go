@@ -14,8 +14,11 @@ import (
 	"net"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/net/publicsuffix"
 
 	"github.com/TMHSDigital/spackle/internal/authz"
 	"github.com/TMHSDigital/spackle/internal/dast"
@@ -215,34 +218,7 @@ func (c *checker) checkEmail() {
 		}
 	}
 
-	dmarcQ := c.query("TXT", "_dmarc."+d)
-	if dmarcQ.Error != "" {
-		c.note("The DMARC record of %s could not be read (%s).", d, dmarcQ.Error)
-	} else {
-		var rec string
-		for _, t := range dmarcQ.Answer {
-			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(t)), "v=dmarc1") {
-				rec = t
-				break
-			}
-		}
-		tags := dmarcTags(rec)
-		switch {
-		case rec == "":
-			c.dnsLead("dmarc-missing", "email-authentication", "high", "No DMARC record",
-				"The domain publishes no DMARC record, so receivers have no instruction for mail that fails SPF and DKIM, and the domain owner gets no reports of mail sent in its name.",
-				"Publish a TXT record at _dmarc."+d+" with v=DMARC1; p=quarantine (or p=reject) and rua=mailto: an address that reads the reports.", dmarcQ)
-		case tags["p"] == "none" || tags["p"] == "":
-			c.dnsLead("dmarc-policy-none", "email-authentication", "medium", "DMARC policy does nothing (p=none)",
-				"The DMARC record asks receivers to take no action on mail that fails authentication, so spoofed mail is still delivered.",
-				"Move the policy to p=quarantine, then p=reject, once the reports show that all real mail passes.", dmarcQ)
-		}
-		if rec != "" && tags["rua"] == "" {
-			c.dnsLead("dmarc-no-reports", "email-authentication", "low", "DMARC record asks for no reports",
-				"The DMARC record has no rua address, so nobody learns of mail that fails authentication or is sent in the domain's name.",
-				"Add rua=mailto:<address> to the DMARC record and read the reports.", dmarcQ)
-		}
-	}
+	c.checkDMARC()
 
 	mxQ := c.query("MX", d)
 	if mxQ.Error != "" {
@@ -328,6 +304,113 @@ func spfAll(rec string) string {
 		}
 	}
 	return ""
+}
+
+// dmarcRecords returns the answers of a DMARC query that are DMARC records.
+func dmarcRecords(q Query) []string {
+	var out []string
+	for _, t := range q.Answer {
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(t)), "v=dmarc1") {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// checkDMARC checks the DMARC record that receivers apply to the domain:
+// its own, or, for a domain below its organizational domain that has none,
+// the organizational domain's (RFC 7489 section 6.6.3).
+func (c *checker) checkDMARC() {
+	d := c.o.Domain
+	q := c.query("TXT", "_dmarc."+d)
+	if q.Error != "" {
+		c.note("The DMARC record of %s could not be read (%s).", d, q.Error)
+		return
+	}
+	recs := dmarcRecords(q)
+	org, err := publicsuffix.EffectiveTLDPlusOne(d)
+	if err != nil {
+		org = d
+	}
+	if len(recs) == 0 && org != d {
+		name := "_dmarc." + org
+		if perr := c.o.Grant.PermitsName(name); perr != nil {
+			c.note("%s publishes no DMARC record of its own, so receivers apply the record of its organizational domain %s, which the scope's domains do not include; DMARC was not judged.", d, org)
+			return
+		}
+		oq := c.query("TXT", name)
+		if oq.Error != "" {
+			c.note("%s publishes no DMARC record of its own, and the record of its organizational domain %s could not be read (%s).", d, org, oq.Error)
+			return
+		}
+		if orecs := dmarcRecords(oq); len(orecs) > 0 {
+			c.judgeDMARC(oq, orecs, org, true)
+			return
+		}
+	}
+	if len(recs) == 0 {
+		c.dnsLead("dmarc-missing", "email-authentication", "high", "No DMARC record",
+			"The domain publishes no DMARC record, so receivers have no instruction for mail that fails SPF and DKIM, and the domain owner gets no reports of mail sent in its name.",
+			"Publish a TXT record at _dmarc."+d+" with v=DMARC1; p=quarantine (or p=reject) and rua=mailto: an address that reads the reports.", q)
+		return
+	}
+	c.judgeDMARC(q, recs, d, org == d)
+}
+
+// judgeDMARC judges the DMARC records found by q, published by owner. When
+// owner is not the checked domain, it is the checked domain's
+// organizational domain and its subdomain policy (sp=, or else p=)
+// applies. orgLevel is true when owner is an organizational domain, the
+// only place an sp= tag has an effect.
+func (c *checker) judgeDMARC(q Query, recs []string, owner string, orgLevel bool) {
+	inherited := owner != c.o.Domain
+	of := "The DMARC record"
+	if inherited {
+		of = "The DMARC record of the organizational domain " + owner + ", which receivers apply to " + c.o.Domain + ","
+	}
+	if len(recs) > 1 {
+		c.dnsLead("dmarc-multiple", "email-authentication", "high", "More than one DMARC record",
+			owner+" publishes several DMARC records. Receivers treat that as having none and apply no DMARC policy (RFC 7489 section 6.6.3).",
+			"Keep one v=DMARC1 record at _dmarc."+owner+".", q)
+		return
+	}
+	tags := dmarcTags(recs[0])
+	policy, key := tags["p"], "p"
+	if inherited {
+		if sp, ok := tags["sp"]; ok {
+			policy, key = sp, "sp"
+		}
+	}
+	switch policy {
+	case "none", "":
+		c.dnsLead("dmarc-policy-none", "email-authentication", "medium", "DMARC policy does nothing ("+key+"=none)",
+			of+" asks receivers to take no action on mail that fails authentication, so spoofed mail is still delivered.",
+			"Move the policy to "+key+"=quarantine, then "+key+"=reject, once the reports show that all real mail passes.", q)
+	case "quarantine", "reject":
+		if pct, err := strconv.Atoi(tags["pct"]); err == nil && pct >= 0 && pct < 100 {
+			sev := "low"
+			if pct == 0 {
+				sev = "medium"
+			}
+			c.dnsLead("dmarc-partial-pct", "email-authentication", sev, fmt.Sprintf("DMARC policy applies to %d%% of failing mail (pct=%d)", pct, pct),
+				fmt.Sprintf("%s sets pct=%d, so receivers apply the %s policy to only %d%% of the mail that fails authentication and deliver the rest.", of, pct, policy, pct),
+				"Remove the pct tag (or set pct=100) once the reports show that all real mail passes.", q)
+		}
+		if !inherited && orgLevel && tags["sp"] == "none" {
+			c.dnsLead("dmarc-subdomain-none", "email-authentication", "medium", "DMARC leaves subdomains unprotected (sp=none)",
+				"The DMARC record sets sp=none, so mail that fails authentication from any subdomain of "+owner+" is delivered, and an attacker can spoof an address such as billing."+owner+".",
+				"Remove the sp tag, so subdomains get the p= policy, or set sp=quarantine or sp=reject.", q)
+		}
+	default:
+		c.dnsLead("dmarc-policy-invalid", "email-authentication", "medium", "DMARC policy is not valid ("+key+"="+clip(policy, 40)+")",
+			of+" sets "+key+"="+clip(policy, 40)+", which is not none, quarantine or reject. Receivers then apply no policy at all, or at best act as if it were "+key+"=none.",
+			"Set "+key+"=quarantine or "+key+"=reject.", q)
+	}
+	if tags["rua"] == "" {
+		c.dnsLead("dmarc-no-reports", "email-authentication", "low", "DMARC record asks for no reports",
+			of+" has no rua address, so nobody learns of mail that fails authentication or is sent in the domain's name.",
+			"Add rua=mailto:<address> to the DMARC record at _dmarc."+owner+" and read the reports.", q)
+	}
 }
 
 // dmarcTags parses a DMARC record's tags.

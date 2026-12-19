@@ -11,6 +11,7 @@ require go.yaml.in/yaml/v4 v4.0.0
 require (
 	github.com/tetratelabs/wazero v1.12.0
 	github.com/yuin/goldmark v1.8.8
+	golang.org/x/net v0.65.0
 )
 
-require golang.org/x/sys v0.44.0 // indirect
+require golang.org/x/sys v0.51.0 // indirect
