@@ -251,6 +251,15 @@ func Verify(ctx context.Context, opts VerifyOptions) ([]VerifyOutcome, error) {
 	}
 	if len(jobs) == 0 && len(rescans) == 0 && len(untestable) == 0 {
 		if opts.Retest {
+			// A clean run is not a broken command: there is nothing to
+			// retest, and nothing still reproduces (#310). Finding ids the
+			// operator named are a different matter: they asked for these.
+			if len(opts.Findings) == 0 {
+				if opts.Progress != nil {
+					fmt.Fprintf(opts.Progress, "Run %s has no findings to retest.\n", run.ID)
+				}
+				return []VerifyOutcome{}, nil
+			}
 			return nil, fmt.Errorf("%w: run %s has no findings to retest", ErrRefused, run.ID)
 		}
 		return nil, fmt.Errorf("%w: run %s has no stored proofs to re-run. Proofs are stored when a scan demonstrates a finding in the sandbox", ErrRefused, run.ID)

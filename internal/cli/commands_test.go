@@ -238,6 +238,43 @@ func TestVerifyRetestsADeterministicRunByRescanning(t *testing.T) {
 	}
 }
 
+// verify on a run with no findings succeeds with an empty result: a clean
+// scan is not a usage error (#310).
+func TestVerifyOfACleanRunExitsZero(t *testing.T) {
+	cfg, stateDir := stateConfig(t, "none")
+	target := plantedTarget(t, "package main\n\nfunc main() {}\n")
+	if code, _, stderr := run("scan", target, "--config", cfg, "--offline", "--format", "json"); code != ExitOK {
+		t.Fatalf("scan: exit = %d, want %d\nstderr: %s", code, ExitOK, stderr)
+	}
+	chdirToTarget(t, onlyRunDir(t, stateDir))
+
+	code, stdout, stderr := run("verify", "latest", "--config", cfg, "--offline", "--json")
+	if code != ExitOK {
+		t.Fatalf("exit = %d, want %d\nstdout: %s\nstderr: %s", code, ExitOK, stdout, stderr)
+	}
+	var env struct {
+		ExitCode int `json:"exit_code"`
+		Result   struct {
+			Outcomes []any `json:"outcomes"`
+			Still    *int  `json:"still"`
+		} `json:"result"`
+		Error any `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &env); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	if env.ExitCode != 0 || env.Error != nil || env.Result.Outcomes == nil || len(env.Result.Outcomes) != 0 || env.Result.Still == nil || *env.Result.Still != 0 {
+		t.Errorf("result = %+v\n%s", env, stdout)
+	}
+	if !strings.Contains(stderr, "has no findings to retest.") {
+		t.Errorf("stderr: %s", stderr)
+	}
+	code, _, stderr = run("verify", "latest", "--config", cfg, "--offline")
+	if code != ExitOK || !strings.Contains(stderr, "0 finding(s) retested") && !strings.Contains(stderr, "no findings to retest") {
+		t.Errorf("text: exit %d, stderr: %s", code, stderr)
+	}
+}
+
 // The command hands the engine the directory it is run from, and the engine
 // refuses a run whose target is not that directory or inside it. This goes
 // through the real engine, with no stub, from a directory that has nothing
