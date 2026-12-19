@@ -64,8 +64,9 @@ func (s *server) parityTools() []tool {
 				`"expires":{"type":"string","description":"A date, YYYY-MM-DD, from which the new entries (and those named in finding_ids) accept nothing."}},` +
 				`"required":["run_id"],"additionalProperties":false}`),
 			// It writes a file into the scanned directory, outside the
-			// state directory.
-			Annotations: annotations{ReadOnlyHint: false},
+			// state directory, and without finding_ids rewrites it. The
+			// same arguments write the same file.
+			Annotations: writes(false, true, true),
 			call:        s.baselineAccept,
 		})
 	}

@@ -67,6 +67,18 @@ type tool struct {
 type annotations struct {
 	ReadOnlyHint  bool `json:"readOnlyHint"`  // writes nothing on this machine
 	OpenWorldHint bool `json:"openWorldHint"` // talks to systems outside this machine
+	// DestructiveHint and IdempotentHint matter only for a tool that is not
+	// read-only, and the protocol's defaults for them (destructive, not
+	// idempotent) are the worst case, so every writing tool states both
+	// (#331).
+	DestructiveHint *bool `json:"destructiveHint,omitempty"` // may change or delete what was there
+	IdempotentHint  *bool `json:"idempotentHint,omitempty"`  // a repeat with the same arguments changes nothing more
+}
+
+// writes returns the annotations of a tool that writes: whether it may
+// change or delete what was there, and whether a repeat changes anything.
+func writes(openWorld, destructive, idempotent bool) annotations {
+	return annotations{OpenWorldHint: openWorld, DestructiveHint: &destructive, IdempotentHint: &idempotent}
 }
 
 // result is what a tool returns: text for the model, the same value as data
@@ -289,7 +301,8 @@ func (s *server) buildTools() []tool {
 				`"required":["path"],"additionalProperties":false}`),
 			// A scan writes a run directory, and with a remote model allowed
 			// it sends redacted excerpts to the provider.
-			Annotations: annotations{ReadOnlyHint: false, OpenWorldHint: s.modelEnabled()},
+			// It adds a new run each time and changes nothing that was there.
+			Annotations: writes(s.modelEnabled(), false, false),
 			call:        s.scan,
 		},
 		{
@@ -302,8 +315,9 @@ func (s *server) buildTools() []tool {
 				`"run_id":{"type":"string","description":"A run id, a unique prefix of one, or \"latest\"."},` +
 				`"finding_ids":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":100,"description":"Re-run only the proofs of these findings (ids such as SPK-1A2B3C4D). Omit to re-run every stored proof."}},` +
 				`"required":["run_id"],"additionalProperties":false}`),
-			// It starts containers and appends to the run's ledger.
-			Annotations: annotations{ReadOnlyHint: false},
+			// It starts containers and appends to the run's ledger, and a
+			// missing sandbox image is pulled unless the server is offline.
+			Annotations: writes(!s.cfg.Offline, false, false),
 			call:        s.verifyRun,
 		},
 	}
@@ -446,7 +460,7 @@ func (s *server) scan(ctx context.Context, raw json.RawMessage) result {
 	if err != nil {
 		switch {
 		case ctx.Err() != nil:
-			return errorf("scan cancelled: %v", err)
+			return errorf("scan cancelled")
 		case errors.Is(err, engine.ErrRefused):
 			return errorf("scan refused: %v", err)
 		}
@@ -906,7 +920,7 @@ func (s *server) verifyRun(ctx context.Context, raw json.RawMessage) result {
 	if err != nil {
 		switch {
 		case ctx.Err() != nil:
-			return errorf("verify_run cancelled: %v", err)
+			return errorf("verify_run cancelled")
 		case errors.Is(err, engine.ErrRefused):
 			return errorf("verify_run refused: %v", err)
 		}

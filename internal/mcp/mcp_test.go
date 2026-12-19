@@ -412,11 +412,22 @@ func TestToolsListShape(t *testing.T) {
 				t.Errorf("%s: missing annotation %s", tl.Name, hint)
 			}
 		}
-		if tl.Annotations["openWorldHint"] {
-			t.Errorf("%s: openWorldHint must be false when no model is allowed", tl.Name)
+		// verify_run may pull a sandbox image unless the server is offline;
+		// no other tool reaches out when no model is allowed.
+		if wantOW := tl.Name == "verify_run"; tl.Annotations["openWorldHint"] != wantOW {
+			t.Errorf("%s: openWorldHint = %v, want %v", tl.Name, !wantOW, wantOW)
 		}
-		if wantRO := tl.Name != "scan" && tl.Name != "verify_run"; tl.Annotations["readOnlyHint"] != wantRO {
+		wantRO := tl.Name != "scan" && tl.Name != "verify_run"
+		if tl.Annotations["readOnlyHint"] != wantRO {
 			t.Errorf("%s: readOnlyHint = %v, want %v", tl.Name, !wantRO, wantRO)
+		}
+		// A writing tool states destructiveHint and idempotentHint, whose
+		// defaults (destructive, not idempotent) would make a client treat
+		// a scan like a delete (#331).
+		d, hasD := tl.Annotations["destructiveHint"]
+		i, hasI := tl.Annotations["idempotentHint"]
+		if wantRO && (hasD || hasI) || !wantRO && (!hasD || !hasI || d || i) {
+			t.Errorf("%s: destructiveHint %v (set %v), idempotentHint %v (set %v)", tl.Name, d, hasD, i, hasI)
 		}
 		if strings.ToLower(tl.Name) != tl.Name || strings.HasPrefix(tl.Name, "spackle") {
 			t.Errorf("%s: tool names are lowercase snake_case with no server prefix", tl.Name)
@@ -446,8 +457,21 @@ func TestToolsListSaysWhenModelCallsAreAllowed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tl := range res.Tools {
-		if want := tl.Name == "scan" || tl.Name == "doctor"; tl.Annotations["openWorldHint"] != want {
+		if want := tl.Name == "scan" || tl.Name == "doctor" || tl.Name == "verify_run"; tl.Annotations["openWorldHint"] != want {
 			t.Errorf("%s: openWorldHint = %v, want %v", tl.Name, !want, want)
+		}
+	}
+	// An offline server pulls no sandbox image, so verify_run stays on this
+	// machine (#331).
+	cfg = config.Default()
+	cfg.Offline = true
+	c = start(t, Options{Roots: []string{t.TempDir()}, Config: cfg})
+	if err := json.Unmarshal(c.request("tools/list", nil).Result, &res); err != nil {
+		t.Fatal(err)
+	}
+	for _, tl := range res.Tools {
+		if tl.Name == "verify_run" && tl.Annotations["openWorldHint"] {
+			t.Error("verify_run: openWorldHint is true on an offline server")
 		}
 	}
 }
@@ -1033,10 +1057,14 @@ func TestCancelledNotificationStopsACall(t *testing.T) {
 	c.send(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"scan","arguments":{"path":"."}}}`)
 	<-started
 	c.send(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":5}}`)
-	r := c.read()
-	var tr toolReply
-	if err := json.Unmarshal(r.Result, &tr); err != nil || !tr.IsError || !strings.Contains(tr.text(), "cancelled") {
-		t.Errorf("cancelled scan: %v %s", err, r.Result)
+	// A cancelled request gets no reply (#331): the next message on the
+	// wire answers the ping sent after it.
+	r := c.request("ping", nil)
+	if string(r.ID) == "5" || r.Error != nil {
+		t.Errorf("after the cancellation: id %s error %+v, want the ping's reply", r.ID, r.Error)
+	}
+	if !strings.Contains(c.log.String(), "request 5 (tools/call) was cancelled by the client; no reply is sent") {
+		t.Errorf("log: %s", c.log.String())
 	}
 }
 

@@ -34,8 +34,8 @@ func toolNames(t *testing.T, c *client) []string {
 	var names []string
 	for _, tl := range res.Tools {
 		names = append(names, tl.Name)
-		if tl.Name == "baseline_accept" && tl.Annotations["readOnlyHint"] {
-			t.Error("baseline_accept writes a file but is marked read-only")
+		if tl.Name == "baseline_accept" && (tl.Annotations["readOnlyHint"] || !tl.Annotations["destructiveHint"] || !tl.Annotations["idempotentHint"]) {
+			t.Errorf("baseline_accept rewrites a file: annotations %v, want not read-only, destructive and idempotent", tl.Annotations)
 		}
 	}
 	return names

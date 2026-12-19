@@ -138,6 +138,9 @@ type session struct {
 
 	mu       sync.Mutex
 	inFlight map[string]context.CancelFunc // requests being answered, by id
+	// cancelled holds the in-flight ids the client cancelled: they get no
+	// reply, as the cancellation section of the protocol asks (#331).
+	cancelled map[string]bool
 
 	wg sync.WaitGroup
 }
@@ -155,9 +158,10 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, opts Options) error
 	defer cancel()
 	ss := &session{
 		srv: srv, out: out, stop: cancel,
-		slot:     make(chan struct{}, 1),
-		pending:  make(chan struct{}, maxPendingCalls),
-		inFlight: map[string]context.CancelFunc{},
+		slot:      make(chan struct{}, 1),
+		pending:   make(chan struct{}, maxPendingCalls),
+		inFlight:  map[string]context.CancelFunc{},
+		cancelled: map[string]bool{},
 	}
 	// A client may send its requests and close standard input at once; the
 	// replies it is still owed are written before Serve returns.
@@ -300,10 +304,20 @@ func (ss *session) dispatch(ctx context.Context, line []byte) {
 			}
 			ss.mu.Lock()
 			delete(ss.inFlight, key)
+			delete(ss.cancelled, key)
 			ss.mu.Unlock()
 			cancel()
 		}()
 		result, rerr := ss.handle(rctx, req)
+		ss.mu.Lock()
+		dropped := ss.cancelled[key]
+		ss.mu.Unlock()
+		if dropped {
+			// The client has forgotten the id; a reply would be an error
+			// on its side.
+			ss.srv.logf("spackle mcp: request %s (%s) was cancelled by the client; no reply is sent\n", key, req.Method)
+			return
+		}
 		ss.reply(req.ID, result, rerr)
 	})
 }
@@ -322,6 +336,9 @@ func (ss *session) notification(req request) {
 	}
 	ss.mu.Lock()
 	cancel := ss.inFlight[string(p.RequestID)]
+	if cancel != nil {
+		ss.cancelled[string(p.RequestID)] = true
+	}
 	ss.mu.Unlock()
 	if cancel != nil {
 		cancel()
