@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -72,12 +73,7 @@ func runScan(env Env, args []string) (code int) {
 		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
 		return ExitUsage
 	}
-	if *secretsHistory {
-		cfg.Scan.SecretsHistory = true
-	}
-	if *ignoreEarlier {
-		cfg.Scan.IgnoreEarlierRuns = true
-	}
+	applyScanFlags(&cfg, fs, *secretsHistory, *ignoreEarlier)
 	signer, err := sshsig.FromEnv(cfg.Output.SigningKeyEnv)
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle scan: %v\n", err)
@@ -399,4 +395,16 @@ func printPlan(env Env, cfg config.Config, p engine.Plan) error {
 		fmt.Fprintf(w, "Note: %s\n", n)
 	}
 	return nil
+}
+
+// applyScanFlags puts the scan-only booleans given on the command line over
+// the config, true or false; one not given leaves the file's value (#309).
+func applyScanFlags(cfg *config.Config, fs *flag.FlagSet, secretsHistory, ignoreEarlier bool) {
+	given := setFlags(fs)
+	if given["secrets-history"] {
+		cfg.Scan.SecretsHistory = secretsHistory
+	}
+	if given["ignore-earlier-runs"] {
+		cfg.Scan.IgnoreEarlierRuns = ignoreEarlier
+	}
 }

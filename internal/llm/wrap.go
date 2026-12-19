@@ -232,7 +232,7 @@ func New(m config.Model, opts Options) (Provider, error) {
 // offlineRefusal is the error for a provider that would leave the machine
 // in offline mode.
 func offlineRefusal(provider string) error {
-	return fmt.Errorf("%w: provider %s would send requests to another machine. Use ollama or an openai-compatible server on localhost, or drop --offline", ErrOffline, provider)
+	return fmt.Errorf("%w: provider %s would send requests to another machine. Use ollama or an openai-compatible server on localhost, or turn offline mode off: drop --offline, or pass --offline=false when the config sets offline = true", ErrOffline, provider)
 }
 
 // PricesFromConfig converts config pricing into llm prices.

@@ -37,6 +37,9 @@ type globalFlags struct {
 	failOnConf    string
 	exclude       listFlag
 	baseline      string
+	// fs is the flag set the flags were registered on, so load can tell a
+	// flag given as false from one not given at all.
+	fs *flag.FlagSet
 }
 
 // warnIgnored tells the operator which settings of a spackle.toml found in
@@ -110,6 +113,7 @@ func (g *globalFlags) register(fs *flag.FlagSet) {
 
 // registerGroups adds the flags of the given groups.
 func (g *globalFlags) registerGroups(fs *flag.FlagSet, groups flagGroup) {
+	g.fs = fs
 	has := func(group flagGroup) bool { return groups&group != 0 }
 	if has(flagsConfig) {
 		fs.StringVar(&g.configPath, "config", "", "`file` to read instead of ./spackle.toml")
@@ -163,6 +167,15 @@ func (g *globalFlags) registerGroups(fs *flag.FlagSet, groups flagGroup) {
 	}
 }
 
+// setFlags names the flags given on the command line of fs.
+func setFlags(fs *flag.FlagSet) map[string]bool {
+	set := map[string]bool{}
+	if fs != nil {
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	}
+	return set
+}
+
 // load reads the config file and applies the flags on top of it. When a
 // spackle.toml found in the working directory had settings that are not
 // taken from an untrusted file, it says so on w.
@@ -196,8 +209,11 @@ func (g *globalFlags) load(w io.Writer) (config.Config, error) {
 		cfg.Budget.USD = g.budgetUSD
 		cfg.Budget.USDSet = true
 	}
-	if g.allowUnpriced {
-		cfg.Budget.AllowUnpriced = true
+	// A boolean flag on the command line wins over the file either way, so
+	// --offline=false turns off offline = true for one run (#309).
+	given := setFlags(g.fs)
+	if given["allow-unpriced"] {
+		cfg.Budget.AllowUnpriced = g.allowUnpriced
 	}
 	if g.maxFindings != 0 {
 		cfg.Budget.MaxFindings = g.maxFindings
@@ -205,8 +221,8 @@ func (g *globalFlags) load(w io.Writer) (config.Config, error) {
 	if g.parallel != 0 {
 		cfg.Budget.Parallel = g.parallel
 	}
-	if g.offline {
-		cfg.Offline = true
+	if given["offline"] {
+		cfg.Offline = g.offline
 	}
 	// A found spackle.toml is usually the code being scanned. Under
 	// --offline its remote model would only be refused, which made every
@@ -221,15 +237,15 @@ func (g *globalFlags) load(w io.Writer) (config.Config, error) {
 		off := false
 		cfg.Fix.Enabled = &off
 	}
-	if g.fix {
-		on := true
+	if given["fix"] {
+		on := g.fix
 		cfg.Fix.Enabled = &on
 	}
-	if g.pr {
-		cfg.Fix.PR = true
+	if given["pr"] {
+		cfg.Fix.PR = g.pr
 	}
-	if g.installDeps {
-		cfg.Sandbox.InstallDependencies = true
+	if given["install-deps"] {
+		cfg.Sandbox.InstallDependencies = g.installDeps
 	}
 	if cfg.Offline && cfg.Sandbox.InstallDependencies {
 		return config.Config{}, fmt.Errorf("--offline and --install-deps (or install_dependencies in [sandbox]) were both given: installing dependencies downloads packages from the registries, which would leave this machine. Drop one of them")
