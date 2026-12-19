@@ -239,3 +239,76 @@ func TestMaskEmail(t *testing.T) {
 		}
 	}
 }
+
+// Reports in the single-byte encodings some reporters declare are read,
+// a zip entry without .xml is read, and what is skipped says why (#328).
+func TestDMARCEncodingsAndZipEntries(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("testdata", "dmarc", "google.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	declare := func(enc string, org []byte) []byte {
+		b := bytes.Replace(body, []byte(`encoding="UTF-8"`), []byte(`encoding="`+enc+`"`), 1)
+		return bytes.Replace(b, []byte("<org_name>google.com</org_name>"), append(append([]byte("<org_name>"), org...), []byte("</org_name>")...), 1)
+	}
+	dir := t.TempDir()
+	write := func(name string, b []byte) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a-latin1.xml", declare("ISO-8859-1", []byte("Caf\xe9 Mail")))
+	write("b-ascii.xml", declare("us-ascii", []byte("Plain Mail")))
+	write("c-win1252.xml", declare("windows-1252", []byte("Euro \x80 Mail")))
+	write("d-sjis.xml", declare("Shift_JIS", []byte("x")))
+	zipOf := func(name string, b []byte) []byte {
+		var zb bytes.Buffer
+		zw := zip.NewWriter(&zb)
+		f, _ := zw.Create(name)
+		_, _ = f.Write(b)
+		_ = zw.Close()
+		return zb.Bytes()
+	}
+	write("e-noext.zip", zipOf("report", body))
+	write("f-empty.zip", zipOf("readme.txt", []byte("hello")))
+
+	sum, err := ReadDMARC([]string{dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Reports != 4 {
+		t.Errorf("reports = %d, want 4 (three encodings and the zip entry)\nskipped: %v", sum.Reports, sum.Skipped)
+	}
+	for _, want := range []string{"Café Mail", "Plain Mail", "Euro € Mail"} {
+		if !slices.Contains(sum.Reporters, want) {
+			t.Errorf("reporters %q lack %q", sum.Reporters, want)
+		}
+	}
+	joined := strings.Join(sum.Skipped, "\n")
+	if len(sum.Skipped) != 2 || !strings.Contains(joined, `d-sjis.xml: not a DMARC aggregate report: the declared encoding "Shift_JIS" is not supported`) ||
+		!strings.Contains(joined, "f-empty.zip: the zip holds no DMARC aggregate report") {
+		t.Errorf("skipped = %q", sum.Skipped)
+	}
+}
+
+// failingResolver fails every A lookup with a server error and finds no MX.
+type failingResolver struct{}
+
+func (failingResolver) LookupHost(_ context.Context, h string) ([]string, error) {
+	return nil, &net.DNSError{Err: "server misbehaving", Name: h, IsTemporary: true}
+}
+
+func (failingResolver) LookupMX(_ context.Context, h string) ([]*net.MX, error) {
+	return nil, &net.DNSError{Err: "no such host", Name: h, IsNotFound: true}
+}
+
+// A variant whose A lookup failed is counted as not looked up, even when
+// its MX lookup found nothing, instead of dropping out silently (#328).
+func TestResolveCountsHalfFailedLookups(t *testing.T) {
+	vs := []Variant{{Name: "exmple.gov"}, {Name: "examp1e.gov"}}
+	reg, notes := Resolve(context.Background(), vs, failingResolver{})
+	if len(reg) != 0 || len(notes) != 1 || !strings.Contains(notes[0], "2 lookalike(s) could not be looked up") {
+		t.Errorf("registered %v notes %v", reg, notes)
+	}
+}

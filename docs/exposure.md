@@ -9,7 +9,7 @@ spackle exposure dmarc ~/dmarc-reports/            # a folder of reports
 spackle exposure dmarc report1.zip report2.xml.gz --out dmarc.md
 ```
 
-A DMARC record with `rua=mailto:...` makes every large mail provider send a daily aggregate report of the mail it received in the domain's name. Give the report files, as `.xml`, `.xml.gz` or `.zip` the way providers send them, or folders of them (one level deep). Nothing is fetched: export the attachments from the mailbox that receives them. A file that is not a report is listed under "Files not read", and the command fails only when no file is a report.
+A DMARC record with `rua=mailto:...` makes every large mail provider send a daily aggregate report of the mail it received in the domain's name. Give the report files, as `.xml`, `.xml.gz` or `.zip` the way providers send them, or folders of them (one level deep). Nothing is fetched: export the attachments from the mailbox that receives them. Every file in a `.zip` is read, whatever its name, and kept when it is a report. Reports may be in UTF-8 or declare `us-ascii`, `ISO-8859-1` or `windows-1252`. A file that is not a report, or declares another encoding, is listed under "Files not read" with the reason, and the command fails only when no file is a report.
 
 The report has:
 
@@ -42,7 +42,7 @@ The variants are generated from the name just left of the public suffix, taken f
 
 A variant that is not a valid DNS label (empty, longer than 63 characters, starting or ending with a hyphen), or not a valid internationalized label, is left out.
 
-With `--resolve`, each variant is looked up through this machine's resolver: its addresses and its MX records. The report then lists the ones that exist; one with MX records can receive mail, which phishing in the domain's name needs. Only DNS queries are sent: nothing reaches the lookalike sites, and their content and registration dates are not fetched. `--offline` refuses `--resolve`. Register the most convincing variants yourself, and report one that impersonates you to its registrar.
+With `--resolve`, each variant is looked up through this machine's resolver: its addresses and its MX records. The report then lists the ones that exist; one with MX records can receive mail, which phishing in the domain's name needs. A variant whose lookup failed (other than "no such name") and that showed no records is counted in a note as not looked up, not treated as free. Only DNS queries are sent: nothing reaches the lookalike sites, and their content and registration dates are not fetched. `--offline` refuses `--resolve`. Register the most convincing variants yourself, and report one that impersonates you to its registrar.
 
 ## Breached accounts
 

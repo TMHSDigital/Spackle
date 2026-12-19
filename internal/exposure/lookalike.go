@@ -309,8 +309,13 @@ func Resolve(ctx context.Context, vs []Variant, r NameResolver) ([]Registered, [
 			}
 			sort.Strings(reg.MX)
 		}
-		if len(reg.Addresses) > 0 || len(reg.MX) > 0 {
+		switch {
+		case len(reg.Addresses) > 0 || len(reg.MX) > 0:
 			out = append(out, reg)
+		case hardErr(aerr) || hardErr(merr):
+			// One lookup said "no such name" and the other failed: the
+			// name may still exist, so it is counted, not dropped (#328).
+			failed++
 		}
 	}
 	if failed > 0 {

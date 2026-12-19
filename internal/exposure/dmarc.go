@@ -117,9 +117,9 @@ func ReadDMARC(paths []string) (DMARCSummary, error) {
 			continue
 		}
 		for _, raw := range docs {
-			var a aggregate
-			if err := xml.Unmarshal(raw, &a); err != nil || a.XMLName.Local != "feedback" {
-				sum.Skipped = append(sum.Skipped, filepath.Base(f)+": not a DMARC aggregate report")
+			a, err := decodeAggregate(raw)
+			if err != nil {
+				sum.Skipped = append(sum.Skipped, filepath.Base(f)+": "+err.Error())
 				continue
 			}
 			sum.Reports++
@@ -234,10 +234,12 @@ func readReportFile(path string) ([][]byte, error) {
 		if err != nil {
 			return nil, err
 		}
+		// Reporters name the entry in their own ways, some without .xml,
+		// so every file is read and kept when it looks like a report.
 		var docs [][]byte
 		total := 0
 		for _, f := range zr.File {
-			if !strings.HasSuffix(strings.ToLower(f.Name), ".xml") {
+			if f.FileInfo().IsDir() {
 				continue
 			}
 			rc, err := f.Open()
@@ -252,9 +254,73 @@ func readReportFile(path string) ([][]byte, error) {
 			if total += len(b); total > maxReportSize {
 				return nil, fmt.Errorf("expands to more than %d MiB", maxReportSize>>20)
 			}
-			docs = append(docs, b)
+			if bytes.Contains(b[:min(len(b), 4096)], []byte("<feedback")) {
+				docs = append(docs, b)
+			}
+		}
+		if len(docs) == 0 {
+			return nil, errors.New("the zip holds no DMARC aggregate report")
 		}
 		return docs, nil
 	}
 	return [][]byte{raw}, nil
+}
+
+// decodeAggregate parses one aggregate report. encoding/xml reads only
+// UTF-8, so the single-byte encodings some reporters declare (us-ascii,
+// ISO-8859-1, windows-1252) are converted first (#328). The error says what
+// was wrong, not only that the file is not a report.
+func decodeAggregate(raw []byte) (aggregate, error) {
+	var a aggregate
+	d := xml.NewDecoder(bytes.NewReader(raw))
+	var charsetErr error
+	d.CharsetReader = func(label string, in io.Reader) (io.Reader, error) {
+		r, err := charsetReader(label, in)
+		charsetErr = err
+		return r, err
+	}
+	if err := d.Decode(&a); err != nil {
+		if charsetErr != nil {
+			err = charsetErr // without the xml package's wrapping
+		}
+		return aggregate{}, fmt.Errorf("not a DMARC aggregate report: %w", err)
+	}
+	if a.XMLName.Local != "feedback" {
+		return aggregate{}, fmt.Errorf("not a DMARC aggregate report: the root element is <%s>, not <feedback>", a.XMLName.Local)
+	}
+	return a, nil
+}
+
+// cp1252 maps the bytes 0x80 to 0x9F of windows-1252 to their characters;
+// the other bytes are the same as in ISO-8859-1. A zero is an unused byte.
+var cp1252 = [32]rune{
+	0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0,
+	0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178,
+}
+
+// charsetReader converts the single-byte encodings of DMARC reports to
+// UTF-8. us-ascii is read as ISO-8859-1, which it is a subset of.
+func charsetReader(label string, in io.Reader) (io.Reader, error) {
+	var win bool
+	switch strings.ToLower(strings.TrimSpace(label)) {
+	case "us-ascii", "ascii", "iso-8859-1", "iso8859-1", "iso_8859-1", "latin1", "latin-1", "l1":
+	case "windows-1252", "cp1252", "x-cp1252":
+		win = true
+	default:
+		return nil, fmt.Errorf("the declared encoding %q is not supported: save the report as UTF-8", label)
+	}
+	raw, err := io.ReadAll(io.LimitReader(in, maxReportSize+1))
+	if err != nil {
+		return nil, err
+	}
+	var b strings.Builder
+	b.Grow(len(raw))
+	for _, c := range raw {
+		r := rune(c)
+		if win && c >= 0x80 && c < 0xA0 && cp1252[c-0x80] != 0 {
+			r = cp1252[c-0x80]
+		}
+		b.WriteRune(r)
+	}
+	return strings.NewReader(b.String()), nil
 }
