@@ -2,7 +2,8 @@
 // that shows real output of a scan of the bundled demo application:
 //
 //   - docs/assets/demo.svg, the terminal picture of a deterministic scan
-//   - docs/findings.md, the finding-json region (one finding of that scan)
+//   - docs/findings.md, the finding-json and finding-md regions (one finding
+//     of that scan, as finding.json and as its section of report.md)
 //   - README.md, the finding region (one finding of a running-target scan)
 //   - docs/index.html, the finding region (the same finding, as the site shows it)
 //
@@ -176,9 +177,50 @@ func deterministic(ctx context.Context, work string, check bool) ([]string, erro
 	if err := note("docs/findings.md (finding-json region)", tool(ctx, check, "./tools/readme", "-readme", "docs/findings.md", "-marker", "finding-json", "-from", block)); err != nil {
 		return nil, err
 	}
+	// The same finding's section of reports/report.md follows it (#343).
+	md, err := os.ReadFile(filepath.Join(runDir, "reports", "report.md")) //nolint:gosec // a file of the run this tool just stored
+	if err != nil {
+		return nil, err
+	}
+	section, ok := reportSection(string(md), f.ID)
+	if !ok {
+		return nil, fmt.Errorf("reports/report.md of the scan of %s has no section for %s", demoDir, f.ID)
+	}
+	mdBlock := filepath.Join(work, "finding.md.md")
+	if err := os.WriteFile(mdBlock, []byte("````markdown\n"+section+"\n````\n"), 0o600); err != nil { //nolint:gosec // a file in this tool's own temporary directory
+		return nil, err
+	}
+	if err := note("docs/findings.md (finding-md region)", tool(ctx, check, "./tools/readme", "-readme", "docs/findings.md", "-marker", "finding-md", "-from", mdBlock)); err != nil {
+		return nil, err
+	}
 	// The sentence above the region names the finding's file by id.
 	s, err := mentions("docs/findings.md", regexp.MustCompile(`findings/SPK-[0-9A-F]{8}/finding\.json`), "findings/"+f.ID+"/finding.json", check)
 	return append(stale, s...), err
+}
+
+// reportSection is the section of a Markdown report for one finding, as it
+// stands: from its "### <id>:" heading to the next heading of the same or a
+// higher level, without the blank lines around it.
+func reportSection(md, id string) (string, bool) {
+	lines := strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n")
+	start := -1
+	for i, l := range lines {
+		if strings.HasPrefix(l, "### "+id+":") {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return "", false
+	}
+	end := len(lines)
+	for i := start + 1; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "### ") || strings.HasPrefix(lines[i], "## ") {
+			end = i
+			break
+		}
+	}
+	return strings.TrimSpace(strings.Join(lines[start:end], "\n")), true
 }
 
 // running handles the finding of a running-target scan, in README.md and

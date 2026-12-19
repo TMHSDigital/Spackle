@@ -20,16 +20,16 @@ These are intentions, in no fixed order. None of them is scheduled, and none of 
 
 Running targets:
 
-- Login flows that need a browser, a CSRF token read from the form, or a second factor. Today (on `main`, see [docs/config.md](docs/config.md)) a scan logs in with a form post or a token endpoint, keeps the session per identity, and compares what two identities can read.
+- Login flows that need a browser, a CSRF token read from the form, or a second factor. Today (see [docs/config.md](docs/config.md)) a scan logs in with a form post or a token endpoint, keeps the session per identity, and compares what two identities can read.
 - Comparing state-changing requests between identities. Today only GET requests are replayed as another identity.
 - Model-driven investigation of endpoints beyond the baseline probe's findings. Today a model assesses what the probe flagged and does not explore further.
 - Running-target proofs inside the sandbox. Today a running-target finding rests on recorded requests and responses.
-- Logging in through the browser for login pages that need JavaScript. Today (on `main`) the browser crawler renders pages and records what they call, and logins are a form post or a token endpoint.
+- Logging in through the browser for login pages that need JavaScript. Today the browser crawler renders pages and records what they call, and logins are a form post or a token endpoint.
 
 Proofs and fixes:
 
 - Auto-run proofs for more languages: Java, C#, Rust, Ruby, PHP. Today proofs run for Go, Python, JavaScript and TypeScript.
-- Dependency installs from more manifests: Poetry, Pipenv, Yarn and pnpm lock files, and manifests below the target root. Today (on `main`) `--install-deps` reads `requirements.txt`, `package-lock.json` and `go.sum` at the root.
+- Dependency installs from more manifests: Poetry, Pipenv, Yarn and pnpm lock files, and manifests below the target root. Today `--install-deps` reads `requirements.txt`, `package-lock.json` and `go.sum` at the root.
 
 Code analysis:
 

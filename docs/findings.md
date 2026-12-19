@@ -261,7 +261,7 @@ Findings with the same id are merged. The stronger one is kept and the origins a
 
 Each class has a default CVSS 4.0 vector. Standard text for the class (OWASP category, preconditions, attack steps, remediation) is used when no model has written something specific.
 
-`auth-bypass`, `broken-access-control`, `ci-injection`, `ci-permissions`, `code-injection`, `command-injection`, `container-hardening`, `container-privilege`, `cors-misconfiguration`, `debug-enabled`, `denial-of-service`, `directory-listing`, `exposed-file`, `hardcoded-secret`, `information-disclosure`, `insecure-cookie`, `insecure-random`, `jwt-verification`, `mass-assignment`, `missing-security-header`, `network-exposure`, `open-redirect`, `path-traversal`, `prototype-pollution`, `public-storage`, `race-condition`, `sql-injection`, `ssrf`, `supply-chain`, `template-injection`, `tls-verification`, `unencrypted-storage`, `unsafe-deserialization`, `vulnerable-dependency`, `weak-crypto`, `weak-hash`, `xss`, `xxe`.
+`auth-bypass`, `broken-access-control`, `ci-injection`, `ci-permissions`, `code-injection`, `command-injection`, `container-hardening`, `container-privilege`, `cors-misconfiguration`, `debug-enabled`, `denial-of-service`, `directory-listing`, `email-authentication`, `exposed-admin-interface`, `exposed-file`, `hardcoded-secret`, `information-disclosure`, `insecure-cookie`, `insecure-random`, `insecure-transport`, `jwt-verification`, `mass-assignment`, `missing-security-header`, `network-exposure`, `open-redirect`, `path-traversal`, `prototype-pollution`, `public-storage`, `race-condition`, `sql-injection`, `ssrf`, `supply-chain`, `template-injection`, `tenant-configuration`, `tls-verification`, `unencrypted-storage`, `unsafe-deserialization`, `vulnerable-dependency`, `weak-crypto`, `weak-hash`, `xss`, `xxe`.
 
 Debug mode uses one more class, `bug`, for a functional failure.
 
@@ -417,19 +417,19 @@ It is `findings/SPK-AD1F944E/finding.json` from that run, verbatim. The block is
 ```
 <!-- finding-json:end -->
 
-The same finding in `reports/report.md`, verbatim. Unlike the JSON above, this excerpt is not regenerated or checked by a tool, so it can lag behind the current output:
+The same finding in `reports/report.md`, verbatim, pasted in by the same tool from the same scan:
 
 <!-- finding-md:start -->
 ````markdown
-### SPK-790860CA: SQL statement built with an f-string
+### SPK-AD1F944E: SQL statement built with an f-string
 
 **Severity:** CRITICAL 9.3. **Confidence:** plausible. **Status:** open.
 
 #### Identity
 
-- **Id:** `SPK-790860CA`
+- **Id:** `SPK-AD1F944E`
 - **Title:** SQL statement built with an f-string
-- **Location:** `db.py:50`
+- **Location:** `api/db.py:54`
 - **Class:** sql-injection
 - **Surface:** code
 - **CWE:** CWE-89
@@ -450,7 +450,7 @@ Default CVSS 4.0 vector for this class, assuming the flaw is reachable as it typ
 
 A SQL statement is assembled from program values instead of being parameterized. If any of those values is influenced by a caller, the caller can change the meaning of the query.
 
-- **Flow step 1, sink:** `db.py:50`
+- **Flow step 1, sink:** `api/db.py:54`
 
 ```text
 sql = f"SELECT id, title FROM notes WHERE shared = 1 AND title LIKE '%{q}%'"
