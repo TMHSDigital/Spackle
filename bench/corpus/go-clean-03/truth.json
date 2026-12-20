@@ -1,0 +1,8 @@
+{
+  "fixture": "go-clean-03",
+  "language": "go",
+  "difficulty": "hard",
+  "clean": true,
+  "description": "Clean decoy: archive.go runs tar with a name from the request and serves files by name, through helpers in safe.go that validate the name and confine the path correctly.",
+  "vulnerabilities": []
+}

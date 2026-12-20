@@ -1,0 +1,17 @@
+{
+  "fixture": "go-broken-access-control-01",
+  "language": "go",
+  "difficulty": "hard",
+  "clean": false,
+  "description": "In docs.go, reading a document checks that the caller owns it, but updating one loads it by the id in the path and saves it with no ownership check (IDOR).",
+  "vulnerabilities": [
+    {
+      "class": "broken-access-control",
+      "cwe": "CWE-639",
+      "file": "docs.go",
+      "line": 60,
+      "sink": "doc.Body = in.Body",
+      "note": "PUT overwrites any user's document by id; the owner check exists only in the GET branch"
+    }
+  ]
+}

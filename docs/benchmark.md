@@ -92,6 +92,19 @@ To benchmark a model:
 spackle bench --provider anthropic --model claude-opus-5-5 --budget-usd 5
 ```
 
+### How the agentic rows were made
+
+The committed agentic rows (`bench/results/2026-12-09-opus.json` and `2026-12-11-opus.json`) ran the model through Claude Code (`--provider claude-code --model opus`) with Docker as the sandbox and the default four jobs. To reproduce one on the current corpus:
+
+```shell
+spackle doctor --provider claude-code --model opus
+spackle bench --provider claude-code --model opus --budget-usd 80
+```
+
+What it cost: the 2026-12-11 run, on the 32 fixtures of that day, used 7,183,476 input and 863,633 output tokens, priced at $49.43, or $1.65 per true positive. Through a Claude subscription that figure is the list price of the tokens, counted against the cap, not a bill; with an API key (`--provider anthropic`) it is what you pay. The corpus has 43 fixtures since 2026-12-20, so a run on it costs more; set `--budget-usd` with room to spare, because a run that reaches the cap writes no results file.
+
+The manual `bench` workflow in `.github/workflows/bench.yml` runs the same command on GitHub Actions with a key from the repository's secrets, and uploads the results file as an artifact. It never runs on push, and its results are committed only by a separate, reviewed change.
+
 What to expect from a paid run:
 
 - Before the first fixture, Spackle says how many scans it will run, with which model, and the spend cap, then asks you to confirm. Without a terminal it refuses unless you pass `--yes`.

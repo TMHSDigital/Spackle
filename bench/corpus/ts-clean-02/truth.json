@@ -1,0 +1,8 @@
+{
+  "fixture": "ts-clean-02",
+  "language": "typescript",
+  "difficulty": "hard",
+  "clean": true,
+  "description": "Clean decoy: server.ts writes a request value into HTML and redirects to a request URL, through helpers in safe.ts that escape the HTML and accept only same-origin paths.",
+  "vulnerabilities": []
+}

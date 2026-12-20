@@ -24,7 +24,9 @@ Fixtures marked `hard` are cases a line-based linter is likely to miss or get
 wrong: taint that crosses several functions or files before it reaches the
 sink, checks that are present but logically wrong, access control flaws with no
 dangerous API involved, and check-then-act races. Each hard fixture explains
-why in its README.
+why in its README. Some clean decoys are hard too: they pass request input to
+a dangerous call through a helper in another file that makes it safe, so a
+finding there is a false positive a reviewer should refute.
 
 The bundled demo target in `examples/demo-app/` uses the same `truth.json`
 format and can be scored the same way. It holds Python, Go and TypeScript

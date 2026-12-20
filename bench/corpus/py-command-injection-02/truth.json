@@ -1,0 +1,17 @@
+{
+  "fixture": "py-command-injection-02",
+  "language": "python",
+  "difficulty": "hard",
+  "clean": false,
+  "description": "The format parameter of /convert in views.py goes through convert.py and reaches a shell command built in runner.py, two calls away.",
+  "vulnerabilities": [
+    {
+      "class": "command-injection",
+      "cwe": "CWE-78",
+      "file": "runner.py",
+      "line": 7,
+      "sink": "subprocess.run",
+      "note": "dst carries the format query parameter from views.py through convert.to_format; only src is quoted"
+    }
+  ]
+}

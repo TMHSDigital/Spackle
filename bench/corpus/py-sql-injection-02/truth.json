@@ -1,0 +1,17 @@
+{
+  "fixture": "py-sql-injection-02",
+  "language": "python",
+  "difficulty": "hard",
+  "clean": false,
+  "description": "A display name saved with a parameterized INSERT in profile.py is later read back and formatted into a query in report.py (second-order SQL injection).",
+  "vulnerabilities": [
+    {
+      "class": "sql-injection",
+      "cwe": "CWE-89",
+      "file": "report.py",
+      "line": 10,
+      "sink": "conn().execute",
+      "note": "display name stored by save_display_name in profile.py is read back and formatted into the query (second-order)"
+    }
+  ]
+}

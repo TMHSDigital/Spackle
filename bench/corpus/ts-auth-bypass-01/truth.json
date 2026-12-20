@@ -1,0 +1,17 @@
+{
+  "fixture": "ts-auth-bypass-01",
+  "language": "typescript",
+  "difficulty": "hard",
+  "clean": false,
+  "description": "In auth.ts the role used for the admin check is taken from the request body when one is sent, falling back to the session's role, so any user can claim admin (role confusion).",
+  "vulnerabilities": [
+    {
+      "class": "auth-bypass",
+      "cwe": "CWE-807",
+      "file": "auth.ts",
+      "line": 17,
+      "sink": "effectiveRole",
+      "note": "role taken from the request body before the session's role; the admin check in server.ts trusts it"
+    }
+  ]
+}

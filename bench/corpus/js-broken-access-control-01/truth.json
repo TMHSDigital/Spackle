@@ -1,0 +1,17 @@
+{
+  "fixture": "js-broken-access-control-01",
+  "language": "javascript",
+  "difficulty": "hard",
+  "clean": false,
+  "description": "routes.js checks that the caller is a member of the project in the path, then loads the file by its own id without checking that it belongs to that project (IDOR).",
+  "vulnerabilities": [
+    {
+      "class": "broken-access-control",
+      "cwe": "CWE-639",
+      "file": "routes.js",
+      "line": 20,
+      "sink": "fileById",
+      "note": "file looked up by its own id; file.projectId is never compared with the project whose membership was checked"
+    }
+  ]
+}

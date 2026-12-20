@@ -1,0 +1,8 @@
+{
+  "fixture": "py-clean-03",
+  "language": "python",
+  "difficulty": "hard",
+  "clean": true,
+  "description": "Clean decoy: report queries in reports.py format column and direction names into SQL, but only values returned by an allowlist helper in columns.py, and bind every value.",
+  "vulnerabilities": []
+}

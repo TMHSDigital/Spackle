@@ -1,0 +1,17 @@
+{
+  "fixture": "go-path-traversal-02",
+  "language": "go",
+  "difficulty": "hard",
+  "clean": false,
+  "description": "files.go confines downloads with a prefix check on the joined path, which a name such as ../reports-archive/x passes because the base directory has no trailing separator.",
+  "vulnerabilities": [
+    {
+      "class": "path-traversal",
+      "cwe": "CWE-22",
+      "file": "files.go",
+      "line": 25,
+      "sink": "os.ReadFile",
+      "note": "strings.HasPrefix(p, base) without a separator accepts /srv/reports-archive/... reached with ../reports-archive/"
+    }
+  ]
+}

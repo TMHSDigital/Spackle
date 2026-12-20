@@ -1,0 +1,17 @@
+{
+  "fixture": "js-ssrf-01",
+  "language": "javascript",
+  "difficulty": "hard",
+  "clean": false,
+  "description": "preview.js allows a URL when it starts with the API's origin as a string, so https://api.partner.example.test.attacker.test/ passes and the server fetches it.",
+  "vulnerabilities": [
+    {
+      "class": "ssrf",
+      "cwe": "CWE-918",
+      "file": "preview.js",
+      "line": 17,
+      "sink": "fetch",
+      "note": "allowed() compares string prefixes; a host such as api.partner.example.test.attacker.test passes"
+    }
+  ]
+}

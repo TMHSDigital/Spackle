@@ -1,0 +1,17 @@
+{
+  "fixture": "go-sql-injection-02",
+  "language": "go",
+  "difficulty": "hard",
+  "clean": false,
+  "description": "The sort parameter of /orders in handler.go reaches an ORDER BY clause that store.go concatenates into the query, two calls away.",
+  "vulnerabilities": [
+    {
+      "class": "sql-injection",
+      "cwe": "CWE-89",
+      "file": "store.go",
+      "line": 18,
+      "sink": "db.QueryContext",
+      "note": "ORDER BY column concatenated from the sort query parameter of listOrders in handler.go, passed through orderService.List"
+    }
+  ]
+}
