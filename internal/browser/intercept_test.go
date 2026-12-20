@@ -19,16 +19,11 @@ import (
 	"github.com/TMHSDigital/spackle/internal/dast"
 )
 
-// realBrowser launches the browser on this machine, or skips.
+// realBrowser launches the browser on this machine, or skips (fails under
+// SPACKLE_REQUIRE_RUNTIME=1, see requireBrowser).
 func realBrowser(t *testing.T) *Browser {
 	t.Helper()
-	if testing.Short() {
-		t.Skip("skipped in short mode: this test starts a browser")
-	}
-	path, err := Find(Auto)
-	if err != nil {
-		t.Skip(err)
-	}
+	path := requireBrowser(t)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	b, err := Launch(ctx, path)

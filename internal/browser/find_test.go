@@ -54,16 +54,33 @@ func TestFindAutoSearchesPathFirst(t *testing.T) {
 	}
 }
 
-// TestIntegrationLaunchRealBrowser starts the browser on this machine, if
-// there is one, and checks it answers and is gone after Close.
-func TestIntegrationLaunchRealBrowser(t *testing.T) {
-	if testing.Short() {
+// requireBrowser returns the browser Find(Auto) picks on this machine. With
+// none, or in -short mode, the test is skipped, unless SPACKLE_REQUIRE_RUNTIME=1
+// (the CI sandbox job): then a missing browser fails the test, so that job
+// cannot pass by skipping the only end-to-end check of the scope-bound
+// interception.
+func requireBrowser(t *testing.T) string {
+	t.Helper()
+	required := os.Getenv("SPACKLE_REQUIRE_RUNTIME") == "1"
+	if testing.Short() && !required {
 		t.Skip("skipped in short mode: this test starts a browser")
 	}
 	path, err := Find(Auto)
 	if err != nil {
+		if required {
+			t.Fatalf("SPACKLE_REQUIRE_RUNTIME=1 but no browser was found: %v", err)
+		}
 		t.Skip(err)
 	}
+	t.Logf("browser: %s", path)
+	return path
+}
+
+// TestIntegrationLaunchRealBrowser starts the browser on this machine, if
+// there is one, and checks it answers and is gone after Close. Its log names
+// the browser and its version, which the CI sandbox job prints.
+func TestIntegrationLaunchRealBrowser(t *testing.T) {
+	path := requireBrowser(t)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	b, err := Launch(ctx, path)
@@ -74,6 +91,7 @@ func TestIntegrationLaunchRealBrowser(t *testing.T) {
 	if err != nil || v == "" {
 		t.Fatalf("version = %q, %v", v, err)
 	}
+	t.Logf("browser version: %s", v)
 	profile := b.profile
 	b.Close()
 	b.Close()

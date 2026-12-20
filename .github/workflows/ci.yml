@@ -161,7 +161,7 @@ jobs:
         run: go run ./tools/tsbuild -check
 
   sandbox:
-    name: sandbox integration (docker, linux)
+    name: sandbox and browser integration (docker, chrome, linux)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -171,9 +171,15 @@ jobs:
           go-version: '1.27'
       - name: Container runtime
         run: docker version
-      # SPACKLE_REQUIRE_RUNTIME turns "skip when no runtime" into a failure,
-      # so this job cannot pass by skipping.
-      - name: Sandbox integration tests
+      # Names the browser the browser integration tests drive (path and
+      # version), and fails if there is none.
+      - name: Browser
+        run: go test -count=1 -v -run '^TestIntegrationLaunchRealBrowser$' ./internal/browser
+        env:
+          SPACKLE_REQUIRE_RUNTIME: '1'
+      # SPACKLE_REQUIRE_RUNTIME turns "skip when no runtime" and "skip when no
+      # browser" into failures, so this job cannot pass by skipping.
+      - name: Sandbox and browser integration tests
         run: go test -shuffle=on -run 'Integration' ./...
         env:
           SPACKLE_REQUIRE_RUNTIME: '1'

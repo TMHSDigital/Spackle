@@ -92,11 +92,19 @@ func TestLiveScanBrowserNotFoundNote(t *testing.T) {
 // The API endpoint is found, probed and recorded, and the page has a
 // screenshot in the evidence.
 func TestIntegrationLiveScanRendersTheSPA(t *testing.T) {
-	if testing.Short() {
+	// Skipped in -short mode or with no browser, unless SPACKLE_REQUIRE_RUNTIME=1
+	// (the CI sandbox job), which turns both into a run or a failure.
+	required := os.Getenv("SPACKLE_REQUIRE_RUNTIME") == "1"
+	if testing.Short() && !required {
 		t.Skip("skipped in short mode: this test starts a browser")
 	}
-	if _, err := browser.Find(browser.Auto); err != nil {
+	if path, err := browser.Find(browser.Auto); err != nil {
+		if required {
+			t.Fatalf("SPACKLE_REQUIRE_RUNTIME=1 but no browser was found: %v", err)
+		}
 		t.Skip(err)
+	} else {
+		t.Logf("browser: %s", path)
 	}
 	srv, seen := spaServer(t)
 	o := liveOpts(t, srv.URL)

@@ -90,7 +90,7 @@ While you work, two faster forms help. `make test-short` (`.\make.ps1 test-short
 - `gofmt -s` must have nothing to change (`make fmt`), and the linters run on Linux only.
 - `go run ./tools/demoassets -check` (`make demo-check`) must pass: a change to what a scan or a report prints needs `make demo-assets`.
 - One Linux job also measures statement coverage, writes the figure to the job summary, and fails when the total falls below the floor set by `COVERAGE_FLOOR` in `.github/workflows/ci.yml`. The floor sits 2 points under the total measured when it was last set; raise it when coverage rises.
-- A separate Linux job runs the sandbox integration tests with Docker, with `SPACKLE_REQUIRE_RUNTIME=1` so that it cannot pass by skipping. Without that variable these tests skip when no runtime is present. To run them the way CI does:
+- A separate Linux job runs the sandbox integration tests with Docker and the browser integration tests with the runner's Chrome, with `SPACKLE_REQUIRE_RUNTIME=1` so that it cannot pass by skipping. Without that variable these tests skip when no runtime or no browser is present, and in `-short` mode; with it they run even under `-short`, and a missing runtime or browser fails them. The job's log names the browser and its version. To run them the way CI does:
 
 ```shell
 SPACKLE_REQUIRE_RUNTIME=1 go test -shuffle=on -run Integration ./...
