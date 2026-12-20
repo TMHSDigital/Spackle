@@ -1,8 +1,9 @@
 // Command demosvg turns the real output of a spackle run into the terminal
-// picture shown in the README. It never invents text: every line in the
-// picture is a line of the transcript it is given, selected by fixed rules
-// (the command, the progress lines, the first few entries of the findings
-// summary, and the final summary line).
+// picture shown in the README, or with -format html into the annotated
+// transcript at the top of the project site. It never invents text: every
+// line it shows is a line of the transcript it is given, selected by fixed
+// rules (the command, the progress lines, the first few entries of the
+// findings summary, and the final summary line).
 //
 // Usage:
 //
@@ -47,7 +48,12 @@ const (
 	maxCols    = 100
 )
 
-type span struct{ text, color string }
+// A span is a run of text in one color. A span with a note is followed, in
+// the HTML transcript, by the number of the site's margin note about it.
+type span struct {
+	text, color string
+	note        int
+}
 type line []span
 
 var (
@@ -60,7 +66,8 @@ func main() {
 	stderr := flag.String("stderr", "", "file holding the run's standard error (progress lines)")
 	cmd := flag.String("cmd", "spackle scan ./examples/demo-app", "the command line that produced the output")
 	title := flag.String("title", "spackle", "title bar text")
-	out := flag.String("out", "docs/assets/demo.svg", "SVG file to write")
+	out := flag.String("out", "docs/assets/demo.svg", "file to write")
+	format := flag.String("format", "svg", "svg for the terminal picture, or html for the site's transcript fragment")
 	maxEntries := flag.Int("max", 5, "how many findings to show")
 	check := flag.Bool("check", false, "write nothing; exit 1 when the SVG file differs from what this output gives")
 	flag.Parse()
@@ -85,7 +92,16 @@ func main() {
 		fmt.Fprintln(os.Stderr, "demosvg:", err)
 		os.Exit(1)
 	}
-	svg := render(*title, alt, lines)
+	var svg string
+	switch *format {
+	case "svg":
+		svg = render(*title, alt, lines)
+	case "html":
+		svg = renderHTML(alt, lines)
+	default:
+		fmt.Fprintln(os.Stderr, "demosvg: -format is svg or html")
+		os.Exit(2)
+	}
 	if *check {
 		have, err := os.ReadFile(*out)
 		if err != nil {
@@ -109,14 +125,18 @@ func main() {
 // build selects transcript lines by rule and colors them.
 func build(cmd, progress, report string, maxEntries int) ([]line, string, error) {
 	var out []line
-	out = append(out, line{{"$ ", okGreen}, {cmd, fg}})
+	out = append(out, line{{"$ ", okGreen, 0}, {cmd, fg, 0}})
 	for _, l := range splitLines(progress) {
 		// Progress lines are shown as they were printed, except the run
 		// directory line, which holds a machine-specific path.
 		if l == "" || strings.HasPrefix(l, "Run ") {
 			continue
 		}
-		out = append(out, line{{clip(l), dim}})
+		n := 0
+		if len(out) == 1 {
+			n = 1 // the first progress line: the mapper
+		}
+		out = append(out, line{{clip(l), dim, n}})
 	}
 	out = append(out, line{})
 
@@ -147,13 +167,17 @@ func build(cmd, progress, report string, maxEntries int) ([]line, string, error)
 		}
 		shown++
 		tag := "[" + m[3] + m[4] + "]"
-		out = append(out, line{{m[2] + " ", muted}, {tag, sevCol[m[3]]}, {"  " + m[5], confidenceColor(m[5])}})
-		out = append(out, line{{"  " + clip(strings.TrimSpace(rl[i+1])), fg}})
-		out = append(out, line{{"  " + clip(strings.TrimSpace(rl[i+2])), dim}})
+		idNote, confNote := 0, 0
+		if shown == 1 {
+			idNote, confNote = 2, 3 // the first finding's id and its confidence
+		}
+		out = append(out, line{{m[2], muted, idNote}, {" ", muted, 0}, {tag, sevCol[m[3]], 0}, {"  " + m[5], confidenceColor(m[5]), confNote}})
+		out = append(out, line{{"  " + clip(strings.TrimSpace(rl[i+1])), fg, 0}})
+		out = append(out, line{{"  " + clip(strings.TrimSpace(rl[i+2])), dim, 0}})
 		titles = append(titles, strings.TrimSpace(rl[i+1]))
 	}
 	if total > shown {
-		out = append(out, line{{fmt.Sprintf("  ... and %d more", total-shown), dim}})
+		out = append(out, line{{fmt.Sprintf("  ... and %d more", total-shown), dim, 0}})
 	}
 	summary := ""
 	for _, l := range rl {
@@ -164,7 +188,7 @@ func build(cmd, progress, report string, maxEntries int) ([]line, string, error)
 	if summary == "" {
 		return nil, "", fmt.Errorf("the transcript has no \"Summary:\" line")
 	}
-	out = append(out, line{}, line{{clip(summary), fg}})
+	out = append(out, line{}, line{{clip(summary), fg, 4}})
 	alt := fmt.Sprintf("spackle in a terminal: %s. The first findings are %s. %s", cmd, strings.Join(titles, "; "), summary)
 	return out, alt, nil
 }
@@ -208,11 +232,50 @@ func render(title, alt string, lines []line) string {
 			continue
 		}
 		fmt.Fprintf(&b, `<text x="%d" y="%d" xml:space="preserve">`, padX, top+24+i*lineHeight)
-		for _, s := range l {
-			fmt.Fprintf(&b, `<tspan fill="%s">%s</tspan>`, s.color, esc(s.text))
+		// Neighbouring spans of one color are one tspan: they are split
+		// only where the site's transcript puts a note between them.
+		for j := 0; j < len(l); j++ {
+			text := l[j].text
+			for j+1 < len(l) && l[j+1].color == l[j].color {
+				j++
+				text += l[j].text
+			}
+			fmt.Fprintf(&b, `<tspan fill="%s">%s</tspan>`, l[j].color, esc(text))
 		}
 		b.WriteString("</text>\n")
 	}
 	b.WriteString("</g>\n</svg>\n")
+	return b.String()
+}
+
+// htmlClass names the site stylesheet's class for each color of the palette.
+// Text in the foreground color needs no class.
+var htmlClass = map[string]string{
+	okGreen: "t-ok", muted: "t-mid", dim: "t-dim", crit: "t-crit",
+	accent: "t-high", medium: "t-med", low: "t-low", violet: "t-conf",
+}
+
+// renderHTML writes the transcript as a fragment for docs/index.html: a <pre>
+// whose colors come from the site's stylesheet, with the numbers of the
+// margin notes beside the lines they explain.
+func renderHTML(alt string, lines []line) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "<pre class=\"term\" tabindex=\"0\" aria-label=\"%s\"><code>", esc(alt))
+	for i, l := range lines {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		for _, s := range l {
+			if c := htmlClass[s.color]; c != "" {
+				fmt.Fprintf(&b, `<span class="%s">%s</span>`, c, esc(s.text))
+			} else {
+				b.WriteString(esc(s.text))
+			}
+			if s.note > 0 {
+				fmt.Fprintf(&b, `<span class="n" aria-hidden="true">%d</span>`, s.note)
+			}
+		}
+	}
+	b.WriteString("</code></pre>\n")
 	return b.String()
 }

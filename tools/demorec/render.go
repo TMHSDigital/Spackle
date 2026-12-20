@@ -250,9 +250,6 @@ func Render(events []Event, opt Options) string {
 	// Window.
 	fmt.Fprintf(&b, `<rect width="%.0f" height="%.0f" rx="10" fill="%s" stroke="%s"/>`+"\n", width, height, bg, border)
 	fmt.Fprintf(&b, `<path d="M0 10a10 10 0 0 1 10-10h%.0fa10 10 0 0 1 10 10v%.0fh-%.0fz" fill="%s"/>`+"\n", width-20, barH-10, width, bar)
-	for i, c := range []string{"#FF6159", "#FFBD2E", "#28C941"} {
-		fmt.Fprintf(&b, `<circle cx="%d" cy="15" r="5.5" fill="%s" opacity="0.85"/>`+"\n", 22+i*18, c)
-	}
 	fmt.Fprintf(&b, `<text x="%.0f" y="19.5" text-anchor="middle" style="font:600 12px %s;fill:%s">%s</text>`+"\n", width/2, sans, muted, esc(opt.Title))
 	fmt.Fprintf(&b, `<clipPath id="screen"><rect x="0" y="%.0f" width="%.0f" height="%.0f"/></clipPath>`+"\n", barH, width, screenH)
 	fmt.Fprintf(&b, `<g clip-path="url(#screen)"><g class="sc">`+"\n")

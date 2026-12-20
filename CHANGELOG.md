@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The project site has a plainer look built around Spackle's own output: the home page opens with the real transcript of a first scan of the demo app, pasted in by `tools/demoassets` and checked in CI, with numbered notes on what each part means. The plastered-wall pictures, putty-knife copy buttons and repeated taglines are gone; every page follows the system light or dark setting, the documentation pages share the new styles, and the home page is about a quarter shorter, linking to the documents for the detail. The terminal recording no longer draws window buttons.
+
 ### Added
 
 - Inline suppressions: a `spackle:ignore <rule or class> -- <reason>` comment on the flagged line or the line above accepts that finding like a baseline entry. A rule or class and a reason are required, the SARIF suppression is `inSource`, and the run lists every comment that accepted a finding, matched none or accepts nothing. The comments only change a finding's status, never the plan, budget, scope or tool permissions. `[scan] inline_suppressions = false` turns them off (#320).

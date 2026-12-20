@@ -276,9 +276,6 @@ text{font:13px ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Libera
 </style>
 <rect width="856" height="598" rx="10" fill="#1B1714" stroke="#3A3029"/>
 <path d="M0 10a10 10 0 0 1 10-10h836a10 10 0 0 1 10 10v20h-856z" fill="#26201B"/>
-<circle cx="22" cy="15" r="5.5" fill="#FF6159" opacity="0.85"/>
-<circle cx="40" cy="15" r="5.5" fill="#FFBD2E" opacity="0.85"/>
-<circle cx="58" cy="15" r="5.5" fill="#28C941" opacity="0.85"/>
 <text x="428" y="19.5" text-anchor="middle" style="font:600 12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#B5A999">spackle · agentic scan of the bundled demo app, model through Claude Code</text>
 <clipPath id="screen"><rect x="0" y="30" width="856" height="568"/></clipPath>
 <g clip-path="url(#screen)"><g class="sc">

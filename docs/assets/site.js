@@ -30,7 +30,8 @@
     status.setAttribute("aria-live", "polite");
     document.body.appendChild(status);
 
-    document.querySelectorAll("pre > code").forEach(function (code) {
+    // Terminal output is there to be read, not run, so it gets no button.
+    document.querySelectorAll("pre:not(.term) > code").forEach(function (code) {
       var pre = code.parentElement;
       var wrap = document.createElement("div");
       wrap.className = "codeblock";

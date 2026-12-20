@@ -2,6 +2,7 @@
 // that shows real output of a scan of the bundled demo application:
 //
 //   - docs/assets/demo.svg, the terminal picture of a deterministic scan
+//   - docs/index.html, the transcript region (the same scan, as the site opens with it)
 //   - docs/findings.md, the finding-json and finding-md regions (one finding
 //     of that scan, as finding.json and as its section of report.md)
 //   - README.md, the finding region (one finding of a running-target scan)
@@ -159,6 +160,15 @@ func deterministic(ctx context.Context, work string, check bool) ([]string, erro
 	}
 	svg := []string{"-stdout", outFile, "-stderr", errFile, "-cmd", "spackle scan " + demoDir, "-title", svgTitle, "-out", "docs/assets/demo.svg"}
 	if err := note("docs/assets/demo.svg", tool(ctx, check, "./tools/demosvg", svg...)); err != nil {
+		return nil, err
+	}
+	// The same lines, as the annotated transcript the site opens with.
+	transcript := filepath.Join(work, "transcript.html")
+	frag := []string{"-stdout", outFile, "-stderr", errFile, "-cmd", "spackle scan " + demoDir, "-format", "html", "-max", "3", "-out", transcript}
+	if err := tool(ctx, false, "./tools/demosvg", frag...); err != nil {
+		return nil, err
+	}
+	if err := note("docs/index.html (transcript region)", tool(ctx, check, "./tools/readme", "-readme", "docs/index.html", "-marker", "transcript", "-from", transcript)); err != nil {
 		return nil, err
 	}
 
