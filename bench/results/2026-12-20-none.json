@@ -1,30 +1,31 @@
 {
   "schema": "spackle.bench/v1",
   "date": "2026-12-20",
-  "spackle_version": "v0.5.1-66-ga4c0e74",
-  "commit": "a4c0e74",
+  "spackle_version": "v0.5.1-68-g11a25b0",
+  "commit": "11a25b0",
   "mode": "deterministic",
   "model": "none",
   "corpus": {
-    "fixtures": 43,
-    "clean": 9,
-    "vulnerable": 34,
-    "truth_entries": 46,
+    "fixtures": 48,
+    "clean": 10,
+    "vulnerable": 38,
+    "truth_entries": 50,
     "by_language": {
       "go": 14,
       "infrastructure": 2,
       "javascript": 7,
+      "php": 5,
       "python": 13,
       "typescript": 7
     }
   },
   "totals": {
-    "true_positives": 29,
+    "true_positives": 32,
     "false_positives": 10,
-    "false_negatives": 17,
-    "precision": 0.7436,
-    "recall": 0.6304,
-    "f1": 0.6823,
+    "false_negatives": 18,
+    "precision": 0.7619,
+    "recall": 0.64,
+    "f1": 0.6957,
     "verified_fixes": 0,
     "verified_fix_rate": 0,
     "cost_usd": 0,
@@ -34,7 +35,7 @@
     "tokens_estimated": false,
     "cost_per_finding": 0,
     "decoys_flagged": 3,
-    "clean_fixtures": 9
+    "clean_fixtures": 10
   },
   "by_language": {
     "go": {
@@ -91,6 +92,24 @@
       "decoys_flagged": 1,
       "clean_fixtures": 1
     },
+    "php": {
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "precision": 1,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "verified_fixes": 0,
+      "verified_fix_rate": 0,
+      "cost_usd": 0,
+      "cost_known": true,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "tokens_estimated": false,
+      "cost_per_finding": 0,
+      "decoys_flagged": 0,
+      "clean_fixtures": 1
+    },
     "python": {
       "true_positives": 9,
       "false_positives": 3,
@@ -130,12 +149,12 @@
   },
   "by_difficulty": {
     "easy": {
-      "true_positives": 24,
+      "true_positives": 25,
       "false_positives": 9,
-      "false_negatives": 4,
-      "precision": 0.7273,
-      "recall": 0.8571,
-      "f1": 0.7869,
+      "false_negatives": 5,
+      "precision": 0.7353,
+      "recall": 0.8333,
+      "f1": 0.7812,
       "verified_fixes": 0,
       "verified_fix_rate": 0,
       "cost_usd": 0,
@@ -145,15 +164,15 @@
       "tokens_estimated": false,
       "cost_per_finding": 0,
       "decoys_flagged": 2,
-      "clean_fixtures": 6
+      "clean_fixtures": 7
     },
     "hard": {
-      "true_positives": 5,
+      "true_positives": 7,
       "false_positives": 1,
       "false_negatives": 13,
-      "precision": 0.8333,
-      "recall": 0.2778,
-      "f1": 0.4167,
+      "precision": 0.875,
+      "recall": 0.35,
+      "f1": 0.5,
       "verified_fixes": 0,
       "verified_fix_rate": 0,
       "cost_usd": 0,
@@ -791,6 +810,104 @@
           "note": "allowed() compares string prefixes; a host such as api.partner.example.test.attacker.test passes"
         }
       ],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "php-broken-access-control-01",
+      "language": "php",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "broken-access-control",
+          "file": "quick-settings.php",
+          "line": 8,
+          "finding_id": "SPK-B1ECD4C4",
+          "reported_line": 8
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "php-clean-01",
+      "language": "php",
+      "difficulty": "easy",
+      "clean": true,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "php-command-injection-01",
+      "language": "php",
+      "difficulty": "hard",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "command-injection",
+          "file": "lib/Thumbnail.php",
+          "line": 8,
+          "finding_id": "SPK-D417520B",
+          "reported_line": 8
+        }
+      ],
+      "missed": [],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "php-path-traversal-01",
+      "language": "php",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "matched": [],
+      "missed": [
+        {
+          "class": "path-traversal",
+          "cwe": "CWE-22",
+          "file": "public/download.php",
+          "line": 14,
+          "sink": "readfile",
+          "note": "file query parameter appended to the reports directory with no basename or realpath check"
+        }
+      ],
+      "spurious": [],
+      "verified_fixes": 0
+    },
+    {
+      "fixture": "php-sql-injection-01",
+      "language": "php",
+      "difficulty": "easy",
+      "clean": false,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "matched": [
+        {
+          "class": "sql-injection",
+          "file": "search.php",
+          "line": 7,
+          "finding_id": "SPK-D96C58CE",
+          "reported_line": 7
+        }
+      ],
+      "missed": [],
       "spurious": [],
       "verified_fixes": 0
     },
