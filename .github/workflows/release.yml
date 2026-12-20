@@ -107,3 +107,36 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+      # The CI job image: the same binary on a base with a shell and git
+      # (the ci stage of the Dockerfile), tagged <tag>-ci and latest-ci.
+      - name: Build and push the CI image
+        id: build-ci
+        env:
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          date="$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)"
+          tags=(--tag "${IMAGE}:${TAG}-ci")
+          case "${TAG}" in
+            *-*) echo "prerelease ${TAG}: not tagging latest-ci" ;;
+            *) tags+=(--tag "${IMAGE}:latest-ci") ;;
+          esac
+          docker buildx build \
+            --target ci \
+            --platform linux/amd64,linux/arm64 \
+            --build-arg VERSION="${TAG#v}" \
+            --build-arg COMMIT="${COMMIT:0:7}" \
+            --build-arg DATE="${date}" \
+            "${tags[@]}" \
+            --metadata-file meta-ci.json \
+            --push .
+          echo "digest=$(jq -r '."containerimage.digest"' meta-ci.json)" >> "$GITHUB_OUTPUT"
+      - name: Sign the CI image
+        env:
+          DIGEST: ${{ steps.build-ci.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build-ci.outputs.digest }}
+          push-to-registry: true

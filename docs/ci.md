@@ -375,7 +375,7 @@ Nothing else needs turning off for a headless run: color is written only to a te
 
 ## Other CI systems
 
-Spackle is one static binary. Download a release archive, verify it, and run it.
+Spackle is one static binary. Download a release archive, verify it, and run it, or run the job in the [CI job image](#the-ci-job-image).
 
 ```shell
 # Verify, with cosign 3 and the GitHub CLI
@@ -422,6 +422,14 @@ To avoid downloading on every job, keep `.spackle/cache/intel` in your CI system
 
 With `fail-on: kev` the Action runs `spackle intel update` before the scan, in the default state directory (`.spackle` in the working directory). If the download fails, the step stops with exit code 3 rather than pass a gate it cannot check. With other `fail-on` values it does not download the data, so findings are not marked known exploited unless an earlier step of the job put the cache in place, as above.
 
+### The CI job image
+
+`ghcr.io/tmhsdigital/spackle:<tag>-ci` is the same binary on Debian slim, with `/bin/sh`, `bash`, `git` and CA certificates, and no entrypoint, so a CI system can run a job's script inside it. `latest-ci` follows the newest release. It is signed and has build provenance like the main image (`ghcr.io/tmhsdigital/spackle:<tag>`, which has no shell and stays as it is); verify it with the `cosign verify` and `gh attestation verify` commands in [SECURITY.md](../SECURITY.md#verify-a-release), with the `-ci` tag. The first release to publish it is the one after v0.5.1.
+
+The examples below name `latest-ci` so they do not go stale. In your pipeline, pin a release tag (`v<version>-ci`), or better the digest you verified, so the image you checked is the one that runs.
+
+The image runs as root, because the CI systems below expect to: Azure Pipelines adds its own user, GitLab and Bitbucket run as the image's user, and Jenkins passes its own `-u`. Git is set to trust every directory (`safe.directory`), since the checkout is often owned by another user than the job; the setting is in the file `GIT_CONFIG_GLOBAL` names, so a `~/.gitconfig` of your own is not read in this image. `tools/ciimage/smoke.sh` runs a scan with `--since` in the image the way each of these systems starts a job, and CI runs it on every change. The hosted services themselves (their SARIF tabs and plugins) are not exercised by it.
+
 ### GitLab CI
 
 `--format gitlab-sast` writes `report.gl-sast.json`, a GitLab SAST report (schema 15.2.5). Attach it as a `sast` report and GitLab shows the findings in the merge request security widget and the project's vulnerability report. It holds the findings that can fail the job under `--fail-on`: open ones and ones with a patch available. Fixed, accepted and dismissed findings are left out.
@@ -429,17 +437,9 @@ With `fail-on: kev` the Action runs `spackle intel update` before the scan, in t
 ```yaml
 spackle:
   stage: test
-  image: debian:bookworm-slim
-  variables:
-    SPACKLE_VERSION: "0.5.1"
+  image: ghcr.io/tmhsdigital/spackle:latest-ci
   script:
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git >/dev/null
-    - base="https://github.com/TMHSDigital/Spackle/releases/download/v${SPACKLE_VERSION}"
-    - curl -fsSLO "$base/spackle_${SPACKLE_VERSION}_linux_amd64.tar.gz"
-    - curl -fsSLO "$base/checksums.txt"
-    - sha256sum --ignore-missing -c checksums.txt
-    - tar -xzf "spackle_${SPACKLE_VERSION}_linux_amd64.tar.gz" spackle
-    - ./spackle scan . --yes --format gitlab-sast,markdown --out spackle-report --fail-on high --no-fix
+    - spackle scan . --yes --format gitlab-sast,markdown --out spackle-report --fail-on high --no-fix
   artifacts:
     when: always
     paths:
@@ -448,11 +448,84 @@ spackle:
       sast: spackle-report/report.gl-sast.json
 ```
 
-`sha256sum` checks that the download is whole, not where it came from: `checksums.txt` comes from the same place as the archive. To check that the release was built by this repository's release workflow, add the `cosign verify-blob` and `gh attestation verify` commands from [Other CI systems](#other-ci-systems) before the scan (the job then needs `cosign` and `gh`, and `gh` needs a `GH_TOKEN` CI variable). [SECURITY.md](../SECURITY.md#verify-a-release) explains each check.
+Without the image (a runner that cannot pull from ghcr.io, or before the first release that has it), download and verify a release archive in the job instead, as in [Other CI systems](#other-ci-systems).
 
 `--format gitlab-sast` is new in v0.3.0. An earlier binary refuses it as an unknown report format and exits with code 2.
 
 `when: always` keeps the report when the scan fails the job. The merge request widget compares the report with the one from the target branch, so run the job on the default branch too.
+
+### Azure Pipelines
+
+A container job runs every step in the image. Microsoft's [SARIF SAST Scans Tab](https://marketplace.visualstudio.com/items?itemName=sariftools.scans) extension shows SARIF files published as the `CodeAnalysisLogs` artifact on the build's Scans tab.
+
+```yaml
+jobs:
+  - job: spackle
+    pool:
+      vmImage: ubuntu-latest
+    container: ghcr.io/tmhsdigital/spackle:latest-ci
+    steps:
+      - script: spackle scan . --yes --format sarif,markdown --out spackle-report --fail-on high --no-fix
+        displayName: Spackle
+      - task: PublishBuildArtifacts@1
+        condition: always()
+        inputs:
+          PathtoPublish: spackle-report/report.sarif
+          ArtifactName: CodeAnalysisLogs
+```
+
+### Jenkins
+
+With the Docker Pipeline plugin, `agent { docker }` runs the stages in the image as the Jenkins user. That user has no home directory in the image, so `HOME` is set to `/tmp`, where Spackle keeps its user configuration. The [Warnings Next Generation](https://plugins.jenkins.io/warnings-ng/) plugin reads the SARIF file.
+
+```groovy
+pipeline {
+  agent {
+    docker {
+      image 'ghcr.io/tmhsdigital/spackle:latest-ci'
+      args '-e HOME=/tmp'
+    }
+  }
+  stages {
+    stage('Spackle') {
+      steps {
+        sh 'spackle scan . --yes --format sarif,markdown --out spackle-report --fail-on high --no-fix'
+      }
+    }
+  }
+  post {
+    always {
+      recordIssues(tools: [sarif(pattern: 'spackle-report/report.sarif')])
+      archiveArtifacts artifacts: 'spackle-report/**', allowEmptyArchive: true
+    }
+  }
+}
+```
+
+### Bitbucket Pipelines
+
+```yaml
+image: ghcr.io/tmhsdigital/spackle:latest-ci
+
+pipelines:
+  default:
+    - step:
+        name: Spackle
+        script:
+          - spackle scan . --yes --format sarif,markdown --out spackle-report --fail-on high --no-fix
+        artifacts:
+          - spackle-report/**
+```
+
+Bitbucket clones 50 commits by default. To report only on what a pull request changed, run the step under `pull-requests`, fetch the target branch with `git fetch origin "$BITBUCKET_PR_DESTINATION_BRANCH"`, and pass `--since "origin/$BITBUCKET_PR_DESTINATION_BRANCH"`.
+
+### Other SARIF consumers
+
+`report.sarif` is SARIF 2.1.0, and any tool that reads SARIF can take it. Its file locations are relative to the scanned directory, with `uriBaseId` `%SRCROOT%`, so scan the repository root (`spackle scan .`) for paths a consumer can match to its own checkout.
+
+- SonarQube: `sonar.sarifReportPaths=spackle-report/report.sarif` imports the results as external issues.
+- DefectDojo: import the file with the scan type "SARIF".
+- Azure DevOps and Jenkins: as above.
 
 ## Scheduled rescans
 

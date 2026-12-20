@@ -163,7 +163,7 @@ jobs:
   sandbox:
     name: sandbox and browser integration (docker, chrome, linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -183,3 +183,8 @@ jobs:
         run: go test -shuffle=on -run 'Integration' ./...
         env:
           SPACKLE_REQUIRE_RUNTIME: '1'
+      # Builds the CI job image (the ci stage of the Dockerfile) and runs the
+      # docs/ci.md recipes in it the way GitLab, Bitbucket, Jenkins and Azure
+      # Pipelines run a job image.
+      - name: CI job image
+        run: sh tools/ciimage/smoke.sh

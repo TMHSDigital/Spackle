@@ -49,7 +49,7 @@ Each release has, besides the archives:
 - `checksums.txt.sigstore.json`, a Sigstore signature of `checksums.txt` made by the release workflow.
 - Build provenance for every file in `checksums.txt`.
 
-The container image `ghcr.io/tmhsdigital/spackle` is signed with cosign and has build provenance too. Its tags are the release tag with its `v` (`v0.5.1`) and `latest`.
+The container image `ghcr.io/tmhsdigital/spackle` is signed with cosign and has build provenance too. Its tags are the release tag with its `v` (`v0.5.1`) and `latest`. From the release after v0.5.1, a CI job image with a shell and git is published beside it as `<tag>-ci` and `latest-ci`, signed and attested the same way; verify it with the commands below and its tag.
 
 You need [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or later and a recent [GitHub CLI](https://cli.github.com/). Both run on Linux, macOS and Windows. GitHub CLI 2.52 cannot check current attestations: it stops with `unsupported tlog public key type: PKIX_ED25519`. Upgrade it if you see that.
 

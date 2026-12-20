@@ -16,7 +16,7 @@ var (
 	// uses: TMHSDigital/Spackle@vX.Y.Z, the Action's version: vX.Y.Z input,
 	// the pre-commit rev: vX.Y.Z and the GitLab job's SPACKLE_VERSION:
 	// "X.Y.Z" (#336).
-	versionPin = regexp.MustCompile(`(?:(?:TMHSDigital/Spackle@|\bversion: |\brev: )v|\bSPACKLE_VERSION: ")(\d+\.\d+\.\d+)\b`)
+	versionPin = regexp.MustCompile(`(?:(?:TMHSDigital/Spackle@|\bversion: |\brev: |ghcr\.io/tmhsdigital/spackle:)v|\bSPACKLE_VERSION: ")(\d+\.\d+\.\d+)\b`)
 )
 
 func TestDocsPinTheLatestRelease(t *testing.T) {
@@ -50,12 +50,14 @@ func TestDocsPinTheLatestRelease(t *testing.T) {
 
 func TestVersionPinPattern(t *testing.T) {
 	for in, want := range map[string]string{
-		"      - uses: TMHSDigital/Spackle@v0.2.2\n": "0.2.2",
-		"          version: v1.10.0\n":               "1.10.0",
-		"    rev: v0.3.0\n":                          "0.3.0",
-		"    SPACKLE_VERSION: \"0.4.0\"\n":           "0.4.0",
-		"for example `v0.2.2`":                       "",
-		"uses: TMHSDigital/Spackle@<tag>":            "",
+		"      - uses: TMHSDigital/Spackle@v0.2.2\n":   "0.2.2",
+		"          version: v1.10.0\n":                 "1.10.0",
+		"    rev: v0.3.0\n":                            "0.3.0",
+		"    SPACKLE_VERSION: \"0.4.0\"\n":             "0.4.0",
+		"for example `v0.2.2`":                         "",
+		"uses: TMHSDigital/Spackle@<tag>":              "",
+		"image: ghcr.io/tmhsdigital/spackle:v0.5.1-ci": "0.5.1",
+		"ghcr.io/tmhsdigital/spackle:<tag>":            "",
 	} {
 		m := versionPin.FindStringSubmatch(in)
 		got := ""

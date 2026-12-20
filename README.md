@@ -81,7 +81,7 @@ spackle scan ./examples/demo-app
 
 <br>
 
-Download an archive for your platform from [Releases](https://github.com/TMHSDigital/Spackle/releases). Each release has signed checksums, an SBOM and build provenance. A container image is published at `ghcr.io/tmhsdigital/spackle`, signed and with provenance; it holds only the binary, so use the archive for scans that run proofs in a sandbox. [SECURITY.md](SECURITY.md#verify-a-release) shows how to verify an archive on Linux, macOS or Windows, and the image.
+Download an archive for your platform from [Releases](https://github.com/TMHSDigital/Spackle/releases). Each release has signed checksums, an SBOM and build provenance. A container image is published at `ghcr.io/tmhsdigital/spackle`, signed and with provenance; it holds only the binary, so use the archive for scans that run proofs in a sandbox. A `-ci` tag adds a shell and git for use as a CI job image ([docs/ci.md](docs/ci.md#the-ci-job-image)). [SECURITY.md](SECURITY.md#verify-a-release) shows how to verify an archive on Linux, macOS or Windows, and the image.
 
 </details>
 
