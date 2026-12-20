@@ -159,7 +159,10 @@ Constraints, enforced by the tool that runs your proof:
   existing files.
 - The command is a program and its arguments, not a shell line. Python targets: python. Go
   targets: go (for example ["go","test","-run","TestSpacklePoC","./pkg/..."]). JavaScript and
-  TypeScript targets: node.
+  TypeScript targets: node. PHP targets: php (for example ["php","spackle_poc/poc.php"]). To
+  reach a PHP script as a request would, the proof can set $_GET, $_POST or $_SERVER and include
+  the script, or start PHP's built-in server with proc_open(["php","-S","127.0.0.1:8099","-t",
+  "<docroot>"]) and request it over the loopback address, which the sandbox allows.
 - Only the standard library and what is already in the repository are available, plus the
   target's declared dependencies when the task says they are installed. Nothing else can be
   installed.

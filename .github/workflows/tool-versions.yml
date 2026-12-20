@@ -104,6 +104,7 @@ jobs:
               golang:1.27) echo 2027-08-15 ;;       # until Go 1.29 is released
               python:3.13-slim) echo 2029-10-31 ;;
               node:24-slim) echo 2028-04-30 ;;
+              php:8.4-cli) echo 2028-12-31 ;;      # end of PHP 8.4 security support
               *) echo unknown ;;
             esac
           }

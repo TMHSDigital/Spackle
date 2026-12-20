@@ -269,7 +269,7 @@ spackle scan .\examples\demo-app --provider anthropic --model claude-opus-5-5</c
     <ol class="stages" aria-label="Pipeline stages, in order">
       <li><b>Scope gate</b><span>A live URL needs an authorized scope before a single request is sent. Local source does not.</span><em>no model</em></li>
       <li><b>Mapper</b><span>Finds languages, frameworks, entry points and trust boundaries.</span><em>no model</em></li>
-      <li><b>Seeders</b><span>Produce leads from built-in rules for Go, Python, JavaScript and TypeScript, secrets, Dockerfiles, Kubernetes, Terraform, CI pipelines and firewall configurations, and from the scanners above when installed. Leads are hints, not verdicts.</span><em>no model</em></li>
+      <li><b>Seeders</b><span>Produce leads from built-in rules for Go, Python, JavaScript, TypeScript and PHP, secrets, Dockerfiles, Kubernetes, Terraform, CI pipelines and firewall configurations, and from the scanners above when installed. Leads are hints, not verdicts.</span><em>no model</em></li>
       <li><b>Planner</b><span>Turns the map and the leads into a short list of questions worth answering.</span><em>model</em></li>
       <li><b>Investigators</b><span>Answer one question each with read-only tools confined to the target. Quoted lines must exist in the file they cite, and Spackle computes the CVSS 4.0 score from the vector.</span><em>model</em></li>
       <li><b>Reviewer</b><span>Sees only the claim, not the reasoning, and tries to refute it.</span><em>model</em></li>
@@ -430,7 +430,7 @@ spackle debug . --issue bug-report.md --good v1.4.0   <span class="c"># bisect f
   <h2 id="h-limits"><span id="h-limits-text">Limits</span><a class="anchor" href="#h-limits" aria-label="Link to this section">#</a></h2>
   <div class="body">
     <ul class="plain">
-      <li>Proofs and fixes are run automatically for Go, Python and TypeScript/JavaScript. Other languages get findings and analysis only.</li>
+      <li>Proofs and fixes are run automatically for Go, Python, TypeScript/JavaScript and PHP. Other languages get findings and analysis only.</li>
       <li>The sandbox has no network, so a proof can use the standard library and what is already in the repository. <code>--install-deps</code> installs the dependencies the target declares (<code>requirements.txt</code>, <code>package-lock.json</code>, <code>go.sum</code>) through a proxy that reaches only the package registries; the proofs themselves still have no network.</li>
       <li>Without Docker or Podman nothing is executed: findings are reasoned, not demonstrated, and no fix is verified.</li>
       <li>This is agentic work. It needs a capable tool-calling model. Small local models produce malformed answers; Spackle rejects those and falls back to reporting leads, which is safe but not useful.</li>

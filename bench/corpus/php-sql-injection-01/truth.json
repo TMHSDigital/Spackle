@@ -1,0 +1,17 @@
+{
+  "fixture": "php-sql-injection-01",
+  "language": "php",
+  "difficulty": "easy",
+  "clean": false,
+  "description": "search.php concatenates the q query parameter into a SQLite query run with PDO::query.",
+  "vulnerabilities": [
+    {
+      "class": "sql-injection",
+      "cwe": "CWE-89",
+      "file": "search.php",
+      "line": 7,
+      "sink": "PDO::query",
+      "note": "q query parameter concatenated into the WHERE clause"
+    }
+  ]
+}

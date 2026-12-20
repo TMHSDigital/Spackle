@@ -1,0 +1,17 @@
+{
+  "fixture": "php-broken-access-control-01",
+  "language": "php",
+  "difficulty": "hard",
+  "clean": false,
+  "description": "The WordPress plugin in quick-settings.php registers its save action for visitors who are not logged in, and the handler updates a site option with no nonce or capability check.",
+  "vulnerabilities": [
+    {
+      "class": "broken-access-control",
+      "cwe": "CWE-862",
+      "file": "quick-settings.php",
+      "line": 8,
+      "sink": "add_action('wp_ajax_nopriv_...')",
+      "note": "the save handler is registered for visitors who are not logged in (wp_ajax_nopriv_), and quick_settings_save updates the option with no check_ajax_referer or current_user_can; the line is the registration, the nearest concrete anchor of the omission"
+    }
+  ]
+}

@@ -148,7 +148,7 @@ flowchart LR
 ```
 
 - **Scope gate.** A live URL needs an authorized scope before a single request is sent. Local source does not.
-- **Mapper and seeders** use no model. The mapper finds languages, frameworks, entry points and trust boundaries. Seeders produce leads from built-in rules (Go, Python, JavaScript and TypeScript, secrets, Dockerfiles, Kubernetes including Helm charts and Kustomize overlays when helm or kustomize is installed, Terraform, GitHub workflows, GitLab CI pipelines, exported firewall and router configurations) and from Semgrep, gitleaks, osv-scanner, Trivy, hadolint and Checkov (CloudFormation, Bicep, ARM, Ansible, Serverless and Azure Pipelines) when they are installed. Leads are hints, not verdicts.
+- **Mapper and seeders** use no model. The mapper finds languages, frameworks, entry points and trust boundaries. Seeders produce leads from built-in rules (Go, Python, JavaScript and TypeScript, PHP including WordPress, secrets, Dockerfiles, Kubernetes including Helm charts and Kustomize overlays when helm or kustomize is installed, Terraform, GitHub workflows, GitLab CI pipelines, exported firewall and router configurations) and from Semgrep, gitleaks, osv-scanner, Trivy, hadolint and Checkov (CloudFormation, Bicep, ARM, Ansible, Serverless and Azure Pipelines) when they are installed. Leads are hints, not verdicts.
 - **Planner** turns the map and the leads into a short list of questions worth answering.
 - **Investigators** answer one question each with read-only tools confined to the target. Every draft is checked before it counts: quoted lines must exist in the file they cite, and the CVSS 4.0 score is computed by Spackle from the vector.
 - **Reviewer** sees only the claim, not the reasoning, and tries to refute it.
@@ -461,7 +461,7 @@ Spackle is new. Semgrep, CodeQL, Snyk, nuclei and the others are established, an
 
 ## Limits
 
-- Proofs and fixes are run automatically for Go, Python and TypeScript/JavaScript. Other languages get findings and analysis only.
+- Proofs and fixes are run automatically for Go, Python, TypeScript/JavaScript and PHP. Other languages get findings and analysis only.
 - The sandbox has no network, so a proof can use the standard library and what is already in the repository. `--install-deps` installs the dependencies the target declares (`requirements.txt`, `package-lock.json`, `go.sum`) through a proxy that reaches only the package registries; the proofs themselves still have no network.
 - Without Docker or Podman nothing is executed: findings are reasoned, not demonstrated, and no fix is verified.
 - This is agentic work. It needs a capable tool-calling model. Small local models produce malformed answers; Spackle rejects those and falls back to reporting leads, which is safe but not useful.

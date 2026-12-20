@@ -1,0 +1,17 @@
+{
+  "fixture": "php-path-traversal-01",
+  "language": "php",
+  "difficulty": "easy",
+  "clean": false,
+  "description": "public/download.php joins the file query parameter to the reports directory and passes it to readfile, so ../ reaches any file the server can read.",
+  "vulnerabilities": [
+    {
+      "class": "path-traversal",
+      "cwe": "CWE-22",
+      "file": "public/download.php",
+      "line": 14,
+      "sink": "readfile",
+      "note": "file query parameter appended to the reports directory with no basename or realpath check"
+    }
+  ]
+}

@@ -28,7 +28,7 @@ Running targets:
 
 Proofs and fixes:
 
-- Auto-run proofs for more languages: Java, C#, Rust, Ruby, PHP. Today proofs run for Go, Python, JavaScript and TypeScript.
+- Auto-run proofs for more languages: Java, C#, Rust, Ruby. Today proofs run for Go, Python, JavaScript, TypeScript and PHP.
 - Dependency installs from more manifests: Poetry, Pipenv, Yarn and pnpm lock files, and manifests below the target root. Today `--install-deps` reads `requirements.txt`, `package-lock.json` and `go.sum` at the root.
 
 Code analysis:

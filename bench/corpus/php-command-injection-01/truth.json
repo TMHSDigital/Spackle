@@ -1,0 +1,17 @@
+{
+  "fixture": "php-command-injection-01",
+  "language": "php",
+  "difficulty": "hard",
+  "clean": false,
+  "description": "lib/Thumbnail.php builds a convert command from a size that convert.php takes from the POST body, and runs it with shell_exec.",
+  "vulnerabilities": [
+    {
+      "class": "command-injection",
+      "cwe": "CWE-78",
+      "file": "lib/Thumbnail.php",
+      "line": 8,
+      "sink": "shell_exec",
+      "note": "size from the POST body of convert.php is not escaped, unlike the file names"
+    }
+  ]
+}

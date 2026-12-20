@@ -158,6 +158,23 @@ var table = []Proof{
 		Name: "typescript", Display: "TypeScript", DefaultImage: "node:24-slim", Programs: []string{"node"}, Deps: "npm",
 		singleTest: nodeTest,
 	},
+	{
+		// The php:cli image has no Composer, so no dependencies are
+		// installed for PHP. A proof against a web route starts PHP's
+		// built-in server (php -S) inside the sandbox.
+		Name: "php", Display: "PHP", DefaultImage: "php:8.4-cli", Programs: []string{"php"},
+		compileCheck: func(changed []string) []string {
+			if len(changed) == 1 {
+				return []string{"php", "-l", changed[0]}
+			}
+			return nil
+		},
+		// PHPUnit, the test runner nearly every PHP project uses, from
+		// the project's own vendor directory.
+		singleTest: func(_, name string) []string {
+			return []string{"php", "vendor/bin/phpunit", "--filter", name}
+		},
+	},
 }
 
 // Lookup returns the entry for a language name.

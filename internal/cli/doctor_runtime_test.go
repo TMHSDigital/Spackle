@@ -41,7 +41,7 @@ func TestDoctorUsesTheSandboxDetection(t *testing.T) {
 	for _, r := range rows {
 		got[r.name] = r.status
 	}
-	want := map[string]string{"podman": "ok", "image go": "missing", "image python": "ok", "image javascript": "missing", "image typescript": "missing"}
+	want := map[string]string{"podman": "ok", "image go": "missing", "image python": "ok", "image javascript": "missing", "image typescript": "missing", "image php": "missing"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("rows = %v, want %v", got, want)
 	}

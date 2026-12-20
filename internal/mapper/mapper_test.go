@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -538,5 +539,57 @@ func TestRoutesFromTheParse(t *testing.T) {
 	want := []string{"broken/app.py  /legacy ", "svc/routes.js GET /healthz health", "svc/routes.js POST /orders createOrder"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("routes:\n got %q\nwant %q", got, want)
+	}
+}
+
+// PHP routes come from Laravel, Slim and Symfony definitions, WordPress
+// hooks and REST routes, and scripts that read the request (#228).
+func TestBuildMapsPHP(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "composer.json", `{"require":{"laravel/framework":"^11.0","slim/slim":"^4.0"}}`)
+	write(t, root, "routes/web.php", "<?php\nuse Illuminate\\Support\\Facades\\Route;\n\nRoute::get('/users/{id}', [UserController::class, 'show']);\nRoute::post('users', [UserController::class, 'store']);\nRoute::match(['get', 'post'], '/search', SearchController::class);\nRoute::resource('photos', PhotoController::class);\n")
+	write(t, root, "slim/app.php", "<?php\nuse Slim\\Factory\\AppFactory;\n$app = AppFactory::create();\n$app->delete('/items/{id}', function ($req, $res) { return $res; });\n")
+	write(t, root, "src/Controller/ReportController.php", "<?php\nuse Symfony\\Component\\Routing\\Attribute\\Route;\n\nclass ReportController {\n    #[Route('/reports/{year}', name: 'report')]\n    public function show(int $year) {}\n}\n")
+	write(t, root, "wp-content/plugins/forms/forms.php", "<?php\n/*\n * Plugin Name: Forms\n */\nadd_action('wp_ajax_nopriv_save_form', 'forms_save');\nadd_action('admin_post_export', 'forms_export');\nadd_action('rest_api_init', function () {\n    register_rest_route('forms/v1', '/entries/(?P<id>\\d+)', ['methods' => 'GET']);\n});\nadd_shortcode('contact', 'forms_shortcode');\nfunction forms_save() { update_option('x', $_POST['x']); }\n")
+	write(t, root, "public/download.php", "<?php\n// Direct-access script.\n$name = $_GET['name'];\nreadfile('/srv/files/' . basename($name));\n")
+	write(t, root, "lib/util.php", "<?php\nfunction slug($s) { return strtolower($s); }\n")
+
+	m, err := Build(context.Background(), root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fw := strings.Join(m.Frameworks, ","); fw != "laravel,slim,symfony,wordpress" {
+		t.Errorf("frameworks = %s", fw)
+	}
+	var got []string
+	for _, e := range m.Entry {
+		got = append(got, e.Kind+" "+e.Method+" "+e.Detail)
+	}
+	want := []string{
+		"http-route  /download.php",
+		"http-route DELETE /items/{id}",
+		"http-route GET /users/{id}",
+		"http-route POST /users",
+		"http-route  /search",
+		"http-route  /photos",
+		"http-route  /reports/{year}",
+		"http-route  /wp-admin/admin-ajax.php?action=save_form",
+		"http-route  /wp-admin/admin-post.php?action=export",
+		"http-route  /wp-json/forms/v1/entries/(?P<id>\\d+)",
+		"handler  shortcode [contact]",
+	}
+	sort.Strings(got)
+	sort.Strings(want)
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("entries:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	kinds := map[string]bool{}
+	for _, b := range m.Boundaries {
+		kinds[b.Kind] = true
+	}
+	for _, k := range []string{"http-input", "filesystem"} {
+		if !kinds[k] {
+			t.Errorf("no %s boundary in %v", k, m.Boundaries)
+		}
 	}
 }

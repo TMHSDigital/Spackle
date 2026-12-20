@@ -384,7 +384,7 @@ func isInfra(f walk.File) bool {
 
 func isManifest(rel string) bool {
 	switch strings.ToLower(filepath.Base(rel)) {
-	case "go.mod", "package.json", "requirements.txt", "pyproject.toml", "pipfile", "setup.py", "setup.cfg":
+	case "go.mod", "package.json", "requirements.txt", "pyproject.toml", "pipfile", "setup.py", "setup.cfg", "composer.json":
 		return true
 	}
 	return false
@@ -395,32 +395,49 @@ func isManifest(rel string) bool {
 type linePattern struct {
 	re     *regexp.Regexp
 	kind   string
-	detail string // for entry points; may use the first capture group
+	detail string // for entry points; may use the capture groups $1 and $2
+	// verb, when set, is the capture group that holds the route's HTTP
+	// method ("post"); any other word (any, match, resource) means any.
+	verb int
 }
 
 var entryPatterns = map[string][]linePattern{
 	"go": {
-		{regexp.MustCompile(`^func main\(\)`), "main", "program entry"},
-		{regexp.MustCompile(`\b(?:http|mux|router|r|e|g|app|api|srv)\.(?:HandleFunc|Handle)\(\s*"([^"]+)"`), "http-route", "$1"},
-		{regexp.MustCompile(`\.(?:GET|POST|PUT|PATCH|DELETE|Any)\(\s*"([^"]+)"`), "http-route", "$1"},
-		{regexp.MustCompile(`\.(?:Get|Post|Put|Patch|Delete)\(\s*"(/[^"]*)"`), "http-route", "$1"},
-		{regexp.MustCompile(`^func \([^)]*\) ServeHTTP\(`), "handler", "ServeHTTP"},
+		{regexp.MustCompile(`^func main\(\)`), "main", "program entry", 0},
+		{regexp.MustCompile(`\b(?:http|mux|router|r|e|g|app|api|srv)\.(?:HandleFunc|Handle)\(\s*"([^"]+)"`), "http-route", "$1", 0},
+		{regexp.MustCompile(`\.(?:GET|POST|PUT|PATCH|DELETE|Any)\(\s*"([^"]+)"`), "http-route", "$1", 0},
+		{regexp.MustCompile(`\.(?:Get|Post|Put|Patch|Delete)\(\s*"(/[^"]*)"`), "http-route", "$1", 0},
+		{regexp.MustCompile(`^func \([^)]*\) ServeHTTP\(`), "handler", "ServeHTTP", 0},
 	},
 	"python": {
-		{regexp.MustCompile(`^if __name__ == ["']__main__["']`), "main", "script entry"},
-		{regexp.MustCompile(`^\s*@\w+(?:\.\w+)*\.(?:route|get|post|put|patch|delete)\(\s*["']([^"']+)["']`), "http-route", "$1"},
-		{regexp.MustCompile(`^\s*def (do_(?:GET|POST|PUT|PATCH|DELETE))\(`), "handler", "$1"},
-		{regexp.MustCompile(`^\s*(?:re_)?path\(\s*r?["']([^"']*)["']\s*,`), "http-route", "$1"},
-		{regexp.MustCompile(`argparse\.ArgumentParser\(|@click\.command`), "cli", "command line"},
+		{regexp.MustCompile(`^if __name__ == ["']__main__["']`), "main", "script entry", 0},
+		{regexp.MustCompile(`^\s*@\w+(?:\.\w+)*\.(?:route|get|post|put|patch|delete)\(\s*["']([^"']+)["']`), "http-route", "$1", 0},
+		{regexp.MustCompile(`^\s*def (do_(?:GET|POST|PUT|PATCH|DELETE))\(`), "handler", "$1", 0},
+		{regexp.MustCompile(`^\s*(?:re_)?path\(\s*r?["']([^"']*)["']\s*,`), "http-route", "$1", 0},
+		{regexp.MustCompile(`argparse\.ArgumentParser\(|@click\.command`), "cli", "command line", 0},
 	},
 	"javascript": jsEntry,
 	"typescript": jsEntry,
+	"php": {
+		// Laravel: Route::get('/users/{id}', ...); Route::resource('photos', ...)
+		{re: regexp.MustCompile(`\bRoute::(get|post|put|patch|delete|options|any|resource|apiResource)\(\s*['"]([^'"]+)['"]`), kind: "http-route", detail: "$2", verb: 1},
+		{re: regexp.MustCompile(`\bRoute::match\(\s*\[[^\]]*\]\s*,\s*['"]([^'"]+)['"]`), kind: "http-route", detail: "$1"},
+		// Slim: $app->get('/x', ...), $group->post('/y', ...)
+		{re: regexp.MustCompile(`\$(?:app|group|router|r)->(get|post|put|patch|delete|options|any|map)\(\s*(?:\[[^\]]*\]\s*,\s*)?['"](/[^'"]*)['"]`), kind: "http-route", detail: "$2", verb: 1},
+		// Symfony: #[Route('/x')] and the older @Route("/x") annotation
+		{re: regexp.MustCompile(`(?:#\[Route|@Route)\(\s*(?:path:\s*)?['"]([^'"]+)['"]`), kind: "http-route", detail: "$1"},
+		// WordPress: AJAX and admin-post actions, REST routes, shortcodes
+		{re: regexp.MustCompile(`\badd_action\(\s*['"]wp_ajax_(?:nopriv_)?(\w+)['"]`), kind: "http-route", detail: "/wp-admin/admin-ajax.php?action=$1"},
+		{re: regexp.MustCompile(`\badd_action\(\s*['"]admin_post_(?:nopriv_)?(\w+)['"]`), kind: "http-route", detail: "/wp-admin/admin-post.php?action=$1"},
+		{re: regexp.MustCompile(`\bregister_rest_route\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]`), kind: "http-route", detail: "/wp-json/$1$2"},
+		{re: regexp.MustCompile(`\badd_shortcode\(\s*['"]([^'"]+)['"]`), kind: "handler", detail: "shortcode [$1]"},
+	},
 }
 
 var jsEntry = []linePattern{
-	{regexp.MustCompile(`\b(?:app|router|server|api|fastify)\.(?:get|post|put|patch|delete|all|use)\(\s*["'\x60]([^"'\x60]+)["'\x60]`), "http-route", "$1"},
-	{regexp.MustCompile(`\bcreateServer\(`), "handler", "http server"},
-	{regexp.MustCompile(`^export (?:default )?(?:async )?function (?:handler|GET|POST|PUT|PATCH|DELETE)\b`), "handler", "route handler"},
+	{regexp.MustCompile(`\b(?:app|router|server|api|fastify)\.(?:get|post|put|patch|delete|all|use)\(\s*["'\x60]([^"'\x60]+)["'\x60]`), "http-route", "$1", 0},
+	{regexp.MustCompile(`\bcreateServer\(`), "handler", "http server", 0},
+	{regexp.MustCompile(`^export (?:default )?(?:async )?function (?:handler|GET|POST|PUT|PATCH|DELETE)\b`), "handler", "route handler", 0},
 }
 
 var boundaryPatterns = map[string][]linePattern{
@@ -444,7 +461,20 @@ var boundaryPatterns = map[string][]linePattern{
 	},
 	"javascript": jsBoundary,
 	"typescript": jsBoundary,
+	"php": {
+		{re: phpRequest, kind: "http-input"},
+		{re: regexp.MustCompile(`\bgetenv\(|\$_ENV\b|\benv\(\s*['"]`), kind: "env"},
+		{re: regexp.MustCompile(`(?:^|[^\w>$:])(?:system|exec|shell_exec|passthru|popen|proc_open)\s*\(|=\s*\x60`), kind: "process"},
+		{re: regexp.MustCompile(`\bmysqli?_query\(|\bpg_query\(|->(?:query|prepare|exec)\(|\$wpdb->\w+\(|\bDB::\w+\(`), kind: "database"},
+		{re: regexp.MustCompile(`\bcurl_(?:init|exec)\(|\bwp_remote_(?:get|post|request)\(|\bHttp::\w+\(|file_get_contents\(\s*['"]https?:`), kind: "outbound-http"},
+		{re: regexp.MustCompile(`\b(?:fopen|file_get_contents|file_put_contents|readfile|unlink|move_uploaded_file)\(|\b(?:include|require)(?:_once)?\b`), kind: "filesystem"},
+		{re: regexp.MustCompile(`\bunserialize\(`), kind: "deserialization"},
+	},
 }
+
+// phpRequest is request input in PHP: the superglobals and the request
+// objects of Laravel and Symfony.
+var phpRequest = regexp.MustCompile(`\$_(?:GET|POST|REQUEST|COOKIE|FILES|SERVER)\b|\$request->(?:input|get|query|post|all|cookie|file|request|cookies)\b`)
 
 var jsBoundary = []linePattern{
 	{re: regexp.MustCompile(`\breq(?:uest)?\.(?:query|params|body|headers|cookies)\b|\bsearchParams\.get\(`), kind: "http-input"},
@@ -487,6 +517,12 @@ var importFrameworks = map[string][]importPattern{
 	},
 	"javascript": jsImports,
 	"typescript": jsImports,
+	"php": {
+		{regexp.MustCompile(`^\s*use Illuminate\\`), "laravel"},
+		{regexp.MustCompile(`^\s*use Slim\\`), "slim"},
+		{regexp.MustCompile(`^\s*use Symfony\\(?:Component\\(?:Routing|HttpFoundation|HttpKernel)|Bundle)\\`), "symfony"},
+		{regexp.MustCompile(`^\s*\*?\s*Plugin Name:|\badd_action\(\s*['"]|\bregister_rest_route\(`), "wordpress"},
+	},
 }
 
 // maxPerFile bounds how many entries one file can add, so a generated file
@@ -497,7 +533,8 @@ func scanFile(ctx context.Context, m *Map, f walk.File, text string) []string {
 	entries := entryPatterns[f.Lang]
 	bounds := boundaryPatterns[f.Lang]
 	imports := importFrameworks[f.Lang]
-	added := 0
+	added, routes := 0, 0
+	firstInput := 0
 	found := map[string]bool{}
 	for i, line := range strings.Split(text, "\n") {
 		if len(line) > 2000 {
@@ -514,13 +551,27 @@ func scanFile(ctx context.Context, m *Map, f walk.File, text string) []string {
 		for _, p := range entries {
 			if sub := p.re.FindStringSubmatch(line); sub != nil {
 				detail := p.detail
+				if len(sub) > 2 {
+					detail = strings.ReplaceAll(detail, "$2", sub[2])
+				}
 				if len(sub) > 1 {
 					detail = strings.ReplaceAll(detail, "$1", sub[1])
 				}
-				m.Entry = append(m.Entry, EntryPoint{Kind: p.kind, File: f.Rel, Line: i + 1, Detail: detail})
+				e := EntryPoint{Kind: p.kind, File: f.Rel, Line: i + 1, Detail: detail}
+				if p.verb > 0 && p.verb < len(sub) {
+					e.Method = httpVerb(sub[p.verb])
+				}
+				if f.Lang == "php" && e.Kind == "http-route" && !strings.HasPrefix(e.Detail, "/") {
+					e.Detail = "/" + e.Detail
+				}
+				m.Entry = append(m.Entry, e)
 				added++
+				routes++
 				break
 			}
+		}
+		if firstInput == 0 && f.Lang == "php" && phpRequest.MatchString(line) {
+			firstInput = i + 1
 		}
 		for _, p := range bounds {
 			if p.re.MatchString(line) {
@@ -530,6 +581,11 @@ func scanFile(ctx context.Context, m *Map, f walk.File, text string) []string {
 				added++
 			}
 		}
+	}
+	// A PHP file that reads the request and declares no route is a script
+	// the web server runs by its path.
+	if routes == 0 && firstInput > 0 && added < maxPerFile {
+		m.Entry = append(m.Entry, EntryPoint{Kind: "http-route", File: f.Rel, Line: firstInput, Detail: phpScriptPath(f.Rel)})
 	}
 	parsedRoutes(ctx, m, f, text)
 	fws := make([]string, 0, len(found))
@@ -545,6 +601,7 @@ func detectManifests(frameworks map[string]bool, manifests []walk.File, texts *w
 		"flask": "flask", "django": "django", "fastapi": "fastapi", "sqlalchemy": "sqlalchemy",
 		`"express"`: "express", `"next"`: "next", `"react"`: "react", `"fastify"`: "fastify", `"koa"`: "koa",
 		"gin-gonic/gin": "gin", "labstack/echo": "echo", "go-chi/chi": "chi", "gofiber/fiber": "fiber",
+		`"laravel/framework"`: "laravel", `"slim/slim"`: "slim", `"symfony/framework-bundle"`: "symfony", `"symfony/http-kernel"`: "symfony",
 	}
 	for _, f := range manifests {
 		text, err := readText(texts, f)
@@ -598,6 +655,13 @@ func chooseHarness(m *Map, files []walk.File, texts *walk.Texts) {
 		case m.Tests.HasTests:
 			m.Tests.TestCommand = "python -m unittest discover"
 		}
+	case "php":
+		for _, name := range []string{"phpunit.xml", "phpunit.xml.dist"} {
+			if _, ok := has(name); ok {
+				m.Tests.TestCommand = "php vendor/bin/phpunit"
+				break
+			}
+		}
 	case "javascript", "typescript":
 		if f, ok := has("package.json"); ok {
 			if text, err := readText(texts, f); err == nil {
@@ -623,7 +687,7 @@ const stateDirName = ".spackle"
 
 // cacheVersion changes whenever the Map shape or the detection rules
 // change, so an old cache entry is never trusted.
-const cacheVersion = 3
+const cacheVersion = 4
 
 type cacheFile struct {
 	Version int `json:"version"`
@@ -757,4 +821,30 @@ func parsedRoutes(ctx context.Context, m *Map, f walk.File, text string) {
 		}
 		m.Entry = append(m.Entry, EntryPoint{Kind: "http-route", File: f.Rel, Line: r.Line, Detail: r.Path, Method: r.Method, Handler: r.Handler})
 	}
+}
+
+// httpVerb is the HTTP method a route registration names, or "" for a
+// registration that answers any (any, match, map, resource).
+func httpVerb(word string) string {
+	switch w := strings.ToUpper(word); w {
+	case "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS":
+		return w
+	}
+	return ""
+}
+
+// docRoots are the directories a PHP project's web server usually serves.
+var docRoots = []string{"public/", "public_html/", "htdocs/", "www/", "web/"}
+
+// phpScriptPath is the URL path of a PHP script the web server runs
+// directly: its path in the project, less a usual document root.
+func phpScriptPath(rel string) string {
+	rel = filepath.ToSlash(rel)
+	for _, d := range docRoots {
+		if strings.HasPrefix(rel, d) {
+			rel = strings.TrimPrefix(rel, d)
+			break
+		}
+	}
+	return "/" + rel
 }

@@ -133,6 +133,8 @@ func TestCompileCheckCommands(t *testing.T) {
 		{"javascript", []string{"index.js"}, "node --check index.js"},
 		{"javascript", []string{"a.js", "b.js"}, ""},
 		{"typescript", []string{"a.ts"}, ""},
+		{"php", []string{"a.php"}, "php -l a.php"},
+		{"php", []string{"a.php", "b.php"}, ""},
 	} {
 		p, _ := Lookup(c.lang)
 		if got := strings.Join(p.CompileCheck(c.changed), " "); got != c.want {
@@ -142,7 +144,7 @@ func TestCompileCheckCommands(t *testing.T) {
 }
 
 func TestDisplayList(t *testing.T) {
-	if got, want := DisplayList(), "Go, Python, JavaScript and TypeScript"; got != want {
+	if got, want := DisplayList(), "Go, Python, JavaScript, TypeScript and PHP"; got != want {
 		t.Errorf("DisplayList() = %q, want %q", got, want)
 	}
 }

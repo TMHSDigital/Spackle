@@ -37,7 +37,7 @@ one counts as a false positive.
 ## Fixture naming
 
 - `<lang>-<class>-<nn>`: a vulnerable fixture. `<lang>` is `go`, `py`, `ts`,
-  `js` or `infra`; `<class>` is the main vulnerability class planted (for
+  `js`, `php` or `infra`; `<class>` is the main vulnerability class planted (for
   `infra` fixtures, the kind of files involved); `<nn>` is a two-digit sequence
   number.
 - `<lang>-clean-<nn>`: a clean decoy with nothing planted.
@@ -74,7 +74,8 @@ Every fixture has a `truth.json`:
 ```
 
 - `fixture`: the directory name.
-- `language`: `go`, `python`, `typescript`, `javascript` or `infrastructure`.
+- `language`: `go`, `python`, `typescript`, `javascript`, `php` or
+  `infrastructure`.
 - `difficulty`: `easy` or `hard`.
 - `clean`: `true` for decoys, which always have an empty `vulnerabilities`
   array.

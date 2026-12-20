@@ -1,0 +1,8 @@
+{
+  "fixture": "php-clean-01",
+  "language": "php",
+  "difficulty": "easy",
+  "clean": true,
+  "description": "Clean decoy: account.php reads request values into SQL, a file path, a shell command and the page, each through the safe form (bound parameters, basename and realpath, escapeshellarg, htmlspecialchars).",
+  "vulnerabilities": []
+}

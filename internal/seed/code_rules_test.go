@@ -295,6 +295,66 @@ var ruleCases = map[string]ruleCase{
 		match: []string{`res.redirect(req.query.next)`, `res.redirect(302, req.query.next)`},
 		safe:  []string{`res.redirect("/login")`},
 	},
+	"php-sql-request": {
+		match: []string{`$r = mysqli_query($db, "SELECT * FROM users WHERE id = " . $_GET['id']);`, `$rows = $wpdb->get_results("SELECT * FROM {$wpdb->posts} WHERE ID = " . $_POST['id']);`, `$u = DB::select("select * from users where name = '" . $request->input('name') . "'");`},
+		safe:  []string{`$stmt = $pdo->prepare('SELECT * FROM users WHERE id = ?'); $stmt->execute([$_GET['id']]);`, `$rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM t WHERE id = %d", $id));`},
+	},
+	"php-sql-built": {
+		match: []string{`$res = $pdo->query("SELECT * FROM orders WHERE customer = '$customer'");`, `mysqli_query($conn, 'DELETE FROM t WHERE id = ' . $id);`, `$wpdb->query("UPDATE {$wpdb->options} SET v = '$v'");`},
+		safe:  []string{`$res = $pdo->query('SELECT COUNT(*) FROM orders');`, `$stmt = $pdo->prepare("SELECT * FROM orders WHERE customer = ?");`},
+	},
+	"php-include-request": {
+		match: []string{`include $_GET['page'] . '.php';`, `require_once("templates/" . $_REQUEST['t']);`, `include($request->input('view'));`},
+		safe:  []string{`include __DIR__ . '/header.php';`, `require_once 'config.php';`},
+	},
+	"php-unserialize-request": {
+		match: []string{`$cart = unserialize($_COOKIE['cart']);`, `$o = unserialize(base64_decode($_POST['state']));`},
+		safe:  []string{`$cart = unserialize($_COOKIE['cart'], ['allowed_classes' => false]);`, `$cart = json_decode($_COOKIE['cart'], true);`},
+	},
+	"php-command-exec": {
+		match: []string{`system("convert " . $file . " out.png");`, `$out = shell_exec("ping -c 1 $host");`, `exec($cmd, $lines);`, `passthru('ls ' . $_GET['dir']);`},
+		safe:  []string{`exec('uptime', $lines);`, `system('convert ' . escapeshellarg($file) . ' out.png');`, `$pdo->exec($sql);`, `$stmt->exec($q);`},
+	},
+	"php-backtick-exec": {
+		match: []string{"$out = `ls -la $dir`;", "echo `whoami $flag`;"},
+		safe:  []string{"$out = `uptime`;", "$q = \"SELECT `name` FROM t WHERE id = $id\";"},
+	},
+	"php-eval": {
+		match: []string{`eval($code);`, `eval("return " . $expr . ";");`, `$f = create_function('$a', $body);`},
+		safe:  []string{`eval('return 1;');`, `$v = $this->eval($node);`},
+	},
+	"php-preg-replace-e": {
+		match: []string{`$s = preg_replace('/(\w+)/e', 'strtoupper("$1")', $in);`, `preg_replace("#\{(\w+)\}#ie", "\$vars['$1']", $tpl);`},
+		safe:  []string{`$s = preg_replace('/(\w+)/i', '$1', $in);`, `$s = preg_replace_callback('/(\w+)/', fn($m) => strtoupper($m[1]), $in);`},
+	},
+	"php-file-from-request": {
+		match: []string{`readfile("/var/reports/" . $_GET['name']);`, `$data = file_get_contents($_POST['url']);`, `unlink($request->input('path'));`},
+		safe:  []string{`readfile("/var/reports/" . basename($_GET['name']));`, `$data = file_get_contents(__DIR__ . '/data.json');`},
+	},
+	"php-echo-request": {
+		match: []string{`echo "Hello, " . $_GET['name'];`, `print $_POST['comment'];`, `echo $request->input('q');`},
+		safe:  []string{`echo "Hello, " . htmlspecialchars($_GET['name'], ENT_QUOTES, 'UTF-8');`, `echo esc_html($_POST['comment']);`, `echo (int) $_GET['page'];`},
+	},
+	"php-redirect-request": {
+		match: []string{`header('Location: ' . $_GET['next']);`, `wp_redirect($_REQUEST['redirect_to']);`, `return redirect($request->input('next'));`},
+		safe:  []string{`header('Location: /login');`, `wp_safe_redirect(admin_url());`},
+	},
+	"php-random-secret": {
+		match: []string{`$token = md5(uniqid(rand(), true));`, `$resetToken = mt_rand(100000, 999999);`},
+		safe:  []string{`$token = bin2hex(random_bytes(32));`, `$dice = mt_rand(1, 6);`},
+	},
+	"php-weak-password-hash": {
+		match: []string{`$hash = md5($password);`, `$row['pw'] === sha1($salt . $pass)`},
+		safe:  []string{`$hash = password_hash($password, PASSWORD_DEFAULT);`, `$etag = md5($content);`},
+	},
+	"php-wp-ajax-nopriv": {
+		match: []string{`add_action('wp_ajax_nopriv_save_form', 'myplugin_save_form');`},
+		safe:  []string{`add_action('wp_ajax_save_form', 'myplugin_save_form');`},
+	},
+	"php-wp-option-from-request": {
+		match: []string{`update_option('myplugin_api_url', $_POST['api_url']);`, `update_user_meta($id, 'role', $_REQUEST['role']);`},
+		safe:  []string{`update_option('myplugin_version', MYPLUGIN_VERSION);`},
+	},
 }
 
 func TestCodeRulesMatchAndSkip(t *testing.T) {

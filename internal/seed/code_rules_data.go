@@ -3,9 +3,10 @@ package seed
 import "regexp"
 
 var (
-	langGo = []string{"go"}
-	langPy = []string{"python"}
-	langJS = []string{"javascript", "typescript"}
+	langGo  = []string{"go"}
+	langPy  = []string{"python"}
+	langJS  = []string{"javascript", "typescript"}
+	langPHP = []string{"php"}
 	// langWeb is every language whose HTTP handlers the rules understand.
 	langWeb = []string{"go", "python", "javascript", "typescript"}
 )
@@ -32,6 +33,12 @@ const (
 	reqJS = `req(?:uest)?\.(?:query|body|params|headers|cookies)\b`
 	// reqPy is request-derived data in Flask and Django handlers.
 	reqPy = `request\.(?:args|form|values|json|data|files|cookies|headers|GET|POST|query_params|get_json)\b`
+	// reqPHP is request-derived data in PHP: the superglobals, and the
+	// request object of Laravel and Symfony.
+	reqPHP = `(?:\$_(?:GET|POST|REQUEST|COOKIE|FILES)\b|\$request->(?:input|get|query|post|all|cookie)\(|\$request->(?:query|request|cookies)->get\()`
+	// phpFn keeps a PHP function name from matching a method of the
+	// same name ($pdo->exec, Foo::system).
+	phpFn = `(?:^|[^\w>$:\\])`
 	// reqGo is request-derived data in net/http handlers.
 	reqGo = `(?:\.URL\.Query\(\)|\.FormValue\(|\.PostFormValue\(|\.URL\.Path\b|\.URL\.RawQuery\b)`
 	// sensitiveWord marks lines that handle security-sensitive values.
@@ -569,5 +576,130 @@ var codeRules = []Rule{
 		Class:   "open-redirect", CWE: "CWE-601", OWASP: owaspAccess, Severity: "medium",
 		Detail: "The redirect target comes straight from the request, so a link to this site can send a victim to any other site, which makes phishing convincing.",
 		Fix:    "Redirect only to relative paths or to hosts on a fixed allowlist.",
+	},
+	// PHP. Superglobals and the Laravel and Symfony request objects are the
+	// request; WordPress's $wpdb is the database.
+	{
+		ID: "php-sql-request", Langs: langPHP,
+		Pattern: re(`(?:\bmysqli?_query|\bpg_query|->query|->exec|->get_results|->get_row|->get_var|->get_col|\bDB::(?:select|statement|raw|unprepared))\s*\(`),
+		Require: re(reqPHP),
+		Title:   "SQL statement built from request data",
+		Class:   "sql-injection", CWE: "CWE-89", OWASP: owaspInjection, Severity: "high",
+		Detail: sqlDetail, Fix: "Use prepared statements with bound parameters (PDO or mysqli prepare, $wpdb->prepare, Laravel bindings) and keep the SQL text constant.",
+	},
+	{
+		ID: "php-sql-built", Langs: langPHP,
+		Pattern: re(`(?:\bmysqli?_query|\bpg_query|->query|->exec|->get_results|->get_row|->get_var|->get_col|\bDB::(?:select|statement|unprepared))\s*\(\s*(?:\$\w+\s*,\s*)?(?:"` + sqlKW + `[^"]*\$\w|"` + sqlKW + `[^"]*"\s*\.|'` + sqlKW + `[^']*'\s*\.)`),
+		Title:   "SQL statement built by interpolation or concatenation",
+		Class:   "sql-injection", CWE: "CWE-89", OWASP: owaspInjection, Severity: "high",
+		Detail: sqlDetail, Fix: "Use prepared statements with bound parameters (PDO or mysqli prepare, $wpdb->prepare, Laravel bindings) and keep the SQL text constant.",
+	},
+	{
+		ID: "php-include-request", Langs: langPHP,
+		Pattern: re(`\b(?:include|include_once|require|require_once)\b\s*\(?[^;]*` + reqPHP),
+		Title:   "File included from a request value",
+		Class:   "code-injection", CWE: "CWE-98", OWASP: owaspInjection, Severity: "critical",
+		Detail: "The path of an included file comes from the request. PHP runs whatever it includes, so a caller can run a file of their choosing (an upload, a log, a session file), or a remote URL when allow_url_include is on.",
+		Fix:    "Map the request value to a fixed list of files with a switch or an array, and include only names from that list.",
+	},
+	{
+		ID: "php-unserialize-request", Langs: langPHP,
+		Pattern: re(`\bunserialize\s*\([^;]*` + reqPHP),
+		Exclude: re(`allowed_classes['"]\s*=>\s*false`),
+		Title:   "unserialize of request data",
+		Class:   "unsafe-deserialization", CWE: "CWE-502", OWASP: owaspIntegrity, Severity: "high",
+		Detail: "unserialize builds objects of any class the data names and runs their magic methods (__wakeup, __destruct). With data from the request, a caller can chain the classes the application loads into code execution or file writes.",
+		Fix:    "Use json_decode for data from a caller. If unserialize is unavoidable, pass ['allowed_classes' => false].",
+	},
+	{
+		ID: "php-command-exec", Langs: langPHP,
+		Pattern: re(phpFn + `(?:system|exec|shell_exec|passthru|popen|proc_open|pcntl_exec)\s*\(\s*(?:\$|"[^"]*\$\w|(?:"[^"]*"|'[^']*')\s*\.)`),
+		Exclude: re(`escapeshellarg\s*\(|escapeshellcmd\s*\(`),
+		Title:   "Shell command built from program values",
+		Class:   "command-injection", CWE: "CWE-78", OWASP: owaspInjection, Severity: "high",
+		Detail: cmdDetail, Fix: "Pass each argument through escapeshellarg, or better, run the program with proc_open and an argument array (PHP 7.4 and later), which uses no shell.",
+	},
+	{
+		ID: "php-backtick-exec", Langs: langPHP,
+		Pattern: re(`(?:=|\becho\b|\breturn\b|\(|\.)\s*\x60[^\x60]*\$\w[^\x60]*\x60`),
+		Title:   "Backtick shell command with a variable",
+		Class:   "command-injection", CWE: "CWE-78", OWASP: owaspInjection, Severity: "high",
+		Detail: "In PHP, text between backticks runs as a shell command, exactly like shell_exec. A variable inside it is pasted into the command line unescaped.",
+		Fix:    cmdFix,
+	},
+	{
+		ID: "php-eval", Langs: langPHP,
+		Pattern: re(phpFn + `(?:(?:eval|assert)\s*\(\s*(?:\$|"[^"]*\$\w|(?:"[^"]*"|'[^']*')\s*\.)|create_function\s*\([^;]*,\s*(?:\$|"[^"]*\$\w|(?:"[^"]*"|'[^']*')\s*\.))`),
+		Title:   "eval of a non-literal string",
+		Class:   "code-injection", CWE: "CWE-95", OWASP: owaspInjection, Severity: "high",
+		Detail: "The code passed to eval (or create_function, or assert with a string in PHP 7) is built at run time. If any part of it comes from a caller, the caller's text runs as PHP.",
+		Fix:    "Remove the eval. Dispatch through a fixed array of callables, and parse data with json_decode.",
+	},
+	{
+		ID: "php-preg-replace-e", Langs: langPHP,
+		Pattern: re(`\bpreg_replace\s*\(\s*['"]([/#~|!])[^'"]*([/#~|!])[imsxuADSUXJ]*e[imsxuADSUXJ]*['"]`),
+		Title:   "preg_replace with the /e modifier",
+		Class:   "code-injection", CWE: "CWE-95", OWASP: owaspInjection, Severity: "high",
+		Detail: "The /e modifier evaluates the replacement as PHP code after substituting the matched text, so text from the subject string can run as code. PHP 7 removed it; code that still uses it runs on PHP 5.",
+		Fix:    "Use preg_replace_callback with a function that builds the replacement.",
+	},
+	{
+		ID: "php-file-from-request", Langs: langPHP,
+		Pattern: re(phpFn + `(?:file_get_contents|readfile|fopen|file|unlink|file_put_contents|copy|rename|move_uploaded_file)\s*\([^;]*` + reqPHP),
+		Exclude: re(`\bbasename\s*\(`),
+		Title:   "File path from a request value",
+		Class:   "path-traversal", CWE: "CWE-22", OWASP: owaspAccess, Severity: "high",
+		Detail: "A file is read, written or removed at a path that comes from the request. A caller can use ../ to reach any file the PHP process can access, or a URL scheme (php://, http://) with the read functions.",
+		Fix:    "Take only the file name with basename, join it to a fixed directory, and check with realpath that the result is still inside that directory.",
+	},
+	{
+		ID: "php-echo-request", Langs: langPHP,
+		Pattern: re(`\b(?:echo|print)\b[^;]*` + reqPHP),
+		Exclude: re(`\b(?:htmlspecialchars|htmlentities|esc_html|esc_attr|esc_url|intval|json_encode|e)\s*\(|\(int\)`),
+		Title:   "Request value written to the page unescaped",
+		Class:   "xss", CWE: "CWE-79", OWASP: owaspInjection, Severity: "medium",
+		Detail: "A value from the request is echoed into the response without HTML escaping, so a link can make the page run the caller's script in a victim's session.",
+		Fix:    "Escape on output with htmlspecialchars($value, ENT_QUOTES, 'UTF-8'), or esc_html and esc_attr in WordPress.",
+	},
+	{
+		ID: "php-redirect-request", Langs: langPHP,
+		Pattern: re(`(?:\bheader\s*\(\s*['"]Location:[^;]*|\bwp_redirect\s*\([^;]*|->redirect(?:To)?\s*\([^;]*|\bredirect\s*\([^;]*)` + reqPHP),
+		Title:   "Redirect to a caller-supplied URL",
+		Class:   "open-redirect", CWE: "CWE-601", OWASP: owaspAccess, Severity: "medium",
+		Detail: "The redirect target comes straight from the request, so a link to this site can send a victim to any other site, which makes phishing convincing.",
+		Fix:    "Redirect only to relative paths or to hosts on a fixed allowlist; in WordPress, use wp_safe_redirect.",
+	},
+	{
+		ID: "php-random-secret", Langs: langPHP,
+		Pattern: re(phpFn + `(?:rand|mt_rand|lcg_value|uniqid|str_shuffle)\s*\(`),
+		Require: re(sensitiveWord),
+		Title:   "Predictable random value used for a secret",
+		Class:   "insecure-random", CWE: "CWE-338", OWASP: owaspCrypto, Severity: "medium",
+		Detail: "rand, mt_rand, uniqid and str_shuffle are not cryptographically secure: their output can be predicted from a few observed values, so a token made with them can be guessed.",
+		Fix:    "Use random_bytes or random_int, for example bin2hex(random_bytes(32)).",
+	},
+	{
+		ID: "php-weak-password-hash", Langs: langPHP,
+		Pattern: re(phpFn + `(?:md5|sha1|crypt)\s*\([^;]*\$\w*(?i:pass(?:word|wd)?|pwd)\w*`),
+		Title:   "Password hashed with a fast hash",
+		Class:   "weak-hash", CWE: "CWE-916", OWASP: owaspCrypto, Severity: "medium",
+		Detail: "MD5 and SHA-1 are fast, so a leaked password database can be tested against billions of guesses per second.",
+		Fix:    "Use password_hash($password, PASSWORD_DEFAULT) and password_verify.",
+	},
+	{
+		ID: "php-wp-ajax-nopriv", Langs: langPHP,
+		Pattern: re(`\badd_action\s*\(\s*['"]wp_ajax_nopriv_`),
+		Title:   "WordPress AJAX action open to visitors who are not logged in",
+		Class:   "broken-access-control", CWE: "CWE-862", OWASP: owaspAccess, Severity: "medium",
+		Detail: "A wp_ajax_nopriv_ action runs for anyone, logged in or not. Unless its handler checks a nonce (check_ajax_referer) and does only what an anonymous visitor may do, it changes data or reveals it without authorization.",
+		Fix:    "Register only wp_ajax_ for actions that need a user, and in every handler call check_ajax_referer and current_user_can before acting.",
+	},
+	{
+		ID: "php-wp-option-from-request", Langs: langPHP,
+		Pattern: re(`\b(?:update_option|delete_option|add_option|update_user_meta|wp_update_user|wp_delete_post|wp_insert_user)\s*\([^;]*` + reqPHP),
+		Title:   "WordPress data changed from request values",
+		Class:   "broken-access-control", CWE: "CWE-862", OWASP: owaspAccess, Severity: "medium",
+		Detail: "A site option, user or post is changed with values from the request. If the handler does not check a nonce and current_user_can first, any visitor or subscriber can change it.",
+		Fix:    "Check check_admin_referer or check_ajax_referer and current_user_can with the right capability before the change, and sanitize each value.",
 	},
 }
