@@ -120,8 +120,8 @@ type sarifResult struct {
 	Properties          sarifResultProps   `json:"properties"`
 }
 
-// sarifSuppression marks a result the operator accepted outside the code:
-// in the baseline file.
+// sarifSuppression marks a result the operator accepted: in the baseline
+// file (external) or with a spackle:ignore comment (inSource).
 type sarifSuppression struct {
 	Kind          string `json:"kind"`
 	Justification string `json:"justification,omitempty"`
@@ -200,8 +200,13 @@ func renderSARIF(run Run, w io.Writer) error {
 			res.Level = "note"
 		}
 		if f.Status == finding.StatusAccepted {
-			// Code scanning shows a suppressed result as dismissed.
-			res.Suppressions = []sarifSuppression{{Kind: "external", Justification: f.AcceptReason}}
+			// Code scanning shows a suppressed result as dismissed. A
+			// spackle:ignore comment is a suppression in the source.
+			kind := "external"
+			if f.AcceptedInSource != "" {
+				kind = "inSource"
+			}
+			res.Suppressions = []sarifSuppression{{Kind: kind, Justification: f.AcceptReason}}
 		}
 		if !f.Severity.Unscored {
 			res.Properties.SecuritySeverity = fmt.Sprintf("%.1f", f.Severity.Score)

@@ -99,6 +99,7 @@ scanners = ["gitleaks"]
 baseline = "baseline.json"
 secrets_history = true
 ignore_earlier_runs = true
+inline_suppressions = false
 
 [scan.semgrep]
 config = ["p/python"]
@@ -197,6 +198,7 @@ var foundFileTreatment = map[string]string{
 	"scan.baseline":                   kept,
 	"scan.secrets_history":            kept, // reads more, never less
 	"scan.ignore_earlier_runs":        kept, // investigates more, within the same budget
+	"scan.inline_suppressions":        kept, // on by default; the file can only turn it off, which accepts less
 	"test.command":                    kept,
 	"test.single":                     kept,
 	"output.formats":                  kept,

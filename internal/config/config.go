@@ -473,7 +473,14 @@ type Scan struct {
 	// dismissals of earlier runs of the same directory (#236), so every
 	// lead is planned afresh.
 	IgnoreEarlierRuns bool `toml:"ignore_earlier_runs"`
+	// InlineSuppressions lets "spackle:ignore <rule or class> -- <reason>"
+	// comments in the scanned code accept findings. nil (the key is
+	// absent) means on; false leaves acceptance to the baseline file.
+	InlineSuppressions *bool `toml:"inline_suppressions"`
 }
+
+// InlineOn reports whether spackle:ignore comments are read.
+func (s Scan) InlineOn() bool { return s.InlineSuppressions == nil || *s.InlineSuppressions }
 
 // Semgrep is [scan.semgrep].
 type Semgrep struct {
@@ -1042,6 +1049,9 @@ func (c *Config) merge(file Config) {
 	}
 	c.Scan.SecretsHistory = c.Scan.SecretsHistory || file.Scan.SecretsHistory
 	c.Scan.IgnoreEarlierRuns = c.Scan.IgnoreEarlierRuns || file.Scan.IgnoreEarlierRuns
+	if file.Scan.InlineSuppressions != nil {
+		c.Scan.InlineSuppressions = file.Scan.InlineSuppressions
+	}
 	if len(file.Test.Command) > 0 {
 		c.Test.Command = file.Test.Command
 	}

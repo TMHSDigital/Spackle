@@ -46,6 +46,9 @@ type runner struct {
 	changed map[string]bool
 	// resume is the earlier run a resumed scan continues; nil otherwise.
 	resume *resumeState
+	// inline applies the spackle:ignore comments of a scanned directory;
+	// nil when there are none or [scan] inline_suppressions is false.
+	inline *finding.InlineMatcher
 	// ended is set once the ledger has its run.end event.
 	ended bool
 	// signer signs the reports and the ledger; nil when signing is off.
@@ -361,6 +364,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	runCreated = true
 	defer r.done(&err)
 	r.changed, r.resume = changed, resume
+	r.inline = inlineSuppressions(opts.Config.Scan, m.Files, texts, leads)
 	if agentic {
 		rt, derr := detectRuntime(ctx, opts.DetectRuntime, r.cfg.Sandbox.Runtime)
 		why := ""
@@ -814,13 +818,51 @@ func acceptFinding(led *ledger.Writer, seq int64, f *finding.Finding, stage, int
 // the fingerprint, then applies the baseline, which matches on it.
 func (r *runner) prepare(f *finding.Finding) {
 	r.fingerprint(f)
-	r.opts.baseline.Apply(f)
+	if !r.opts.baseline.Apply(f) {
+		r.inline.Apply(f)
+	}
+}
+
+// inlineSuppressions reads the spackle:ignore comments of the scanned
+// files, and the rule of every lead, so a comment can name either. The
+// comments are target content: they only change the status of a finding
+// they match, after it is investigated, so they cannot reach the plan,
+// the budget, the scope or what a tool may do.
+func inlineSuppressions(cfg config.Scan, files []walk.File, texts *walk.Texts, leads []seed.Lead) *finding.InlineMatcher {
+	if !cfg.InlineOn() {
+		return nil
+	}
+	var all []finding.InlineSuppression
+	for _, f := range files {
+		text, ok := texts.Get(f.Abs)
+		if !ok {
+			t, err := walk.ReadText(f.Abs)
+			if err != nil {
+				continue
+			}
+			text = t
+		}
+		all = append(all, finding.ParseInline(f.Rel, text)...)
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	m := finding.NewInlineMatcher(all)
+	for _, l := range leads {
+		m.NoteRule(l.File, l.Line, l.Class, l.RuleID)
+	}
+	return m
 }
 
 // noteBaseline records which baseline entries matched no finding of the
 // run (the finding is gone, or its code changed) and which have expired,
 // so the baseline can be kept current.
 func (r *runner) noteBaseline(seq int64) error {
+	for _, note := range r.inline.Notes() {
+		if _, err := r.led.Append(seq, ledger.TypeNote, note); err != nil {
+			return err
+		}
+	}
 	stale, expired := r.opts.baseline.Unused()
 	for _, group := range []struct {
 		entries []finding.BaselineEntry

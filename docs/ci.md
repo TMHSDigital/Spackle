@@ -218,6 +218,23 @@ Entries match by the finding's fingerprint, which is made from the flagged code 
 
 With a model configured, an accepted entry also reaches the reviewer: when it checks a finding whose code matches the entry's fingerprint, the entry's reason is shown to it as context it may confirm or reject. Expired entries and entries without a fingerprint are not shown. See [Earlier decisions](config.md#earlier-decisions), which also covers how a scan uses the dismissals of earlier runs.
 
+### Accept a finding in the code
+
+A comment on the flagged line, or on the line above it, accepts a finding next to the code, where it is reviewed with the change and follows the code when it moves:
+
+```go
+rows, err := db.Query("SELECT * FROM t WHERE id = " + id) // spackle:ignore sql-injection -- id is an integer the router parsed
+```
+
+```python
+# spackle:ignore py-sql-fstring -- q is a column name from a fixed list
+cur.execute(f"SELECT {q} FROM t")
+```
+
+The form is `spackle:ignore <rule or class> -- <reason>`, in the comment syntax of the file's language (`//` or `/* */`, `#`, `--`, `<!-- -->`). It names one finding class (`sql-injection`, see [findings.md](findings.md)) or one rule id of the scanner that found it (`py-sql-fstring`); there is no blanket or wildcard ignore, and a comment without a rule or class or without a reason accepts nothing. A finding it matches is treated like one a baseline entry accepts: reported with the status `accepted` and the comment's reason, it does not fail the run, the report says which comment accepted it, and in SARIF its suppression has the kind `inSource` instead of `external`. When the baseline file also matches the finding, the baseline entry is the one applied.
+
+The comments are content of the scanned code, so they only change the status of a finding they match, after it was investigated: they do not change what is planned or read, the budget, the scope or what a tool may do. A run lists every comment that accepted a finding, so a reviewer sees what the code asked to hide, every comment that matched no finding on its line or the line below, and every comment that accepts nothing and why. A scan reads at most 1,000 of them. To leave acceptance to a reviewed baseline file only, set `inline_suppressions = false` under `[scan]`.
+
 ### SARIF and code scanning
 
 The report is SARIF 2.1.0. What it carries:
@@ -228,6 +245,7 @@ The report is SARIF 2.1.0. What it carries:
 - `security-severity`: the CVSS 4.0 score, on each result and, as the highest score of its results, on each rule, which is where code scanning reads its severity labels from. Unscored findings carry none.
 - Two fingerprints. `spackle/v1` is the finding id, derived from the class and the location (and the rule, for a finding made straight from a rule hit), so the same flaw keeps its alert across runs. `spackle/content/v1` is derived from the class, the file and the text of the flagged lines instead of the line number, so a finding moved by an edit elsewhere in the file keeps it too. For a finding on a line that holds a secret it is the form earlier versions sent (`prior_fingerprints` in the JSON report), so an existing alert is not closed and opened again.
 - `confidence` and `proof_status` as result properties.
+- A suppression on each accepted finding: kind `external` when the baseline file accepted it, `inSource` when a `spackle:ignore` comment did.
 
 Set `upload-sarif: false` to skip the upload and handle the file yourself through the `sarif` output.
 

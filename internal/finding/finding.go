@@ -99,8 +99,12 @@ type Finding struct {
 	Status string   `json:"status"`
 	// DismissReason is set when Status is dismissed.
 	DismissReason string `json:"dismiss_reason,omitempty"`
-	// AcceptReason is the baseline entry's reason when Status is accepted.
+	// AcceptReason is the baseline entry's reason when Status is accepted,
+	// or the reason of the spackle:ignore comment that accepted it.
 	AcceptReason string `json:"accept_reason,omitempty"`
+	// AcceptedInSource is the file and line of the spackle:ignore comment
+	// that accepted the finding; empty when the baseline file did.
+	AcceptedInSource string `json:"accepted_in_source,omitempty"`
 }
 
 // Location says exactly where the flaw is: a file and line range, or an

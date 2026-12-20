@@ -118,6 +118,7 @@ disable_rules = []      # rule ids whose leads are dropped
 baseline = ""           # baseline file of accepted findings (spackle baseline writes one); same as --baseline
 secrets_history = false # also scan the lines each commit added for secrets (the --since range, or the whole history on a full scan); same as --secrets-history
 ignore_earlier_runs = false # plan every lead afresh instead of carrying earlier dismissals; same as --ignore-earlier-runs
+inline_suppressions = true  # let spackle:ignore comments in the scanned code accept findings
 
 [scan.semgrep]
 config = ["p/default"]  # registry packs (p/..., r/...) or rule paths inside the target
@@ -759,6 +760,7 @@ Things to know:
 | `[scan.checkov] frameworks` | none | `[]` | The Checkov frameworks to run; empty runs `cloudformation`, `bicep`, `arm`, `ansible`, `serverless` and `azure_pipelines` |
 | `secrets_history` | `--secrets-history` | `false` | Also run the built-in secret rules over the lines each commit added: the commits of the `--since` range, or every commit reachable from `HEAD` on a full scan. See [ci.md](ci.md#secrets-in-git-history) |
 | `ignore_earlier_runs` | `--ignore-earlier-runs` | `false` | Plan every lead afresh instead of carrying the dismissals of earlier agentic scans of the directory |
+| `inline_suppressions` | none | `true` | Let `spackle:ignore <rule or class> -- <reason>` comments in the scanned code accept findings. `false` leaves acceptance to the baseline file. See [ci.md](ci.md#accept-a-finding-in-the-code) |
 
 Patterns are forward-slash globs relative to the target root. `*` and `?` match within one path segment and `**` matches any number of segments, so `bench/corpus/**` excludes that tree and `**/testdata/**` excludes every `testdata` directory. A pattern with no slash, such as `*.min.js`, is also matched against the file or directory name alone.
 

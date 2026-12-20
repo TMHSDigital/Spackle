@@ -420,6 +420,9 @@ func (b builder) identity(f finding.Finding) []block {
 	if f.AcceptReason != "" {
 		out = append(out, b.kv("Accepted because", f.AcceptReason, false))
 	}
+	if f.AcceptedInSource != "" {
+		out = append(out, b.kv("Accepted by", "a "+finding.InlineDirective+" comment at "+f.AcceptedInSource, false))
+	}
 	return out
 }
 
