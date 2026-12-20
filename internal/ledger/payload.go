@@ -74,6 +74,15 @@ type MapSummary struct {
 	InfraFiles  int      `json:"infra_files"`
 	TestCommand string   `json:"test_command,omitempty"`
 	Endpoints   int      `json:"endpoints,omitempty"` // for a live target
+	// For a network scan: NetNext is the first position in the scan order
+	// that was not tried (every address and port before it was), NetNextAt
+	// the address and port there, NetTotal the number of positions, and
+	// NetOrder identifies the order (range and ports). scan --resume starts
+	// at NetNext.
+	NetNext   int    `json:"net_next,omitempty"`
+	NetNextAt string `json:"net_next_at,omitempty"`
+	NetTotal  int    `json:"net_total,omitempty"`
+	NetOrder  string `json:"net_order,omitempty"`
 }
 
 // SeederStatus is the data of a seeder event.

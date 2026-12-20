@@ -304,3 +304,60 @@ func TestScanStopsWhenCancelled(t *testing.T) {
 		t.Errorf("scan took %v to stop", e)
 	}
 }
+
+// A scan that tries everything reports Next at the end of the order; one
+// started at a position tries only what comes after it, and numbers its
+// banners after FirstID (#306).
+func TestScanStartAndNext(t *testing.T) {
+	scope := "networks = [\"192.0.2.0/30\"]\nconnections_per_second = 1000\n"
+	g := grant(t, "192.0.2.0/30", scope)
+	fn := &fakeNet{services: map[string]func(net.Conn){}}
+	res, err := Scan(context.Background(), Options{Grant: g, Dialer: fn, Sleep: func(time.Duration) {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	total := 4 * len(authz.TopPorts)
+	if res.Total != total || res.Next != total || res.NextAt != "" || res.Order != Order(g) {
+		t.Fatalf("total %d next %d at %q order %q", res.Total, res.Next, res.NextAt, res.Order)
+	}
+	// Start at the second port: the first port is not dialed again.
+	second := itoa(authz.TopPorts[1])
+	fn = &fakeNet{services: map[string]func(net.Conn){"192.0.2.3:" + second: greets("SSH-2.0-OpenSSH_9.6\r\n")}}
+	var ids []string
+	res, err = Scan(context.Background(), Options{Grant: g, Dialer: fn, Sleep: func(time.Duration) {}, Start: 4, FirstID: 7,
+		Record: func(b Banner) error { ids = append(ids, b.ID); return nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := ":" + itoa(authz.TopPorts[0])
+	for _, a := range fn.dialed {
+		if strings.HasSuffix(a, first) {
+			t.Errorf("a resumed scan dialed %s again", a)
+		}
+	}
+	if res.Attempts != total-4 || strings.Join(ids, ",") != "N-0008" {
+		t.Errorf("attempts %d, banners %v", res.Attempts, ids)
+	}
+	if _, err := Scan(context.Background(), Options{Grant: g, Dialer: fn, Start: total + 1}); err == nil {
+		t.Error("a start past the end of the order was accepted")
+	}
+}
+
+// Once Record fails the scan stops connecting, and Next stays at the first
+// position whose banner has no evidence (#306).
+func TestScanStopsWhenRecordFails(t *testing.T) {
+	g := grant(t, "192.0.2.0/24", "networks = [\"192.0.2.0/24\"]\nconnections_per_second = 1000\n")
+	fn := &fakeNet{services: map[string]func(net.Conn){"192.0.2.2:" + itoa(authz.TopPorts[0]): greets("220 ready\r\n")}}
+	disk := errors.New("no space left on device")
+	res, err := Scan(context.Background(), Options{Grant: g, Dialer: fn, Sleep: func(time.Duration) { time.Sleep(time.Millisecond) },
+		Record: func(Banner) error { return disk }})
+	if !errors.Is(err, disk) {
+		t.Fatalf("err = %v, want the Record error", err)
+	}
+	if n := len(fn.dialed); n > 100 {
+		t.Errorf("%d connections after Record failed; the scan should stop", n)
+	}
+	if res.Next != 2 || res.NextAt != "192.0.2.2:"+itoa(authz.TopPorts[0]) {
+		t.Errorf("next %d at %q, want 2 at the unrecorded banner", res.Next, res.NextAt)
+	}
+}

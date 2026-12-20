@@ -10,6 +10,7 @@ package netscan
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -78,6 +79,13 @@ type Options struct {
 	Sleep func(time.Duration)
 	// DialTimeout bounds one connection attempt; zero means two seconds.
 	DialTimeout time.Duration
+	// Start is the position in the scan order to begin at: a resumed scan
+	// passes the Next of the run it continues, and skips what that run
+	// tried. The connection cap counts from here.
+	Start int
+	// FirstID is the number of the last banner already recorded: a resumed
+	// scan numbers its banners after those of the run it continues.
+	FirstID int
 }
 
 // Result is what a scan found.
@@ -86,6 +94,29 @@ type Result struct {
 	Leads    []seed.Lead
 	Notes    []string
 	Attempts int
+	// Next is the first position in the scan order that was not tried:
+	// every address and port before it was. It equals Total when the scan
+	// tried everything, and is less after a cap, an interruption or a
+	// failed Record. NextAt names the address and port at Next.
+	Next   int
+	NextAt string
+	// Total is the number of positions in the scan order: every address of
+	// the range times every port of the policy.
+	Total int
+	// Order identifies the scan order (the range and the port list), so a
+	// resumed scan can check that Next means the same thing to it.
+	Order string
+}
+
+// Order identifies the scan order of a grant: its range and a digest of its
+// port list. Two scans with the same Order try the same address and port at
+// each position.
+func Order(g *authz.NetGrant) string {
+	h := sha256.New()
+	for _, p := range g.Ports() {
+		fmt.Fprintf(h, "%d,", p)
+	}
+	return fmt.Sprintf("%s ports:%x", g.Target(), h.Sum(nil)[:6])
 }
 
 // maxInFlight bounds the connections open at once. A port behind a firewall
@@ -129,11 +160,17 @@ func Scan(ctx context.Context, o Options) (Result, error) {
 		addrs = append(addrs, addr)
 	}
 	total := len(addrs) * len(ports)
-	limit := min(total, o.Grant.MaxConnections())
+	if o.Start < 0 || o.Start > total {
+		return Result{}, fmt.Errorf("the scan order has %d positions, so it cannot start at %d", total, o.Start)
+	}
+	start := o.Start
+	limit := min(total, start+o.Grant.MaxConnections())
+	at := func(i int) (netip.Addr, int) { return addrs[i%len(addrs)], ports[i/len(addrs)] }
 
 	type job struct {
 		addr netip.Addr
 		port int
+		slot int
 	}
 	type found struct {
 		svc   Service
@@ -141,10 +178,14 @@ func Scan(ctx context.Context, o Options) (Result, error) {
 	}
 	var (
 		mu        sync.Mutex
-		nextID    int
+		nextID    = o.FirstID
 		recordErr error
 		all       []found
 		wg        sync.WaitGroup
+		// tried marks the positions from start to limit that were tried
+		// to the end (or that the grant does not permit), so Next is the
+		// first one that was not.
+		tried = make([]bool, limit-start)
 	)
 	jobs := make(chan job)
 	workers := min(maxInFlight, max(1, limit), max(1, int(o.Grant.Rate()*(o.DialTimeout+bannerTimeout).Seconds())))
@@ -155,6 +196,12 @@ func Scan(ctx context.Context, o Options) (Result, error) {
 			for j := range jobs {
 				b, open := probe(ctx, o.Dialer, j.addr, j.port, o.DialTimeout)
 				if !open {
+					// A dial the interruption cut short tried nothing.
+					if ctx.Err() == nil {
+						mu.Lock()
+						tried[j.slot-start] = true
+						mu.Unlock()
+					}
 					continue
 				}
 				mu.Lock()
@@ -163,6 +210,9 @@ func Scan(ctx context.Context, o Options) (Result, error) {
 				if o.Record != nil && recordErr == nil {
 					recordErr = o.Record(b)
 				}
+				// A banner that could not be recorded has no evidence: the
+				// position counts as not tried.
+				tried[j.slot-start] = recordErr == nil
 				mu.Unlock()
 				svc := identify(b)
 				f := found{svc: svc, leads: serviceLeads(svc, b)}
@@ -176,16 +226,27 @@ func Scan(ctx context.Context, o Options) (Result, error) {
 		}()
 	}
 
-	var res Result
-	for i := 0; i < limit; i++ {
-		j := job{addr: addrs[i%len(addrs)], port: ports[i/len(addrs)]}
+	res := Result{Total: total, Order: Order(o.Grant)}
+	failed := func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return recordErr != nil
+	}
+	for i := start; i < limit; i++ {
+		j := job{slot: i}
+		j.addr, j.port = at(i)
 		if err := o.Grant.Permits(j.addr, j.port); err != nil {
+			mu.Lock()
+			tried[i-start] = true
+			mu.Unlock()
 			continue
 		}
 		if res.Attempts > 0 {
 			o.Sleep(interval)
 		}
-		if ctx.Err() != nil {
+		// Once a banner could not be recorded, connecting on would find
+		// services with no evidence: stop here.
+		if ctx.Err() != nil || failed() {
 			break
 		}
 		select {
@@ -196,6 +257,18 @@ func Scan(ctx context.Context, o Options) (Result, error) {
 	}
 	close(jobs)
 	wg.Wait()
+
+	res.Next = limit
+	for i, ok := range tried {
+		if !ok {
+			res.Next = start + i
+			break
+		}
+	}
+	if res.Next < total {
+		a, p := at(res.Next)
+		res.NextAt = netip.AddrPortFrom(a, uint16(p)).String() //nolint:gosec // ports come from the grant, 1 to 65535
+	}
 
 	slices.SortFunc(all, func(a, b found) int {
 		if c := netip.MustParseAddr(a.svc.Address).Compare(netip.MustParseAddr(b.svc.Address)); c != 0 {
@@ -210,10 +283,18 @@ func Scan(ctx context.Context, o Options) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return res, err
 	}
-	if limit < total {
-		res.Notes = append(res.Notes, capNote(o.Grant.MaxConnections(), total, addrs, ports))
+	if recordErr != nil {
+		return res, recordErr
 	}
-	return res, recordErr
+	if limit < total {
+		if start == 0 {
+			res.Notes = append(res.Notes, capNote(o.Grant.MaxConnections(), total, addrs, ports))
+		} else {
+			res.Notes = append(res.Notes, fmt.Sprintf("The scope's cap of %d connections was reached: this run tried positions %d to %d of the %d in the scan order, and %s and the addresses and ports after it were not tried. Resume the run again to continue.",
+				o.Grant.MaxConnections(), start+1, limit, total, res.NextAt))
+		}
+	}
+	return res, nil
 }
 
 // capNote says how far a capped scan got. The work goes port by port across

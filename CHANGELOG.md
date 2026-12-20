@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- An interrupted network scan no longer discards what it found: the findings so far are recorded, the run ends `interrupted` with a note of the address and port where it stopped, and `spackle scan net:<range> --resume <run id>` skips what the earlier run tried and carries its findings and banners. A scan whose evidence cannot be written stops connecting at once instead of scanning the rest of the range (#306).
 - `spackle m365 hunt` infers the expected countries from accounts, not sign-ins: a country is expected when at least three accounts, or a fifth of them, sign in from it, and never when only one account does, so an attacker replaying one session many times no longer makes their own country expected and the result clean. The result names the inferred countries and suggests `--country`, and the JSON has `expected_countries_inferred` (#347).
 - The browser integration tests no longer skip in the CI sandbox job when no browser is found: under `SPACKLE_REQUIRE_RUNTIME=1` a missing browser fails them, they run even in `-short` mode, and the job's log names the browser and version that ran (#358).
 - Python, JavaScript and TypeScript parsing no longer runs one file at a time: up to four instances of the parser module (fewer on smaller machines) parse side by side, each with its own memory cap. 400 parses of a 5 KB file on eight workers took 0.9 s instead of 3.3 s (#365).

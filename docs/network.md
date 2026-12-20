@@ -42,6 +42,14 @@ Findings that need no CVE:
 
 Each finding names the address and port and has the banner as its evidence.
 
+## Interrupted and capped scans
+
+A scan that is interrupted (Ctrl-C, a CI job timeout, a closed SSH session) keeps what it found: the findings from the banners recorded so far are written to the report, the run ends with outcome `interrupted`, the command exits 3, and a note names the address and port where the scan stopped. Every address and port before that point in the scan order was tried.
+
+`spackle scan net:<range> --resume <run id>` continues such a run, or one that reached `max_connections`. The new run skips the addresses and ports the earlier run tried, takes a new `max_connections` from the scope, copies the earlier run's banners into its own evidence and carries its findings into its report, so that report is complete on its own. A resume is refused for a run of another range, after the scope's port list changed (the scan order would no longer match), and for a run that tried everything.
+
+If a banner cannot be written to the evidence folder (a full disk, say), the scan stops connecting at once and the run fails with the position where it stopped.
+
 ## The vulnerability feed
 
 Versions are matched to CVEs only from a feed file you supply with `--vuln-feed`. Spackle bundles no CVE data, so a finding of a vulnerable version is exactly as good as your feed. The file is JSON:
