@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/assets/wordmark.webp" alt="spackle: Find it. Prove it. Explain it. Fix it." width="520"/>
+<p><img src="docs/assets/readme/header.svg" alt="spackle: Finds the cracks. Proves they are real. Patches them. A hairline crack runs across a plaster wall while a putty knife fills it in." width="100%"/></p>
 
 <p><strong>Agentic security and debugging that finds real flaws, proves them, explains how they would be exploited, and fixes them.</strong></p>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/TMHSDigital/Spackle/ci.yml?branch=main&label=ci)](https://github.com/TMHSDigital/Spackle/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/TMHSDigital/Spackle?label=release)](https://github.com/TMHSDigital/Spackle/releases)
-[![Go Reference](https://pkg.go.dev/badge/github.com/TMHSDigital/spackle.svg)](https://pkg.go.dev/github.com/TMHSDigital/spackle)
-[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/TMHSDigital/Spackle?label=scorecard)](https://scorecard.dev/viewer/?uri=github.com/TMHSDigital/Spackle)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/TMHSDigital/Spackle/ci.yml?style=flat&labelColor=E4DDD1&branch=main&label=ci)](https://github.com/TMHSDigital/Spackle/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/TMHSDigital/Spackle?style=flat&labelColor=E4DDD1&label=release&color=C4501B)](https://github.com/TMHSDigital/Spackle/releases)
+[![Go Reference](https://img.shields.io/github/go-mod/go-version/TMHSDigital/Spackle?style=flat&labelColor=E4DDD1&label=go&color=6B5D4F&logo=go&logoColor=1F1813)](https://pkg.go.dev/github.com/TMHSDigital/spackle)
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/TMHSDigital/Spackle?style=flat&labelColor=E4DDD1&label=scorecard)](https://scorecard.dev/viewer/?uri=github.com/TMHSDigital/Spackle)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-1A5A31?style=flat&labelColor=E4DDD1)](LICENSE)
 
 **[Website](https://tmhsdigital.github.io/Spackle/)** · [Quick start](#quick-start) · [How it works](#how-it-works) · [Findings](#anatomy-of-a-finding) · [Running targets](#running-target-mode) · [CI and pre-commit](#ci-and-pre-commit) · [MCP](#mcp) · [Configuration](#configuration) · [Changelog](CHANGELOG.md)
 
@@ -29,7 +29,11 @@ Point it at your own code, your own running application, or your own infrastruct
 > [!IMPORTANT]
 > **Authorized use only.** Point Spackle at systems you own or have explicit written permission to test. Testing someone else's system without consent is not security work and may be a crime. You are responsible for complying with the laws that apply to you.
 
+<img src="docs/assets/readme/divider.svg" alt="" width="100%"/>
+
 ## One finding, start to finish
+
+<p align="center"><img src="docs/assets/readme/steps.svg" alt="Find it. Prove it. Explain it. Fix it." width="600"/></p>
 
 This is `SPK-8253B6AF`, real output from a running-target scan of the bundled demo app on localhost with no model configured. [The same finding in full](#anatomy-of-a-finding) is further down.
 
@@ -462,6 +466,8 @@ Spackle is new. Semgrep, CodeQL, Snyk, nuclei and the others are established, an
 - This is agentic work. It needs a capable tool-calling model. Small local models produce malformed answers; Spackle rejects those and falls back to reporting leads, which is safe but not useful.
 - Running-target mode renders pages in a local Chrome, Chromium or Edge when one is installed, with every request it makes sent through the scope; without one it reads raw HTML. It does not log in through the browser: logins are a form post or a token endpoint.
 - A model writes the proofs. `demonstrated` means the proof ran and printed an unguessable marker. Read the stored proof before you rely on it.
+
+<img src="docs/assets/readme/divider.svg" alt="" width="100%"/>
 
 ## Security
 
