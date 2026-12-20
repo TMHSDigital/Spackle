@@ -62,7 +62,8 @@ func TestOutlookRuleHidingActions(t *testing.T) {
 		{"move and mark read", `[{"ActionType":"MoveToFolder","Folder":"RSS Feeds"},{"ActionType":"MarkAsRead"}]`, "moves messages to RSS Feeds, marks them read"},
 		{"nested actions", `{"Actions":[{"ActionType":"MoveToFolder","FolderName":"Conversation History"}]}`, "moves messages to Conversation History"},
 		{"permanent delete", `[{"ActionType":"PermanentDelete"}]`, "deletes messages"},
-		{"plain text", `MoveToFolder: Junk Email; MarkAsRead`, "moves messages to junk, marks them read"},
+		{"plain text", `MoveToFolder: Junk Email; MarkAsRead`, "moves messages to Junk Email, marks them read"},
+		{"folder path", `[{"ActionType":"MoveToFolder","Folder":"pat@corp.test\\Archive"}]`, "moves messages to pat@corp.test\\Archive"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -82,6 +83,11 @@ func TestOutlookRulesThatDoNotHideOrLeak(t *testing.T) {
 	for name, props := range map[string]map[string]string{
 		"ordinary folder": {"RuleOperation": "AddMailboxRule", "RuleName": "Projects",
 			"RuleActions": `[{"ActionType":"MoveToFolder","Folder":"Projects"},{"ActionType":"MarkAsRead"}]`},
+		// a folder that only contains the name of a well-known one (#353)
+		"own archive folder": {"RuleOperation": "AddMailboxRule", "RuleName": "Newsletters",
+			"RuleActions": `[{"ActionType":"MoveToFolder","Folder":"Project Archive 2026"}]`},
+		"own archive folder, plain text": {"RuleOperation": "AddMailboxRule", "RuleName": "Newsletters",
+			"RuleActions": `MoveToFolder: Project Archive 2026; MarkAsRead`},
 		"internal forward": {"RuleOperation": "AddMailboxRule", "RuleName": "Cover",
 			"RuleActions": `[{"ActionType":"Forward","Recipients":["sam@corp.test"]}]`},
 		"removed rule": {"RuleOperation": "RemoveMailboxRule", "RuleName": ".",

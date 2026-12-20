@@ -340,3 +340,19 @@ func TestNoInferredCountrySaysSo(t *testing.T) {
 		t.Errorf("a given country list is not checked: %+v", r.Findings)
 	}
 }
+
+// Get-InboxRule: a rule that moves mail to a folder whose name only contains
+// "archive" is not a hide finding; one that moves it to the Archive folder
+// itself is (#353).
+func TestInboxRuleArchiveFolders(t *testing.T) {
+	csv := "#TYPE Selected.Microsoft.Exchange.Management.Common.InboxRule\n" +
+		"MailboxOwnerId,Name,Enabled,ForwardTo,RedirectTo,ForwardAsAttachmentTo,DeleteMessage,MarkAsRead,MoveToFolder\n" +
+		"pat@corp.test,Newsletters,True,,,,False,False,Project Archive 2026\n" +
+		"pat@corp.test,Old mail,True,,,,False,False,Archives of 2019\n" +
+		"kim@corp.test,x,True,,,,False,False,kim@corp.test\\Archive\n"
+	r := huntFiles(t, map[string]string{"inboxrules.csv": csv}, Options{})
+	f := oneFinding(t, r, "inbox-rule-hide")
+	if f.User != "kim@corp.test" || !strings.Contains(f.Title, `moves messages to kim@corp.test\Archive`) {
+		t.Errorf("hide finding = %s: %s", f.User, f.Title)
+	}
+}

@@ -79,8 +79,23 @@ var emailRE = regexp.MustCompile(`(?i)[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}`)
 // authentication, so MFA does not protect them.
 var legacyClients = []string{"imap", "pop", "smtp", "activesync", "other clients", "exchange web services", "outlook anywhere", "mapi", "autodiscover", "offline address book", "reporting web services"}
 
-// hideFolders are folders attackers move mail to so the owner misses it.
-var hideFolders = []string{"rss", "conversation history", "archive", "junk", "deleted items"}
+// hideFolders are the well-known folders attackers move mail to so the
+// owner misses it. A folder matches only by its whole name, so a user's own
+// "Project Archive 2026" is not one of them.
+var hideFolders = map[string]bool{
+	"rss": true, "rss feeds": true, "rss subscriptions": true,
+	"conversation history": true, "archive": true,
+	"junk": true, "junk email": true, "junk e-mail": true, "deleted items": true,
+}
+
+// isHideFolder reports whether a folder, given by name or by path (such as
+// mailbox:\Junk Email), is one of the hideFolders.
+func isHideFolder(folder string) bool {
+	if i := strings.LastIndexAny(folder, `\/`); i >= 0 {
+		folder = folder[i+1:]
+	}
+	return hideFolders[lower(folder)]
+}
 
 // riskyScopes are consent permissions that give mail or file access.
 var riskyScopes = []string{"mail.read", "mail.readwrite", "mail.send", "mailboxsettings.readwrite", "files.read.all", "files.readwrite.all", "full_access_as_app", "sites.readwrite.all", "ews.accessasuser.all"}
@@ -315,12 +330,19 @@ func readRuleActions(s string) ruleActions {
 		a.forward = s
 		a.del = strings.Contains(low, "delete")
 		a.markRead = strings.Contains(low, "markasread") || strings.Contains(low, "mark as read")
-		if strings.Contains(low, "move") {
-			for _, f := range hideFolders {
-				if strings.Contains(low, f) {
-					a.folder = f
-					break
-				}
+		// Each action is one clause, such as "MoveToFolder: Junk Email";
+		// the folder is what follows the last colon of a move clause.
+		for _, clause := range strings.FieldsFunc(s, func(r rune) bool { return r == ';' || r == ',' || r == '\n' }) {
+			if !strings.Contains(lower(clause), "move") {
+				continue
+			}
+			folder := clause
+			if i := strings.LastIndex(clause, ":"); i >= 0 {
+				folder = clause[i+1:]
+			}
+			if isHideFolder(folder) {
+				a.folder = strings.TrimSpace(folder)
+				break
 			}
 		}
 		return a
@@ -351,7 +373,7 @@ func (a *ruleActions) walk(v any) {
 		case strings.Contains(kind, "markasread") || strings.Contains(kind, "markread"):
 			a.markRead = true
 		case strings.Contains(kind, "move"):
-			if a.folder == "" || !containsAny(a.folder, hideFolders) {
+			if a.folder == "" || !isHideFolder(a.folder) {
 				a.folder = folderName(x)
 			}
 		}
@@ -403,7 +425,7 @@ func hideReason(name string, del, markRead bool, folder string) string {
 	if del {
 		why = append(why, "deletes messages")
 	}
-	if folder != "" && containsAny(folder, hideFolders) {
+	if folder != "" && isHideFolder(folder) {
 		why = append(why, "moves messages to "+strings.TrimSpace(folder))
 	}
 	if markRead && len(why) > 0 {
