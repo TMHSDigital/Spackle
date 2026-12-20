@@ -255,3 +255,88 @@ func TestUnreadableTimeIsLeftOutOfTravel(t *testing.T) {
 		t.Fatalf("unreadable %d, result %q", r.UnreadableTimes, r.Result)
 	}
 }
+
+// takeoverLog is five accounts signing in 100 times from the US, then an
+// attacker replaying one account's session 12 times from NG, after the
+// account's last US sign-in so impossible travel does not fire (#347).
+func takeoverLog() *Data {
+	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	d := &Data{}
+	users := []string{"ann", "bob", "cy", "dee", "eve"}
+	for i := 0; i < 100; i++ {
+		d.Events = append(d.Events, Event{Source: "signin", Time: at.Add(time.Duration(i) * 20 * time.Minute),
+			User: users[i%len(users)] + "@example.test", IP: "198.51.100.7", Country: "US", OK: true})
+	}
+	end := at.Add(100 * 20 * time.Minute)
+	for i := 0; i < 12; i++ {
+		d.Events = append(d.Events, Event{Source: "signin", Time: end.Add(time.Duration(2+i) * time.Hour),
+			User: "ann@example.test", IP: "203.0.113.9", Country: "NG", OK: true})
+	}
+	return d
+}
+
+// An attacker whose one account signs in often does not make their own
+// country expected: countries are inferred from accounts, not sign-ins.
+func TestFrequentAttackerCountryIsNotExpected(t *testing.T) {
+	r := Hunt(takeoverLog(), Options{})
+	if strings.Join(r.Countries, ",") != "US" || !r.CountriesInferred {
+		t.Errorf("expected countries %v (inferred %v), want US", r.Countries, r.CountriesInferred)
+	}
+	f := findings(r, "unusual-country")
+	if len(f) != 1 || f[0].User != "ann@example.test" || !strings.Contains(f[0].Title, "NG (12 time(s))") {
+		t.Fatalf("unusual-country %+v; result %q", f, r.Result)
+	}
+	for _, s := range []string{"expected countries (US) were inferred", "--country"} {
+		if !strings.Contains(r.Result, s) {
+			t.Errorf("result %q lacks %q", r.Result, s)
+		}
+	}
+	if !strings.Contains(Markdown(r), "US") {
+		t.Error("the report does not list the inferred countries")
+	}
+	// Given countries are not called inferred.
+	r = Hunt(takeoverLog(), Options{Countries: []string{"US"}})
+	if r.CountriesInferred || strings.Contains(r.Result, "inferred") {
+		t.Errorf("given countries reported as inferred: %q", r.Result)
+	}
+}
+
+// A country is inferred from at least three accounts, or a fifth of them,
+// and never from one account alone, however many there are.
+func TestInferCountries(t *testing.T) {
+	acct := func(names ...string) map[string]bool {
+		m := map[string]bool{}
+		for _, n := range names {
+			m[n] = true
+		}
+		return m
+	}
+	for _, c := range []struct {
+		name string
+		in   map[string]map[string]bool
+		want string
+	}{
+		{"three accounts", map[string]map[string]bool{"US": acct("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p"), "CA": acct("a", "b", "c")}, "CA,US"},
+		{"two of 16 is under a fifth", map[string]map[string]bool{"US": acct("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p"), "CA": acct("a", "b")}, "US"},
+		{"two of five is a fifth", map[string]map[string]bool{"US": acct("a", "b", "c", "d", "e"), "CA": acct("a", "b")}, "CA,US"},
+		{"one account of two", map[string]map[string]bool{"US": acct("a", "b"), "NG": acct("a")}, "US"},
+		{"one account alone", map[string]map[string]bool{"US": acct("a")}, ""},
+	} {
+		if got := strings.Join(inferCountries(c.in), ","); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// With no country given and none inferred (one account), the unusual-country
+// check cannot judge: the result says so and points at --country.
+func TestNoInferredCountrySaysSo(t *testing.T) {
+	_, r := hunt(t, "clean", Options{})
+	if len(r.Countries) != 0 || !strings.Contains(r.Result, "No country was inferred") || !strings.Contains(r.Result, "--country") {
+		t.Errorf("countries %v result %q", r.Countries, r.Result)
+	}
+	_, r = hunt(t, "clean", Options{Countries: []string{"CA"}})
+	if len(findings(r, "unusual-country")) != 1 {
+		t.Errorf("a given country list is not checked: %+v", r.Findings)
+	}
+}

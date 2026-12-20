@@ -32,8 +32,11 @@ type Report struct {
 	From       time.Time `json:"from"`
 	To         time.Time `json:"to"`
 	Countries  []string  `json:"expected_countries"`
-	Findings   []Finding `json:"findings"`
-	Result     string    `json:"result"`
+	// CountriesInferred is true when the expected countries were inferred
+	// from the sign-ins because no --country was given.
+	CountriesInferred bool      `json:"expected_countries_inferred"`
+	Findings          []Finding `json:"findings"`
+	Result            string    `json:"result"`
 	// UnreadableTimes counts log rows whose time could not be read. They
 	// are left out of the sign-in and download checks, which compare times.
 	UnreadableTimes int `json:"unreadable_times,omitempty"`
@@ -49,15 +52,21 @@ type Options struct {
 	// those of the accounts in the logs.
 	Domains []string
 	// Countries are the countries sign-ins are expected from. When empty,
-	// every country with at least a tenth of the successful sign-ins is.
+	// they are inferred from the accounts that sign in successfully: see
+	// inferCountries.
 	Countries []string
 }
 
 // Thresholds of the checks.
 const (
-	travelWindow    = time.Hour
-	downloadsPerHr  = 100
-	sprayUsers      = 10
+	travelWindow   = time.Hour
+	downloadsPerHr = 100
+	sprayUsers     = 10
+	// A country is inferred as expected when at least expectUsers accounts,
+	// or expectShare of the accounts, sign in from it, and never when only
+	// one account does.
+	expectUsers     = 3
+	expectShare     = 0.2
 	maxEvidence     = 5
 	maxEvidenceLine = 600
 )
@@ -125,6 +134,7 @@ type hunter struct {
 	own     map[string]bool
 	r       *Report
 	expectC map[string]bool
+	signIns int // successful sign-ins with a readable time
 }
 
 func (h *hunter) external(addrs string) []string {
@@ -212,6 +222,14 @@ func Hunt(d *Data, opts Options) Report {
 		r.Result += ". This is not proof that no account was taken over: logs outside these files and dates were not reviewed."
 	} else {
 		r.Result = fmt.Sprintf("%d indicator(s) found in the supplied logs.", len(r.Findings))
+	}
+	if r.CountriesInferred && h.signIns > 0 {
+		if len(r.Countries) > 0 {
+			r.Result += " The expected countries (" + strings.Join(r.Countries, ", ") + ") were inferred from the sign-ins"
+		} else {
+			r.Result += " No country was inferred as expected, so sign-ins were not checked for unusual countries"
+		}
+		r.Result += fmt.Sprintf(": a country counts when at least %d accounts, or %d%% of the accounts, sign in from it, and never when only one account does. Name the countries the organization works from with --country to replace them.", expectUsers, int(expectShare*100))
 	}
 	if r.UnreadableTimes > 0 {
 		r.Result += fmt.Sprintf(" %d log row(s) had a time in a form that could not be read; they were left out of the sign-in and download checks. Export with ISO 8601 times (for example 2026-12-01T09:30:00Z) to include them.", r.UnreadableTimes)
@@ -538,6 +556,30 @@ func orUnknown(s string) string {
 	return s
 }
 
+// inferCountries picks the expected countries when none were given. It
+// counts accounts, not sign-ins: one attacker replaying a session signs in
+// often, from one account, and must not make their own country expected. A
+// country is expected when at least expectUsers accounts, or expectShare of
+// all accounts with a located sign-in, sign in from it, and never when only
+// one account does.
+func inferCountries(byCountry map[string]map[string]bool) []string {
+	all := map[string]bool{}
+	for _, users := range byCountry {
+		for u := range users {
+			all[u] = true
+		}
+	}
+	var out []string
+	for c, users := range byCountry {
+		n := len(users)
+		if n >= 2 && (n >= expectUsers || float64(n) >= expectShare*float64(len(all))) {
+			out = append(out, c)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 func isLegacy(client string) bool {
 	return client != "" && containsAny(client, legacyClients)
 }
@@ -546,7 +588,8 @@ func isLegacy(client string) bool {
 // password spraying.
 func (h *hunter) signInChecks(expected []string) {
 	var ok []Event
-	byCountry := map[string]int{}
+	defer func() { h.signIns = len(ok) }()
+	byCountry := map[string]map[string]bool{} // country -> accounts signing in from it
 	failsByIP := map[string]map[string]bool{}
 	failEv := map[string][]Event{}
 	for _, e := range h.d.Events {
@@ -567,17 +610,20 @@ func (h *hunter) signInChecks(expected []string) {
 		}
 		ok = append(ok, e)
 		if e.Country != "" {
-			byCountry[strings.ToUpper(e.Country)]++
+			c := strings.ToUpper(e.Country)
+			if byCountry[c] == nil {
+				byCountry[c] = map[string]bool{}
+			}
+			byCountry[c][e.User] = true
 		}
 	}
 	for _, c := range expected {
 		h.expectC[strings.ToUpper(strings.TrimSpace(c))] = true
 	}
 	if len(expected) == 0 {
-		for c, n := range byCountry {
-			if n*10 >= len(ok) {
-				h.expectC[c] = true
-			}
+		h.r.CountriesInferred = true
+		for _, c := range inferCountries(byCountry) {
+			h.expectC[c] = true
 		}
 	}
 	for c := range h.expectC {
@@ -593,7 +639,9 @@ func (h *hunter) signInChecks(expected []string) {
 	var legacyUsers []string
 	for _, e := range ok {
 		c := strings.ToUpper(e.Country)
-		if c != "" && !h.expectC[c] {
+		// With no expected country at all (none given, none inferred) there
+		// is nothing to compare with: the result says so instead.
+		if c != "" && len(h.expectC) > 0 && !h.expectC[c] {
 			k := key{e.User, c}
 			if unusual[k] == nil {
 				keys = append(keys, k)

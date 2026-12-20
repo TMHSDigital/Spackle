@@ -10,6 +10,7 @@
     "from",
     "to",
     "expected_countries",
+    "expected_countries_inferred",
     "findings",
     "result"
   ],
@@ -43,6 +44,10 @@
       "items": {
         "type": "string"
       }
+    },
+    "expected_countries_inferred": {
+      "type": "boolean",
+      "description": "True when no --country was given and the expected countries were inferred from the sign-ins."
     },
     "result": {
       "type": "string"

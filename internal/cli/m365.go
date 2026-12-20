@@ -85,7 +85,7 @@ func runM365Hunt(env Env, args []string) int {
 	out := fs.String("out", "", "`file` to write the report to instead of standard output")
 	var domains, countries listFlag
 	fs.Var(&domains, "domain", "the organization's own mail `domain`, for telling external forwarding apart; may be repeated (the domains of the accounts in the logs are always included)")
-	fs.Var(&countries, "country", "`code` of a country sign-ins are expected from, as Entra writes it (US, GB); may be repeated. Default: every country with a tenth of the successful sign-ins")
+	fs.Var(&countries, "country", "`code` of a country sign-ins are expected from, as Entra writes it (US, GB); may be repeated. Default: inferred from the sign-ins, every country at least 3 accounts or a fifth of the accounts sign in from, never one used by a single account")
 	summarize := fs.Bool("summarize", false, "ask the configured model for a short narrative of the findings; it is shown pseudonymized findings only, never log lines, accounts, addresses or IPs")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
