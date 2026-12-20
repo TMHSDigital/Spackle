@@ -444,13 +444,14 @@ There is no telemetry and no update check. `spackle intel update`, which you run
 <!-- bench:start -->
 | Date | Version | Model | Mode | Precision | Recall | Verified-fix rate | Cost per finding |
 |---|---|---|---|---|---|---|---|
+| 2026-12-20 | v0.5.1-66-ga4c0e74 | none | deterministic | 74.4% | 63.0% | n/a | n/a |
 | 2026-12-11 | v0.3.0-36-ga793b32 | opus | agentic | 63.8% | 79.0% | 70.0% | $1.6475 |
 | 2026-12-09 | v0.2.2-97-g35d177f | none | deterministic | 74.3% | 68.4% | n/a | n/a |
 | 2026-12-09 | v0.2.2-97-g35d177f | opus | agentic | 68.1% | 84.2% | 71.9% | $1.4724 |
 | 2026-11-22 | 0.1.0 | none | deterministic | 83.9% | 68.4% | n/a | n/a |
 <!-- bench:end -->
 
-The agentic rows ran the same corpus with the model run through Claude Code (opus) and Docker as the sandbox. The 2026-12-11 run, four fixtures at a time, finds 30 of the 38 planted flaws where the deterministic stages alone find 26, flags one of the six decoys, and 70.0% of the flaws it found have a fix that was verified in the sandbox. In two of its fixtures the flaw was found and demonstrated but reported in the file where the input arrives, not the file of the sink the ground truth names, so each scores as false positives and a miss. Runs of the same model vary: the 2026-12-09 run found 32 and flagged no decoy. Every row since 2026-12-09 was scored with the matching rule that also counts a flaw inside the range a finding reports; the 0.1.0 row predates it.
+The agentic rows ran the same corpus with the model run through Claude Code (opus) and Docker as the sandbox. The 2026-12-11 run, four fixtures at a time, finds 30 of the 38 planted flaws where the deterministic stages alone find 26, flags one of the six decoys, and 70.0% of the flaws it found have a fix that was verified in the sandbox. In two of its fixtures the flaw was found and demonstrated but reported in the file where the input arrives, not the file of the sink the ground truth names, so each scores as false positives and a miss. Runs of the same model vary: the 2026-12-09 run found 32 and flagged no decoy. The 2026-12-20 row ran on the corpus after eleven hard fixtures were added (43 fixtures, 46 planted flaws); the rows before it ran on 32 fixtures or fewer, so it is not comparable with them. Every row since 2026-12-09 was scored with the matching rule that also counts a flaw inside the range a finding reports; the 0.1.0 row predates it.
 
 Small synthetic fixtures are not your codebase, and these numbers will not transfer to it unchanged. [docs/benchmark.md](docs/benchmark.md) explains the scoring and how to run it with your own model.
 
