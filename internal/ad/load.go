@@ -223,6 +223,7 @@ func loadBloodHound(d *Directory, raw []byte) (string, error) {
 		p.SPNs = append(p.SPNs, strs(props["serviceprincipalnames"])...)
 		p.PwdLastSet = filetime(num(props["pwdlastset"]))
 		p.LastLogon = filetime(num(props["lastlogontimestamp"]))
+		p.Created = filetime(num(props["whencreated"]))
 		for _, m := range o.Members {
 			p.Members = append(p.Members, normID(m.ObjectIdentifier))
 			d.principal(m.ObjectIdentifier, strings.ToLower(m.ObjectType))
@@ -471,6 +472,7 @@ func loadLDIF(d *Directory, r io.Reader) error {
 		p.PwdLastSet = filetime(pls)
 		ll, _ := strconv.ParseInt(first("lastlogontimestamp"), 10, 64)
 		p.LastLogon = filetime(ll)
+		p.Created = generalizedTime(first("whencreated"))
 		if kind == "computer" {
 			p.IsDC = uac&0x2000 != 0 // SERVER_TRUST_ACCOUNT
 			computers++

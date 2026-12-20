@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `spackle ad review` counts an enabled account that never logged on as stale when its password was set, or the account created, more than 90 days ago and the export has `lastLogonTimestamp` for other accounts. The finding names those accounts as never logged on, and the `ldifde` command in the docs now exports `whenCreated` (#353).
 - An interrupted network scan no longer discards what it found: the findings so far are recorded, the run ends `interrupted` with a note of the address and port where it stopped, and `spackle scan net:<range> --resume <run id>` skips what the earlier run tried and carries its findings and banners. A scan whose evidence cannot be written stops connecting at once instead of scanning the rest of the range (#306).
 - `spackle m365 hunt` infers the expected countries from accounts, not sign-ins: a country is expected when at least three accounts, or a fifth of them, sign in from it, and never when only one account does, so an attacker replaying one session many times no longer makes their own country expected and the result clean. The result names the inferred countries and suggests `--country`, and the JSON has `expected_countries_inferred` (#347).
 - The browser integration tests no longer skip in the CI sandbox job when no browser is found: under `SPACKLE_REQUIRE_RUNTIME=1` a missing browser fails them, they run even in `-short` mode, and the job's log names the browser and version that ran (#358).

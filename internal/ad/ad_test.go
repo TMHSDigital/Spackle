@@ -242,3 +242,38 @@ func TestLDIFWithoutAttributesIsNotAssessed(t *testing.T) {
 		}
 	}
 }
+
+// An enabled account that never logged on is stale once its password was
+// set, or the account created, more than 90 days ago, when the export has
+// lastLogonTimestamp for other accounts (#353).
+func TestNeverUsedAccountIsStale(t *testing.T) {
+	ft := func(tm time.Time) string { return strconv.FormatInt(tm.Unix()*10000000+116444736000000000, 10) }
+	user := func(name, extra string) string {
+		return "dn: CN=" + name + ",OU=Staff,DC=corp,DC=example,DC=test\nobjectClass: user\nsAMAccountName: " + name + "\nuserAccountControl: 512\n" + extra + "\n"
+	}
+	ldif := "dn: DC=corp,DC=example,DC=test\nobjectClass: domainDNS\n\n" +
+		user("active", "pwdLastSet: "+ft(now.AddDate(0, -1, 0))+"\nlastLogonTimestamp: "+ft(now.AddDate(0, 0, -3))+"\n") +
+		user("gone", "pwdLastSet: "+ft(now.AddDate(-2, 0, 0))+"\nlastLogonTimestamp: "+ft(now.AddDate(-1, 0, 0))+"\n") +
+		user("neverused", "pwdLastSet: "+ft(time.Date(2012, 1, 1, 0, 0, 0, 0, time.UTC))+"\n") +
+		user("oldcreated", "whenCreated: 20190601120000.0Z\n") +
+		user("newhire", "pwdLastSet: "+ft(now.AddDate(0, 0, -10))+"\nwhenCreated: "+now.AddDate(0, 0, -10).Format("20060102150405")+".0Z\n") +
+		user("unknown", "")
+	p := filepath.Join(t.TempDir(), "d.ldf")
+	if err := os.WriteFile(p, []byte(ldif), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d, _, err := Load([]string{p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, ok := byCheck(Analyze(d, now))["stale-accounts"]
+	if !ok {
+		t.Fatal("no stale-accounts finding")
+	}
+	if want := []string{"gone", "neverused", "oldcreated"}; !slices.Equal(f.Accounts, want) {
+		t.Errorf("stale accounts = %v, want %v", f.Accounts, want)
+	}
+	if !strings.Contains(f.Detail, "Never logged on") || !strings.Contains(f.Detail, ": neverused, oldcreated.") {
+		t.Errorf("detail does not name the never-used accounts: %s", f.Detail)
+	}
+}

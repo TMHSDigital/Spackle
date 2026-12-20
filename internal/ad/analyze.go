@@ -192,7 +192,7 @@ func Analyze(d *Directory, now time.Time) Review {
 		{"constrained-delegation-any-protocol", "delegation", "medium", "Constrained delegation with protocol transition", "The account can obtain tickets to its delegated services as any user, without that user authenticating.", "Turn off protocol transition (use Kerberos only) unless the service needs it, and review the delegated services.",
 			func(p *Principal) bool { return p.T2A4D }, []string{"user", "computer"}, "useraccountcontrol"},
 		{"stale-accounts", "hygiene", "low", "Enabled accounts not used for 90 days", "Unused accounts keep working credentials that nobody watches.", "Disable the accounts, and delete them after a waiting period.",
-			func(p *Principal) bool { return !p.LastLogon.IsZero() && now.Sub(p.LastLogon) > staleAfter }, []string{"user", "computer"}, "lastlogontimestamp"},
+			func(p *Principal) bool { return stale(p, now) }, []string{"user", "computer"}, "lastlogontimestamp"},
 	}
 	for _, c := range checks {
 		if c.needs != "" && d.Missing[c.needs] {
@@ -220,7 +220,13 @@ func Analyze(d *Directory, now time.Time) Review {
 			sev = raise(sev)
 			title += ", including privileged accounts"
 		}
-		r.add(Finding{Check: c.check, Category: c.cat, Severity: sev, Title: title, Detail: c.detail, Accounts: names, Fix: c.fix})
+		detail := c.detail
+		if c.check == "stale-accounts" {
+			if never := neverLoggedOn(d, now); len(never) > 0 {
+				detail += fmt.Sprintf(" Never logged on, with a password set or the account created more than 90 days ago: %s. An account created with an initial password and never used is a common way in.", strings.Join(never, ", "))
+			}
+		}
+		r.add(Finding{Check: c.check, Category: c.cat, Severity: sev, Title: title, Detail: detail, Accounts: names, Fix: c.fix})
 	}
 	if d.Missing["pwdlastset"] {
 		r.NotAssessed = append(r.NotAssessed, "krbtgt password age (the export has no pwdLastSet attribute)")
@@ -450,4 +456,37 @@ func PrivilegedAccounts(d *Directory) map[string]bool {
 		}
 	}
 	return out
+}
+
+// stale reports whether an enabled account has gone unused for longer than
+// staleAfter. The check runs only when the export carries lastLogonTimestamp,
+// so an account without one has never logged on; it is stale when its
+// password was set, or the account created, longer ago than that.
+func stale(p *Principal, now time.Time) bool {
+	if !p.LastLogon.IsZero() {
+		return now.Sub(p.LastLogon) > staleAfter
+	}
+	return neverUsedAndOld(p, now)
+}
+
+func neverUsedAndOld(p *Principal, now time.Time) bool {
+	if !p.LastLogon.IsZero() {
+		return false
+	}
+	return (!p.PwdLastSet.IsZero() && now.Sub(p.PwdLastSet) > staleAfter) ||
+		(!p.Created.IsZero() && now.Sub(p.Created) > staleAfter)
+}
+
+// neverLoggedOn names the enabled accounts that are stale because they were
+// never used.
+func neverLoggedOn(d *Directory, now time.Time) []string {
+	var names []string
+	for _, kind := range []string{"user", "computer"} {
+		for _, p := range d.sortedPrincipals(kind) {
+			if p.Enabled && neverUsedAndOld(p, now) {
+				names = append(names, p.Name)
+			}
+		}
+	}
+	return names
 }

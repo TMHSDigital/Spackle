@@ -41,7 +41,8 @@ type Principal struct {
 	DelegTo    []string
 	PwdLastSet time.Time
 	LastLogon  time.Time
-	LAPS       bool // a computer with a LAPS password
+	Created    time.Time // whenCreated
+	LAPS       bool      // a computer with a LAPS password
 	IsDC       bool
 	OS         string
 	Members    []string // group members, by ID
@@ -177,4 +178,17 @@ func filetime(v int64) time.Time {
 	default: // Unix seconds, as BloodHound writes them
 		return time.Unix(v, 0).UTC()
 	}
+}
+
+// generalizedTime reads an LDAP GeneralizedTime such as 20120315093000.0Z,
+// the form whenCreated has in an LDIF export. Anything else is the zero time.
+func generalizedTime(v string) time.Time {
+	if len(v) < 14 {
+		return time.Time{}
+	}
+	t, err := time.Parse("20060102150405", v[:14])
+	if err != nil {
+		return time.Time{}
+	}
+	return t.UTC()
 }

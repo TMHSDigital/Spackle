@@ -18,7 +18,7 @@ Use either export, or both together.
 **LDIF from `ldifde`, which ships with Windows Server.** On a domain controller, or any machine with the AD DS tools, as any domain user:
 
 ```shell
-ldifde -f corp.ldf -d "DC=corp,DC=example,DC=test" -r "(|(objectClass=user)(objectClass=group)(objectClass=computer)(objectClass=domainDNS))" -l "objectClass,objectSid,primaryGroupID,sAMAccountName,cn,member,userAccountControl,servicePrincipalName,adminCount,pwdLastSet,lastLogonTimestamp,msDS-AllowedToDelegateTo,operatingSystem,ms-Mcs-AdmPwdExpirationTime,msLAPS-PasswordExpirationTime,msDS-Behavior-Version"
+ldifde -f corp.ldf -d "DC=corp,DC=example,DC=test" -r "(|(objectClass=user)(objectClass=group)(objectClass=computer)(objectClass=domainDNS))" -l "objectClass,objectSid,primaryGroupID,sAMAccountName,cn,member,userAccountControl,servicePrincipalName,adminCount,pwdLastSet,lastLogonTimestamp,whenCreated,msDS-AllowedToDelegateTo,operatingSystem,ms-Mcs-AdmPwdExpirationTime,msLAPS-PasswordExpirationTime,msDS-Behavior-Version"
 ```
 
 LDIF has account settings and group membership but no permissions or sessions. With it alone, attack paths follow group membership only, and the report says so. `objectSid` lets the review find the privileged groups by SID, so a renamed or localized Domain Admins group (such as Domänen-Admins) is still recognized, and `primaryGroupID` adds the membership Active Directory leaves out of the group's `member` list (an account whose primary group is Domain Admins). Without `objectSid`, the groups are found by their English names.
@@ -38,7 +38,7 @@ Both exports need only the read access every domain user has. Neither includes p
 | AS-REP roastable | Accounts that do not require Kerberos pre-authentication |
 | Unconstrained delegation | On any account or computer other than a domain controller |
 | Constrained delegation with protocol transition | `TRUSTED_TO_AUTH_FOR_DELEGATION` |
-| Stale accounts | Enabled accounts with no logon for 90 days |
+| Stale accounts | Enabled accounts with no logon for 90 days, and enabled accounts that never logged on whose password was set, or which were created, more than 90 days ago. The finding names the never-used ones. Needs `lastLogonTimestamp` in the export |
 | krbtgt password age | Last set more than 180 days ago |
 | LAPS coverage | Enabled workstations and member servers without a LAPS password, when the export has LAPS data |
 | Functional level | A domain functional level below 2016 |
