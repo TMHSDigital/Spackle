@@ -113,7 +113,11 @@ var nucleiVersionPattern = regexp.MustCompile(`v?(\d+\.\d+\.\d+)`)
 func nucleiVersion(ctx context.Context, path string) string {
 	vctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	out, _ := exec.CommandContext(vctx, path, "-version", "-nc").CombinedOutput() //nolint:gosec // the operator's installed nuclei, found on PATH
+	cmd := exec.CommandContext(vctx, path, "-version", "-nc") //nolint:gosec // the operator's installed nuclei, found on PATH
+	// A process it leaves behind holding the output open must not keep
+	// the wait going after the timeout.
+	cmd.WaitDelay = 2 * time.Second
+	out, _ := cmd.CombinedOutput()
 	if m := nucleiVersionPattern.FindSubmatch(out); m != nil {
 		return string(m[1])
 	}
