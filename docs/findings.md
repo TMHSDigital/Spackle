@@ -443,6 +443,9 @@ It is `findings/SPK-AD1F944E/finding.json` from that run, verbatim. The block is
   "origin": [
     "builtin-code:py-sql-fstring-var"
   ],
+  "reported_by": {
+    "run_id": "20261122-120000-0demo0"
+  },
   "status": "open"
 }
 ```
@@ -532,6 +535,7 @@ Pass values as bound parameters (placeholders) and keep the SQL text constant. V
 #### Origin
 
 - **Found by:** builtin-code:py-sql-fstring-var
+- **Reported by:** run 20261122-120000-0demo0, the rules alone, no model
 ````
 <!-- finding-md:end -->
 

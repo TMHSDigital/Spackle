@@ -59,6 +59,9 @@ const (
 
 var findingIDRe = regexp.MustCompile(`SPK-[0-9A-F]{8}`)
 
+// demoRunID stands in for the demo scan's run id in the docs.
+const demoRunID = "20261122-120000-0demo0"
+
 func main() { os.Exit(run()) }
 
 func run() int {
@@ -180,8 +183,11 @@ func deterministic(ctx context.Context, work string, check bool) ([]string, erro
 	if err != nil {
 		return nil, err
 	}
+	// A finding names the run that reported it, and a run id holds the
+	// time: the docs show a fixed one, so they do not change on every run.
+	stable := strings.NewReplacer(filepath.Base(runDir), demoRunID)
 	block := filepath.Join(work, "finding.json.md")
-	if err := os.WriteFile(block, []byte("```json\n"+strings.TrimSpace(string(raw))+"\n```\n"), 0o600); err != nil { //nolint:gosec // a file in this tool's own temporary directory
+	if err := os.WriteFile(block, []byte("```json\n"+stable.Replace(strings.TrimSpace(string(raw)))+"\n```\n"), 0o600); err != nil { //nolint:gosec // a file in this tool's own temporary directory
 		return nil, err
 	}
 	if err := note("docs/findings.md (finding-json region)", tool(ctx, check, "./tools/readme", "-readme", "docs/findings.md", "-marker", "finding-json", "-from", block)); err != nil {
@@ -197,7 +203,7 @@ func deterministic(ctx context.Context, work string, check bool) ([]string, erro
 		return nil, fmt.Errorf("reports/report.md of the scan of %s has no section for %s", demoDir, f.ID)
 	}
 	mdBlock := filepath.Join(work, "finding.md.md")
-	if err := os.WriteFile(mdBlock, []byte("````markdown\n"+section+"\n````\n"), 0o600); err != nil { //nolint:gosec // a file in this tool's own temporary directory
+	if err := os.WriteFile(mdBlock, []byte("````markdown\n"+stable.Replace(section)+"\n````\n"), 0o600); err != nil { //nolint:gosec // a file in this tool's own temporary directory
 		return nil, err
 	}
 	if err := note("docs/findings.md (finding-md region)", tool(ctx, check, "./tools/readme", "-readme", "docs/findings.md", "-marker", "finding-md", "-from", mdBlock)); err != nil {

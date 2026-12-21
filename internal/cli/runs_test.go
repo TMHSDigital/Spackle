@@ -216,7 +216,7 @@ func TestRunsCompare(t *testing.T) {
 		t.Fatalf("new=%q gone=%q still=%q\n%s", where(got.New), where(got.Gone), where(got.StillPresent), out.String())
 	}
 	out.Reset()
-	if code := Main([]string{"runs", "compare", names[0], names[1], "--config", cfg}, strings.NewReader(""), &out, &errb); code != ExitOK || !strings.Contains(out.String(), "New: 1") || !strings.Contains(out.String(), "Gone: 1") || !strings.Contains(out.String(), "Still present: 1") {
+	if code := Main([]string{"runs", "compare", names[0], names[1], "--config", cfg}, strings.NewReader(""), &out, &errb); code != ExitOK || !strings.Contains(out.String(), "New: 1") || !strings.Contains(out.String(), "Gone (fixed): 1") || !strings.Contains(out.String(), "Still present: 1") {
 		t.Fatalf("exit %d: %s", code, out.String())
 	}
 	if code := Main([]string{"runs", "compare", names[0], "--config", cfg}, strings.NewReader(""), &out, &errb); code != ExitUsage {

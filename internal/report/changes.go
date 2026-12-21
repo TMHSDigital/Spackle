@@ -85,7 +85,11 @@ func NewChanges(older, newer Run, read SourceReader) Changes {
 func (c Changes) Any() bool { return len(c.New)+len(c.Fixed)+len(c.NotFoundAgain)+len(c.Changed) > 0 }
 
 // Headline is the change report in one line.
+// "not found again" is named only when there are some.
 func (c Changes) Headline() string {
+	if len(c.NotFoundAgain) == 0 {
+		return fmt.Sprintf("%d new, %d fixed, %d changed, %d still open", len(c.New), len(c.Fixed), len(c.Changed), len(c.StillOpen))
+	}
 	return fmt.Sprintf("%d new, %d fixed, %d not found again, %d changed, %d still open", len(c.New), len(c.Fixed), len(c.NotFoundAgain), len(c.Changed), len(c.StillOpen))
 }
 

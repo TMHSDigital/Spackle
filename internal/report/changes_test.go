@@ -44,7 +44,7 @@ func TestNewChangesGroups(t *testing.T) {
 	if c.Changed[0].Change != "severity high to low" {
 		t.Errorf("Change = %q", c.Changed[0].Change)
 	}
-	if !c.Any() || c.Headline() != "1 new, 1 fixed, 0 not found again, 1 changed, 1 still open" || c.TargetsDiffer {
+	if !c.Any() || c.Headline() != "1 new, 1 fixed, 1 changed, 1 still open" || c.TargetsDiffer {
 		t.Errorf("Any=%v Headline=%q TargetsDiffer=%v", c.Any(), c.Headline(), c.TargetsDiffer)
 	}
 
