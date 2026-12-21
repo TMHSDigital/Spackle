@@ -70,6 +70,12 @@ path = "/login"
 username_env = "ALICE_USER"
 password_env = "ALICE_PASS"
 
+[[scope.rule]]
+id = "no-payments"
+action = "deny"
+path = "/api/payments/**"
+reason = "the client excluded the payments API"
+
 [sandbox]
 runtime = "docker"
 network = "scope"
@@ -173,6 +179,7 @@ var foundFileTreatment = map[string]string{
 	"scope.api_spec":                  dropped,
 	"scope.auth":                      dropped,
 	"scope.identity":                  dropped,
+	"scope.rule":                      kept, // rules only restrict
 	"scope.domains":                   dropped,
 	"scope.allow_active_recon":        dropped,
 	"scope.allow_secret_verification": dropped,

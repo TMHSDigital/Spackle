@@ -50,6 +50,8 @@ func (s *scanner) coverage() []ledger.EndpointCoverage {
 		switch {
 		case t.fetched:
 			e.Ran = append(e.Ran, ledger.CheckResponse)
+		case t.ruleBlocked:
+			requestReason = ledger.SkipScopeRule
 		case unsafe:
 			requestReason = ledger.SkipUnsafeMethod
 		case t.throttled:

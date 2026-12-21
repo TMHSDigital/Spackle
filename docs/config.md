@@ -527,6 +527,7 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 | `allow_unsafe_methods` | `false` | Permit POST, PUT, PATCH and DELETE |
 | `max_requests` | 400 | Requests for the whole run, counting every redirect hop. When the cap is reached while a model assesses the findings, the run ends with outcome `budget-exhausted` and the report lists the findings that were not assessed. A negative value is refused in the config and in a scope file |
 | `requests_per_second` | 5 | Rate limit. Values above 50 are lowered to 50, and the run's scope line says so. A negative or non-numeric value is refused |
+| `rule` | none | Request rules that deny matching requests, or ask the operator first, whoever wants to send them. See [Request rules](#request-rules) |
 | `stop_after_throttled` | 20 | How many 429 or 503 answers a running-target scan takes before it stops. See [When the target pushes back](#when-the-target-pushes-back) |
 | `statement` | empty | Your note on why you are authorized. Recorded in the ledger |
 | `auth` | none | Headers sent to one host, each with its value read from an environment variable. See [Authenticated scans](#authenticated-scans) |
@@ -652,6 +653,53 @@ A running-target scan watches how the target answers and backs off; it never tri
 - **429 and 503.** Each such answer halves the pace, down to 1/8 of `requests_per_second`, and 20 answers in a row without one win back one step. A `Retry-After` (seconds or a date) is waited out before the next request, up to 2 minutes; a target that asks for longer stops the scan.
 - **Stopping.** The scan stops after `stop_after_throttled` 429 or 503 answers (20 by default), or when, after some ordinary answers, the last 8 answers to 4 or more different paths are the same 403, 429 or 503 page: the target, or something in front of it, is blocking the scan. Nothing more is sent, nuclei is not started, and a model's follow-up requests are refused as at the request cap.
 - **Not tested.** A 429 or 503 answer is the target refusing, not answering: no check reads it, so it can never produce a finding or a clean result, and the run notes count the probes that got one as not tested. A 503 that carries a real error page is skipped the same way. Each such exchange is marked `throttled` in the evidence.
+
+### Request rules
+
+The scope says which hosts and path prefixes may be tested and whether unsafe methods may be sent. Rules of engagement often say more: "never touch the payments API", "ask me before anything under `/admin/`". `[[rule]]` entries in the scope file (or `[[scope.rule]]` in `spackle.toml`) say that. A rule applies to every request of the run, whoever wants to send it: the baseline crawl and probes, a page the browser renders, an operation from the API description, and a model investigator's `http_request`.
+
+```toml
+hosts = ["shop.example.test"]
+path_prefixes = ["/api", "/admin"]
+
+[[rule]]
+id = "no-payments"
+action = "deny"
+path = "/api/payments/**"
+reason = "the client excluded the payments API"
+
+[[rule]]
+id = "admin-first"
+action = "ask"
+path = "/admin/*"
+reason = "the admin area is shared with the client's staff"
+
+[[rule]]
+id = "prod-tenants"
+action = "deny"
+param = "tenant"
+value = "^prod-"
+reason = "production tenants are off limits"
+```
+
+| Key | Meaning |
+| :--- | :--- |
+| `id` | Required. Names the rule in prompts, the ledger and the run notes; each id is used once |
+| `action` | Required. `deny`: the request is never sent. `ask`: the operator decides first |
+| `method` | An HTTP method; empty matches any |
+| `path` | A glob over the request path: `*` is any run of characters but `/`, `**` any run including `/`, `?` one character but `/` |
+| `path_regex` | A regular expression the whole path must match, in place of `path` |
+| `param` | A query or body (form or JSON object) parameter the request must carry |
+| `value` | A regular expression the value of `param` must match; needs `param` |
+| `reason` | Required. Why: shown when the rule blocks or asks |
+
+A rule matches when every field it sets matches, and it must set at least one of `method`, `path`, `path_regex` and `param`. A bad rule (a missing id or reason, a pattern that does not compile, an unknown action) is a configuration error and nothing is sent.
+
+- **Deny wins.** A deny rule wins over every allowance, `allow_unsafe_methods` included, and over an ask rule that matches the same request. A deny rule that would block the login path of an `[[identity]]` is refused at the start, so the conflict is seen before anything is sent.
+- **Ask.** The operator sees the rule, the request (method and URL, secrets masked) and what wants to send it, and answers `y` (yes, this once), `n` (no) or `r` (no, and refuse this rule for the rest of the run). With `--yes`, without a terminal, in CI and over MCP nobody can be asked, so an ask rule acts as deny.
+- **`--approve-asks`** approves every ask rule for that run only, without asking. It is written to the ledger as a bulk approval and never lifts a deny rule.
+- **Records.** Each decision is a `scope.rule` event in the ledger (rule id, request, decision, who decided, what wanted to send it), and the run notes count them per rule. An endpoint a rule blocked is in the coverage map as not checked, with the reason `scope-rule`.
+- **Where rules come from.** Rules in the scope file and in the `[scope]` table of the operator's config both apply. A `spackle.toml` found in the working directory may add rules, since rules only restrict, but the rest of its `[scope]` is still not applied, so it cannot remove or loosen the operator's.
 
 ### API descriptions
 

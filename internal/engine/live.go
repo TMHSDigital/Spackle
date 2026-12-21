@@ -303,7 +303,21 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 		return Result{}, fmt.Errorf("write evidence: %w", err)
 	}
 	var recordErr error
+	if opts.ApproveAsks {
+		if _, err := led.Append(startSeq, ledger.TypeScopeRule, ledger.RuleDecision{
+			Action: config.RuleAsk, Decision: "approved", By: "--approve-asks", Reason: "every ask rule of the scope is approved for this run",
+		}); err != nil {
+			return Result{}, err
+		}
+	}
 	client, err := dast.NewClient(grant, dast.ClientOptions{
+		Ask:         askOperator(opts),
+		ApproveAsks: opts.ApproveAsks,
+		OnRule: func(d ledger.RuleDecision) {
+			if _, aerr := led.Append(startSeq, ledger.TypeScopeRule, d); aerr != nil && recordErr == nil {
+				recordErr = aerr
+			}
+		},
 		UserAgent: "spackle/" + version.Version + " (authorized security testing)",
 		Auth:      auth,
 		HTTP:      opts.httpClient,

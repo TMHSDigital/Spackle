@@ -201,7 +201,7 @@ A running-target finding says what was found. The coverage map says what was loo
 | `params` | Each parameter, with `probed` and, when it was not, `reason` |
 | `identities` | The identities whose crawl reached it, and `anonymous`, when the scope configures identities |
 
-A `reason` is one of `unsafe-method` (the scope allows safe methods only), `request-cap` (`max_requests` was used up, or nearly: the probes keep a reserve), `pushed-back` (the target's push-back stopped the scan), `throttled` (the answer was a 429 or 503), `no-answer`, `cancelled`, or `not-reached` (found, but the crawl's page limit came first).
+A `reason` is one of `unsafe-method` (the scope allows safe methods only), `request-cap` (`max_requests` was used up, or nearly: the probes keep a reserve), `pushed-back` (the target's push-back stopped the scan), `throttled` (the answer was a 429 or 503), `no-answer`, `cancelled`, `not-reached` (found, but the crawl's page limit came first), or `scope-rule` (a `[[rule]]` of the scope denied it, or the operator refused it).
 
 Every report format sums it up: the terminal, Markdown and HTML reports have an "Endpoint coverage" line under Coverage ("12 endpoint(s): 8 checked, 2 partly, 2 not checked (request cap 3, unsafe method not allowed 1)"), the JSON report has `coverage.endpoints` with `found`, `checked`, `partly`, `not_checked` and `reasons`, SARIF carries the same as the run property `endpoint_coverage`, and the one-page brief says how many web addresses were not checked. `spackle runs compare` lists, under "Coverage dropped" (`coverage_dropped` in JSON), each endpoint the newer run checked less than the older one: a finding gone from such an endpoint may simply not have been looked for.
 

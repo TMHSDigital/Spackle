@@ -139,6 +139,12 @@ type Scope struct {
 	// APISpec is the path of an OpenAPI, Swagger or Postman file on this
 	// machine whose operations are added to the crawl (--api-spec).
 	APISpec string `toml:"api_spec"`
+	// Rules deny, or ask the operator about, the requests they match,
+	// whoever wants to send them ([[scope.rule]]). A deny rule wins over
+	// every allowance. Rules only restrict, so a spackle.toml found in the
+	// working directory may add them though the rest of its scope is not
+	// used.
+	Rules []ScopeRule `toml:"rule"`
 	// Identities lists the users a scan of a running target logs in as
 	// ([[scope.identity]]). With them, the scan checks whether one user
 	// can read what the application shows only to another.
@@ -185,6 +191,84 @@ const MaxIdentities = 4
 // AnonymousIdentity is how a request without any identity's session is
 // named. No identity may take the name.
 const AnonymousIdentity = "anonymous"
+
+// Scope rule actions.
+const (
+	RuleDeny = "deny"
+	RuleAsk  = "ask"
+)
+
+// ScopeRule is one [[scope.rule]]: a request it matches is denied, or the
+// operator is asked about it first. It matches on the method, the path (a
+// glob or a regular expression) and a query or body parameter; a field
+// left empty matches anything, and at least one must be set.
+type ScopeRule struct {
+	ID     string `toml:"id"`
+	Action string `toml:"action"`
+	// Method is an HTTP method, or empty for any.
+	Method string `toml:"method"`
+	// Path is a glob over the request path: * is any run of characters
+	// but /, ** any run including /, ? one character but /.
+	Path string `toml:"path"`
+	// PathRegex is a regular expression the whole path must match, in
+	// place of Path.
+	PathRegex string `toml:"path_regex"`
+	// Param names a query or body parameter the request must carry, and
+	// Value, a regular expression its value must match.
+	Param  string `toml:"param"`
+	Value  string `toml:"value"`
+	Reason string `toml:"reason"`
+}
+
+// RuleProblems returns what is wrong with scope rules: a missing or
+// repeated id, an unknown action, a rule that matches nothing in
+// particular, a bad pattern.
+func RuleProblems(rules []ScopeRule) []string {
+	var out []string
+	seen := map[string]bool{}
+	for i, r := range rules {
+		where := fmt.Sprintf("scope rule %d", i+1)
+		if r.ID != "" {
+			where = fmt.Sprintf("scope rule %q", r.ID)
+		}
+		switch {
+		case strings.TrimSpace(r.ID) == "":
+			out = append(out, where+" has no id")
+		case seen[r.ID]:
+			out = append(out, where+" is defined twice; each rule needs its own id")
+		}
+		seen[r.ID] = true
+		if r.Action != RuleDeny && r.Action != RuleAsk {
+			out = append(out, fmt.Sprintf("%s: action must be %q or %q, not %q", where, RuleDeny, RuleAsk, r.Action))
+		}
+		if r.Method == "" && r.Path == "" && r.PathRegex == "" && r.Param == "" {
+			out = append(out, where+" matches every request: give a method, path, path_regex or param")
+		}
+		if r.Path != "" && r.PathRegex != "" {
+			out = append(out, where+" sets both path and path_regex; use one")
+		}
+		if r.Path != "" && !strings.HasPrefix(r.Path, "/") && !strings.HasPrefix(r.Path, "*") {
+			out = append(out, where+": path must start with / or *")
+		}
+		if r.PathRegex != "" {
+			if _, err := regexp.Compile(r.PathRegex); err != nil {
+				out = append(out, fmt.Sprintf("%s: path_regex does not compile: %v", where, err))
+			}
+		}
+		if r.Value != "" {
+			if r.Param == "" {
+				out = append(out, where+" sets value without param")
+			}
+			if _, err := regexp.Compile(r.Value); err != nil {
+				out = append(out, fmt.Sprintf("%s: value does not compile: %v", where, err))
+			}
+		}
+		if strings.TrimSpace(r.Reason) == "" {
+			out = append(out, where+" has no reason; say why, so a blocked request explains itself")
+		}
+	}
+	return out
+}
 
 // ScopeIdentity is one [[scope.identity]] entry: a user of the running
 // target that Spackle logs in as. The user name and the password are read
@@ -337,6 +421,7 @@ func ScopeProblems(s Scope) []string {
 	if s.StopAfterThrottled < 0 {
 		out = append(out, "[scope] stop_after_throttled cannot be negative")
 	}
+	out = append(out, RuleProblems(s.Rules)...)
 	if s.MaxConnections < 0 {
 		out = append(out, "[scope] max_connections cannot be negative")
 	}
@@ -840,8 +925,10 @@ func untrust(file *Config, md toml.MetaData) []string {
 		file.Pricing = nil
 	}
 	if md.IsDefined("scope") {
+		// Its rules only restrict, so they stay.
+		rules := file.Scope.Rules
 		drop("scope")
-		file.Scope = Scope{}
+		file.Scope = Scope{Rules: rules}
 	}
 	sb := &file.Sandbox
 	if len(sb.Images) > 0 {
@@ -989,6 +1076,9 @@ func (c *Config) merge(file Config) {
 	c.Scope.Statement = s.Statement
 	c.Scope.Auth = s.Auth
 	c.Scope.Identities = s.Identities
+	if len(s.Rules) > 0 {
+		c.Scope.Rules = s.Rules
+	}
 	if len(s.Domains) > 0 {
 		c.Scope.Domains = s.Domains
 	}

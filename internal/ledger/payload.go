@@ -115,6 +115,7 @@ const (
 	SkipNoAnswer     = "no-answer"     // the request got no usable answer
 	SkipThrottled    = "throttled"     // the answer was a 429 or 503
 	SkipNotReached   = "not-reached"   // found, but the crawl's page limit came first
+	SkipScopeRule    = "scope-rule"    // a [[scope.rule]] denied it, or the operator refused it
 )
 
 // EndpointCoverage is one endpoint: a method and a URL without its query.
@@ -145,6 +146,24 @@ type ParamCoverage struct {
 	Name   string `json:"name"`
 	Probed bool   `json:"probed"`
 	Reason string `json:"reason,omitempty"`
+}
+
+// RuleDecision is the data of a scope.rule event: what a [[scope.rule]]
+// did to one request.
+type RuleDecision struct {
+	Rule   string `json:"rule"`
+	Action string `json:"action"` // deny or ask
+	// Decision is denied, approved or refused.
+	Decision string `json:"decision"`
+	// By says who decided: the rule itself, the operator, --approve-asks,
+	// or nobody to ask (an ask rule then acts as deny).
+	By     string `json:"by"`
+	Method string `json:"method"`
+	URL    string `json:"url"`
+	// Sender is what wanted to send the request: the baseline check, a
+	// browser page, the API description, a model investigator.
+	Sender string `json:"sender"`
+	Reason string `json:"reason"`
 }
 
 // SeederStatus is the data of a seeder event.

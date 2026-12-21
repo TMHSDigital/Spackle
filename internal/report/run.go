@@ -69,7 +69,9 @@ type Run struct {
 	// failed or whose draft was refused, and leads dropped at validation.
 	Rejected []ledger.Reject
 	Notes    []string
-	Usage    Usage
+	// RuleDecisions are what the scope's rules did to requests, in order.
+	RuleDecisions []ledger.RuleDecision
+	Usage         Usage
 	// ChainHead is the SHA-256 of the ledger's last line when the run was
 	// loaded, and Chained is false for a run from before the evidence
 	// chain. Reports print the head so a printed copy can be matched to
@@ -223,6 +225,12 @@ func Load(runDir string) (Run, error) {
 			if err := ev.Decode(&run.Map); err != nil {
 				return Run{}, err
 			}
+		case ledger.TypeScopeRule:
+			var d ledger.RuleDecision
+			if err := ev.Decode(&d); err != nil {
+				return Run{}, err
+			}
+			run.RuleDecisions = append(run.RuleDecisions, d)
 		case ledger.TypeCoverage:
 			var d ledger.Coverage
 			if err := ev.Decode(&d); err != nil {
@@ -294,6 +302,7 @@ func Load(runDir string) (Run, error) {
 		run.Outcome = ledger.OutcomeIncomplete
 		run.EndedAt = events[len(events)-1].TS
 	}
+	run.Notes = append(run.Notes, ruleNotes(run.RuleDecisions)...)
 	fs := make([]finding.Finding, 0, len(order))
 	for _, id := range order {
 		f := latest[id]

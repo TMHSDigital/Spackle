@@ -56,6 +56,7 @@ type Grant struct {
 	prefixes []string
 	// targetScheme is the scheme of the URL the run was started on.
 	targetScheme string
+	rules        []compiledRule
 }
 
 // Gate decides whether target may be tested. Precedence: ScopeFile, then
@@ -79,6 +80,8 @@ func Gate(target *url.URL, opts Options) (*Grant, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrNotAuthorized, err)
 		}
+		// Rules only restrict, so the configuration's apply too.
+		raw.Rules = append(raw.Rules, opts.Config.Rules...)
 		written = raw.RequestsPerSecond
 	case len(opts.Config.Hosts) > 0:
 		g.source = sourceConfig
@@ -103,6 +106,7 @@ func Gate(target *url.URL, opts Options) (*Grant, error) {
 			MaxRequests:       opts.Config.MaxRequests,
 			RequestsPerSecond: opts.Config.RequestsPerSecond,
 			APISpec:           opts.Config.APISpec,
+			Rules:             opts.Config.Rules,
 		}
 		written = raw.RequestsPerSecond
 	}
@@ -110,6 +114,7 @@ func Gate(target *url.URL, opts Options) (*Grant, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: the scope from %s is not valid: %w", ErrNotAuthorized, g.origin(), err)
 	}
+	g.rules = compileRules(g.scope.Rules)
 	g.capNote = capNote("requests_per_second", written, g.scope.RequestsPerSecond)
 	if err := g.Permits(target, "GET"); err != nil {
 		return nil, fmt.Errorf("%w (the scope came from %s). Add the target to that scope if you are authorized to test it, or pass --authorize <scope-file> with a scope that covers it", err, g.origin())
@@ -138,6 +143,10 @@ func confirm(ep endpoint, opts Options) error {
 	}
 	return nil
 }
+
+// ReadLine reads one line from the operator's terminal, as the
+// confirmation does: byte by byte, so nothing past the line is consumed.
+func ReadLine(r io.Reader) (string, error) { return readLine(r) }
 
 // readLine reads one line a byte at a time so nothing after the newline is
 // consumed from the operator's terminal. The length cap keeps a stream with

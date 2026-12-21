@@ -99,6 +99,10 @@ type scanner struct {
 	failed         int
 	// lastThrottled is set when the last fetch got a 429 or 503.
 	lastThrottled bool
+	// lastRuleBlocked is true when the last fetch was blocked by a scope
+	// rule; sender names what the next fetch is for.
+	lastRuleBlocked bool
+	sender          string
 	// reached lists, by request URL, the identities whose crawl reached it.
 	reached       map[string][]string
 	outOfScope    int
@@ -190,13 +194,17 @@ func (s *scanner) fetch(method, rawURL string, headers map[string]string, body [
 	}
 	var hops []hop
 	var err error
+	ctx := s.ctx
+	if s.sender != "" {
+		ctx = WithSender(ctx, s.sender)
+	}
 	if s.asSet {
-		hops, err = s.c.roundTripsAs(s.ctx, s.as, method, rawURL, headers, body)
+		hops, err = s.c.roundTripsAs(ctx, s.as, method, rawURL, headers, body)
 	} else {
-		hops, err = s.c.roundTrips(s.ctx, method, rawURL, headers, body)
+		hops, err = s.c.roundTrips(ctx, method, rawURL, headers, body)
 	}
 	throttled := false
-	defer func() { s.lastThrottled = throttled }()
+	defer func() { s.lastThrottled, s.lastRuleBlocked = throttled, errors.Is(err, ErrScopeRule) }()
 	for _, h := range hops {
 		if h.ex.Throttled {
 			// A throttled answer is the target refusing, not answering:
@@ -209,6 +217,8 @@ func (s *scanner) fetch(method, rawURL string, headers map[string]string, body [
 	switch {
 	case err == nil:
 		return hops, len(hops) > 0 && !throttled
+	case errors.Is(err, ErrScopeRule):
+		// The client recorded the decision; the coverage map names it.
 	case errors.Is(err, ErrPushBack):
 		// finish says why; nothing more is sent.
 		s.capped = true
@@ -223,6 +233,31 @@ func (s *scanner) fetch(method, rawURL string, headers map[string]string, body [
 		s.failed++
 	}
 	return nil, false
+}
+
+// fetchFor fetches for a target: the request is labelled with what
+// found the target, and a target a scope rule blocked is marked so.
+func (s *scanner) fetchFor(t *target, method, rawURL string, headers map[string]string, body []byte) ([]hop, bool) {
+	prev := s.sender
+	s.sender = senderFor(t.ep.Source)
+	defer func() { s.sender = prev }()
+	hops, ok := s.fetch(method, rawURL, headers, body)
+	if !ok && s.lastRuleBlocked {
+		t.ruleBlocked = true
+	}
+	return hops, ok
+}
+
+// senderFor names what wanted a target's requests sent, for an ask rule
+// and the ledger.
+func senderFor(source string) string {
+	switch source {
+	case "spec":
+		return "the API description"
+	case "browser":
+		return "a page the browser rendered"
+	}
+	return "the baseline check"
 }
 
 // add records a lead once per key.
@@ -487,7 +522,7 @@ func (s *scanner) crawl(first []hop, maxPages int) {
 		if pages > 0 {
 			rawURL, _, _ := t.request(t.values)
 			var ok bool
-			if hops, ok = s.fetch("GET", rawURL, nil, nil); !ok {
+			if hops, ok = s.fetchFor(t, "GET", rawURL, nil, nil); !ok {
 				t.throttled = s.lastThrottled
 				pages++
 				continue
@@ -571,7 +606,7 @@ func (s *scanner) probeAll() {
 		// The unmodified submission is the comparison for the SQL check.
 		rawURL, body, headers := t.request(t.values)
 		t.tried = true
-		hops, ok := s.fetch(t.ep.Method, rawURL, headers, body)
+		hops, ok := s.fetchFor(t, t.ep.Method, rawURL, headers, body)
 		if !ok {
 			t.throttled = s.lastThrottled
 			continue

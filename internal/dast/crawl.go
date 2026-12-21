@@ -230,8 +230,11 @@ type target struct {
 	// whether its answer was a 429 or 503, which parameters were probed,
 	// and why one was not.
 	tried, throttled bool
-	probed           map[string]bool
-	paramSkip        map[string]string
+	// ruleBlocked is true when a scope rule kept its request from being
+	// sent.
+	ruleBlocked bool
+	probed      map[string]bool
+	paramSkip   map[string]string
 }
 
 func (t *target) key() string {

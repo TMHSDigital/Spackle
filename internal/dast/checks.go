@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/TMHSDigital/spackle/internal/ledger"
 	"github.com/TMHSDigital/spackle/internal/seed"
 )
 
@@ -497,8 +498,11 @@ func (s *scanner) probeParam(t *target, param string) {
 		}
 		values.Set(param, value)
 		rawURL, body, headers := t.request(values)
-		hops, ok := s.fetch(method, rawURL, headers, body)
+		hops, ok := s.fetchFor(t, method, rawURL, headers, body)
 		if !ok {
+			if s.lastRuleBlocked {
+				t.skip(param, ledger.SkipScopeRule)
+			}
 			return hop{}, false
 		}
 		return hops[len(hops)-1], true

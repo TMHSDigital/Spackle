@@ -25,6 +25,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/TMHSDigital/spackle/internal/authz"
+	"github.com/TMHSDigital/spackle/internal/ledger"
 	"github.com/TMHSDigital/spackle/internal/redact"
 )
 
@@ -104,6 +105,14 @@ type ClientOptions struct {
 	UserAgent string
 	// Headers are sent on every request.
 	Headers map[string]string
+	// Ask answers an ask rule of the scope. Nil means nobody can be
+	// asked, and an ask rule then acts as deny.
+	Ask func(RuleRequest) RuleAnswer
+	// ApproveAsks approves every ask rule for this run (--approve-asks).
+	// It never lifts a deny rule.
+	ApproveAsks bool
+	// OnRule is called for every decision a scope rule takes.
+	OnRule func(ledger.RuleDecision)
 	// Auth holds the operator's credentials, each for one host of the
 	// grant. A header is sent only on requests to its host, so a redirect
 	// to another host never carries it, and its value is replaced by a
@@ -147,6 +156,11 @@ type Client struct {
 	refused     int // requests not sent because the cap was reached
 	interval    time.Duration
 	pb          pushBack
+	ask         func(RuleRequest) RuleAnswer
+	approveAsks bool
+	onRule      func(ledger.RuleDecision)
+	ruleRefused map[string]bool
+	ruleCounts  map[string]int
 
 	// sendMu serializes Do. The rate limit already means one request at a
 	// time, and it keeps exchange ids in the order requests were sent.
@@ -223,6 +237,9 @@ func NewClient(g *authz.Grant, opts ClientOptions) (*Client, error) {
 		maxRequests: scope.MaxRequests,
 		interval:    time.Duration(float64(time.Second) / scope.RequestsPerSecond),
 		pb:          pushBack{stopAfter: max(scope.StopAfterThrottled, 1)},
+		ask:         opts.Ask,
+		approveAsks: opts.ApproveAsks,
+		onRule:      opts.OnRule,
 	}, nil
 }
 
@@ -443,6 +460,11 @@ func (c *Client) atCap() bool {
 // send performs one round trip. The caller has already checked the scope.
 // The returned hop is not recorded yet.
 func (c *Client) send(ctx context.Context, who *session, method string, u *url.URL, extra map[string]string, body []byte, limit int64) (hop, error) {
+	// The scope's rules come before everything else: a denied request is
+	// neither sent nor counted.
+	if err := c.checkRules(ctx, method, u, body, extra["Content-Type"]); err != nil {
+		return hop{}, err
+	}
 	c.mu.Lock()
 	if c.pb.stopped != "" {
 		c.refused++

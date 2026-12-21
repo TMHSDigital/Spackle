@@ -72,6 +72,7 @@ type scopeFile struct {
 	Auth               []config.ScopeAuth     `toml:"auth"`
 	APISpec            string                 `toml:"api_spec"`
 	Identity           []config.ScopeIdentity `toml:"identity"`
+	Rule               []config.ScopeRule     `toml:"rule"`
 	Domains            []string               `toml:"domains"`
 	AllowActiveRecon   bool                   `toml:"allow_active_recon"`
 	AllowSecretVerify  bool                   `toml:"allow_secret_verification"`
@@ -119,7 +120,7 @@ func readScopeFile(file string) (config.Scope, error) {
 			keys = append(keys, k.String())
 		}
 		sort.Strings(keys)
-		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity, domains, allow_active_recon, allow_secret_verification, mail_test_recipient, mail_test_lookalike, networks, ports, max_connections, connections_per_second (see docs/config.md)", file, strings.Join(keys, ", "))
+		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity, domains, allow_active_recon, allow_secret_verification, mail_test_recipient, mail_test_lookalike, networks, ports, max_connections, connections_per_second, rule (see docs/config.md)", file, strings.Join(keys, ", "))
 	}
 	topLevel := false
 	for _, k := range md.Keys() {
@@ -131,7 +132,7 @@ func readScopeFile(file string) (config.Scope, error) {
 	scope := config.Scope{
 		Hosts: f.Hosts, PathPrefixes: f.PathPrefixes, AllowUnsafeMethods: f.AllowUnsafeMethods,
 		MaxRequests: f.MaxRequests, RequestsPerSecond: f.RequestsPerSecond, StopAfterThrottled: f.StopAfterThrottled, Statement: f.Statement,
-		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity, Domains: f.Domains, AllowActiveRecon: f.AllowActiveRecon, AllowSecretVerification: f.AllowSecretVerify,
+		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity, Rules: f.Rule, Domains: f.Domains, AllowActiveRecon: f.AllowActiveRecon, AllowSecretVerification: f.AllowSecretVerify,
 		MailTestRecipient: f.MailTestRecipient, MailTestLookalike: f.MailTestLookalike,
 		Networks: f.Networks, Ports: f.Ports, MaxConnections: f.MaxConnections, ConnectionsPerSecond: f.ConnsPerSecond,
 	}
@@ -154,6 +155,20 @@ func normalize(s config.Scope) (config.Scope, []hostPort, []string, error) {
 		return config.Scope{}, nil, nil, errors.New("the scope lists no hosts, and a scope with no hosts authorizes nothing. Add hosts, for example hosts = [\"localhost:8081\"]")
 	}
 	out := config.Scope{AllowUnsafeMethods: s.AllowUnsafeMethods, Statement: s.Statement, APISpec: s.APISpec, AllowActiveRecon: s.AllowActiveRecon, AllowSecretVerification: s.AllowSecretVerification}
+	if problems := config.RuleProblems(s.Rules); len(problems) > 0 {
+		return config.Scope{}, nil, nil, errors.New(strings.Join(problems, "; "))
+	}
+	out.Rules = append([]config.ScopeRule(nil), s.Rules...)
+	rules := compileRules(out.Rules)
+	for _, id := range s.Identities {
+		if id.Path == "" {
+			continue
+		}
+		u := &url.URL{Path: id.Path}
+		if r := matchRules(rules, http.MethodPost, u, nil, ""); r != nil && r.Action == config.RuleDeny {
+			return config.Scope{}, nil, nil, fmt.Errorf("scope rule %q denies the login of identity %q (POST %s), so the scan could not log in as it. Narrow the rule or remove the identity", r.ID, id.Name, id.Path)
+		}
+	}
 	if r := strings.TrimSpace(s.MailTestRecipient); r != "" {
 		a, err := mail.ParseAddress(r)
 		if err != nil || a.Name != "" || a.Address != r {

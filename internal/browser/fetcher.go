@@ -14,7 +14,7 @@ import (
 // the scope, or one the cap no longer allows, is blocked.
 func ClientFetcher(c *dast.Client) Fetcher {
 	return func(ctx context.Context, r Request) (Response, error) {
-		resp, err := c.Browse(ctx, r.Method, r.URL, r.Headers, r.Body)
+		resp, err := c.Browse(dast.WithSender(ctx, "a page the browser rendered"), r.Method, r.URL, r.Headers, r.Body)
 		switch {
 		case errors.Is(err, authz.ErrNotAuthorized), errors.Is(err, dast.ErrRequestCap):
 			return Response{}, ErrBlocked

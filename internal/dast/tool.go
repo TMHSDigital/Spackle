@@ -65,6 +65,7 @@ func (t httpTool) Run(ctx context.Context, args json.RawMessage) (string, error)
 	if t.c == nil || t.base == nil {
 		return "", errors.New("http_request is not connected to an authorized target in this run; continue without live requests")
 	}
+	ctx = WithSender(ctx, "a model investigator")
 	var a httpArgs
 	dec := json.NewDecoder(bytes.NewReader(args))
 	dec.DisallowUnknownFields()

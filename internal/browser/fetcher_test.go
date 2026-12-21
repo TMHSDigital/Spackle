@@ -53,3 +53,25 @@ func TestCDPStopsOnAMessageThatIsNotJSON(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// A deny rule of the scope blocks a request a rendered page makes.
+func TestClientFetcherBlocksWhatAScopeRuleDenies(t *testing.T) {
+	var hit bool
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/payments/") {
+			hit = true
+		}
+		_, _ = io.WriteString(w, "ok")
+	}))
+	defer app.Close()
+	fetch := ClientFetcher(scopedClientWith(t, app.URL, "[[rule]]\nid = \"no-payments\"\naction = \"deny\"\npath = \"/api/payments/**\"\nreason = \"excluded by the client\"\n"))
+	if _, err := fetch(context.Background(), Request{Method: http.MethodGet, URL: app.URL + "/api/payments/charge"}); !errors.Is(err, ErrBlocked) {
+		t.Fatalf("denied request: %v, want ErrBlocked", err)
+	}
+	if hit {
+		t.Fatal("the denied request reached the application")
+	}
+	if _, err := fetch(context.Background(), Request{Method: http.MethodGet, URL: app.URL + "/api/items"}); err != nil {
+		t.Fatalf("an allowed request: %v", err)
+	}
+}

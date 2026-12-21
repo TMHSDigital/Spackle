@@ -45,7 +45,9 @@ const (
 	TypeHTTPExchange = "http.exchange"
 	// TypeCoverage records what a running-target scan checked, endpoint
 	// by endpoint.
-	TypeCoverage   = "coverage"
+	TypeCoverage = "coverage"
+	// TypeScopeRule records a decision a scope rule took on a request.
+	TypeScopeRule  = "scope.rule"
 	TypeFinding    = "finding.upsert"
 	TypeVerdict    = "verdict"
 	TypeReject     = "draft.reject"

@@ -94,6 +94,9 @@ type Options struct {
 	// issuer's read-only identity call (--verify-secrets). It also needs
 	// allow_secret_verification in the trusted config or scope file.
 	VerifySecrets bool
+	// ApproveAsks approves every ask rule of the scope for this run
+	// (--approve-asks). It is recorded, and it never lifts a deny rule.
+	ApproveAsks bool
 
 	// Test hooks: the HTTP client of a running-target scan, the website a
 	// posture scan checks in place of https://<domain>/, and the archive.
