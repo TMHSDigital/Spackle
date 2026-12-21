@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -156,11 +157,11 @@ func commandName(args []string) string {
 // standard output, so whatever it prints there is held back, and standard
 // error as it is, recorded for the error message. Exactly one document is
 // then written to the real standard output.
-func runMachine(args []string, stdin io.Reader, stdout, stderr io.Writer, run func(Env, []string) int) int {
+func runMachine(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, run func(Env, []string) int) int {
 	var out bytes.Buffer
 	rec := &errRecorder{w: stderr}
 	m := &machine{}
-	env := Env{Stdin: stdin, Stdout: &out, Stderr: rec, JSON: true, NoInput: true, m: m}
+	env := Env{Stdin: stdin, Stdout: &out, Stderr: rec, JSON: true, NoInput: true, m: m, ctx: ctx}
 	code := run(env, args)
 
 	doc := machineDoc{Schema: MachineSchema, Command: commandName(args), ExitCode: code, Result: json.RawMessage("null")}

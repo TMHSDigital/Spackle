@@ -61,7 +61,7 @@ func runM365Scuba(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle m365 scuba: %v\n", err)
 		return ExitUsage
 	}
-	res, err := engine.RunScuba(context.Background(), engine.Options{Config: cfg, Progress: env.Stderr}, pos[0])
+	res, err := engine.RunScuba(env.baseContext(), engine.Options{Config: cfg, Progress: env.Stderr}, pos[0])
 	if err != nil {
 		fmt.Fprintf(env.Stderr, "spackle m365 scuba: %v\n", err)
 		if errors.Is(err, engine.ErrRefused) {
@@ -132,7 +132,7 @@ func runM365Hunt(env Env, args []string) int {
 			resp, err := prov.Complete(ctx, llm.Request{System: system, Messages: []llm.Message{{Role: llm.RoleUser, Text: user}}, MaxTokens: 800})
 			return resp.Text, err
 		}
-		sum, err := m365.Summarize(context.Background(), model, seal.Wrap, seal.Preamble(), d, r)
+		sum, err := m365.Summarize(env.baseContext(), model, seal.Wrap, seal.Preamble(), d, r)
 		if err != nil {
 			fmt.Fprintf(env.Stderr, "spackle m365 hunt: the summary failed, and the report has none: %v\n", err)
 		}

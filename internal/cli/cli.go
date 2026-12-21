@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -39,6 +40,19 @@ type Env struct {
 	// question, whatever standard input is.
 	NoInput bool
 	m       *machine
+	// ctx is the context commands start from; nil means
+	// context.Background(). MainContext sets it.
+	ctx context.Context
+}
+
+// baseContext is the context a command starts from: the caller's, so a
+// program that runs the CLI in process (the desktop app) can cancel a
+// command the way an interrupt does.
+func (e Env) baseContext() context.Context {
+	if e.ctx == nil {
+		return context.Background()
+	}
+	return e.ctx
 }
 
 // command is one subcommand.
@@ -77,11 +91,18 @@ func commands() []command {
 
 // Main runs the CLI and returns the process exit code.
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return MainContext(context.Background(), args, stdin, stdout, stderr)
+}
+
+// MainContext is Main for a program that runs the CLI in process: the
+// commands start from ctx, so cancelling it stops a running command as an
+// interrupt would.
+func MainContext(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	args, asJSON, noInput := splitGlobal(args)
 	if asJSON {
-		return runMachine(args, stdin, stdout, stderr, dispatch)
+		return runMachine(ctx, args, stdin, stdout, stderr, dispatch)
 	}
-	return dispatch(Env{Stdin: stdin, Stdout: stdout, Stderr: stderr, NoInput: noInput}, args)
+	return dispatch(Env{Stdin: stdin, Stdout: stdout, Stderr: stderr, NoInput: noInput, ctx: ctx}, args)
 }
 
 // dispatch runs the command the arguments name.

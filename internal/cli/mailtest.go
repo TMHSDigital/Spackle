@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bufio"
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -130,7 +129,7 @@ func runMailTestSend(env Env, args []string) int {
 		return refuse("%v; nothing was sent.", err)
 	}
 	fmt.Fprintf(env.Stderr, "Sending test %s; its record is %s\n", p.TestID, filepath.ToSlash(manifest))
-	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
+	ctx, stop := signal.NotifyContext(env.baseContext(), stopSignals...)
 	defer stop()
 	sent, err := mailtest.Send(ctx, relay, recipient, typed, msgs, mailNow)
 	if err != nil && len(sent) == 0 && ctx.Err() == nil {

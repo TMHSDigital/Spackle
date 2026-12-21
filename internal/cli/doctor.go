@@ -46,7 +46,7 @@ func runDoctor(env Env, args []string) int {
 		fmt.Fprintf(env.Stderr, "spackle doctor: %v\n", err)
 		return ExitUsage
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(env.baseContext(), 60*time.Second)
 	defer cancel()
 
 	checks := doctorChecks(ctx, cfg)

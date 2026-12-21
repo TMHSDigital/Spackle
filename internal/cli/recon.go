@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -59,7 +58,7 @@ func runRecon(env Env, args []string) int {
 		fmt.Fprintln(env.Stderr, "spackle recon: no scope names the domain. Pass --authorize <scope file> with domains = [\"<domain>\"]; recon maps only domains you are authorized to map.")
 		return ExitUsage
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
+	ctx, stop := signal.NotifyContext(env.baseContext(), stopSignals...)
 	defer stop()
 	mode := "passive"
 	if *active {

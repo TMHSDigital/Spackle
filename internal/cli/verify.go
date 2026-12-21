@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -86,7 +85,7 @@ func runVerify(env Env, args []string) (code int) {
 			ids = append(ids, f.ID)
 		}
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
+	ctx, stop := signal.NotifyContext(env.baseContext(), stopSignals...)
 	defer stop()
 
 	cwd, err := os.Getwd()

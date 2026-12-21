@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -71,7 +70,7 @@ func runDebug(env Env, args []string) (code int) {
 		}
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
+	ctx, stop := signal.NotifyContext(env.baseContext(), stopSignals...)
 	defer stop()
 
 	res, err := engine.Debug(ctx, engine.DebugOptions{

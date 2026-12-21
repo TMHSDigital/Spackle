@@ -70,7 +70,7 @@ func runMCP(env Env, args []string) int {
 		return ExitUsage
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
+	ctx, stop := signal.NotifyContext(env.baseContext(), stopSignals...)
 	defer stop()
 
 	err = mcp.Serve(ctx, env.Stdin, env.Stdout, mcp.Options{
