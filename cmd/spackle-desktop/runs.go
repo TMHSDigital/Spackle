@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,8 +17,6 @@ import (
 // does. It reads only the runs directory: names come from listing it,
 // never from the frontend.
 type RunsService struct {
-	// stateDir is the state directory the configuration names.
-	stateDir string
 	// announce prints a line to standard error each time the list is read,
 	// so a test running the app hidden can tell the page loaded and called
 	// the core.
@@ -46,26 +46,27 @@ type RunsList struct {
 	Runs     []RunRow `json:"runs"`
 }
 
-// newRunsService reads the configuration the CLI would read from the
-// working directory.
-func newRunsService() (*RunsService, error) {
-	cfg, _, err := config.Load("")
-	if err != nil {
-		return nil, fmt.Errorf("the configuration could not be read: %w", err)
-	}
-	return &RunsService{stateDir: cfg.StateDir, announce: os.Getenv(hiddenEnv) != ""}, nil
+// newRunsService returns the runs service.
+func newRunsService() *RunsService {
+	return &RunsService{announce: os.Getenv(hiddenEnv) != ""}
 }
 
-// List returns the stored runs, newest first.
+// List returns the stored runs of the workspace, newest first, reading the
+// configuration the CLI would read there.
 func (s *RunsService) List() (RunsList, error) {
-	out := RunsList{StateDir: s.stateDir, Runs: []RunRow{}}
-	if abs, err := filepath.Abs(s.stateDir); err == nil {
+	cfg, _, err := config.Load("")
+	if err != nil {
+		return RunsList{Runs: []RunRow{}}, fmt.Errorf("the configuration could not be read: %w", err)
+	}
+	stateDir := cfg.StateDir
+	out := RunsList{StateDir: stateDir, Runs: []RunRow{}}
+	if abs, err := filepath.Abs(stateDir); err == nil {
 		out.StateDir = abs
 	}
-	if err := engine.CheckStateDir(s.stateDir); err != nil {
+	if err := engine.CheckStateDir(stateDir); err != nil {
 		return out, err
 	}
-	dir := engine.RunsDir(s.stateDir)
+	dir := engine.RunsDir(stateDir)
 	names, err := report.RunNames(dir)
 	if err != nil {
 		return out, fmt.Errorf("the runs directory %s cannot be read: %w", dir, err)
@@ -96,4 +97,14 @@ func (s *RunsService) List() (RunsList, error) {
 		fmt.Fprintf(os.Stderr, "spackle-desktop: listed %d run(s)\n", len(out.Runs))
 	}
 	return out, nil
+}
+
+// Compare compares two stored runs, as spackle runs compare does.
+func (s *RunsService) Compare(older, newer string) (json.RawMessage, error) {
+	for _, id := range []string{older, newer} {
+		if _, err := runDir(id); err != nil {
+			return nil, err
+		}
+	}
+	return runCLI(context.Background(), "runs", "compare", older, newer)
 }

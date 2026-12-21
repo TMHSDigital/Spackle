@@ -4,6 +4,8 @@ go 1.26.12
 
 require github.com/TMHSDigital/spackle v0.0.0
 
+require golang.org/x/text v0.45.0 // indirect
+
 require (
 	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/coder/websocket v1.8.14 // indirect

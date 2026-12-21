@@ -38,17 +38,34 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	runs, err := newRunsService()
-	if err != nil {
-		return err
-	}
+	runs := newRunsService()
+	scan := &ScanService{}
+	reports, baselines, fixes := &ReportsService{}, &BaselinesService{}, &FixesService{}
+	engagements, scope := &EngagementsService{}, &ScopeService{}
+	workspace := &WorkspaceService{scan: scan}
 	app := application.New(application.Options{
 		Name:        "Spackle",
 		Description: "Security findings that say how sure they are",
-		Services:    []application.Service{application.NewService(runs)},
-		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
-		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Services: []application.Service{
+			application.NewService(runs),
+			application.NewService(&FindingsService{}),
+			application.NewService(scan),
+			application.NewService(reports),
+			application.NewService(fixes),
+			application.NewService(baselines),
+			application.NewService(engagements),
+			application.NewService(scope),
+			application.NewService(&DoctorService{}),
+			application.NewService(&SettingsService{}),
+			application.NewService(workspace),
+		},
+		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
+		Mac:    application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
+	// The services that open a dialog or send events to the window.
+	scan.emit = func(name string, data any) { app.Event.Emit(name, data) }
+	reports.app, baselines.app, fixes.app = app, app, app
+	engagements.app, scope.app, workspace.app = app, app, app
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "Spackle",
 		Width:     1280,

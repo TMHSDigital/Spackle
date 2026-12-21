@@ -208,7 +208,9 @@ CGO_ENABLED=0 go build -tags production -trimpath -ldflags "-H windowsgui" -o sp
 go test -count=1 ./...
 ```
 
-The test builds the app, starts it with its window hidden (`SPACKLE_DESKTOP_HIDDEN=1`, which also makes it print a line when the page reads the runs), and fails if the app or a WebView2 process under it has a listening socket. Run the built app from a directory whose `.spackle/` holds runs to see them. The screens are plain HTML, CSS and JavaScript in `frontend/`, with no build step; they call the Go services through `/wails/runtime.js`.
+The tests build the app, start it with its window hidden (`SPACKLE_DESKTOP_HIDDEN=1`, which also makes it print a line when the page reads the runs), and fail if the app or a WebView2 process under it has a listening socket; the service tests run real offline scans in a temporary folder. The app works in a folder, as the CLI does in its working directory: it starts in the directory it was launched from, and "Change folder" picks another.
+
+The services in the Go files reach the core through `cli.MainContext`, the CLI's own entry point, with `--json`, so every screen has the command line's validation, scope gate, budget and consent checks. A service names its command and passes the screen's values only as values of fixed flags; a run is named by an id the runs directory lists, never by a path. The screens are plain HTML, CSS and JavaScript modules in `frontend/`, with no build step; they call the services through `/wails/runtime.js` and set every value from a run as text. To look at a screen without opening the app's window, serve a copy of `frontend/` with a stub for `/wails/runtime.js` and capture it with headless Chrome.
 
 ## Preview the site
 
