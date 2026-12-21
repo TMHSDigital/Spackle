@@ -274,6 +274,7 @@ Each run writes `<state_dir>/runs/<run-id>/ledger.jsonl`. Run ids have the form 
 | `tool.call` | Stage, tool, redacted and clipped arguments, result size. No result content |
 | `sandbox.run` | Purpose, image, command, exit code, isolation, a pointer to the output file |
 | `http.exchange` | Method, URL, status, a pointer to the stored exchange |
+| `coverage` | A running-target run's coverage map: each endpoint, what was checked on it, and why the rest was not |
 | `draft.reject` | A model result that was rejected, and why |
 | `verdict` | A change to a finding's standing: reviewer, prover, fixer or verify |
 | `finding.upsert` | One finding in full |

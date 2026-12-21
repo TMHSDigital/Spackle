@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/TMHSDigital/spackle/internal/finding"
+	"github.com/TMHSDigital/spackle/internal/ledger"
 )
 
 // ComparedFinding is one finding in a comparison of two runs.
@@ -24,6 +25,53 @@ type Comparison struct {
 	New          []ComparedFinding `json:"new"`
 	Gone         []ComparedFinding `json:"gone"`
 	StillPresent []ComparedFinding `json:"still_present"`
+	// CoverageDropped lists the endpoints of two running-target runs that
+	// were checked less in the newer run: a finding that is gone from such
+	// an endpoint may simply not have been looked for.
+	CoverageDropped []CoverageDrop `json:"coverage_dropped,omitempty"`
+}
+
+// CoverageDrop is one endpoint whose coverage dropped between two runs.
+type CoverageDrop struct {
+	Method string `json:"method"`
+	URL    string `json:"url"`
+	Before string `json:"before"`
+	// After is the newer run's status, or "absent" when the newer run did
+	// not find the endpoint.
+	After string `json:"after"`
+	// Reason is why the newer run did not check it, when it says.
+	Reason string `json:"reason,omitempty"`
+}
+
+var coverageRank = map[string]int{ledger.CoverageChecked: 2, ledger.CoveragePartly: 1, ledger.CoverageNotChecked: 0}
+
+// coverageDrops lists the endpoints checked less in newer than in older.
+func coverageDrops(older, newer Run) []CoverageDrop {
+	if older.Coverage == nil || newer.Coverage == nil {
+		return nil
+	}
+	now := map[string]ledger.EndpointCoverage{}
+	for _, e := range newer.Coverage.Endpoints {
+		now[e.Method+" "+e.URL] = e
+	}
+	var out []CoverageDrop
+	for _, e := range older.Coverage.Endpoints {
+		if coverageRank[e.Status] == 0 {
+			continue
+		}
+		d := CoverageDrop{Method: e.Method, URL: e.URL, Before: e.Status, After: "absent"}
+		if n, ok := now[e.Method+" "+e.URL]; ok {
+			if coverageRank[n.Status] >= coverageRank[e.Status] {
+				continue
+			}
+			d.After = n.Status
+			if len(n.Skipped) > 0 {
+				d.Reason = n.Skipped[0].Reason
+			}
+		}
+		out = append(out, d)
+	}
+	return out
 }
 
 // Compare reports which findings are only in the newer run, only in the
@@ -116,5 +164,6 @@ func Compare(older, newer Run) Comparison {
 			c.Gone = append(c.Gone, row(f))
 		}
 	}
+	c.CoverageDropped = coverageDrops(older, newer)
 	return c
 }

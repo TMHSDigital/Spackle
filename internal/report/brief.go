@@ -346,6 +346,9 @@ func (b builder) briefChecked(run Run) []string {
 // finish.
 func (b builder) briefNotChecked(run Run, open []finding.Finding) []string {
 	var out []string
+	if c := CoverageOf(run); c.NotChecked+c.Partly > 0 {
+		out = append(out, fmt.Sprintf("Of the %d web addresses found on the site, %d were not checked and %d only in part, so finding nothing there does not mean they are safe.", c.Found, c.NotChecked, c.Partly))
+	}
 	switch run.Outcome {
 	case ledger.OutcomeBudgetExhausted:
 		out = append(out, "The check stopped early at its time or cost limit.")

@@ -16,6 +16,7 @@ import (
 
 	"github.com/TMHSDigital/spackle/internal/authz"
 	"github.com/TMHSDigital/spackle/internal/finding"
+	"github.com/TMHSDigital/spackle/internal/ledger"
 	"github.com/TMHSDigital/spackle/internal/seed"
 )
 
@@ -31,7 +32,10 @@ const (
 type Result struct {
 	Leads     []seed.Lead
 	Endpoints []Endpoint
-	Notes     []string // what was skipped and why (cap reached, unsafe methods not allowed, ...)
+	// Coverage says, endpoint by endpoint, what was checked and what was
+	// not, and why.
+	Coverage []ledger.EndpointCoverage
+	Notes    []string // what was skipped and why (cap reached, unsafe methods not allowed, ...)
 	// Documents are the in-scope URLs of PDF and Office documents the crawl
 	// was linked to. They are not crawl targets; a caller may fetch them.
 	Documents []string
@@ -93,10 +97,14 @@ type scanner struct {
 	headersChecked bool
 	capped         bool
 	failed         int
-	outOfScope     int
-	logoutSkipped  int
-	nonceFallback  int
-	specFound      int // operations in the API description, 0 without one
+	// lastThrottled is set when the last fetch got a 429 or 503.
+	lastThrottled bool
+	// reached lists, by request URL, the identities whose crawl reached it.
+	reached       map[string][]string
+	outOfScope    int
+	logoutSkipped int
+	nonceFallback int
+	specFound     int // operations in the API description, 0 without one
 
 	// as is the identity this scanner's requests are sent as when asSet is
 	// true (nil for no login at all); otherwise they go out as the
@@ -161,7 +169,7 @@ func Baseline(ctx context.Context, c *Client, start *url.URL, opts Options) (Res
 	s.probeAll()
 	s.finish()
 
-	res := Result{Leads: s.leads, Notes: s.notes, Documents: s.documents}
+	res := Result{Leads: s.leads, Notes: s.notes, Documents: s.documents, Coverage: s.coverage()}
 	for _, t := range s.targets {
 		res.Endpoints = append(res.Endpoints, t.ep)
 	}
@@ -188,6 +196,7 @@ func (s *scanner) fetch(method, rawURL string, headers map[string]string, body [
 		hops, err = s.c.roundTrips(s.ctx, method, rawURL, headers, body)
 	}
 	throttled := false
+	defer func() { s.lastThrottled = throttled }()
 	for _, h := range hops {
 		if h.ex.Throttled {
 			// A throttled answer is the target refusing, not answering:
@@ -474,10 +483,12 @@ func (s *scanner) crawl(first []hop, maxPages int) {
 		t := queue[0]
 		queue = queue[1:]
 		hops := first
+		t.tried = true
 		if pages > 0 {
 			rawURL, _, _ := t.request(t.values)
 			var ok bool
 			if hops, ok = s.fetch("GET", rawURL, nil, nil); !ok {
+				t.throttled = s.lastThrottled
 				pages++
 				continue
 			}
@@ -532,6 +543,7 @@ func (s *scanner) probeAll() {
 				break
 			}
 			if nearCap() {
+				t.skip(param, ledger.SkipRequestCap)
 				continue
 			}
 			s.probeParam(t, param)
@@ -551,12 +563,17 @@ func (s *scanner) probeAll() {
 		}
 		if nearCap() {
 			skipped += len(t.ep.Params) - 1
+			for _, p := range t.ep.Params {
+				t.skip(p, ledger.SkipRequestCap)
+			}
 			continue
 		}
 		// The unmodified submission is the comparison for the SQL check.
 		rawURL, body, headers := t.request(t.values)
+		t.tried = true
 		hops, ok := s.fetch(t.ep.Method, rawURL, headers, body)
 		if !ok {
+			t.throttled = s.lastThrottled
 			continue
 		}
 		t.fetched = true
@@ -569,6 +586,7 @@ func (s *scanner) probeAll() {
 				break
 			}
 			if nearCap() {
+				t.skip(param, ledger.SkipRequestCap)
 				continue
 			}
 			s.probeParam(t, param)

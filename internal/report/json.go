@@ -88,6 +88,9 @@ type jsonCoverage struct {
 	Map     ledger.MapSummary     `json:"map"`
 	Seeders []ledger.SeederStatus `json:"seeders"`
 	Leads   int                   `json:"leads"`
+	// Endpoints summarizes a running-target run's coverage map; the map
+	// itself is coverage.json in the run directory.
+	Endpoints *CoverageSummary `json:"endpoints,omitempty"`
 }
 
 type jsonUsage struct {
@@ -135,7 +138,7 @@ func renderJSON(run Run, w io.Writer) error {
 		Skipped:   make([]ledger.BudgetSkip, 0, len(run.Skipped)),
 		Rejected:  nonNil(run.Rejected),
 		Notes:     nonNil(run.Notes),
-		Coverage:  jsonCoverage{Map: run.Map, Seeders: nonNil(run.Seeders), Leads: run.Usage.Leads},
+		Coverage:  jsonCoverage{Map: run.Map, Seeders: nonNil(run.Seeders), Leads: run.Usage.Leads, Endpoints: coverageJSON(run)},
 		Usage: jsonUsage{
 			ModelCalls: run.Usage.ModelCalls, InputTokens: run.Usage.InputTokens, OutputTokens: run.Usage.OutputTokens,
 			TokensEstimated: run.Usage.Estimated, CostKnown: run.Usage.CostKnown, SandboxRuns: run.Usage.SandboxRuns,

@@ -90,6 +90,16 @@ func (s *scanner) checkAccess(start string, maxPages int) {
 
 	owned := map[string]hop{} // owner name + URL -> the owner's own response
 	compared, truncated := 0, 0
+	s.reached = map[string][]string{}
+	for _, v := range views {
+		name := "anonymous"
+		if v.who != nil {
+			name = v.who.login.Identity.Name
+		}
+		for _, raw := range v.order {
+			s.reached[raw] = append(s.reached[raw], name)
+		}
+	}
 	for _, owner := range views {
 		if owner.who == nil {
 			continue // nothing is shown only to nobody

@@ -40,6 +40,8 @@ type sarifRun struct {
 type sarifRunProps struct {
 	RunID     string `json:"run_id"`
 	ChainHead string `json:"chain_head"`
+	// EndpointCoverage summarizes a running-target run's coverage map.
+	EndpointCoverage *CoverageSummary `json:"endpoint_coverage,omitempty"`
 }
 
 type sarifTool struct {
@@ -234,7 +236,7 @@ func renderSARIF(run Run, w io.Writer) error {
 			}},
 			Invocations: []sarifInvocation{{ExecutionSuccessful: run.Outcome != ledger.OutcomeFailed, ToolExecutionNotifications: seederNotifications(run)}},
 			Results:     results,
-			Properties:  sarifRunProps{RunID: run.ID, ChainHead: chainHead(run)},
+			Properties:  sarifRunProps{RunID: run.ID, ChainHead: chainHead(run), EndpointCoverage: coverageJSON(run)},
 		}},
 	})
 }

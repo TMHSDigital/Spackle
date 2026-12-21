@@ -59,8 +59,10 @@ type Run struct {
 	EndedAt     time.Time
 	Outcome     string
 
-	Map      ledger.MapSummary
-	Seeders  []ledger.SeederStatus
+	Map     ledger.MapSummary
+	Seeders []ledger.SeederStatus
+	// Coverage is a running-target run's coverage map, or nil.
+	Coverage *ledger.Coverage
 	Findings []finding.Finding // ranked; includes dismissed and fixed
 	Skipped  []ledger.BudgetSkip
 	// Rejected lists work that produced nothing: an investigation that
@@ -221,6 +223,12 @@ func Load(runDir string) (Run, error) {
 			if err := ev.Decode(&run.Map); err != nil {
 				return Run{}, err
 			}
+		case ledger.TypeCoverage:
+			var d ledger.Coverage
+			if err := ev.Decode(&d); err != nil {
+				return Run{}, err
+			}
+			run.Coverage = &d
 		case ledger.TypeSeeder:
 			var d ledger.SeederStatus
 			if err := ev.Decode(&d); err != nil {

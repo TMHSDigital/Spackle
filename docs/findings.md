@@ -19,6 +19,7 @@ Each run directory, `<state_dir>/runs/<run-id>/`, holds:
 | `evidence/` | Output of sandbox runs that belong to no single finding |
 | `evidence/exchanges/` | Recorded requests and responses, for a running target |
 | `reports/report.<ext>` | The report in all nine formats, the one-page brief included |
+| `coverage.json` | For a running target: the coverage map, endpoint by endpoint. See [Running-target coverage](#running-target-coverage) |
 | `summary.json` | The few fields a listing of runs shows (target, start, outcome, counts). It is derived from the ledger and ignored when the ledger has changed since it was written |
 
 ## The schema
@@ -182,6 +183,26 @@ The text reports show them as "Known exploited (CISA KEV, added 2024-03-05)" and
 | :--- | :--- |
 | `level` | `demonstrated`, `high` or `plausible` |
 | `reason` | What was verified and what was not. Always present |
+
+## Running-target coverage
+
+A running-target finding says what was found. The coverage map says what was looked at, so an endpoint with no finding can be told apart from one that was never checked. Every running-target run writes it as `coverage.json` in its run directory. It is built from the run's ledger (a `coverage` event), so rebuilding it from the same ledger gives the same bytes.
+
+`coverage.json` holds `endpoints`, one entry per endpoint (method and URL without its query) that the crawl, the browser crawler, `--routes-from`, `--api-spec` or `--archive` found, sorted by URL and method:
+
+| Field | Meaning |
+| :--- | :--- |
+| `method`, `url` | The endpoint |
+| `source` | Where it was found: `start`, `link`, `form`, `route`, `spec`, `browser` |
+| `status` | `checked`: requested, answered, and every parameter probed. `partly`: answered, some parameters not probed. `not-checked`: not requested, or no usable answer |
+| `ran` | The check families that ran: `response` (the passive checks on the answer: headers, cookies, disclosures, TLS), `probes` (the parameter probes), `access` (the comparison of what each identity is shown) |
+| `skipped` | Each family that did not run, with `check` and `reason` |
+| `params` | Each parameter, with `probed` and, when it was not, `reason` |
+| `identities` | The identities whose crawl reached it, and `anonymous`, when the scope configures identities |
+
+A `reason` is one of `unsafe-method` (the scope allows safe methods only), `request-cap` (`max_requests` was used up, or nearly: the probes keep a reserve), `pushed-back` (the target's push-back stopped the scan), `throttled` (the answer was a 429 or 503), `no-answer`, `cancelled`, or `not-reached` (found, but the crawl's page limit came first).
+
+Every report format sums it up: the terminal, Markdown and HTML reports have an "Endpoint coverage" line under Coverage ("12 endpoint(s): 8 checked, 2 partly, 2 not checked (request cap 3, unsafe method not allowed 1)"), the JSON report has `coverage.endpoints` with `found`, `checked`, `partly`, `not_checked` and `reasons`, SARIF carries the same as the run property `endpoint_coverage`, and the one-page brief says how many web addresses were not checked. `spackle runs compare` lists, under "Coverage dropped" (`coverage_dropped` in JSON), each endpoint the newer run checked less than the older one: a finding gone from such an endpoint may simply not have been looked for.
 
 ## Confidence levels
 

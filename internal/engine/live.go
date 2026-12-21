@@ -396,6 +396,11 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 		docLeads, docNotes = documentLeads(ctx, client, base.Documents)
 		archiveNotes = append(archiveNotes, docNotes...)
 	}
+	if len(base.Coverage) > 0 {
+		if _, err := led.Append(mapSeq, ledger.TypeCoverage, ledger.Coverage{Endpoints: base.Coverage}); err != nil {
+			return Result{}, err
+		}
+	}
 	for _, n := range append(base.Notes, archiveNotes...) {
 		if _, err := led.Append(mapSeq, ledger.TypeNote, n); err != nil {
 			return Result{}, err

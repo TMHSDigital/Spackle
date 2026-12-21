@@ -212,6 +212,9 @@ func (b builder) mapSummary(run Run) []kv {
 	if m.Endpoints > 0 {
 		out = append(out, kv{"Endpoints", fmt.Sprint(m.Endpoints), false})
 	}
+	if c := CoverageOf(run); c.Found > 0 {
+		out = append(out, kv{"Endpoint coverage", c.String(), false})
+	}
 	if m.TestCommand != "" {
 		out = append(out, kv{"Test command", b.clean(m.TestCommand), true})
 	}

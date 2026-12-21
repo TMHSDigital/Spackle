@@ -479,6 +479,10 @@ func envNames(body []byte) string {
 
 // probeParam runs the active checks for one parameter of one endpoint.
 func (s *scanner) probeParam(t *target, param string) {
+	if t.probed == nil {
+		t.probed = map[string]bool{}
+	}
+	t.probed[param] = true
 	orig := t.values.Get(param)
 	p := t.ep.Path
 	method := t.ep.Method

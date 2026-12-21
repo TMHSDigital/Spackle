@@ -115,6 +115,43 @@
           }
         }
       }
+    },
+    "coverage_dropped": {
+      "description": "Endpoints of two running-target runs that the newer run checked less: a finding gone from such an endpoint may not have been looked for",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "method",
+          "url",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "before": {
+            "enum": [
+              "checked",
+              "partly"
+            ]
+          },
+          "after": {
+            "enum": [
+              "partly",
+              "not-checked",
+              "absent"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

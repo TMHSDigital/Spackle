@@ -226,6 +226,12 @@ type target struct {
 	// json sends the values as a JSON object instead of a form, for an
 	// API call the browser crawler saw with a JSON body.
 	json bool
+	// For the coverage map: whether the unmodified request was sent,
+	// whether its answer was a 429 or 503, which parameters were probed,
+	// and why one was not.
+	tried, throttled bool
+	probed           map[string]bool
+	paramSkip        map[string]string
 }
 
 func (t *target) key() string {

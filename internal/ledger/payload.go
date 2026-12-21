@@ -85,6 +85,68 @@ type MapSummary struct {
 	NetOrder  string `json:"net_order,omitempty"`
 }
 
+// Coverage is the data of a coverage event: every endpoint a
+// running-target scan found, what was checked on it and what was not, and
+// why. Reports summarize it and write it as coverage.json.
+type Coverage struct {
+	Endpoints []EndpointCoverage `json:"endpoints"`
+}
+
+// Coverage statuses of an endpoint.
+const (
+	CoverageChecked    = "checked"     // requested and answered, every parameter probed
+	CoveragePartly     = "partly"      // answered, some parameters not probed
+	CoverageNotChecked = "not-checked" // not requested, or not answered
+)
+
+// Check families of the running-target scan.
+const (
+	CheckResponse = "response" // the passive checks on the answer
+	CheckProbes   = "probes"   // the parameter probes
+	CheckAccess   = "access"   // the comparison of what each identity is shown
+)
+
+// Reasons a check did not run.
+const (
+	SkipUnsafeMethod = "unsafe-method" // the scope allows safe methods only
+	SkipRequestCap   = "request-cap"   // max_requests was used up
+	SkipPushedBack   = "pushed-back"   // the target's push-back stopped the scan
+	SkipCancelled    = "cancelled"     // the run was cancelled
+	SkipNoAnswer     = "no-answer"     // the request got no usable answer
+	SkipThrottled    = "throttled"     // the answer was a 429 or 503
+	SkipNotReached   = "not-reached"   // found, but the crawl's page limit came first
+)
+
+// EndpointCoverage is one endpoint: a method and a URL without its query.
+type EndpointCoverage struct {
+	Method string `json:"method"`
+	URL    string `json:"url"`
+	// Source is where it was found: link, form, start, route, spec,
+	// browser or archive.
+	Source string `json:"source"`
+	Status string `json:"status"`
+	// Ran lists the check families that ran on it.
+	Ran []string `json:"ran,omitempty"`
+	// Skipped says, for the request or a parameter, why it was not
+	// checked.
+	Skipped    []CoverageSkip  `json:"skipped,omitempty"`
+	Params     []ParamCoverage `json:"params,omitempty"`
+	Identities []string        `json:"identities,omitempty"`
+}
+
+// CoverageSkip is one check that did not run, and why.
+type CoverageSkip struct {
+	Check  string `json:"check"`
+	Reason string `json:"reason"`
+}
+
+// ParamCoverage is one parameter of an endpoint.
+type ParamCoverage struct {
+	Name   string `json:"name"`
+	Probed bool   `json:"probed"`
+	Reason string `json:"reason,omitempty"`
+}
+
 // SeederStatus is the data of a seeder event.
 type SeederStatus struct {
 	Name      string `json:"name"`

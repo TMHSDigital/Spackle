@@ -410,6 +410,9 @@ func WriteArtifacts(runDir string, run report.Run, signer *sshsig.Signer) error 
 			return err
 		}
 	}
+	if err := report.WriteCoverage(runDir, run); err != nil {
+		return fmt.Errorf("write coverage map: %w", err)
+	}
 	// Last, so the summary is only there when everything it stands for is.
 	if err := report.WriteSummary(runDir, run); err != nil {
 		return fmt.Errorf("write run summary: %w", err)

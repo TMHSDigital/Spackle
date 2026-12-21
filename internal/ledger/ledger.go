@@ -43,13 +43,16 @@ const (
 	TypeIntent       = "intent"
 	TypeSandboxRun   = "sandbox.run"
 	TypeHTTPExchange = "http.exchange"
-	TypeFinding      = "finding.upsert"
-	TypeVerdict      = "verdict"
-	TypeReject       = "draft.reject"
-	TypeBudgetSkip   = "budget.skip"
-	TypeNote         = "note"
-	TypeEvidence     = "evidence"
-	TypeRunEnd       = "run.end"
+	// TypeCoverage records what a running-target scan checked, endpoint
+	// by endpoint.
+	TypeCoverage   = "coverage"
+	TypeFinding    = "finding.upsert"
+	TypeVerdict    = "verdict"
+	TypeReject     = "draft.reject"
+	TypeBudgetSkip = "budget.skip"
+	TypeNote       = "note"
+	TypeEvidence   = "evidence"
+	TypeRunEnd     = "run.end"
 )
 
 // Event is one ledger line.

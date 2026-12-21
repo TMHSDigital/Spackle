@@ -371,5 +371,15 @@ func runRunsCompare(env Env, args []string) int {
 			fmt.Fprintln(env.Stdout, report.CleanText(line))
 		}
 	}
+	if len(c.CoverageDropped) > 0 {
+		fmt.Fprintf(env.Stdout, "\nCoverage dropped: %d endpoint(s) were checked less in the newer run, so a finding gone from them may not have been looked for.\n", len(c.CoverageDropped))
+		for _, d := range c.CoverageDropped {
+			line := fmt.Sprintf("  %s %s  %s to %s", d.Method, d.URL, d.Before, d.After)
+			if d.Reason != "" {
+				line += " (" + d.Reason + ")"
+			}
+			fmt.Fprintln(env.Stdout, report.CleanText(line))
+		}
+	}
 	return code
 }
