@@ -126,6 +126,10 @@ type Scope struct {
 	AllowUnsafeMethods bool    `toml:"allow_unsafe_methods"`
 	MaxRequests        int     `toml:"max_requests"`
 	RequestsPerSecond  float64 `toml:"requests_per_second"`
+	// StopAfterThrottled is how many 429 or 503 answers a running-target
+	// scan takes before it stops; 0 means the default (20). An
+	// authorization sometimes names how much push-back is acceptable.
+	StopAfterThrottled int `toml:"stop_after_throttled"`
 	// Statement is the operator's own note on why they are authorized,
 	// recorded in the ledger.
 	Statement string `toml:"statement"`
@@ -329,6 +333,9 @@ func ScopeProblems(s Scope) []string {
 	var out []string
 	if s.MaxRequests < 0 {
 		out = append(out, "[scope] max_requests cannot be negative")
+	}
+	if s.StopAfterThrottled < 0 {
+		out = append(out, "[scope] stop_after_throttled cannot be negative")
 	}
 	if s.MaxConnections < 0 {
 		out = append(out, "[scope] max_connections cannot be negative")
@@ -975,6 +982,9 @@ func (c *Config) merge(file Config) {
 	}
 	if s.RequestsPerSecond != 0 {
 		c.Scope.RequestsPerSecond = s.RequestsPerSecond
+	}
+	if s.StopAfterThrottled != 0 {
+		c.Scope.StopAfterThrottled = s.StopAfterThrottled
 	}
 	c.Scope.Statement = s.Statement
 	c.Scope.Auth = s.Auth

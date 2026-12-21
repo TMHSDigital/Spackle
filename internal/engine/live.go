@@ -406,7 +406,13 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 			return Result{}, err
 		}
 	}
-	if _, err := led.Append(mapSeq, ledger.TypeSeeder, ledger.SeederStatus{Name: "dast-baseline", Available: true, Leads: len(base.Leads), Note: fmt.Sprintf("%d requests, %d endpoints", client.Requests(), len(base.Endpoints))}); err != nil {
+	baseNote := fmt.Sprintf("%d requests, %d endpoints", client.Requests(), len(base.Endpoints))
+	if pb := client.PushBack(); pb.Stopped != "" {
+		baseNote += "; stopped: the target pushed back"
+	} else if pb.Throttled > 0 {
+		baseNote += fmt.Sprintf("; %d throttled", pb.Throttled)
+	}
+	if _, err := led.Append(mapSeq, ledger.TypeSeeder, ledger.SeederStatus{Name: "dast-baseline", Available: true, Leads: len(base.Leads), Note: baseNote}); err != nil {
 		return Result{}, err
 	}
 
@@ -487,7 +493,11 @@ func (r *runner) runNuclei(ctx context.Context, cfg config.Config, client *dast.
 		return nil, err
 	}
 	if client.AtCap() {
-		_, err := r.led.Append(mapSeq, ledger.TypeSeeder, ledger.SeederStatus{Name: "nuclei", Available: dast.NucleiInstalled(), Note: "not run: the request cap was reached"})
+		why := "not run: the request cap was reached"
+		if client.PushBack().Stopped != "" {
+			why = "not run: the target pushed back and the scan stopped"
+		}
+		_, err := r.led.Append(mapSeq, ledger.TypeSeeder, ledger.SeederStatus{Name: "nuclei", Available: dast.NucleiInstalled(), Note: why})
 		return nil, err
 	}
 	if dast.NucleiInstalled() {

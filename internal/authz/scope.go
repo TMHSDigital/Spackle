@@ -29,7 +29,10 @@ import (
 const (
 	defaultMaxRequests       = 400
 	defaultRequestsPerSecond = 5
-	maxRequestsPerSecond     = 50
+	// defaultStopAfterThrottled is how many 429 or 503 answers a scan
+	// takes before it stops.
+	defaultStopAfterThrottled = 20
+	maxRequestsPerSecond      = 50
 
 	defaultMaxConnections       = 2000
 	defaultConnectionsPerSecond = 20
@@ -64,6 +67,7 @@ type scopeFile struct {
 	AllowUnsafeMethods bool                   `toml:"allow_unsafe_methods"`
 	MaxRequests        int                    `toml:"max_requests"`
 	RequestsPerSecond  float64                `toml:"requests_per_second"`
+	StopAfterThrottled int                    `toml:"stop_after_throttled"`
 	Statement          string                 `toml:"statement"`
 	Auth               []config.ScopeAuth     `toml:"auth"`
 	APISpec            string                 `toml:"api_spec"`
@@ -126,7 +130,7 @@ func readScopeFile(file string) (config.Scope, error) {
 	}
 	scope := config.Scope{
 		Hosts: f.Hosts, PathPrefixes: f.PathPrefixes, AllowUnsafeMethods: f.AllowUnsafeMethods,
-		MaxRequests: f.MaxRequests, RequestsPerSecond: f.RequestsPerSecond, Statement: f.Statement,
+		MaxRequests: f.MaxRequests, RequestsPerSecond: f.RequestsPerSecond, StopAfterThrottled: f.StopAfterThrottled, Statement: f.Statement,
 		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity, Domains: f.Domains, AllowActiveRecon: f.AllowActiveRecon, AllowSecretVerification: f.AllowSecretVerify,
 		MailTestRecipient: f.MailTestRecipient, MailTestLookalike: f.MailTestLookalike,
 		Networks: f.Networks, Ports: f.Ports, MaxConnections: f.MaxConnections, ConnectionsPerSecond: f.ConnsPerSecond,
@@ -252,6 +256,10 @@ func normalize(s config.Scope) (config.Scope, []hostPort, []string, error) {
 		out.RequestsPerSecond = defaultRequestsPerSecond
 	}
 	out.RequestsPerSecond = math.Min(out.RequestsPerSecond, maxRequestsPerSecond)
+	out.StopAfterThrottled = s.StopAfterThrottled
+	if out.StopAfterThrottled <= 0 {
+		out.StopAfterThrottled = defaultStopAfterThrottled
+	}
 	return out, hosts, append([]string(nil), out.PathPrefixes...), nil
 }
 

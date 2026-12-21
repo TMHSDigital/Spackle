@@ -527,6 +527,7 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 | `allow_unsafe_methods` | `false` | Permit POST, PUT, PATCH and DELETE |
 | `max_requests` | 400 | Requests for the whole run, counting every redirect hop. When the cap is reached while a model assesses the findings, the run ends with outcome `budget-exhausted` and the report lists the findings that were not assessed. A negative value is refused in the config and in a scope file |
 | `requests_per_second` | 5 | Rate limit. Values above 50 are lowered to 50, and the run's scope line says so. A negative or non-numeric value is refused |
+| `stop_after_throttled` | 20 | How many 429 or 503 answers a running-target scan takes before it stops. See [When the target pushes back](#when-the-target-pushes-back) |
 | `statement` | empty | Your note on why you are authorized. Recorded in the ledger |
 | `auth` | none | Headers sent to one host, each with its value read from an environment variable. See [Authenticated scans](#authenticated-scans) |
 | `api_spec` | empty | An OpenAPI, Swagger or Postman file on this machine whose operations are added to the crawl, as with `--api-spec`. See [API descriptions](#api-descriptions) |
@@ -643,6 +644,14 @@ spackle scan http://localhost:8081 --authorize scope.toml --routes-from .
 ```
 
 **A running-target scan logs in only when the scope has identities.** Without an `[[auth]]` or `[[identity]]` entry it covers what an anonymous visitor can reach, and the report says so in its run notes. With an `[[auth]]` entry it sends the header you configured and nothing more. With `[[identity]]` entries it logs in, keeps each session, and compares what the identities can read. See [Authenticated scans](#authenticated-scans) and [Identities and login flows](#identities-and-login-flows).
+
+### When the target pushes back
+
+A running-target scan watches how the target answers and backs off; it never tries to get around push-back (no other address, no other headers, no jittered timing). The way forward from a block is a word with the system's owner, and the run notes say so.
+
+- **429 and 503.** Each such answer halves the pace, down to 1/8 of `requests_per_second`, and 20 answers in a row without one win back one step. A `Retry-After` (seconds or a date) is waited out before the next request, up to 2 minutes; a target that asks for longer stops the scan.
+- **Stopping.** The scan stops after `stop_after_throttled` 429 or 503 answers (20 by default), or when, after some ordinary answers, the last 8 answers to 4 or more different paths are the same 403, 429 or 503 page: the target, or something in front of it, is blocking the scan. Nothing more is sent, nuclei is not started, and a model's follow-up requests are refused as at the request cap.
+- **Not tested.** A 429 or 503 answer is the target refusing, not answering: no check reads it, so it can never produce a finding or a clean result, and the run notes count the probes that got one as not tested. A 503 that carries a real error page is skipped the same way. Each such exchange is marked `throttled` in the evidence.
 
 ### API descriptions
 

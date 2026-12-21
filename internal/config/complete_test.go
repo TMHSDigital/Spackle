@@ -43,6 +43,7 @@ hosts = ["app.example.test"]
 path_prefixes = ["/api"]
 allow_unsafe_methods = true
 max_requests = 401
+stop_after_throttled = 7
 requests_per_second = 6.0
 statement = "my own application"
 api_spec = "openapi.yaml"
@@ -166,6 +167,7 @@ var foundFileTreatment = map[string]string{
 	"scope.path_prefixes":             dropped,
 	"scope.allow_unsafe_methods":      dropped,
 	"scope.max_requests":              dropped,
+	"scope.stop_after_throttled":      dropped,
 	"scope.requests_per_second":       dropped,
 	"scope.statement":                 dropped,
 	"scope.api_spec":                  dropped,

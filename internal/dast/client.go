@@ -31,6 +31,22 @@ import (
 // ErrRequestCap is returned when the scope's request cap has been used up.
 var ErrRequestCap = errors.New("request cap reached")
 
+// ErrPushBack is returned once the target has pushed back enough that the
+// scan stops: too many 429 or 503 answers, a Retry-After longer than
+// Spackle waits, or a block page in place of the target's own answers. It
+// also matches ErrRequestCap, so every caller that stops sending at the cap
+// stops here too.
+var ErrPushBack = errors.New("the target pushed back")
+
+type pushBackError struct{ reason string }
+
+func (e pushBackError) Error() string {
+	return "the target pushed back, so no more requests will be sent: " + e.reason +
+		". Spackle does not try to get around push-back (no other address, headers or timing): the way forward is a word with the system's owner"
+}
+
+func (e pushBackError) Is(target error) bool { return target == ErrPushBack || target == ErrRequestCap }
+
 const (
 	defaultUserAgent = "spackle (authorized security testing)"
 	masked           = "[redacted]"
@@ -58,6 +74,9 @@ type Exchange struct {
 	Error       string            `json:"error,omitempty"`
 	// TLS describes the connection of an https response.
 	TLS *TLSInfo `json:"tls,omitempty"`
+	// Throttled is set on a 429 or 503 answer: the request tested
+	// nothing, and the checks did not read it.
+	Throttled bool `json:"throttled,omitempty"`
 }
 
 // TLSInfo is the TLS state of one response: the version agreed and the
@@ -127,6 +146,7 @@ type Client struct {
 	maxRequests int
 	refused     int // requests not sent because the cap was reached
 	interval    time.Duration
+	pb          pushBack
 
 	// sendMu serializes Do. The rate limit already means one request at a
 	// time, and it keeps exchange ids in the order requests were sent.
@@ -202,6 +222,7 @@ func NewClient(g *authz.Grant, opts ClientOptions) (*Client, error) {
 		secrets:     secrets,
 		maxRequests: scope.MaxRequests,
 		interval:    time.Duration(float64(time.Second) / scope.RequestsPerSecond),
+		pb:          pushBack{stopAfter: max(scope.StopAfterThrottled, 1)},
 	}, nil
 }
 
@@ -411,16 +432,23 @@ func (c *Client) nextHop(h hop, method string, followed int) (*url.URL, string, 
 	return target, nextMethod, ""
 }
 
+// atCap reports whether no more requests will be sent: the cap is used
+// up, or the target's push-back stopped the scan.
 func (c *Client) atCap() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.requests >= c.maxRequests
+	return c.requests >= c.maxRequests || c.pb.stopped != ""
 }
 
 // send performs one round trip. The caller has already checked the scope.
 // The returned hop is not recorded yet.
 func (c *Client) send(ctx context.Context, who *session, method string, u *url.URL, extra map[string]string, body []byte, limit int64) (hop, error) {
 	c.mu.Lock()
+	if c.pb.stopped != "" {
+		c.refused++
+		c.mu.Unlock()
+		return hop{}, pushBackError{c.pb.stopped}
+	}
 	if c.requests >= c.maxRequests {
 		c.refused++
 		c.mu.Unlock()
@@ -428,12 +456,18 @@ func (c *Client) send(ctx context.Context, who *session, method string, u *url.U
 	}
 	c.requests++
 	last := c.last
+	// The pace slows while the target throttles, and a Retry-After it
+	// sent is honored before anything else goes out.
+	interval := c.interval << c.pb.slow
+	notBefore := c.pb.notBefore
 	c.mu.Unlock()
 
+	wait := time.Until(notBefore)
 	if !last.IsZero() {
-		if wait := c.interval - time.Since(last); wait > 0 {
-			c.pause(ctx, wait)
-		}
+		wait = max(wait, interval-time.Since(last))
+	}
+	if wait > 0 {
+		c.pause(ctx, wait)
 	}
 	c.mu.Lock()
 	c.last = time.Now()
@@ -534,6 +568,7 @@ func (c *Client) send(ctx context.Context, who *session, method string, u *url.U
 	h.ex.Status = resp.StatusCode
 	h.ex.RespHeaders = maskResponseHeaders(h.header)
 	h.ex.RespBody = storable(raw, maxRespStored)
+	c.notePushBack(&h)
 	return h, nil
 }
 
@@ -612,7 +647,8 @@ func (c *Client) Requests() int {
 	return c.requests
 }
 
-// AtCap reports whether every request the scope allows has been sent.
+// AtCap reports whether no more requests will be sent: every request the
+// scope allows has been sent, or the target's push-back stopped the scan.
 func (c *Client) AtCap() bool { return c.atCap() }
 
 // CapRefusals returns how many requests were not sent because the cap had

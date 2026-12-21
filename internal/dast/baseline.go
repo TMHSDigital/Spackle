@@ -187,12 +187,22 @@ func (s *scanner) fetch(method, rawURL string, headers map[string]string, body [
 	} else {
 		hops, err = s.c.roundTrips(s.ctx, method, rawURL, headers, body)
 	}
+	throttled := false
 	for _, h := range hops {
+		if h.ex.Throttled {
+			// A throttled answer is the target refusing, not answering:
+			// no check reads it, and the probe that sent it tested nothing.
+			throttled = true
+			continue
+		}
 		s.observe(h)
 	}
 	switch {
 	case err == nil:
-		return hops, len(hops) > 0
+		return hops, len(hops) > 0 && !throttled
+	case errors.Is(err, ErrPushBack):
+		// finish says why; nothing more is sent.
+		s.capped = true
 	case errors.Is(err, ErrRequestCap):
 		s.capped = true
 		s.notes = append(s.notes, fmt.Sprintf("The request cap of %d was reached, so the remaining pages and checks were skipped. Raise max_requests in the scope to cover more.", s.c.maxRequests))
@@ -589,6 +599,20 @@ func (s *scanner) finish() {
 	}
 	if s.outOfScope > 0 {
 		s.notes = append(s.notes, fmt.Sprintf("%d URL(s) were outside the authorized scope and were not requested.", s.outOfScope))
+	}
+	if pb := s.c.PushBack(); pb.Throttled > 0 || pb.Stopped != "" {
+		msg := fmt.Sprintf("The target pushed back: %d answer(s) were 429 or 503 and tested nothing; those probes count as not tested.", pb.Throttled)
+		if pb.Slowed > 1 {
+			msg += fmt.Sprintf(" The pace was slowed to as little as 1/%d of the scope's rate", pb.Slowed)
+			if pb.Waited > 0 {
+				msg += fmt.Sprintf(", and %s was spent waiting as Retry-After asked", pb.Waited.Round(time.Second))
+			}
+			msg += "."
+		}
+		if pb.Stopped != "" {
+			msg += " The scan stopped because " + pb.Stopped + ". The pages and checks after that were not tested. Spackle does not try to get around push-back (no other address, headers or timing); the way forward is a word with the system's owner."
+		}
+		s.notes = append(s.notes, msg)
 	}
 	if s.failed > 0 {
 		s.notes = append(s.notes, fmt.Sprintf("%d request(s) got no response; the checks that depended on them were skipped. See the exchanges with an error for details.", s.failed))
