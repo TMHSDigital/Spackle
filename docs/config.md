@@ -127,6 +127,9 @@ config = ["p/default"]  # registry packs (p/..., r/...) or rule paths inside the
 [scan.checkov]
 frameworks = []         # Checkov frameworks; empty runs cloudformation, bicep, arm, ansible, serverless and azure_pipelines
 
+[scan.nuclei]
+templates = []          # nuclei template files or directories for running targets; empty uses nuclei's installed templates
+
 # [test] is absent by default: the test commands come from the project (see Project test commands).
 # [test]
 # command = ["npx", "vitest", "run"]                  # runs the whole suite
@@ -756,9 +759,10 @@ Things to know:
 | `exclude` | `--exclude` (repeatable) | none | Paths that are not read and whose scanner leads are dropped. The model's tools refuse them too: `read_file`, `list_dir`, `git_log` and `git_show` do not show them, a finding may not quote them, and a fix may not change them |
 | `include` | none | none | Directories to read although their name is skipped by default |
 | `disable_rules` | none | none | Rule ids whose leads are dropped |
-| `scanners` | none | every installed scanner | External scanners that may run: `semgrep`, `gitleaks`, `osv-scanner`, `trivy`, `hadolint`, `checkov` |
+| `scanners` | none | every installed scanner | External scanners that may run: `semgrep`, `gitleaks`, `osv-scanner`, `trivy`, `hadolint`, `checkov`, and `nuclei` for running targets |
 | `[scan.semgrep] config` | none | `["p/default"]` | The rules Semgrep runs: registry packs or rule paths inside the target |
 | `[scan.checkov] frameworks` | none | `[]` | The Checkov frameworks to run; empty runs `cloudformation`, `bicep`, `arm`, `ansible`, `serverless` and `azure_pipelines` |
+| `[scan.nuclei] templates` | none | `[]` | nuclei template files or directories for a running-target scan; empty uses the templates nuclei installed (`nuclei -ut`). See [nuclei on a running target](#nuclei-on-a-running-target) |
 | `secrets_history` | `--secrets-history` | `false` | Also run the built-in secret rules over the lines each commit added: the commits of the `--since` range, or every commit reachable from `HEAD` on a full scan. See [ci.md](ci.md#secrets-in-git-history) |
 | `ignore_earlier_runs` | `--ignore-earlier-runs` | `false` | Plan every lead afresh instead of carrying the dismissals of earlier agentic scans of the directory |
 | `inline_suppressions` | none | `true` | Let `spackle:ignore <rule or class> -- <reason>` comments in the scanned code accept findings. `false` leaves acceptance to the baseline file. See [ci.md](ci.md#accept-a-finding-in-the-code) |
@@ -792,13 +796,28 @@ Name a pruned directory in `include` (for example `build` or `services/api/vendo
 
 A rule id is the part after the colon in a finding's origin (`builtin-code:py-sql-fstring` is rule `py-sql-fstring`). Write `source:rule` to disable a rule for one scanner only. `spackle rules` (or `spackle rules --format json`) lists every built-in rule with its source, id, class, severity, CWE and the files it reads. A scan warns when `disable_rules` names something that looks like a built-in id (such as `py-sql-fstrng`) but matches none; ids of external scanners are not checked.
 
-`scanners` chooses which external scanners run, before any of them starts, so a scanner you leave out costs no time and downloads nothing. Without the key every installed scanner runs; `scanners = []` runs none, and the built-in rules always run. A scanner left out is listed in the report and in `spackle doctor` as not run, with the reason. A name that is not one of the six is refused when the configuration is loaded.
+`scanners` chooses which external scanners run, before any of them starts, so a scanner you leave out costs no time and downloads nothing. Without the key every installed scanner runs; `scanners = []` runs none, and the built-in rules always run. A scanner left out is listed in the report and in `spackle doctor` as not run, with the reason. A name that is not one of the seven is refused when the configuration is loaded.
 
 `[scan.semgrep] config` is new in v0.3.0 (an earlier binary refuses the key as unknown). It chooses the rules Semgrep runs; each entry becomes one `--config`, in order. An entry that starts with `p/` or `r/` is a Semgrep registry pack or rule (`p/python`, `r/python.lang.security.audit.eval-detected`), downloaded by Semgrep. Any other entry is the path of a rule file or directory relative to the target root (`.semgrep`, `tools/semgrep/rules.yml`; write `./p/rules.yml` for a directory that happens to be named `p`). A path is resolved inside the target when the scan runs and cannot leave it, through `..` or a symlink: an absolute path or one that climbs out with `..` is refused when the configuration is loaded, and a path that is missing or leads out through a symlink stops Semgrep with an error on its seeder line. An empty list is refused: leave `semgrep` out of `scanners` to not run it.
 
 `[scan.checkov] frameworks` chooses what Checkov reads. Empty (the default) runs the frameworks the built-in rules and the other scanners do not cover: `cloudformation`, `bicep`, `arm`, `ansible`, `serverless` and `azure_pipelines`. The other names it accepts are `terraform`, `terraform_plan`, `kubernetes`, `helm`, `kustomize`, `dockerfile`, `github_actions`, `gitlab_ci`, `bitbucket_pipelines`, `circleci_pipelines` and `openapi`. With `terraform` or `kubernetes`, a Checkov result of the same class on a resource that holds a built-in lead is left out, and the seeder status says how many. A failed check becomes a finding when its name places it in a class (public storage, unencrypted storage, network exposure, or a container class); checks about logging, versioning and the like are counted in the status and left out. Checkov reads a `.checkov.yaml` or `.checkov.yml` in the target and its inline `checkov:skip` comments, and no flag turns that off, so the status names such a file when the target has one.
 
 Rule paths are an operator's choice, because the rules come from the target, which Spackle treats as untrusted: they are used only from a file you name with `--config`. In a `spackle.toml` found in the working directory, which is often the code being scanned, rule paths are dropped (the packs in the same list are kept, and the default pack runs when none is left); Spackle says so on standard error and in the report's notes. With only rule paths, Semgrep needs no network: Spackle passes `--disable-version-check`, and `--offline` runs Semgrep instead of skipping it. When the rules are not the default pack, the report's seeder line, the dry-run plan and `spackle doctor` name them.
+
+### nuclei on a running target
+
+When [nuclei](https://github.com/projectdiscovery/nuclei) is on `PATH`, a running-target scan runs its templates after the baseline probe, as a lead source for known CVEs, exposed panels and misconfigurations. A code scan never runs it. Spackle is tested with nuclei 3.11.1. nuclei sends its own requests, so these rules keep it inside the authorized scope:
+
+- It gets one target: the URL the scope gate approved. It runs only when the scope's `path_prefixes` include `/`, because its templates request paths anywhere on the host.
+- Spackle reads every template first and passes nuclei only those whose requests go to the target itself (`{{BaseURL}}`, `{{RootURL}}`, or a raw request with `Host: {{Hostname}}`) and use a method the scope allows: `GET`, `HEAD` and `OPTIONS`, plus `POST`, `PUT`, `PATCH` and `DELETE` when `allow_unsafe_methods = true`. A template with any other request, another protocol, a flow, a self-contained request or a fuzzing block is left out, and the run notes count what was left out and why.
+- Templates tagged `intrusive` or `fuzz` run only when `allow_unsafe_methods = true`. Templates tagged `dos` and informational templates never run.
+- Redirects are not followed, no out-of-band (interactsh) server is used, nuclei checks for no updates, and its own configuration file is replaced by an empty one.
+- It runs at the scope's `requests_per_second` and gets half of the requests left under `max_requests` after the baseline. It is stopped when that share could have been spent at that rate, and its trace log is read afterwards: every request it sent counts against the cap, and a request outside the scope would be named in the run notes.
+- It sends no credentials from `[[scope.auth]]` or `[[scope.identity]]`, so it sees what an anonymous visitor sees.
+
+Each match becomes a finding. Its request and response, as nuclei reported them, are stored as an exchange with the same redaction as Spackle's own, so a match in a class whose exchange is the observation (an exposed file, an open redirect, a known-vulnerable version) is `demonstrated`, like a built-in probe. The template's tags decide the class, its CWE and CVE ids are kept, and its severity is the finding's (`info` templates do not run). Offline mode does not start nuclei, and `[scan] scanners` without `nuclei` leaves it out.
+
+`[scan.nuclei] templates` names template files or directories to run instead of nuclei's installed set. Templates decide what is sent to a live target, so the key is used only from a file you name with `--config`, never from a `spackle.toml` found in the working directory. To install nuclei's own templates, run `nuclei -ut` once; they are not pinned. On the default `max_requests = 400`, the share left for nuclei is small: raise `max_requests` in the scope to run more of its templates.
 
 The adapters are tested against one release of each scanner, the one pinned in `.github/scanners/pins.env`, which the scanner tests in CI and the GitHub Action's `scanners` input install. A run records the version of each installed scanner in its seeder status, and the report shows it on the seeder line. `spackle doctor` shows it too, and marks a scanner `warn` when its version differs from the tested one, or cannot be read, because a release that renames a flag or a field can make the adapter read nothing from it.
 

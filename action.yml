@@ -90,9 +90,12 @@ inputs:
     description: >-
       External scanners to install before the scan, at the versions pinned in
       .github/scanners/pins.env of this action: a comma-separated list of
-      gitleaks, hadolint, osv-scanner, trivy, semgrep and checkov, or "all".
-      gitleaks, hadolint, osv-scanner and trivy are release files, each
-      checked against its pinned SHA-256 before it is installed. semgrep is
+      gitleaks, hadolint, osv-scanner, trivy, semgrep, checkov and nuclei, or
+      "all", which is every one but nuclei. nuclei scans running targets, not
+      code, so it only helps a later step that runs spackle scan against a
+      URL; its templates are downloaded unpinned. gitleaks, hadolint,
+      osv-scanner, trivy and nuclei are release files, each checked against
+      its pinned SHA-256 before it is installed. semgrep is
       installed from PyPI by version with pipx, which checks no hash, and
       checkov from its PyPI wheel checked against its pinned SHA-256; both
       without the token, and their dependencies unchecked. A

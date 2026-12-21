@@ -286,6 +286,9 @@ var TestedVersions = map[string]string{
 	"semgrep":     "1.189.0",
 	"trivy":       "0.77.0",
 	"checkov":     "3.4.15",
+	// nuclei runs against running targets (internal/dast), not as a
+	// seeder of External.
+	"nuclei": "3.11.1",
 }
 
 // Versioner is implemented by a seeder that can say which version of its

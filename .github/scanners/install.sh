@@ -3,13 +3,15 @@
 #
 # Installs external scanners at the versions pinned in pins.env next to
 # this script, into <bin dir>. <names> is a list of gitleaks, hadolint,
-# osv-scanner, trivy, semgrep and checkov, separated by commas or spaces,
-# or "all".
+# osv-scanner, trivy, semgrep, checkov and nuclei, separated by commas or
+# spaces, or "all" (every one but nuclei, which is for running targets).
 # The caller puts <bin dir> on PATH.
 #
-# gitleaks, hadolint, osv-scanner and Trivy are release files downloaded
-# with gh (set GH_TOKEN) and checked against the pinned SHA-256 before they
-# are extracted or installed; a file that does not match stops the install.
+# gitleaks, hadolint, osv-scanner, Trivy and nuclei are release files
+# downloaded with gh (set GH_TOKEN) and checked against the pinned SHA-256
+# before they are extracted or installed; a file that does not match stops
+# the install. nuclei then downloads its templates (nuclei -ut), which are
+# not pinned; Spackle reads each one before it runs it.
 # Semgrep is installed from PyPI by its pinned version with pipx, which
 # checks no hash. Checkov's wheel is downloaded from PyPI and checked
 # against its pinned SHA-256 before pipx installs it; its dependencies are
@@ -29,6 +31,8 @@ if [ "$#" -ne 2 ]; then
   exit 2
 fi
 bin="$1"
+# "all" is the code scanners; nuclei runs against running targets only and
+# is installed when it is named.
 known="gitleaks hadolint osv-scanner trivy semgrep checkov"
 
 # The list is split on commas and white space. Splitting with read keeps
@@ -46,15 +50,15 @@ for name in ${names[@]+"${names[@]}"}; do
   case "${name}" in
     '') ;;
     all) for k in ${known}; do add "${k}"; done ;;
-    gitleaks | hadolint | osv-scanner | trivy | semgrep | checkov) add "${name}" ;;
+    gitleaks | hadolint | osv-scanner | trivy | semgrep | checkov | nuclei) add "${name}" ;;
     *)
-      echo "::error::Unknown scanner '${name}'. The scanners are gitleaks, hadolint, osv-scanner, trivy, semgrep and checkov, or all."
+      echo "::error::Unknown scanner '${name}'. The scanners are gitleaks, hadolint, osv-scanner, trivy, semgrep, checkov and nuclei, or all (all but nuclei)."
       exit 2
       ;;
   esac
 done
 if [ "${#want[@]}" -eq 0 ]; then
-  echo "::error::No scanner named in '$2'. The scanners are gitleaks, hadolint, osv-scanner, trivy, semgrep and checkov, or all."
+  echo "::error::No scanner named in '$2'. The scanners are gitleaks, hadolint, osv-scanner, trivy, semgrep, checkov and nuclei, or all (all but nuclei)."
   exit 2
 fi
 
@@ -122,6 +126,15 @@ for name in "${want[@]}"; do
       fi
       env -u GH_TOKEN -u GITHUB_TOKEN PIPX_HOME="${bin}/.pipx" PIPX_BIN_DIR="${bin}" \
         pipx install --force "${dl}/${whl}"
+      ;;
+    nuclei)
+      f="nuclei_${NUCLEI_VERSION}_linux_amd64.zip"
+      fetch projectdiscovery/nuclei "v${NUCLEI_VERSION}" "${f}" "${NUCLEI_SHA256}"
+      unzip -o -q "${dl}/${f}" nuclei -d "${bin}"
+      chmod 0755 "${bin}/nuclei"
+      # The templates come from the latest nuclei-templates release, with
+      # no hash to check: like Semgrep's rules, without the token.
+      env -u GH_TOKEN -u GITHUB_TOKEN "${bin}/nuclei" -ut -silent < /dev/null
       ;;
   esac
   echo "Installed ${name}."

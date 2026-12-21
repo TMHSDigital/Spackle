@@ -290,6 +290,7 @@ spackle scan http://localhost:8081 --authorize scope.toml
 - An API that links to nothing can be crawled from its source: `--routes-from <directory>` adds the plain GET routes found in the application's code, within the same scope. See [docs/config.md](docs/config.md#scope).
 - Forgotten pages and public documents: `--archive` adds the paths the Wayback Machine holds for the host to the crawl, and `--documents` reads the metadata of the PDF and Office files the crawl finds, reporting the staff names (masked), internal paths and software they reveal. See [docs/config.md](docs/config.md#archive-discovery-and-documents).
 - An API with an OpenAPI, Swagger or Postman file can be crawled from it: `--api-spec <file>` adds every operation the scope allows, with its query parameters probed. See [docs/config.md](docs/config.md#api-descriptions).
+- With [nuclei](https://github.com/projectdiscovery/nuclei) installed, its templates run too, for known CVEs, exposed panels and misconfigurations. Spackle reads each template first and passes only those that address the target with a method the scope allows, at the scope's rate and within its request cap. See [docs/config.md](docs/config.md#nuclei-on-a-running-target).
 - With a model configured, an investigator assesses each observation and may send follow-up requests through the same scope and the same request cap.
 
 ## Debug mode

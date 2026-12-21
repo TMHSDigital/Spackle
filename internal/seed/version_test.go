@@ -42,8 +42,13 @@ func TestTestedVersionsMatchTheScannerPins(t *testing.T) {
 			t.Errorf("TestedVersions has no version for %s", s.Name())
 		}
 	}
+	// nuclei is the one running-target scanner; it is not in External.
+	names = append(names, "nuclei")
+	if TestedVersions["nuclei"] == "" {
+		t.Error("TestedVersions has no version for nuclei")
+	}
 	if len(TestedVersions) != len(names) {
-		t.Errorf("TestedVersions names %d scanners, External has %d (%v)", len(TestedVersions), len(names), names)
+		t.Errorf("TestedVersions names %d scanners, External and nuclei are %d (%v)", len(TestedVersions), len(names), names)
 	}
 	raw, err := os.ReadFile(filepath.Join("..", "..", ".github", "scanners", "pins.env"))
 	if err != nil {

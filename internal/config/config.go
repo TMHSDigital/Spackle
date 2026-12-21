@@ -438,9 +438,12 @@ type Sandbox struct {
 	Registries []string `toml:"registries"`
 }
 
-// ExternalScanners are the names [scan] scanners accepts. A test in the
-// seed package keeps it equal to the names of seed.External.
+// ExternalScanners are the code scanners [scan] scanners accepts. A test
+// in the seed package keeps it equal to the names of seed.External.
 var ExternalScanners = []string{"semgrep", "gitleaks", "osv-scanner", "trivy", "hadolint", "checkov"}
+
+// LiveScanners are the running-target scanners [scan] scanners accepts.
+var LiveScanners = []string{"nuclei"}
 
 // Scan controls what a code scan covers.
 type Scan struct {
@@ -460,6 +463,8 @@ type Scan struct {
 	Semgrep Semgrep `toml:"semgrep"`
 	// Checkov chooses the frameworks Checkov runs.
 	Checkov Checkov `toml:"checkov"`
+	// Nuclei chooses the templates nuclei runs against a running target.
+	Nuclei Nuclei `toml:"nuclei"`
 	// Baseline is the path of a baseline file (written by spackle
 	// baseline). A finding that matches one of its entries is accepted:
 	// still reported, but it does not fail the run.
@@ -499,6 +504,16 @@ type Checkov struct {
 	// the built-in rules do not cover: cloudformation, bicep, arm,
 	// ansible, serverless and azure_pipelines.
 	Frameworks []string `toml:"frameworks"`
+}
+
+// Nuclei is [scan.nuclei].
+type Nuclei struct {
+	// Templates lists template files or directories. Empty runs the
+	// templates nuclei installed for itself (nuclei -ut). Spackle reads
+	// each one and runs only those that stay inside the scope. Only the
+	// operator's own configuration may set it, never a spackle.toml found
+	// in the working directory.
+	Templates []string `toml:"templates"`
 }
 
 // CheckovFrameworks are the names [scan.checkov] frameworks accepts.
@@ -905,6 +920,11 @@ func untrust(file *Config, md toml.MetaData) []string {
 			file.Scan.Semgrep.Config = packs
 		}
 	}
+	// Templates decide what is sent to a live target: the operator's call.
+	if len(file.Scan.Nuclei.Templates) > 0 {
+		drop("scan.nuclei.templates")
+		file.Scan.Nuclei.Templates = nil
+	}
 	return out
 }
 
@@ -1043,6 +1063,9 @@ func (c *Config) merge(file Config) {
 	}
 	if len(file.Scan.Checkov.Frameworks) > 0 {
 		c.Scan.Checkov.Frameworks = file.Scan.Checkov.Frameworks
+	}
+	if len(file.Scan.Nuclei.Templates) > 0 {
+		c.Scan.Nuclei.Templates = file.Scan.Nuclei.Templates
 	}
 	if file.Scan.Baseline != "" {
 		c.Scan.Baseline = file.Scan.Baseline
@@ -1305,8 +1328,13 @@ func (c Config) Validate() error {
 		}
 	}
 	for _, s := range c.Scan.Scanners {
-		if !slices.Contains(ExternalScanners, s) {
-			add("[scan] scanners names %q, which is not one of the external scanners (%s)", s, strings.Join(ExternalScanners, ", "))
+		if !slices.Contains(ExternalScanners, s) && !slices.Contains(LiveScanners, s) {
+			add("[scan] scanners names %q, which is not one of the external scanners (%s)", s, strings.Join(append(slices.Clone(ExternalScanners), LiveScanners...), ", "))
+		}
+	}
+	for _, p := range c.Scan.Nuclei.Templates {
+		if strings.TrimSpace(p) == "" {
+			add("[scan.nuclei] templates has an empty path")
 		}
 	}
 	for _, e := range c.Scan.Semgrep.Config {

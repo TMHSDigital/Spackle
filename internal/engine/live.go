@@ -415,6 +415,14 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 		leads[i].Source = "dast-baseline"
 		leads[i].Finalize()
 	}
+	nucleiLeads, err := r.runNuclei(ctx, cfg, client, baseStart, mapSeq)
+	if err != nil {
+		return Result{}, err
+	}
+	if recordErr != nil {
+		return Result{}, fmt.Errorf("write evidence: %w", recordErr)
+	}
+	leads = append(leads, nucleiLeads...)
 	for i := range docLeads {
 		docLeads[i].Finalize()
 	}
@@ -463,6 +471,44 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 		return Result{}, err
 	}
 	return r.end(startSeq, outcome)
+}
+
+// runNuclei runs nuclei against the start URL, when it is installed and
+// [scan] scanners allows it, and records its status and notes.
+func (r *runner) runNuclei(ctx context.Context, cfg config.Config, client *dast.Client, start *url.URL, mapSeq int64) ([]seed.Lead, error) {
+	if cfg.Scan.Scanners != nil && !slices.Contains(cfg.Scan.Scanners, "nuclei") {
+		_, err := r.led.Append(mapSeq, ledger.TypeSeeder, ledger.SeederStatus{Name: "nuclei", Available: dast.NucleiInstalled(), Note: DisabledScannerNote})
+		return nil, err
+	}
+	if cfg.Offline {
+		// nuclei is another program: offline mode does not start one that
+		// Spackle's loopback-only dialer cannot hold.
+		_, err := r.led.Append(mapSeq, ledger.TypeSeeder, ledger.SeederStatus{Name: "nuclei", Available: dast.NucleiInstalled(), Note: "not run: offline mode"})
+		return nil, err
+	}
+	if client.AtCap() {
+		_, err := r.led.Append(mapSeq, ledger.TypeSeeder, ledger.SeederStatus{Name: "nuclei", Available: dast.NucleiInstalled(), Note: "not run: the request cap was reached"})
+		return nil, err
+	}
+	if dast.NucleiInstalled() {
+		r.say("Running nuclei templates against %s", start.Redacted())
+	}
+	res := dast.Nuclei(ctx, client, start, dast.NucleiOptions{
+		Templates: cfg.Scan.Nuclei.Templates,
+		UserAgent: "spackle/" + version.Version + " (authorized security testing)",
+	})
+	for _, n := range res.Notes {
+		if _, err := r.led.Append(mapSeq, ledger.TypeNote, n); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := r.led.Append(mapSeq, ledger.TypeSeeder, ledger.SeederStatus{Name: "nuclei", Available: res.Available, Leads: len(res.Leads), Note: res.Status(), Version: res.Version}); err != nil {
+		return nil, err
+	}
+	for i := range res.Leads {
+		res.Leads[i].Finalize()
+	}
+	return res.Leads, nil
 }
 
 // liveFinding turns a probe lead into a finding whose proof is the

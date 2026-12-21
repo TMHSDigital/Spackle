@@ -11,6 +11,7 @@ import (
 
 	"github.com/TMHSDigital/spackle/internal/browser"
 	"github.com/TMHSDigital/spackle/internal/config"
+	"github.com/TMHSDigital/spackle/internal/dast"
 	"github.com/TMHSDigital/spackle/internal/engine"
 	"github.com/TMHSDigital/spackle/internal/gitx"
 	"github.com/TMHSDigital/spackle/internal/intel"
@@ -159,6 +160,7 @@ func doctorChecks(ctx context.Context, cfg config.Config) []check {
 		}
 		out = append(out, check{"Seeders", s.Name(), st, note})
 	}
+	out = append(out, nucleiCheck(ctx, cfg))
 
 	out = append(out, intelCheck(cfg))
 	out = append(out, modelChecks(ctx, cfg)...)
@@ -253,6 +255,25 @@ func modelChecks(ctx context.Context, cfg config.Config) []check {
 		out = append(out, doctorProbe(ctx, cfg, stage, m)...)
 	}
 	return out
+}
+
+// nucleiCheck reports nuclei, which runs against running targets only.
+func nucleiCheck(ctx context.Context, cfg config.Config) check {
+	if cfg.Scan.Scanners != nil && !slices.Contains(cfg.Scan.Scanners, "nuclei") {
+		return check{"Seeders", "nuclei", "off", engine.DisabledScannerNote}
+	}
+	tested := seed.TestedVersions["nuclei"]
+	if !dast.NucleiInstalled() {
+		return check{"Seeders", "nuclei", "missing", "running targets only: install nuclei " + tested + " and its templates (nuclei -ut) to run its templates against a target"}
+	}
+	switch got := dast.NucleiVersion(ctx); {
+	case got == "":
+		return check{"Seeders", "nuclei", "warn", "running targets only: installed, but its version could not be read; Spackle is tested with " + tested}
+	case got != tested:
+		return check{"Seeders", "nuclei", "warn", fmt.Sprintf("running targets only: version %s; Spackle is tested with %s, and another version may report results it cannot read", got, tested)}
+	default:
+		return check{"Seeders", "nuclei", "ok", "running targets only: version " + got}
+	}
 }
 
 // scannerVersionCheck reports the installed version of an external

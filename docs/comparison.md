@@ -118,7 +118,7 @@ Does better than Spackle:
 
 Spackle does differently:
 
-- Does not use nuclei as a lead source and has no comparable template library. Its running-target baseline is a small fixed set of non-destructive probes against one application.
+- Uses nuclei as a lead source when it is installed, and has no template library of its own. Its built-in running-target baseline is a small fixed set of non-destructive probes against one application. Before nuclei runs, Spackle reads every template and passes only those that address the target with a method the scope allows; it holds nuclei to the scope's rate and a share of its request cap, and stores each match's request and response as evidence. See [config.md](config.md#nuclei-on-a-running-target).
 - Binds every request to an authorized scope, and refuses redirects and links that leave it.
 - Sends state-changing methods only when the scope allows them.
 - Stores every request and response as evidence, and with a model has each probe finding assessed and explained, with follow-up requests held to the same scope.

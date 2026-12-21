@@ -5,7 +5,7 @@ name: scanners
 # tests, so a scanner release that renames a flag or a field would not be
 # noticed there: the adapter would return nothing and CI would stay green.
 #
-# The six scanners are installed by .github/scanners/install.sh at the
+# The seven scanners are installed by .github/scanners/install.sh at the
 # versions pinned in .github/scanners/pins.env, the same script and pins the
 # GitHub Action uses for its scanners input. gitleaks, hadolint, osv-scanner
 # and Trivy are release files checked against the SHA-256 recorded there;
@@ -23,6 +23,8 @@ on:
       - .github/scanners/**
       - internal/seed/external.go
       - internal/seed/external_test.go
+      - internal/dast/nuclei.go
+      - internal/dast/nuclei_test.go
 
 permissions: read-all
 
@@ -46,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           bin="${RUNNER_TEMP}/scanners"
-          bash .github/scanners/install.sh "${bin}" all
+          bash .github/scanners/install.sh "${bin}" all,nuclei
           echo "${bin}" >> "${GITHUB_PATH}"
       - name: Versions
         run: |
@@ -56,6 +58,7 @@ jobs:
           trivy --version
           semgrep --version
           checkov --version
+          nuclei -version < /dev/null
       # SPACKLE_REQUIRE_SCANNERS turns "skip when the scanner is missing or
       # its run failed" into a failure, so this job cannot pass by skipping.
       # SPACKLE_SCANNER_OUTPUT_DIR makes the test save each scanner's raw
@@ -66,6 +69,12 @@ jobs:
         env:
           SPACKLE_REQUIRE_SCANNERS: '1'
           SPACKLE_SCANNER_OUTPUT_DIR: ${{ runner.temp }}/scanner-output
+      # nuclei runs against local test servers, one in scope and one out of
+      # it, with templates the test writes; nothing else is contacted.
+      - name: Run nuclei against local test servers
+        run: go test -count=1 -v -run 'TestNucleiInstalled' ./internal/dast
+        env:
+          SPACKLE_REQUIRE_SCANNERS: '1'
       # The saved reports are the source of the real scanner output the
       # parser tests read. They are uploaded even when a scanner failed,
       # since a failed run's output is what shows why.

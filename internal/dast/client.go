@@ -634,6 +634,31 @@ func (c *Client) remaining() int {
 	return c.maxRequests - c.requests
 }
 
+// reserve sets aside up to n of the requests the cap has left for another
+// program, such as nuclei, which sends its own: they count as sent until
+// settle says how many were. It returns how many were set aside.
+func (c *Client) reserve(n int) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n = min(n, c.maxRequests-c.requests)
+	if n <= 0 {
+		return 0
+	}
+	c.requests += n
+	return n
+}
+
+// settle ends a reservation: used is how many requests the other program
+// sent. Unused ones go back to the cap. Every request that was sent counts,
+// even beyond the reservation, so Requests stays the true total. The rate
+// limit starts again from now.
+func (c *Client) settle(reserved, used int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.requests += used - reserved
+	c.last = time.Now()
+}
+
 func cloneExchange(ex Exchange) Exchange {
 	ex.ReqHeaders = maps.Clone(ex.ReqHeaders)
 	ex.RespHeaders = maps.Clone(ex.RespHeaders)

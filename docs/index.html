@@ -335,6 +335,7 @@ statement = "My own dev server."</code></pre>
       <li>Without a scope file or a <code>[scope]</code> table, Spackle asks you to type the host to confirm, once per run. With <code class="nb">--yes</code> or in CI it refuses instead of asking.</li>
       <li>Hosts match exactly. Redirects and links that leave scope are not followed. <code>localhost</code> and <code>127.0.0.1</code> are different hosts.</li>
       <li>Only GET, HEAD and OPTIONS are sent unless the scope file sets <code>allow_unsafe_methods = true</code>.</li>
+      <li>With nuclei installed, its templates run too, for known CVEs, exposed panels and misconfigurations. Spackle reads each template first and passes only those that address the target with a method the scope allows, at the scope's rate and within its request cap.</li>
       <li>With a model configured, an investigator assesses each observation and may send follow-up requests through the same scope and the same request cap.</li>
     </ul>
   </div>
