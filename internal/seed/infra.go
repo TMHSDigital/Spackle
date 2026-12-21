@@ -99,7 +99,7 @@ func (s infraSeeder) Run(ctx context.Context, _ string, files []walk.File) ([]Le
 
 func (infraSeeder) label() string { return "built-in infrastructure checks" }
 
-func (s infraSeeder) checks() func(walk.File) func(string) []Lead {
+func (s infraSeeder) checks(context.Context) func(walk.File) func(string) []Lead {
 	s.unparsed.reset()
 	return func(f walk.File) func(string) []Lead {
 		var check func(rel, text string) []Lead

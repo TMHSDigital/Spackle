@@ -30,7 +30,7 @@ func (s testSeeder) Run(ctx context.Context, _ string, files []walk.File) ([]Lea
 	return runAlone(ctx, s, files)
 }
 
-func (s testSeeder) checks() func(walk.File) func(string) []Lead {
+func (s testSeeder) checks(context.Context) func(walk.File) func(string) []Lead {
 	return func(f walk.File) func(string) []Lead {
 		if !s.wants(f) {
 			return nil

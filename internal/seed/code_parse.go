@@ -56,11 +56,11 @@ func (pf *parsedFile) tooLong(line int) bool {
 	return false
 }
 
-func parseForRules(lang, rel, text string) *parsedFile {
+func parseForRules(ctx context.Context, lang, rel, text string) *parsedFile {
 	if !syntax.Supported(lang) {
 		return nil
 	}
-	f, err := syntax.ParseFile(context.Background(), rel, lang, text)
+	f, err := syntax.ParseFile(ctx, rel, lang, text)
 	if err != nil {
 		return nil
 	}

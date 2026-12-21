@@ -412,7 +412,7 @@ type fileSeeder interface {
 	// checks returns the function that picks the check for one file: nil
 	// for a file the seeder does not handle, otherwise the function that
 	// turns the text of that file into leads.
-	checks() func(f walk.File) func(text string) []Lead
+	checks(ctx context.Context) func(f walk.File) func(text string) []Lead
 }
 
 // fileRun is what one file seeder produced in a shared pass.
@@ -437,7 +437,7 @@ func runAlone(ctx context.Context, s fileSeeder, files []walk.File) ([]Lead, err
 func runFiles(ctx context.Context, seeders []fileSeeder, files []walk.File, texts *walk.Texts) []fileRun {
 	pick := make([]func(walk.File) func(string) []Lead, len(seeders))
 	for i, s := range seeders {
-		pick[i] = s.checks()
+		pick[i] = s.checks(ctx)
 	}
 	type result struct {
 		leads [][]Lead // per seeder; nil when no seeder handled the file

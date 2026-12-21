@@ -349,12 +349,44 @@ func splitLines(content string) []string { return strings.Split(content, "\n") }
 // errUnsupported is returned for a file of a language with no backend.
 var errUnsupported = errors.New("language not supported")
 
-// ParseFile parses one file of a supported language, for tests and for
-// callers that hold a single file.
+// ParseFile parses one file of a supported language. When the context
+// carries a Parses that holds this file's parse for the same text (an
+// earlier stage parsed it with ParseFileToShare), that parse is taken
+// instead. The returned File may then be one an earlier stage read: treat it
+// as read-only, apart from NewIndex, which sets the same values every time.
 func ParseFile(ctx context.Context, rel, lang, content string) (*File, error) {
 	parse, ok := backends[lang]
 	if !ok {
 		return nil, fmt.Errorf("%s: %w", lang, errUnsupported)
 	}
-	return parse(ctx, rel, content)
+	p := parsesFrom(ctx)
+	if p != nil {
+		if e, ok := p.take(rel, lang, content); ok {
+			return e.f, e.err
+		}
+	}
+	f, err := parse(ctx, rel, content)
+	if p != nil {
+		p.parsed.Add(1)
+	}
+	return f, err
+}
+
+// ParseFileToShare is ParseFile for a stage whose files a later stage parses
+// again (the mapper's route files, which the code rules read too): the
+// parse is also kept in the context's Parses for that stage to take. A
+// parse cut short by a cancelled context is not kept.
+func ParseFileToShare(ctx context.Context, rel, lang, content string) (*File, error) {
+	parse, ok := backends[lang]
+	if !ok {
+		return nil, fmt.Errorf("%s: %w", lang, errUnsupported)
+	}
+	f, err := parse(ctx, rel, content)
+	if p := parsesFrom(ctx); p != nil {
+		p.parsed.Add(1)
+		if ctx.Err() == nil {
+			p.put(rel, lang, content, f, err)
+		}
+	}
+	return f, err
 }

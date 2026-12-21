@@ -24,6 +24,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/redact"
 	"github.com/TMHSDigital/spackle/internal/seed"
 	"github.com/TMHSDigital/spackle/internal/sshsig"
+	"github.com/TMHSDigital/spackle/internal/syntax"
 	"github.com/TMHSDigital/spackle/internal/target"
 	"github.com/TMHSDigital/spackle/internal/textx"
 	"github.com/TMHSDigital/spackle/internal/walk"
@@ -235,6 +236,9 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	// The mapper hands the text of each file it reads to the seeders, so a
 	// file is read once per scan.
 	texts := walk.NewTexts()
+	// Likewise the parse of a route file: the mapper parses it for its
+	// routes, and the code rules take that parse instead of parsing again.
+	seedCtx := syntax.WithParses(ctx, syntax.NewParses())
 	mapOpts := mapper.Options{CacheDir: CacheDir(stateDir), Walk: walkOptions(opts.Config), Texts: texts}
 	if d := diffBase(opts); d != nil && (d.changed || tree.stagedInPlace) {
 		// The files of a --changed scan are exactly where the work tree
@@ -243,7 +247,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 		// is staged.
 		mapOpts.Changed = changed
 	}
-	m, err := mapper.Build(ctx, scanRoot, mapOpts)
+	m, err := mapper.Build(seedCtx, scanRoot, mapOpts)
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrRefused, err)
 	}
@@ -261,7 +265,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 		// redaction too.
 		seed.RememberSecrets(ctx, m.Files)
 	}
-	leads, statuses, leftOut, outside := seed.RunAllScoped(ctx, seeders, scanRoot, m.Files, texts, changed, keep)
+	leads, statuses, leftOut, outside := seed.RunAllScoped(seedCtx, seeders, scanRoot, m.Files, texts, changed, keep)
 	reachNote := seed.GoReachability(ctx, scanRoot, leads, opts.Config.Offline)
 	if n := seed.ImportReachability(ctx, m.Files, func(f walk.File) (string, bool) {
 		if t, ok := texts.Get(f.Abs); ok {

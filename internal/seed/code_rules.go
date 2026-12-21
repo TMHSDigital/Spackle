@@ -175,7 +175,7 @@ func (s codeSeeder) Run(ctx context.Context, _ string, files []walk.File) ([]Lea
 
 func (codeSeeder) label() string { return "built-in code rules" }
 
-func (s codeSeeder) checks() func(walk.File) func(string) []Lead {
+func (s codeSeeder) checks(ctx context.Context) func(walk.File) func(string) []Lead {
 	byLang := map[string][]*Rule{}
 	for i := range s.rules {
 		for _, l := range s.rules[i].Langs {
@@ -191,7 +191,7 @@ func (s codeSeeder) checks() func(walk.File) func(string) []Lead {
 			return nil
 		}
 		return func(text string) []Lead {
-			leads, untraced := matchRulesTraced(rules, f.Lang, f.Rel, text)
+			leads, untraced := matchRulesTraced(ctx, rules, f.Lang, f.Rel, text)
 			if untraced && s.untraced != nil {
 				s.untraced.Add(1)
 			}
@@ -201,13 +201,13 @@ func (s codeSeeder) checks() func(walk.File) func(string) []Lead {
 }
 
 func matchRules(rules []*Rule, lang, rel, text string) []Lead {
-	leads, _ := matchRulesTraced(rules, lang, rel, text)
+	leads, _ := matchRulesTraced(context.Background(), rules, lang, rel, text)
 	return leads
 }
 
 // matchRulesTraced is matchRules that also reports whether a line of the
 // file was too long to trace.
-func matchRulesTraced(rules []*Rule, lang, rel, text string) (leads []Lead, untraced bool) {
+func matchRulesTraced(ctx context.Context, rules []*Rule, lang, rel, text string) (leads []Lead, untraced bool) {
 	lines := strings.Split(text, "\n")
 	code := stripComments(lines, commentStyleOf(lang))
 	// The parse is read only for a file with a hit, and only once.
@@ -215,7 +215,7 @@ func matchRulesTraced(rules []*Rule, lang, rel, text string) (leads []Lead, untr
 	parsed := false
 	parse := func() *parsedFile {
 		if !parsed {
-			pf, parsed = parseForRules(lang, rel, text), true
+			pf, parsed = parseForRules(ctx, lang, rel, text), true
 		}
 		return pf
 	}

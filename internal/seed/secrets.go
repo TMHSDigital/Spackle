@@ -55,7 +55,7 @@ func (s secretsSeeder) Run(ctx context.Context, _ string, files []walk.File) ([]
 
 func (secretsSeeder) label() string { return "built-in secret scan" }
 
-func (secretsSeeder) checks() func(walk.File) func(string) []Lead {
+func (secretsSeeder) checks(context.Context) func(walk.File) func(string) []Lead {
 	return func(f walk.File) func(string) []Lead {
 		if skipForSecrets(f.Rel) {
 			return nil

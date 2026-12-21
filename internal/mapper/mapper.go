@@ -804,7 +804,9 @@ func parsedRoutes(ctx context.Context, m *Map, f walk.File, text string) {
 	if !syntax.Supported(f.Lang) || !routeHint.MatchString(text) {
 		return
 	}
-	pf, err := syntax.ParseFile(ctx, f.Rel, f.Lang, text)
+	// The code rules parse the same file when a rule matches in it: the
+	// parse is kept for them (see syntax.Parses).
+	pf, err := syntax.ParseFileToShare(ctx, f.Rel, f.Lang, text)
 	if err != nil {
 		return
 	}
