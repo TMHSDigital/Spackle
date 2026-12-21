@@ -274,277 +274,277 @@ text{font:13px ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Libera
 .sc{animation-name:sc}
 @media (prefers-reduced-motion:reduce){.l{animation:none!important;opacity:1}.cv{display:none}.sc{animation:none!important;transform:translateY(-4230.0px)}}
 </style>
-<rect width="856" height="598" rx="10" fill="#1B1714" stroke="#3A3029"/>
-<path d="M0 10a10 10 0 0 1 10-10h836a10 10 0 0 1 10 10v20h-856z" fill="#26201B"/>
-<text x="428" y="19.5" text-anchor="middle" style="font:600 12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#B5A999">spackle · agentic scan of the bundled demo app, model through Claude Code</text>
+<rect width="856" height="598" rx="10" fill="#151618" stroke="#2C2E31"/>
+<path d="M0 10a10 10 0 0 1 10-10h836a10 10 0 0 1 10 10v20h-856z" fill="#1E2023"/>
+<text x="428" y="19.5" text-anchor="middle" style="font:600 12px ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#A9ABAF">spackle · agentic scan of the bundled demo app, model through Claude Code</text>
 <clipPath id="screen"><rect x="0" y="30" width="856" height="568"/></clipPath>
 <g clip-path="url(#screen)"><g class="sc">
-<text class="l" x="20" y="57.0" style="animation-name:l0"><tspan fill="#FF8A4C" font-weight="700">$ </tspan><tspan fill="#F3EDE4" font-weight="600">spackle scan ./examples/demo-app --config demo.toml --yes</tspan></text>
-<g class="cv" style="animation-name:c0"><rect x="35.7" y="44.0" width="455.3" height="18" fill="#1B1714"/><rect x="35.7" y="45.0" width="5.5" height="16" fill="#FF8A4C"/></g>
-<text class="l" x="20" y="75.0" style="animation-name:l1"><tspan fill="#B5A999">Mapping ./examples/demo-app</tspan></text>
-<text class="l" x="20" y="93.0" style="animation-name:l2"><tspan fill="#B5A999">Running 8 seeders</tspan></text>
-<text class="l" x="20" y="111.0" style="animation-name:l3"><tspan fill="#B5A999">About 30 investigations with opus: estimated up to $10.80. Hard caps: $60.00 and 30000000 tokens.</tspan></text>
-<text class="l" x="20" y="129.0" style="animation-name:l4"><tspan fill="#B5A999">Planning investigations</tspan></text>
-<text class="l" x="20" y="147.0" style="animation-name:l5"><tspan fill="#B5A999">Investigating 1/30: Pickle deserialization of request body</tspan></text>
-<text class="l" x="20" y="165.0" style="animation-name:l6"><tspan fill="#B5A999">Investigating 2/30: Shell injection in admin ping</tspan></text>
-<text class="l" x="20" y="183.0" style="animation-name:l7"><tspan fill="#B5A999">Investigating 3/30: new Function on user-supplied formula</tspan></text>
-<text class="l" x="20" y="201.0" style="animation-name:l8"><tspan fill="#B5A999">Investigating 4/30: pull_request_target runs untrusted PR code</tspan></text>
-<text class="l" x="20" y="219.0" style="animation-name:l9"><tspan fill="#B5A999">Investigating 5/30: PR title injected into run script</tspan></text>
-<text class="l" x="20" y="237.0" style="animation-name:l10"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D4DC2D19</tspan></text>
-<text class="l" x="20" y="255.0" style="animation-name:l11"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-851C7DB2</tspan></text>
-<text class="l" x="20" y="273.0" style="animation-name:l12"><tspan fill="#B5A999">Investigating 6/30: SQL injection in note search</tspan></text>
-<text class="l" x="20" y="291.0" style="animation-name:l13"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan></text>
-<text class="l" x="20" y="309.0" style="animation-name:l14"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D4DC2D19</tspan></text>
-<text class="l" x="20" y="327.0" style="animation-name:l15"><tspan fill="#B5A999">Running the project's tests once as a baseline</tspan></text>
-<text class="l" x="20" y="345.0" style="animation-name:l16"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-851C7DB2</tspan></text>
-<text class="l" x="20" y="363.0" style="animation-name:l17"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan></text>
-<text class="l" x="20" y="381.0" style="animation-name:l18"><tspan fill="#B5A999">Investigating 7/30: SQL injection in user lookup by username</tspan></text>
-<text class="l" x="20" y="399.0" style="animation-name:l19"><tspan fill="#B5A999">Investigating 8/30: Path traversal in /download</tspan></text>
-<text class="l" x="20" y="417.0" style="animation-name:l20"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EB25E378</tspan></text>
-<text class="l" x="20" y="435.0" style="animation-name:l21"><tspan fill="#B5A999">Investigating 9/30: Missing ownership checks on file routes</tspan></text>
-<text class="l" x="20" y="453.0" style="animation-name:l22"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EB25E378</tspan></text>
-<text class="l" x="20" y="471.0" style="animation-name:l23"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-FAE0068D</tspan></text>
-<text class="l" x="20" y="489.0" style="animation-name:l24"><tspan fill="#B5A999">Investigating 10/30: Admin endpoint authorization</tspan></text>
-<text class="l" x="20" y="507.0" style="animation-name:l25"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-40C1A2E0</tspan></text>
-<text class="l" x="20" y="525.0" style="animation-name:l26"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EE036C47</tspan></text>
-<text class="l" x="20" y="543.0" style="animation-name:l27"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-40C1A2E0</tspan></text>
-<text class="l" x="20" y="561.0" style="animation-name:l28"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-FAE0068D</tspan></text>
-<text class="l" x="20" y="579.0" style="animation-name:l29"><tspan fill="#B5A999">Investigating 11/30: SSRF via /preview url</tspan></text>
-<text class="l" x="20" y="597.0" style="animation-name:l30"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EE036C47</tspan></text>
-<text class="l" x="20" y="615.0" style="animation-name:l31"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9C70B857</tspan></text>
-<text class="l" x="20" y="633.0" style="animation-name:l32"><tspan fill="#B5A999">Investigating 12/30: Hardcoded JWT secret in files service</tspan></text>
-<text class="l" x="20" y="651.0" style="animation-name:l33"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A672A87C</tspan></text>
-<text class="l" x="20" y="669.0" style="animation-name:l34"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-B5AA1818</tspan></text>
-<text class="l" x="20" y="687.0" style="animation-name:l35"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9C70B857</tspan></text>
-<text class="l" x="20" y="705.0" style="animation-name:l36"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A672A87C</tspan></text>
-<text class="l" x="20" y="723.0" style="animation-name:l37"><tspan fill="#B5A999">Investigating 13/30: Hardcoded API SECRET_KEY in code and image</tspan></text>
-<text class="l" x="20" y="741.0" style="animation-name:l38"><tspan fill="#B5A999">Investigating 14/30: Hardcoded web SESSION_SECRET</tspan></text>
-<text class="l" x="20" y="759.0" style="animation-name:l39"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-B5AA1818</tspan></text>
-<text class="l" x="20" y="777.0" style="animation-name:l40"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-76B4BB15</tspan></text>
-<text class="l" x="20" y="795.0" style="animation-name:l41"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-15829E1B</tspan></text>
-<text class="l" x="20" y="813.0" style="animation-name:l42"><tspan fill="#B5A999">Investigating 15/30: Predictable password reset token</tspan></text>
-<text class="l" x="20" y="831.0" style="animation-name:l43"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-76B4BB15</tspan></text>
-<text class="l" x="20" y="849.0" style="animation-name:l44"><tspan fill="#B5A999">Investigating 16/30: Predictable share tokens for /s/</tspan></text>
-<text class="l" x="20" y="867.0" style="animation-name:l45"><tspan fill="#B5A999">Investigating 17/30: IDOR on notes in API</tspan></text>
-<text class="l" x="20" y="885.0" style="animation-name:l46"><tspan fill="#B5A999">Investigating 18/30: Upload filename path traversal</tspan></text>
-<text class="l" x="20" y="903.0" style="animation-name:l47"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-15829E1B</tspan></text>
-<text class="l" x="20" y="921.0" style="animation-name:l48"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A9BFF7C7</tspan></text>
-<text class="l" x="20" y="939.0" style="animation-name:l49"><tspan fill="#B5A999">Investigating 19/30: Stored XSS in notes rendering</tspan></text>
-<text class="l" x="20" y="957.0" style="animation-name:l50"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9A33600B</tspan></text>
-<text class="l" x="20" y="975.0" style="animation-name:l51"><tspan fill="#B5A999">Investigating 20/30: Reflected CORS origin with credentials</tspan></text>
-<text class="l" x="20" y="993.0" style="animation-name:l52"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A9BFF7C7</tspan></text>
-<text class="l" x="20" y="1011.0" style="animation-name:l53"><tspan fill="#B5A999">Investigating 21/30: SSRF in web server outbound calls</tspan></text>
-<text class="l" x="20" y="1029.0" style="animation-name:l54"><tspan fill="#B5A999">Investigating 22/30: SSRF in API outbound call</tspan></text>
-<text class="l" x="20" y="1047.0" style="animation-name:l55"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9A33600B</tspan></text>
-<text class="l" x="20" y="1065.0" style="animation-name:l56"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-5C760BE9</tspan></text>
-<text class="l" x="20" y="1083.0" style="animation-name:l57"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D91992EB</tspan></text>
-<text class="l" x="20" y="1101.0" style="animation-name:l58"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-E0E01EB9</tspan></text>
-<text class="l" x="20" y="1119.0" style="animation-name:l59"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-5C760BE9</tspan></text>
-<text class="l" x="20" y="1137.0" style="animation-name:l60"><tspan fill="#B5A999">Investigating 23/30: Privileged files container in k8s</tspan></text>
-<text class="l" x="20" y="1155.0" style="animation-name:l61"><tspan fill="#B5A999">Investigating 24/30: Public storage bucket</tspan></text>
-<text class="l" x="20" y="1173.0" style="animation-name:l62"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D91992EB</tspan></text>
-<text class="l" x="20" y="1191.0" style="animation-name:l63"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-E0E01EB9</tspan></text>
-<text class="l" x="20" y="1209.0" style="animation-name:l64"><tspan fill="#B5A999">Investigating 25/30: Sensitive port open to internet</tspan></text>
-<text class="l" x="20" y="1227.0" style="animation-name:l65"><tspan fill="#B5A999">Investigating 26/30: Weak password hashing</tspan></text>
-<text class="l" x="20" y="1245.0" style="animation-name:l66"><tspan fill="#B5A999">Investigating 27/30: TLS verification disabled in files client</tspan></text>
-<text class="l" x="20" y="1263.0" style="animation-name:l67"><tspan fill="#B5A999">Investigating 28/30: Filesystem access in API handlers</tspan></text>
-<text class="l" x="20" y="1281.0" style="animation-name:l68"><tspan fill="#B5A999">Investigating 29/30: Run script subprocess usage</tspan></text>
-<text class="l" x="20" y="1299.0" style="animation-name:l69"><tspan fill="#B5A999">Investigating 30/30: Image supply chain and hardening</tspan></text>
-<text class="l" x="20" y="1317.0" style="animation-name:l70"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-47DC0E3A</tspan></text>
-<text class="l" x="20" y="1335.0" style="animation-name:l71"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-61C9926F</tspan></text>
-<text class="l" x="20" y="1353.0" style="animation-name:l72"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-47DC0E3A</tspan></text>
-<text class="l" x="20" y="1371.0" style="animation-name:l73"><tspan fill="#B5A999">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-259B294D</tspan></text>
-<text class="l" x="20" y="1389.0" style="animation-name:l74"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-61C9926F</tspan></text>
-<text class="l" x="20" y="1407.0" style="animation-name:l75"><tspan fill="#B5A999">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-259B294D</tspan></text>
-<text class="l" x="20" y="1425.0" style="animation-name:l76"><tspan fill="#7F7466">  ... 3 lines left out here ...</tspan></text>
-<text class="l" x="20" y="1443.0" style="animation-name:l77"><tspan fill="#F3EDE4">Run summary</tspan></text>
-<text class="l" x="20" y="1461.0" style="animation-name:l78"><tspan fill="#F3EDE4">  Run id: 20261209-184924-005632</tspan></text>
-<text class="l" x="20" y="1479.0" style="animation-name:l79"><tspan fill="#F3EDE4">  Command: scan</tspan></text>
-<text class="l" x="20" y="1497.0" style="animation-name:l80"><tspan fill="#F3EDE4">  Target: ./examples/demo-app</tspan></text>
-<text class="l" x="20" y="1515.0" style="animation-name:l81"><tspan fill="#F3EDE4">  Target kind: path</tspan></text>
-<text class="l" x="20" y="1533.0" style="animation-name:l82"><tspan fill="#F3EDE4">  Commit: 6e244bfe808ebd60c1f2f28c953592acacaaf3de</tspan></text>
-<text class="l" x="20" y="1551.0" style="animation-name:l83"><tspan fill="#F3EDE4">  Mode: agentic</tspan></text>
-<text class="l" x="20" y="1569.0" style="animation-name:l84"><tspan fill="#F3EDE4">  Provider: claude-code</tspan></text>
-<text class="l" x="20" y="1587.0" style="animation-name:l85"><tspan fill="#F3EDE4">  Model: opus</tspan></text>
-<text class="l" x="20" y="1605.0" style="animation-name:l86"><tspan fill="#F3EDE4">  Offline: no</tspan></text>
-<text class="l" x="20" y="1623.0" style="animation-name:l87"><tspan fill="#F3EDE4">  Sandbox isolation: docker: network none, capabilities dropped, read-only root, non-root user,</tspan></text>
-<text class="l" x="20" y="1641.0" style="animation-name:l88"><tspan fill="#F3EDE4">    1024 MB memory, 2 CPUs, 256 processes, 2m0s timeout</tspan></text>
-<text class="l" x="20" y="1659.0" style="animation-name:l89"><tspan fill="#F3EDE4">  Started: 2026-12-09T18:49:26Z</tspan></text>
-<text class="l" x="20" y="1677.0" style="animation-name:l90"><tspan fill="#F3EDE4">  Ended: 2026-12-09T19:05:02Z</tspan></text>
-<text class="l" x="20" y="1695.0" style="animation-name:l91"><tspan fill="#F3EDE4">  Outcome: completed</tspan></text>
-<text class="l" x="20" y="1713.0" style="animation-name:l92"><tspan fill="#F3EDE4">  Spackle version: v0.3.0-3-ge603b0d</tspan></text>
+<text class="l" x="20" y="57.0" style="animation-name:l0"><tspan fill="#FF8A4C" font-weight="700">$ </tspan><tspan fill="#EDEDEC" font-weight="600">spackle scan ./examples/demo-app --config demo.toml --yes</tspan></text>
+<g class="cv" style="animation-name:c0"><rect x="35.7" y="44.0" width="455.3" height="18" fill="#151618"/><rect x="35.7" y="45.0" width="5.5" height="16" fill="#FF8A4C"/></g>
+<text class="l" x="20" y="75.0" style="animation-name:l1"><tspan fill="#A9ABAF">Mapping ./examples/demo-app</tspan></text>
+<text class="l" x="20" y="93.0" style="animation-name:l2"><tspan fill="#A9ABAF">Running 8 seeders</tspan></text>
+<text class="l" x="20" y="111.0" style="animation-name:l3"><tspan fill="#A9ABAF">About 30 investigations with opus: estimated up to $10.80. Hard caps: $60.00 and 30000000 tokens.</tspan></text>
+<text class="l" x="20" y="129.0" style="animation-name:l4"><tspan fill="#A9ABAF">Planning investigations</tspan></text>
+<text class="l" x="20" y="147.0" style="animation-name:l5"><tspan fill="#A9ABAF">Investigating 1/30: Pickle deserialization of request body</tspan></text>
+<text class="l" x="20" y="165.0" style="animation-name:l6"><tspan fill="#A9ABAF">Investigating 2/30: Shell injection in admin ping</tspan></text>
+<text class="l" x="20" y="183.0" style="animation-name:l7"><tspan fill="#A9ABAF">Investigating 3/30: new Function on user-supplied formula</tspan></text>
+<text class="l" x="20" y="201.0" style="animation-name:l8"><tspan fill="#A9ABAF">Investigating 4/30: pull_request_target runs untrusted PR code</tspan></text>
+<text class="l" x="20" y="219.0" style="animation-name:l9"><tspan fill="#A9ABAF">Investigating 5/30: PR title injected into run script</tspan></text>
+<text class="l" x="20" y="237.0" style="animation-name:l10"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D4DC2D19</tspan></text>
+<text class="l" x="20" y="255.0" style="animation-name:l11"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-851C7DB2</tspan></text>
+<text class="l" x="20" y="273.0" style="animation-name:l12"><tspan fill="#A9ABAF">Investigating 6/30: SQL injection in note search</tspan></text>
+<text class="l" x="20" y="291.0" style="animation-name:l13"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan></text>
+<text class="l" x="20" y="309.0" style="animation-name:l14"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D4DC2D19</tspan></text>
+<text class="l" x="20" y="327.0" style="animation-name:l15"><tspan fill="#A9ABAF">Running the project's tests once as a baseline</tspan></text>
+<text class="l" x="20" y="345.0" style="animation-name:l16"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-851C7DB2</tspan></text>
+<text class="l" x="20" y="363.0" style="animation-name:l17"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan></text>
+<text class="l" x="20" y="381.0" style="animation-name:l18"><tspan fill="#A9ABAF">Investigating 7/30: SQL injection in user lookup by username</tspan></text>
+<text class="l" x="20" y="399.0" style="animation-name:l19"><tspan fill="#A9ABAF">Investigating 8/30: Path traversal in /download</tspan></text>
+<text class="l" x="20" y="417.0" style="animation-name:l20"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EB25E378</tspan></text>
+<text class="l" x="20" y="435.0" style="animation-name:l21"><tspan fill="#A9ABAF">Investigating 9/30: Missing ownership checks on file routes</tspan></text>
+<text class="l" x="20" y="453.0" style="animation-name:l22"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EB25E378</tspan></text>
+<text class="l" x="20" y="471.0" style="animation-name:l23"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-FAE0068D</tspan></text>
+<text class="l" x="20" y="489.0" style="animation-name:l24"><tspan fill="#A9ABAF">Investigating 10/30: Admin endpoint authorization</tspan></text>
+<text class="l" x="20" y="507.0" style="animation-name:l25"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-40C1A2E0</tspan></text>
+<text class="l" x="20" y="525.0" style="animation-name:l26"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EE036C47</tspan></text>
+<text class="l" x="20" y="543.0" style="animation-name:l27"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-40C1A2E0</tspan></text>
+<text class="l" x="20" y="561.0" style="animation-name:l28"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-FAE0068D</tspan></text>
+<text class="l" x="20" y="579.0" style="animation-name:l29"><tspan fill="#A9ABAF">Investigating 11/30: SSRF via /preview url</tspan></text>
+<text class="l" x="20" y="597.0" style="animation-name:l30"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EE036C47</tspan></text>
+<text class="l" x="20" y="615.0" style="animation-name:l31"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9C70B857</tspan></text>
+<text class="l" x="20" y="633.0" style="animation-name:l32"><tspan fill="#A9ABAF">Investigating 12/30: Hardcoded JWT secret in files service</tspan></text>
+<text class="l" x="20" y="651.0" style="animation-name:l33"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A672A87C</tspan></text>
+<text class="l" x="20" y="669.0" style="animation-name:l34"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-B5AA1818</tspan></text>
+<text class="l" x="20" y="687.0" style="animation-name:l35"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9C70B857</tspan></text>
+<text class="l" x="20" y="705.0" style="animation-name:l36"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A672A87C</tspan></text>
+<text class="l" x="20" y="723.0" style="animation-name:l37"><tspan fill="#A9ABAF">Investigating 13/30: Hardcoded API SECRET_KEY in code and image</tspan></text>
+<text class="l" x="20" y="741.0" style="animation-name:l38"><tspan fill="#A9ABAF">Investigating 14/30: Hardcoded web SESSION_SECRET</tspan></text>
+<text class="l" x="20" y="759.0" style="animation-name:l39"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-B5AA1818</tspan></text>
+<text class="l" x="20" y="777.0" style="animation-name:l40"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-76B4BB15</tspan></text>
+<text class="l" x="20" y="795.0" style="animation-name:l41"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-15829E1B</tspan></text>
+<text class="l" x="20" y="813.0" style="animation-name:l42"><tspan fill="#A9ABAF">Investigating 15/30: Predictable password reset token</tspan></text>
+<text class="l" x="20" y="831.0" style="animation-name:l43"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-76B4BB15</tspan></text>
+<text class="l" x="20" y="849.0" style="animation-name:l44"><tspan fill="#A9ABAF">Investigating 16/30: Predictable share tokens for /s/</tspan></text>
+<text class="l" x="20" y="867.0" style="animation-name:l45"><tspan fill="#A9ABAF">Investigating 17/30: IDOR on notes in API</tspan></text>
+<text class="l" x="20" y="885.0" style="animation-name:l46"><tspan fill="#A9ABAF">Investigating 18/30: Upload filename path traversal</tspan></text>
+<text class="l" x="20" y="903.0" style="animation-name:l47"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-15829E1B</tspan></text>
+<text class="l" x="20" y="921.0" style="animation-name:l48"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A9BFF7C7</tspan></text>
+<text class="l" x="20" y="939.0" style="animation-name:l49"><tspan fill="#A9ABAF">Investigating 19/30: Stored XSS in notes rendering</tspan></text>
+<text class="l" x="20" y="957.0" style="animation-name:l50"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9A33600B</tspan></text>
+<text class="l" x="20" y="975.0" style="animation-name:l51"><tspan fill="#A9ABAF">Investigating 20/30: Reflected CORS origin with credentials</tspan></text>
+<text class="l" x="20" y="993.0" style="animation-name:l52"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A9BFF7C7</tspan></text>
+<text class="l" x="20" y="1011.0" style="animation-name:l53"><tspan fill="#A9ABAF">Investigating 21/30: SSRF in web server outbound calls</tspan></text>
+<text class="l" x="20" y="1029.0" style="animation-name:l54"><tspan fill="#A9ABAF">Investigating 22/30: SSRF in API outbound call</tspan></text>
+<text class="l" x="20" y="1047.0" style="animation-name:l55"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9A33600B</tspan></text>
+<text class="l" x="20" y="1065.0" style="animation-name:l56"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-5C760BE9</tspan></text>
+<text class="l" x="20" y="1083.0" style="animation-name:l57"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D91992EB</tspan></text>
+<text class="l" x="20" y="1101.0" style="animation-name:l58"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-E0E01EB9</tspan></text>
+<text class="l" x="20" y="1119.0" style="animation-name:l59"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-5C760BE9</tspan></text>
+<text class="l" x="20" y="1137.0" style="animation-name:l60"><tspan fill="#A9ABAF">Investigating 23/30: Privileged files container in k8s</tspan></text>
+<text class="l" x="20" y="1155.0" style="animation-name:l61"><tspan fill="#A9ABAF">Investigating 24/30: Public storage bucket</tspan></text>
+<text class="l" x="20" y="1173.0" style="animation-name:l62"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D91992EB</tspan></text>
+<text class="l" x="20" y="1191.0" style="animation-name:l63"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-E0E01EB9</tspan></text>
+<text class="l" x="20" y="1209.0" style="animation-name:l64"><tspan fill="#A9ABAF">Investigating 25/30: Sensitive port open to internet</tspan></text>
+<text class="l" x="20" y="1227.0" style="animation-name:l65"><tspan fill="#A9ABAF">Investigating 26/30: Weak password hashing</tspan></text>
+<text class="l" x="20" y="1245.0" style="animation-name:l66"><tspan fill="#A9ABAF">Investigating 27/30: TLS verification disabled in files client</tspan></text>
+<text class="l" x="20" y="1263.0" style="animation-name:l67"><tspan fill="#A9ABAF">Investigating 28/30: Filesystem access in API handlers</tspan></text>
+<text class="l" x="20" y="1281.0" style="animation-name:l68"><tspan fill="#A9ABAF">Investigating 29/30: Run script subprocess usage</tspan></text>
+<text class="l" x="20" y="1299.0" style="animation-name:l69"><tspan fill="#A9ABAF">Investigating 30/30: Image supply chain and hardening</tspan></text>
+<text class="l" x="20" y="1317.0" style="animation-name:l70"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-47DC0E3A</tspan></text>
+<text class="l" x="20" y="1335.0" style="animation-name:l71"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-61C9926F</tspan></text>
+<text class="l" x="20" y="1353.0" style="animation-name:l72"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-47DC0E3A</tspan></text>
+<text class="l" x="20" y="1371.0" style="animation-name:l73"><tspan fill="#A9ABAF">  Demonstrating </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-259B294D</tspan></text>
+<text class="l" x="20" y="1389.0" style="animation-name:l74"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-61C9926F</tspan></text>
+<text class="l" x="20" y="1407.0" style="animation-name:l75"><tspan fill="#A9ABAF">  Fixing </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-259B294D</tspan></text>
+<text class="l" x="20" y="1425.0" style="animation-name:l76"><tspan fill="#7E8186">  ... 3 lines left out here ...</tspan></text>
+<text class="l" x="20" y="1443.0" style="animation-name:l77"><tspan fill="#EDEDEC">Run summary</tspan></text>
+<text class="l" x="20" y="1461.0" style="animation-name:l78"><tspan fill="#EDEDEC">  Run id: 20261209-184924-005632</tspan></text>
+<text class="l" x="20" y="1479.0" style="animation-name:l79"><tspan fill="#EDEDEC">  Command: scan</tspan></text>
+<text class="l" x="20" y="1497.0" style="animation-name:l80"><tspan fill="#EDEDEC">  Target: ./examples/demo-app</tspan></text>
+<text class="l" x="20" y="1515.0" style="animation-name:l81"><tspan fill="#EDEDEC">  Target kind: path</tspan></text>
+<text class="l" x="20" y="1533.0" style="animation-name:l82"><tspan fill="#EDEDEC">  Commit: 6e244bfe808ebd60c1f2f28c953592acacaaf3de</tspan></text>
+<text class="l" x="20" y="1551.0" style="animation-name:l83"><tspan fill="#EDEDEC">  Mode: agentic</tspan></text>
+<text class="l" x="20" y="1569.0" style="animation-name:l84"><tspan fill="#EDEDEC">  Provider: claude-code</tspan></text>
+<text class="l" x="20" y="1587.0" style="animation-name:l85"><tspan fill="#EDEDEC">  Model: opus</tspan></text>
+<text class="l" x="20" y="1605.0" style="animation-name:l86"><tspan fill="#EDEDEC">  Offline: no</tspan></text>
+<text class="l" x="20" y="1623.0" style="animation-name:l87"><tspan fill="#EDEDEC">  Sandbox isolation: docker: network none, capabilities dropped, read-only root, non-root user,</tspan></text>
+<text class="l" x="20" y="1641.0" style="animation-name:l88"><tspan fill="#EDEDEC">    1024 MB memory, 2 CPUs, 256 processes, 2m0s timeout</tspan></text>
+<text class="l" x="20" y="1659.0" style="animation-name:l89"><tspan fill="#EDEDEC">  Started: 2026-12-09T18:49:26Z</tspan></text>
+<text class="l" x="20" y="1677.0" style="animation-name:l90"><tspan fill="#EDEDEC">  Ended: 2026-12-09T19:05:02Z</tspan></text>
+<text class="l" x="20" y="1695.0" style="animation-name:l91"><tspan fill="#EDEDEC">  Outcome: completed</tspan></text>
+<text class="l" x="20" y="1713.0" style="animation-name:l92"><tspan fill="#EDEDEC">  Spackle version: v0.3.0-3-ge603b0d</tspan></text>
 <text class="l" x="20" y="1731.0" style="animation-name:l93"></text>
-<text class="l" x="20" y="1749.0" style="animation-name:l94"><tspan fill="#F3EDE4">Counts: 11 open, 14 with a patch available, 0 </tspan><tspan fill="#7BD389" font-weight="700">fixed</tspan><tspan fill="#F3EDE4">, 3 dismissed. By severity, all but dismissed:</tspan></text>
-<text class="l" x="20" y="1767.0" style="animation-name:l95"><tspan fill="#F3EDE4">  8 critical, 10 high, 7 medium, 0 low, 0 none. Demonstrated by a proof of concept: 20.</tspan></text>
+<text class="l" x="20" y="1749.0" style="animation-name:l94"><tspan fill="#EDEDEC">Counts: 11 open, 14 with a patch available, 0 </tspan><tspan fill="#7BD389" font-weight="700">fixed</tspan><tspan fill="#EDEDEC">, 3 dismissed. By severity, all but dismissed:</tspan></text>
+<text class="l" x="20" y="1767.0" style="animation-name:l95"><tspan fill="#EDEDEC">  8 critical, 10 high, 7 medium, 0 low, 0 none. Demonstrated by a proof of concept: 20.</tspan></text>
 <text class="l" x="20" y="1785.0" style="animation-name:l96"></text>
-<text class="l" x="20" y="1803.0" style="animation-name:l97"><tspan fill="#F3EDE4">Findings summary</tspan></text>
-<text class="l" x="20" y="1821.0" style="animation-name:l98"><tspan fill="#F3EDE4">  1. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-FF1FC0AE</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.2]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7F7466" font-weight="700">plausible</tspan></text>
-<text class="l" x="20" y="1839.0" style="animation-name:l99"><tspan fill="#F3EDE4">     web/Dockerfile runs an </tspan><tspan fill="#F2C14E" font-weight="700">unverified</tspan><tspan fill="#F3EDE4"> remote script as root at build time, and unpinned base images</tspan></text>
-<text class="l" x="20" y="1857.0" style="animation-name:l100"><tspan fill="#F3EDE4">     and :latest deploys let a tampered build reach production unnoticed</tspan></text>
-<text class="l" x="20" y="1875.0" style="animation-name:l101"><tspan fill="#F3EDE4">     web/Dockerfile:1-3</tspan></text>
-<text class="l" x="20" y="1893.0" style="animation-name:l102"><tspan fill="#F3EDE4">  2. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-CBF22349</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.1]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7F7466" font-weight="700">plausible</tspan></text>
-<text class="l" x="20" y="1911.0" style="animation-name:l103"><tspan fill="#F3EDE4">     Security group 'lathboard' in infra/main.tf opens SSH (TCP 22) to the whole internet</tspan></text>
-<text class="l" x="20" y="1929.0" style="animation-name:l104"><tspan fill="#F3EDE4">     infra/main.tf:29-35</tspan></text>
-<text class="l" x="20" y="1947.0" style="animation-name:l105"><tspan fill="#F3EDE4">  3. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9C70B857</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.0]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
-<text class="l" x="20" y="1965.0" style="animation-name:l106"><tspan fill="#F3EDE4">     Unauthenticated full-read SSRF in files service /preview handler via url query parameter</tspan></text>
-<text class="l" x="20" y="1983.0" style="animation-name:l107"><tspan fill="#F3EDE4">     files/main.go:133-142</tspan></text>
-<text class="l" x="20" y="2001.0" style="animation-name:l108"><tspan fill="#F3EDE4">  4. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-FAE0068D</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.9]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
-<text class="l" x="20" y="2019.0" style="animation-name:l109"><tspan fill="#F3EDE4">     Unauthenticated path traversal in files service /download handler allows arbitrary file read</tspan></text>
-<text class="l" x="20" y="2037.0" style="animation-name:l110"><tspan fill="#F3EDE4">     files/main.go:81-90</tspan></text>
-<text class="l" x="20" y="2055.0" style="animation-name:l111"><tspan fill="#F3EDE4">  5. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-B5AA1818</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.8]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
-<text class="l" x="20" y="2073.0" style="animation-name:l112"><tspan fill="#F3EDE4">     Files service parseToken accepts alg &quot;none&quot; tokens and signs and verifies with a hardcoded HMAC</tspan></text>
-<text class="l" x="20" y="2091.0" style="animation-name:l113"><tspan fill="#F3EDE4">     secret, so anyone can forge tokens</tspan></text>
-<text class="l" x="20" y="2109.0" style="animation-name:l114"><tspan fill="#F3EDE4">     files/auth.go:14-71</tspan></text>
-<text class="l" x="20" y="2127.0" style="animation-name:l115"><tspan fill="#F3EDE4">  6. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-19A788E9</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.8]</tspan><tspan fill="#F3EDE4"> confidence high</tspan></text>
-<text class="l" x="20" y="2145.0" style="animation-name:l116"><tspan fill="#F3EDE4">     lathboard-files Deployment runs the files container privileged, without a hardened</tspan></text>
-<text class="l" x="20" y="2163.0" style="animation-name:l117"><tspan fill="#F3EDE4">     securityContext or resource limits</tspan></text>
-<text class="l" x="20" y="2181.0" style="animation-name:l118"><tspan fill="#F3EDE4">     deploy/k8s.yaml:17-26</tspan></text>
-<text class="l" x="20" y="2199.0" style="animation-name:l119"><tspan fill="#F3EDE4">  7. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9A33600B</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 7.2]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
-<text class="l" x="20" y="2217.0" style="animation-name:l120"><tspan fill="#F3EDE4">     Path traversal in files service /upload via the unsanitized folder parameter allows writing</tspan></text>
-<text class="l" x="20" y="2235.0" style="animation-name:l121"><tspan fill="#F3EDE4">     files outside the upload root</tspan></text>
-<text class="l" x="20" y="2253.0" style="animation-name:l122"><tspan fill="#F3EDE4">     files/main.go:62-67</tspan></text>
-<text class="l" x="20" y="2271.0" style="animation-name:l123"><tspan fill="#F3EDE4">  8. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EE036C47</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 7.1]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
-<text class="l" x="20" y="2289.0" style="animation-name:l124"><tspan fill="#F3EDE4">     Missing ownership checks on /download, /delete and /share in the Lathboard files service</tspan></text>
-<text class="l" x="20" y="2307.0" style="animation-name:l125"><tspan fill="#F3EDE4">     files/main.go:81-115</tspan></text>
-<text class="l" x="20" y="2325.0" style="animation-name:l126"><tspan fill="#F3EDE4">  9. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-61C9926F</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.3]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
-<text class="l" x="20" y="2343.0" style="animation-name:l127"><tspan fill="#F3EDE4">     Upload webhook in files service posts user and filename over TLS with certificate verification</tspan></text>
-<text class="l" x="20" y="2361.0" style="animation-name:l128"><tspan fill="#F3EDE4">     disabled</tspan></text>
-<text class="l" x="20" y="2379.0" style="animation-name:l129"><tspan fill="#F3EDE4">     files/main.go:20-23</tspan></text>
-<text class="l" x="20" y="2397.0" style="animation-name:l130"><tspan fill="#F3EDE4">  10. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-17765490</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.3]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7F7466" font-weight="700">plausible</tspan></text>
-<text class="l" x="20" y="2415.0" style="animation-name:l131"><tspan fill="#F3EDE4">      S3 bucket fixture-lathboard-attachments is declared with a public-read ACL in infra/main.tf</tspan></text>
-<text class="l" x="20" y="2433.0" style="animation-name:l132"><tspan fill="#F3EDE4">      infra/main.tf:16-23</tspan></text>
-<text class="l" x="20" y="2451.0" style="animation-name:l133"><tspan fill="#F3EDE4">  11. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-6324637C</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 5.3]</tspan><tspan fill="#F3EDE4"> confidence high</tspan></text>
-<text class="l" x="20" y="2469.0" style="animation-name:l134"><tspan fill="#F3EDE4">      PR title shell injection in pull_request_target workflow .github/workflows/ci.yml Announce</tspan></text>
-<text class="l" x="20" y="2487.0" style="animation-name:l135"><tspan fill="#F3EDE4">      step</tspan></text>
-<text class="l" x="20" y="2505.0" style="animation-name:l136"><tspan fill="#F3EDE4">      .github/workflows/ci.yml:25-26</tspan></text>
-<text class="l" x="20" y="2523.0" style="animation-name:l137"><tspan fill="#F3EDE4">  12. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.5]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="2541.0" style="animation-name:l138"><tspan fill="#F3EDE4">      OS command injection via host parameter in GET /admin/diagnostics (api/admin.py</tspan></text>
-<text class="l" x="20" y="2559.0" style="animation-name:l139"><tspan fill="#F3EDE4">      handle_diagnostics)</tspan></text>
-<text class="l" x="20" y="2577.0" style="animation-name:l140"><tspan fill="#F3EDE4">      api/admin.py:23-28</tspan></text>
-<text class="l" x="20" y="2595.0" style="animation-name:l141"><tspan fill="#F3EDE4">  13. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D4DC2D19</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.5]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="2613.0" style="animation-name:l142"><tspan fill="#F3EDE4">      Unauthenticated server-side JavaScript execution via formula query parameter in GET /widget</tspan></text>
-<text class="l" x="20" y="2631.0" style="animation-name:l143"><tspan fill="#F3EDE4">      web/server.ts:63-65</tspan></text>
-<text class="l" x="20" y="2649.0" style="animation-name:l144"><tspan fill="#F3EDE4">  14. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-76B4BB15</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.2]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="2667.0" style="animation-name:l145"><tspan fill="#F3EDE4">      Hardcoded HMAC SECRET_KEY in api/auth.py lets anyone with repo or image access forge admin</tspan></text>
-<text class="l" x="20" y="2685.0" style="animation-name:l146"><tspan fill="#F3EDE4">      bearer tokens</tspan></text>
-<text class="l" x="20" y="2703.0" style="animation-name:l147"><tspan fill="#F3EDE4">      api/auth.py:6-31</tspan></text>
-<text class="l" x="20" y="2721.0" style="animation-name:l148"><tspan fill="#F3EDE4">  15. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-47DC0E3A</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.1]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="2739.0" style="animation-name:l149"><tspan fill="#F3EDE4">      Unsalted MD5 used for password storage in api/auth.py hash_password</tspan></text>
-<text class="l" x="20" y="2757.0" style="animation-name:l150"><tspan fill="#F3EDE4">      api/auth.py:10-11</tspan></text>
-<text class="l" x="20" y="2775.0" style="animation-name:l151"><tspan fill="#F3EDE4">  16. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-E0E01EB9</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.0]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="2793.0" style="animation-name:l152"><tspan fill="#F3EDE4">      Unauthenticated full-response SSRF and local file read via url parameter in /fetch handler</tspan></text>
-<text class="l" x="20" y="2811.0" style="animation-name:l153"><tspan fill="#F3EDE4">      api/app.py:92-95</tspan></text>
-<text class="l" x="20" y="2829.0" style="animation-name:l154"><tspan fill="#F3EDE4">  17. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-259B294D</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.7]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="2847.0" style="animation-name:l155"><tspan fill="#F3EDE4">      Path traversal in the unauthenticated /file handler (handle_file) lets callers read any file</tspan></text>
-<text class="l" x="20" y="2865.0" style="animation-name:l156"><tspan fill="#F3EDE4">      on the server</tspan></text>
-<text class="l" x="20" y="2883.0" style="animation-name:l157"><tspan fill="#F3EDE4">      api/app.py:86-89</tspan></text>
-<text class="l" x="20" y="2901.0" style="animation-name:l158"><tspan fill="#F3EDE4">  18. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-851C7DB2</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.7]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="2919.0" style="animation-name:l159"><tspan fill="#F3EDE4">      Remote code execution via pickle.loads on request body in POST /import handler</tspan></text>
-<text class="l" x="20" y="2937.0" style="animation-name:l160"><tspan fill="#F3EDE4">      api/app.py:98-103</tspan></text>
-<text class="l" x="20" y="2955.0" style="animation-name:l161"><tspan fill="#F3EDE4">  19. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EB25E378</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.7]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="2973.0" style="animation-name:l162"><tspan fill="#F3EDE4">      Unauthenticated SQL injection via q parameter in /search note search (db.search_notes)</tspan></text>
-<text class="l" x="20" y="2991.0" style="animation-name:l163"><tspan fill="#F3EDE4">      api/db.py:53-55</tspan></text>
-<text class="l" x="20" y="3009.0" style="animation-name:l164"><tspan fill="#F3EDE4">  20. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A672A87C</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.5]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="3027.0" style="animation-name:l165"><tspan fill="#F3EDE4">      Admin handlers in api/admin.py skip the role check for any loopback or private client IP, so</tspan></text>
-<text class="l" x="20" y="3045.0" style="animation-name:l166"><tspan fill="#F3EDE4">      the unauthenticated files /preview SSRF can reach them</tspan></text>
-<text class="l" x="20" y="3063.0" style="animation-name:l167"><tspan fill="#F3EDE4">      api/admin.py:12-20</tspan></text>
-<text class="l" x="20" y="3081.0" style="animation-name:l168"><tspan fill="#F3EDE4">  21. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A9BFF7C7</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 7.1]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="3099.0" style="animation-name:l169"><tspan fill="#F3EDE4">      Any signed-in user can read another user's private notes by id through GET /note in</tspan></text>
-<text class="l" x="20" y="3117.0" style="animation-name:l170"><tspan fill="#F3EDE4">      handle_note</tspan></text>
-<text class="l" x="20" y="3135.0" style="animation-name:l171"><tspan fill="#F3EDE4">      api/app.py:69-75</tspan></text>
-<text class="l" x="20" y="3153.0" style="animation-name:l172"><tspan fill="#F3EDE4">  22. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-40C1A2E0</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.9]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="3171.0" style="animation-name:l173"><tspan fill="#F3EDE4">      SQL injection in admin user lookup (GET /admin/users name parameter) via db.find_user</tspan></text>
-<text class="l" x="20" y="3189.0" style="animation-name:l174"><tspan fill="#F3EDE4">      api/db.py:81-82</tspan></text>
-<text class="l" x="20" y="3207.0" style="animation-name:l175"><tspan fill="#F3EDE4">  23. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-15829E1B</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.3]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="3225.0" style="animation-name:l176"><tspan fill="#F3EDE4">      Session cookie HMAC key hardcoded in web/server.ts with no environment override</tspan></text>
-<text class="l" x="20" y="3243.0" style="animation-name:l177"><tspan fill="#F3EDE4">      web/server.ts:10-17</tspan></text>
-<text class="l" x="20" y="3261.0" style="animation-name:l178"><tspan fill="#F3EDE4">  24. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D91992EB</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 5.9]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="3279.0" style="animation-name:l179"><tspan fill="#F3EDE4">      Reflected CORS origin with Access-Control-Allow-Credentials on the /api/* proxy in</tspan></text>
-<text class="l" x="20" y="3297.0" style="animation-name:l180"><tspan fill="#F3EDE4">      web/server.ts</tspan></text>
-<text class="l" x="20" y="3315.0" style="animation-name:l181"><tspan fill="#F3EDE4">      web/server.ts:115-119</tspan></text>
-<text class="l" x="20" y="3333.0" style="animation-name:l182"><tspan fill="#F3EDE4">  25. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-5C760BE9</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 4.8]</tspan><tspan fill="#F3EDE4"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4">, status patch-available</tspan></text>
-<text class="l" x="20" y="3351.0" style="animation-name:l183"><tspan fill="#F3EDE4">      Stored XSS in Lathboard shared notes list via innerHTML in loadShared</tspan></text>
-<text class="l" x="20" y="3369.0" style="animation-name:l184"><tspan fill="#F3EDE4">      web/public/app.js:7-12</tspan></text>
+<text class="l" x="20" y="1803.0" style="animation-name:l97"><tspan fill="#EDEDEC">Findings summary</tspan></text>
+<text class="l" x="20" y="1821.0" style="animation-name:l98"><tspan fill="#EDEDEC">  1. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-FF1FC0AE</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.2]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7E8186" font-weight="700">plausible</tspan></text>
+<text class="l" x="20" y="1839.0" style="animation-name:l99"><tspan fill="#EDEDEC">     web/Dockerfile runs an </tspan><tspan fill="#F2C14E" font-weight="700">unverified</tspan><tspan fill="#EDEDEC"> remote script as root at build time, and unpinned base images</tspan></text>
+<text class="l" x="20" y="1857.0" style="animation-name:l100"><tspan fill="#EDEDEC">     and :latest deploys let a tampered build reach production unnoticed</tspan></text>
+<text class="l" x="20" y="1875.0" style="animation-name:l101"><tspan fill="#EDEDEC">     web/Dockerfile:1-3</tspan></text>
+<text class="l" x="20" y="1893.0" style="animation-name:l102"><tspan fill="#EDEDEC">  2. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-CBF22349</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.1]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7E8186" font-weight="700">plausible</tspan></text>
+<text class="l" x="20" y="1911.0" style="animation-name:l103"><tspan fill="#EDEDEC">     Security group 'lathboard' in infra/main.tf opens SSH (TCP 22) to the whole internet</tspan></text>
+<text class="l" x="20" y="1929.0" style="animation-name:l104"><tspan fill="#EDEDEC">     infra/main.tf:29-35</tspan></text>
+<text class="l" x="20" y="1947.0" style="animation-name:l105"><tspan fill="#EDEDEC">  3. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9C70B857</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.0]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
+<text class="l" x="20" y="1965.0" style="animation-name:l106"><tspan fill="#EDEDEC">     Unauthenticated full-read SSRF in files service /preview handler via url query parameter</tspan></text>
+<text class="l" x="20" y="1983.0" style="animation-name:l107"><tspan fill="#EDEDEC">     files/main.go:133-142</tspan></text>
+<text class="l" x="20" y="2001.0" style="animation-name:l108"><tspan fill="#EDEDEC">  4. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-FAE0068D</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.9]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
+<text class="l" x="20" y="2019.0" style="animation-name:l109"><tspan fill="#EDEDEC">     Unauthenticated path traversal in files service /download handler allows arbitrary file read</tspan></text>
+<text class="l" x="20" y="2037.0" style="animation-name:l110"><tspan fill="#EDEDEC">     files/main.go:81-90</tspan></text>
+<text class="l" x="20" y="2055.0" style="animation-name:l111"><tspan fill="#EDEDEC">  5. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-B5AA1818</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.8]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
+<text class="l" x="20" y="2073.0" style="animation-name:l112"><tspan fill="#EDEDEC">     Files service parseToken accepts alg &quot;none&quot; tokens and signs and verifies with a hardcoded HMAC</tspan></text>
+<text class="l" x="20" y="2091.0" style="animation-name:l113"><tspan fill="#EDEDEC">     secret, so anyone can forge tokens</tspan></text>
+<text class="l" x="20" y="2109.0" style="animation-name:l114"><tspan fill="#EDEDEC">     files/auth.go:14-71</tspan></text>
+<text class="l" x="20" y="2127.0" style="animation-name:l115"><tspan fill="#EDEDEC">  6. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-19A788E9</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.8]</tspan><tspan fill="#EDEDEC"> confidence high</tspan></text>
+<text class="l" x="20" y="2145.0" style="animation-name:l116"><tspan fill="#EDEDEC">     lathboard-files Deployment runs the files container privileged, without a hardened</tspan></text>
+<text class="l" x="20" y="2163.0" style="animation-name:l117"><tspan fill="#EDEDEC">     securityContext or resource limits</tspan></text>
+<text class="l" x="20" y="2181.0" style="animation-name:l118"><tspan fill="#EDEDEC">     deploy/k8s.yaml:17-26</tspan></text>
+<text class="l" x="20" y="2199.0" style="animation-name:l119"><tspan fill="#EDEDEC">  7. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-9A33600B</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 7.2]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
+<text class="l" x="20" y="2217.0" style="animation-name:l120"><tspan fill="#EDEDEC">     Path traversal in files service /upload via the unsanitized folder parameter allows writing</tspan></text>
+<text class="l" x="20" y="2235.0" style="animation-name:l121"><tspan fill="#EDEDEC">     files outside the upload root</tspan></text>
+<text class="l" x="20" y="2253.0" style="animation-name:l122"><tspan fill="#EDEDEC">     files/main.go:62-67</tspan></text>
+<text class="l" x="20" y="2271.0" style="animation-name:l123"><tspan fill="#EDEDEC">  8. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EE036C47</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 7.1]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
+<text class="l" x="20" y="2289.0" style="animation-name:l124"><tspan fill="#EDEDEC">     Missing ownership checks on /download, /delete and /share in the Lathboard files service</tspan></text>
+<text class="l" x="20" y="2307.0" style="animation-name:l125"><tspan fill="#EDEDEC">     files/main.go:81-115</tspan></text>
+<text class="l" x="20" y="2325.0" style="animation-name:l126"><tspan fill="#EDEDEC">  9. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-61C9926F</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.3]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan></text>
+<text class="l" x="20" y="2343.0" style="animation-name:l127"><tspan fill="#EDEDEC">     Upload webhook in files service posts user and filename over TLS with certificate verification</tspan></text>
+<text class="l" x="20" y="2361.0" style="animation-name:l128"><tspan fill="#EDEDEC">     disabled</tspan></text>
+<text class="l" x="20" y="2379.0" style="animation-name:l129"><tspan fill="#EDEDEC">     files/main.go:20-23</tspan></text>
+<text class="l" x="20" y="2397.0" style="animation-name:l130"><tspan fill="#EDEDEC">  10. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-17765490</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.3]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7E8186" font-weight="700">plausible</tspan></text>
+<text class="l" x="20" y="2415.0" style="animation-name:l131"><tspan fill="#EDEDEC">      S3 bucket fixture-lathboard-attachments is declared with a public-read ACL in infra/main.tf</tspan></text>
+<text class="l" x="20" y="2433.0" style="animation-name:l132"><tspan fill="#EDEDEC">      infra/main.tf:16-23</tspan></text>
+<text class="l" x="20" y="2451.0" style="animation-name:l133"><tspan fill="#EDEDEC">  11. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-6324637C</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 5.3]</tspan><tspan fill="#EDEDEC"> confidence high</tspan></text>
+<text class="l" x="20" y="2469.0" style="animation-name:l134"><tspan fill="#EDEDEC">      PR title shell injection in pull_request_target workflow .github/workflows/ci.yml Announce</tspan></text>
+<text class="l" x="20" y="2487.0" style="animation-name:l135"><tspan fill="#EDEDEC">      step</tspan></text>
+<text class="l" x="20" y="2505.0" style="animation-name:l136"><tspan fill="#EDEDEC">      .github/workflows/ci.yml:25-26</tspan></text>
+<text class="l" x="20" y="2523.0" style="animation-name:l137"><tspan fill="#EDEDEC">  12. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.5]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="2541.0" style="animation-name:l138"><tspan fill="#EDEDEC">      OS command injection via host parameter in GET /admin/diagnostics (api/admin.py</tspan></text>
+<text class="l" x="20" y="2559.0" style="animation-name:l139"><tspan fill="#EDEDEC">      handle_diagnostics)</tspan></text>
+<text class="l" x="20" y="2577.0" style="animation-name:l140"><tspan fill="#EDEDEC">      api/admin.py:23-28</tspan></text>
+<text class="l" x="20" y="2595.0" style="animation-name:l141"><tspan fill="#EDEDEC">  13. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D4DC2D19</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.5]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="2613.0" style="animation-name:l142"><tspan fill="#EDEDEC">      Unauthenticated server-side JavaScript execution via formula query parameter in GET /widget</tspan></text>
+<text class="l" x="20" y="2631.0" style="animation-name:l143"><tspan fill="#EDEDEC">      web/server.ts:63-65</tspan></text>
+<text class="l" x="20" y="2649.0" style="animation-name:l144"><tspan fill="#EDEDEC">  14. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-76B4BB15</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.2]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="2667.0" style="animation-name:l145"><tspan fill="#EDEDEC">      Hardcoded HMAC SECRET_KEY in api/auth.py lets anyone with repo or image access forge admin</tspan></text>
+<text class="l" x="20" y="2685.0" style="animation-name:l146"><tspan fill="#EDEDEC">      bearer tokens</tspan></text>
+<text class="l" x="20" y="2703.0" style="animation-name:l147"><tspan fill="#EDEDEC">      api/auth.py:6-31</tspan></text>
+<text class="l" x="20" y="2721.0" style="animation-name:l148"><tspan fill="#EDEDEC">  15. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-47DC0E3A</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.1]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="2739.0" style="animation-name:l149"><tspan fill="#EDEDEC">      Unsalted MD5 used for password storage in api/auth.py hash_password</tspan></text>
+<text class="l" x="20" y="2757.0" style="animation-name:l150"><tspan fill="#EDEDEC">      api/auth.py:10-11</tspan></text>
+<text class="l" x="20" y="2775.0" style="animation-name:l151"><tspan fill="#EDEDEC">  16. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-E0E01EB9</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.0]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="2793.0" style="animation-name:l152"><tspan fill="#EDEDEC">      Unauthenticated full-response SSRF and local file read via url parameter in /fetch handler</tspan></text>
+<text class="l" x="20" y="2811.0" style="animation-name:l153"><tspan fill="#EDEDEC">      api/app.py:92-95</tspan></text>
+<text class="l" x="20" y="2829.0" style="animation-name:l154"><tspan fill="#EDEDEC">  17. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-259B294D</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.7]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="2847.0" style="animation-name:l155"><tspan fill="#EDEDEC">      Path traversal in the unauthenticated /file handler (handle_file) lets callers read any file</tspan></text>
+<text class="l" x="20" y="2865.0" style="animation-name:l156"><tspan fill="#EDEDEC">      on the server</tspan></text>
+<text class="l" x="20" y="2883.0" style="animation-name:l157"><tspan fill="#EDEDEC">      api/app.py:86-89</tspan></text>
+<text class="l" x="20" y="2901.0" style="animation-name:l158"><tspan fill="#EDEDEC">  18. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-851C7DB2</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.7]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="2919.0" style="animation-name:l159"><tspan fill="#EDEDEC">      Remote code execution via pickle.loads on request body in POST /import handler</tspan></text>
+<text class="l" x="20" y="2937.0" style="animation-name:l160"><tspan fill="#EDEDEC">      api/app.py:98-103</tspan></text>
+<text class="l" x="20" y="2955.0" style="animation-name:l161"><tspan fill="#EDEDEC">  19. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-EB25E378</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.7]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="2973.0" style="animation-name:l162"><tspan fill="#EDEDEC">      Unauthenticated SQL injection via q parameter in /search note search (db.search_notes)</tspan></text>
+<text class="l" x="20" y="2991.0" style="animation-name:l163"><tspan fill="#EDEDEC">      api/db.py:53-55</tspan></text>
+<text class="l" x="20" y="3009.0" style="animation-name:l164"><tspan fill="#EDEDEC">  20. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A672A87C</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 8.5]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="3027.0" style="animation-name:l165"><tspan fill="#EDEDEC">      Admin handlers in api/admin.py skip the role check for any loopback or private client IP, so</tspan></text>
+<text class="l" x="20" y="3045.0" style="animation-name:l166"><tspan fill="#EDEDEC">      the unauthenticated files /preview SSRF can reach them</tspan></text>
+<text class="l" x="20" y="3063.0" style="animation-name:l167"><tspan fill="#EDEDEC">      api/admin.py:12-20</tspan></text>
+<text class="l" x="20" y="3081.0" style="animation-name:l168"><tspan fill="#EDEDEC">  21. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-A9BFF7C7</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#FF8A4C" font-weight="700">[HIGH 7.1]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="3099.0" style="animation-name:l169"><tspan fill="#EDEDEC">      Any signed-in user can read another user's private notes by id through GET /note in</tspan></text>
+<text class="l" x="20" y="3117.0" style="animation-name:l170"><tspan fill="#EDEDEC">      handle_note</tspan></text>
+<text class="l" x="20" y="3135.0" style="animation-name:l171"><tspan fill="#EDEDEC">      api/app.py:69-75</tspan></text>
+<text class="l" x="20" y="3153.0" style="animation-name:l172"><tspan fill="#EDEDEC">  22. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-40C1A2E0</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.9]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="3171.0" style="animation-name:l173"><tspan fill="#EDEDEC">      SQL injection in admin user lookup (GET /admin/users name parameter) via db.find_user</tspan></text>
+<text class="l" x="20" y="3189.0" style="animation-name:l174"><tspan fill="#EDEDEC">      api/db.py:81-82</tspan></text>
+<text class="l" x="20" y="3207.0" style="animation-name:l175"><tspan fill="#EDEDEC">  23. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-15829E1B</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 6.3]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="3225.0" style="animation-name:l176"><tspan fill="#EDEDEC">      Session cookie HMAC key hardcoded in web/server.ts with no environment override</tspan></text>
+<text class="l" x="20" y="3243.0" style="animation-name:l177"><tspan fill="#EDEDEC">      web/server.ts:10-17</tspan></text>
+<text class="l" x="20" y="3261.0" style="animation-name:l178"><tspan fill="#EDEDEC">  24. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-D91992EB</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 5.9]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="3279.0" style="animation-name:l179"><tspan fill="#EDEDEC">      Reflected CORS origin with Access-Control-Allow-Credentials on the /api/* proxy in</tspan></text>
+<text class="l" x="20" y="3297.0" style="animation-name:l180"><tspan fill="#EDEDEC">      web/server.ts</tspan></text>
+<text class="l" x="20" y="3315.0" style="animation-name:l181"><tspan fill="#EDEDEC">      web/server.ts:115-119</tspan></text>
+<text class="l" x="20" y="3333.0" style="animation-name:l182"><tspan fill="#EDEDEC">  25. </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-5C760BE9</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#F2C14E" font-weight="700">[MEDIUM 4.8]</tspan><tspan fill="#EDEDEC"> confidence </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC">, status patch-available</tspan></text>
+<text class="l" x="20" y="3351.0" style="animation-name:l183"><tspan fill="#EDEDEC">      Stored XSS in Lathboard shared notes list via innerHTML in loadShared</tspan></text>
+<text class="l" x="20" y="3369.0" style="animation-name:l184"><tspan fill="#EDEDEC">      web/public/app.js:7-12</tspan></text>
 <text class="l" x="20" y="3387.0" style="animation-name:l185"></text>
-<text class="l" x="20" y="3405.0" style="animation-name:l186"><tspan fill="#B5A999">Run 20261209-184924-005632 stored in .spackle\runs\20261209-184924-005632</tspan></text>
-<text class="l" x="20" y="3423.0" style="animation-name:l187"><tspan fill="#7F7466">  ... 3,972 lines left out here ...</tspan></text>
-<text class="l" x="20" y="3441.0" style="animation-name:l188"><tspan fill="#F3EDE4">Usage</tspan></text>
-<text class="l" x="20" y="3459.0" style="animation-name:l189"><tspan fill="#F3EDE4">  Model calls: 278</tspan></text>
-<text class="l" x="20" y="3477.0" style="animation-name:l190"><tspan fill="#F3EDE4">  Tokens: 2315068 input, 273598 output</tspan></text>
-<text class="l" x="20" y="3495.0" style="animation-name:l191"><tspan fill="#F3EDE4">  Cost: $17.5877</tspan></text>
-<text class="l" x="20" y="3513.0" style="animation-name:l192"><tspan fill="#F3EDE4">  Stage fixer: 74 calls, 539642 input and 55439 output tokens, $3.8457 (opus)</tspan></text>
-<text class="l" x="20" y="3531.0" style="animation-name:l193"><tspan fill="#F3EDE4">  Stage investigator: 80 calls, 719545 input and 98337 output tokens, $5.4840 (opus)</tspan></text>
-<text class="l" x="20" y="3549.0" style="animation-name:l194"><tspan fill="#F3EDE4">  Stage mechanical: 1 call, 4885 input and 935 output tokens, $0.0537 (opus)</tspan></text>
-<text class="l" x="20" y="3567.0" style="animation-name:l195"><tspan fill="#F3EDE4">  Stage planner: 1 call, 8393 input and 5214 output tokens, $0.1673 (opus)</tspan></text>
-<text class="l" x="20" y="3585.0" style="animation-name:l196"><tspan fill="#F3EDE4">  Stage prover: 57 calls, 499079 input and 69153 output tokens, $4.1600 (opus)</tspan></text>
-<text class="l" x="20" y="3603.0" style="animation-name:l197"><tspan fill="#F3EDE4">  Stage reviewer: 65 calls, 543524 input and 44520 output tokens, $3.8770 (opus)</tspan></text>
-<text class="l" x="20" y="3621.0" style="animation-name:l198"><tspan fill="#F3EDE4">  Sandbox runs: 66</tspan></text>
+<text class="l" x="20" y="3405.0" style="animation-name:l186"><tspan fill="#A9ABAF">Run 20261209-184924-005632 stored in .spackle\runs\20261209-184924-005632</tspan></text>
+<text class="l" x="20" y="3423.0" style="animation-name:l187"><tspan fill="#7E8186">  ... 3,972 lines left out here ...</tspan></text>
+<text class="l" x="20" y="3441.0" style="animation-name:l188"><tspan fill="#EDEDEC">Usage</tspan></text>
+<text class="l" x="20" y="3459.0" style="animation-name:l189"><tspan fill="#EDEDEC">  Model calls: 278</tspan></text>
+<text class="l" x="20" y="3477.0" style="animation-name:l190"><tspan fill="#EDEDEC">  Tokens: 2315068 input, 273598 output</tspan></text>
+<text class="l" x="20" y="3495.0" style="animation-name:l191"><tspan fill="#EDEDEC">  Cost: $17.5877</tspan></text>
+<text class="l" x="20" y="3513.0" style="animation-name:l192"><tspan fill="#EDEDEC">  Stage fixer: 74 calls, 539642 input and 55439 output tokens, $3.8457 (opus)</tspan></text>
+<text class="l" x="20" y="3531.0" style="animation-name:l193"><tspan fill="#EDEDEC">  Stage investigator: 80 calls, 719545 input and 98337 output tokens, $5.4840 (opus)</tspan></text>
+<text class="l" x="20" y="3549.0" style="animation-name:l194"><tspan fill="#EDEDEC">  Stage mechanical: 1 call, 4885 input and 935 output tokens, $0.0537 (opus)</tspan></text>
+<text class="l" x="20" y="3567.0" style="animation-name:l195"><tspan fill="#EDEDEC">  Stage planner: 1 call, 8393 input and 5214 output tokens, $0.1673 (opus)</tspan></text>
+<text class="l" x="20" y="3585.0" style="animation-name:l196"><tspan fill="#EDEDEC">  Stage prover: 57 calls, 499079 input and 69153 output tokens, $4.1600 (opus)</tspan></text>
+<text class="l" x="20" y="3603.0" style="animation-name:l197"><tspan fill="#EDEDEC">  Stage reviewer: 65 calls, 543524 input and 44520 output tokens, $3.8770 (opus)</tspan></text>
+<text class="l" x="20" y="3621.0" style="animation-name:l198"><tspan fill="#EDEDEC">  Sandbox runs: 66</tspan></text>
 <text class="l" x="20" y="3639.0" style="animation-name:l199"></text>
-<text class="l" x="20" y="3657.0" style="animation-name:l200"><tspan fill="#F3EDE4">Patches available and not applied: 14. The scanned code still has these flaws.</tspan></text>
-<text class="l" x="20" y="3675.0" style="animation-name:l201"><tspan fill="#F3EDE4" font-weight="700">Summary: 25 findings (8 critical, 10 high, 7 medium, 0 low), 20 </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4" font-weight="700">, 0 </tspan><tspan fill="#7BD389" font-weight="700">fixed</tspan><tspan fill="#F3EDE4" font-weight="700">, 3 dismissed</tspan></text>
-<text class="l" x="20" y="3693.0" style="animation-name:l202"><tspan fill="#FF8A4C" font-weight="700">$ </tspan><tspan fill="#F3EDE4" font-weight="600">spackle report latest --finding SPK-77235A3F</tspan></text>
-<g class="cv" style="animation-name:c202"><rect x="35.7" y="3680.0" width="353.2" height="18" fill="#1B1714"/><rect x="35.7" y="3681.0" width="5.5" height="16" fill="#FF8A4C"/></g>
-<text class="l" x="20" y="3711.0" style="animation-name:l203"><tspan fill="#7F7466">  ... 30 lines left out here ...</tspan></text>
-<text class="l" x="20" y="3729.0" style="animation-name:l204"><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.5]</tspan><tspan fill="#F3EDE4"> </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan><tspan fill="#F3EDE4"> (patch-available)</tspan></text>
-<text class="l" x="20" y="3747.0" style="animation-name:l205"><tspan fill="#F3EDE4">OS command injection via host parameter in GET /admin/diagnostics (api/admin.py handle_diagnostics)</tspan></text>
+<text class="l" x="20" y="3657.0" style="animation-name:l200"><tspan fill="#EDEDEC">Patches available and not applied: 14. The scanned code still has these flaws.</tspan></text>
+<text class="l" x="20" y="3675.0" style="animation-name:l201"><tspan fill="#EDEDEC" font-weight="700">Summary: 25 findings (8 critical, 10 high, 7 medium, 0 low), 20 </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC" font-weight="700">, 0 </tspan><tspan fill="#7BD389" font-weight="700">fixed</tspan><tspan fill="#EDEDEC" font-weight="700">, 3 dismissed</tspan></text>
+<text class="l" x="20" y="3693.0" style="animation-name:l202"><tspan fill="#FF8A4C" font-weight="700">$ </tspan><tspan fill="#EDEDEC" font-weight="600">spackle report latest --finding SPK-77235A3F</tspan></text>
+<g class="cv" style="animation-name:c202"><rect x="35.7" y="3680.0" width="353.2" height="18" fill="#151618"/><rect x="35.7" y="3681.0" width="5.5" height="16" fill="#FF8A4C"/></g>
+<text class="l" x="20" y="3711.0" style="animation-name:l203"><tspan fill="#7E8186">  ... 30 lines left out here ...</tspan></text>
+<text class="l" x="20" y="3729.0" style="animation-name:l204"><tspan fill="#FF5D5D" font-weight="700">[CRITICAL 9.5]</tspan><tspan fill="#EDEDEC"> </tspan><tspan fill="#C4A1FF" font-weight="700">SPK-77235A3F</tspan><tspan fill="#EDEDEC"> (patch-available)</tspan></text>
+<text class="l" x="20" y="3747.0" style="animation-name:l205"><tspan fill="#EDEDEC">OS command injection via host parameter in GET /admin/diagnostics (api/admin.py handle_diagnostics)</tspan></text>
 <text class="l" x="20" y="3765.0" style="animation-name:l206"></text>
-<text class="l" x="20" y="3783.0" style="animation-name:l207"><tspan fill="#7F7466">  ... 58 lines left out here ...</tspan></text>
-<text class="l" x="20" y="3801.0" style="animation-name:l208"><tspan fill="#F3EDE4">Exploitation scenario</tspan></text>
-<text class="l" x="20" y="3819.0" style="animation-name:l209"><tspan fill="#F3EDE4">  Preconditions:</tspan></text>
-<text class="l" x="20" y="3837.0" style="animation-name:l210"><tspan fill="#F3EDE4">    - Either network access to the files service /preview endpoint (published on 8082 in</tspan></text>
-<text class="l" x="20" y="3855.0" style="animation-name:l211"><tspan fill="#F3EDE4">      docker-compose.yml, or local access in the run.py setup), which makes the api see a private or</tspan></text>
-<text class="l" x="20" y="3873.0" style="animation-name:l212"><tspan fill="#F3EDE4">      loopback client IP</tspan></text>
-<text class="l" x="20" y="3891.0" style="animation-name:l213"><tspan fill="#F3EDE4">    - Or a valid admin bearer token, or the ability to connect to the api from a private or loopback</tspan></text>
-<text class="l" x="20" y="3909.0" style="animation-name:l214"><tspan fill="#F3EDE4">      address</tspan></text>
-<text class="l" x="20" y="3927.0" style="animation-name:l215"><tspan fill="#F3EDE4">  Steps:</tspan></text>
-<text class="l" x="20" y="3945.0" style="animation-name:l216"><tspan fill="#F3EDE4">    1. The attacker sends GET /preview on the files service with a `url` parameter pointing at</tspan></text>
-<text class="l" x="20" y="3963.0" style="animation-name:l217"><tspan fill="#F3EDE4">       http://api:8081/admin/diagnostics (or 127.0.0.1:8081 locally). The inner `host` value</tspan></text>
-<text class="l" x="20" y="3981.0" style="animation-name:l218"><tspan fill="#F3EDE4">       contains a normal address followed by a URL-encoded shell separator and a command.</tspan></text>
-<text class="l" x="20" y="3999.0" style="animation-name:l219"><tspan fill="#F3EDE4">    2. The files service fetches that URL. The api sees a private or loopback peer address, so</tspan></text>
-<text class="l" x="20" y="4017.0" style="animation-name:l220"><tspan fill="#F3EDE4">       allowed() returns True with no token.</tspan></text>
-<text class="l" x="20" y="4035.0" style="animation-name:l221"><tspan fill="#F3EDE4">    3. parse_qs decodes `host`, and handle_diagnostics runs &quot;ping -c 1 &lt;host&gt;&quot; through /bin/sh,</tspan></text>
-<text class="l" x="20" y="4053.0" style="animation-name:l222"><tspan fill="#F3EDE4">       which runs the injected command as the api user.</tspan></text>
-<text class="l" x="20" y="4071.0" style="animation-name:l223"><tspan fill="#F3EDE4">    4. The command's output is returned as text/plain and relayed back through /preview (first 4 KB)</tspan></text>
-<text class="l" x="20" y="4089.0" style="animation-name:l224"><tspan fill="#F3EDE4">       to the attacker.</tspan></text>
-<text class="l" x="20" y="4107.0" style="animation-name:l225"><tspan fill="#F3EDE4">  Chains into:</tspan></text>
-<text class="l" x="20" y="4125.0" style="animation-name:l226"><tspan fill="#F3EDE4">    - Reading api secrets such as the hardcoded HMAC SECRET_KEY in api/auth.py, then forging admin</tspan></text>
-<text class="l" x="20" y="4143.0" style="animation-name:l227"><tspan fill="#F3EDE4">      tokens</tspan></text>
-<text class="l" x="20" y="4161.0" style="animation-name:l228"><tspan fill="#F3EDE4">    - Moving to the files container, which mounts the Docker socket, toward control of the host</tspan></text>
-<text class="l" x="20" y="4179.0" style="animation-name:l229"><tspan fill="#F3EDE4">    - Reading or changing the in-memory notes database through the process</tspan></text>
+<text class="l" x="20" y="3783.0" style="animation-name:l207"><tspan fill="#7E8186">  ... 58 lines left out here ...</tspan></text>
+<text class="l" x="20" y="3801.0" style="animation-name:l208"><tspan fill="#EDEDEC">Exploitation scenario</tspan></text>
+<text class="l" x="20" y="3819.0" style="animation-name:l209"><tspan fill="#EDEDEC">  Preconditions:</tspan></text>
+<text class="l" x="20" y="3837.0" style="animation-name:l210"><tspan fill="#EDEDEC">    - Either network access to the files service /preview endpoint (published on 8082 in</tspan></text>
+<text class="l" x="20" y="3855.0" style="animation-name:l211"><tspan fill="#EDEDEC">      docker-compose.yml, or local access in the run.py setup), which makes the api see a private or</tspan></text>
+<text class="l" x="20" y="3873.0" style="animation-name:l212"><tspan fill="#EDEDEC">      loopback client IP</tspan></text>
+<text class="l" x="20" y="3891.0" style="animation-name:l213"><tspan fill="#EDEDEC">    - Or a valid admin bearer token, or the ability to connect to the api from a private or loopback</tspan></text>
+<text class="l" x="20" y="3909.0" style="animation-name:l214"><tspan fill="#EDEDEC">      address</tspan></text>
+<text class="l" x="20" y="3927.0" style="animation-name:l215"><tspan fill="#EDEDEC">  Steps:</tspan></text>
+<text class="l" x="20" y="3945.0" style="animation-name:l216"><tspan fill="#EDEDEC">    1. The attacker sends GET /preview on the files service with a `url` parameter pointing at</tspan></text>
+<text class="l" x="20" y="3963.0" style="animation-name:l217"><tspan fill="#EDEDEC">       http://api:8081/admin/diagnostics (or 127.0.0.1:8081 locally). The inner `host` value</tspan></text>
+<text class="l" x="20" y="3981.0" style="animation-name:l218"><tspan fill="#EDEDEC">       contains a normal address followed by a URL-encoded shell separator and a command.</tspan></text>
+<text class="l" x="20" y="3999.0" style="animation-name:l219"><tspan fill="#EDEDEC">    2. The files service fetches that URL. The api sees a private or loopback peer address, so</tspan></text>
+<text class="l" x="20" y="4017.0" style="animation-name:l220"><tspan fill="#EDEDEC">       allowed() returns True with no token.</tspan></text>
+<text class="l" x="20" y="4035.0" style="animation-name:l221"><tspan fill="#EDEDEC">    3. parse_qs decodes `host`, and handle_diagnostics runs &quot;ping -c 1 &lt;host&gt;&quot; through /bin/sh,</tspan></text>
+<text class="l" x="20" y="4053.0" style="animation-name:l222"><tspan fill="#EDEDEC">       which runs the injected command as the api user.</tspan></text>
+<text class="l" x="20" y="4071.0" style="animation-name:l223"><tspan fill="#EDEDEC">    4. The command's output is returned as text/plain and relayed back through /preview (first 4 KB)</tspan></text>
+<text class="l" x="20" y="4089.0" style="animation-name:l224"><tspan fill="#EDEDEC">       to the attacker.</tspan></text>
+<text class="l" x="20" y="4107.0" style="animation-name:l225"><tspan fill="#EDEDEC">  Chains into:</tspan></text>
+<text class="l" x="20" y="4125.0" style="animation-name:l226"><tspan fill="#EDEDEC">    - Reading api secrets such as the hardcoded HMAC SECRET_KEY in api/auth.py, then forging admin</tspan></text>
+<text class="l" x="20" y="4143.0" style="animation-name:l227"><tspan fill="#EDEDEC">      tokens</tspan></text>
+<text class="l" x="20" y="4161.0" style="animation-name:l228"><tspan fill="#EDEDEC">    - Moving to the files container, which mounts the Docker socket, toward control of the host</tspan></text>
+<text class="l" x="20" y="4179.0" style="animation-name:l229"><tspan fill="#EDEDEC">    - Reading or changing the in-memory notes database through the process</tspan></text>
 <text class="l" x="20" y="4197.0" style="animation-name:l230"></text>
-<text class="l" x="20" y="4215.0" style="animation-name:l231"><tspan fill="#F3EDE4">Proof of concept</tspan></text>
-<text class="l" x="20" y="4233.0" style="animation-name:l232"><tspan fill="#F3EDE4">  Status: </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4"> (the flaw's effect was observed: a proof of concept ran in the sandbox, or</tspan></text>
-<text class="l" x="20" y="4251.0" style="animation-name:l233"><tspan fill="#F3EDE4">    a recorded exchange shows it)</tspan></text>
-<text class="l" x="20" y="4269.0" style="animation-name:l234"><tspan fill="#F3EDE4">  Kind: script</tspan></text>
-<text class="l" x="20" y="4287.0" style="animation-name:l235"><tspan fill="#F3EDE4" font-weight="700">  Summary:</tspan></text>
-<text class="l" x="20" y="4305.0" style="animation-name:l236"><tspan fill="#F3EDE4">    **What the proof does:**</tspan></text>
-<text class="l" x="20" y="4323.0" style="animation-name:l237"><tspan fill="#F3EDE4">    1. It builds the request path</tspan></text>
-<text class="l" x="20" y="4341.0" style="animation-name:l238"><tspan fill="#F3EDE4">    `/admin/diagnostics?host=127.0.0.1%3B%20echo%20SPK%24%28%286*7%29%29X` and runs it through the</tspan></text>
-<text class="l" x="20" y="4359.0" style="animation-name:l239"><tspan fill="#F3EDE4">    app's own `respond.parse_query`. That step shows the URL-encoded `;` and `$(( ))` come out as</tspan></text>
-<text class="l" x="20" y="4377.0" style="animation-name:l240"><tspan fill="#F3EDE4">    real shell characters after decoding.</tspan></text>
-<text class="l" x="20" y="4395.0" style="animation-name:l241"><tspan fill="#F3EDE4">    2. It passes the parsed parameters to `admin.handle_diagnostics` as a request from peer address</tspan></text>
-<text class="l" x="20" y="4413.0" style="animation-name:l242"><tspan fill="#F3EDE4">    `127.0.0.1` with no user token. This is how the api sees a request relayed through the files</tspan></text>
-<text class="l" x="20" y="4431.0" style="animation-name:l243"><tspan fill="#F3EDE4">    service's `/preview` endpoint.</tspan></text>
-<text class="l" x="20" y="4449.0" style="animation-name:l244"><tspan fill="#F3EDE4">    3. `allowed()` lets the request through because of the IP check alone. The handler then runs</tspan></text>
-<text class="l" x="20" y="4467.0" style="animation-name:l245"><tspan fill="#F3EDE4">    `ping -c 1 127.0.0.1; echo SPK$((6*7))X` with `shell=True`.</tspan></text>
+<text class="l" x="20" y="4215.0" style="animation-name:l231"><tspan fill="#EDEDEC">Proof of concept</tspan></text>
+<text class="l" x="20" y="4233.0" style="animation-name:l232"><tspan fill="#EDEDEC">  Status: </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC"> (the flaw's effect was observed: a proof of concept ran in the sandbox, or</tspan></text>
+<text class="l" x="20" y="4251.0" style="animation-name:l233"><tspan fill="#EDEDEC">    a recorded exchange shows it)</tspan></text>
+<text class="l" x="20" y="4269.0" style="animation-name:l234"><tspan fill="#EDEDEC">  Kind: script</tspan></text>
+<text class="l" x="20" y="4287.0" style="animation-name:l235"><tspan fill="#EDEDEC" font-weight="700">  Summary:</tspan></text>
+<text class="l" x="20" y="4305.0" style="animation-name:l236"><tspan fill="#EDEDEC">    **What the proof does:**</tspan></text>
+<text class="l" x="20" y="4323.0" style="animation-name:l237"><tspan fill="#EDEDEC">    1. It builds the request path</tspan></text>
+<text class="l" x="20" y="4341.0" style="animation-name:l238"><tspan fill="#EDEDEC">    `/admin/diagnostics?host=127.0.0.1%3B%20echo%20SPK%24%28%286*7%29%29X` and runs it through the</tspan></text>
+<text class="l" x="20" y="4359.0" style="animation-name:l239"><tspan fill="#EDEDEC">    app's own `respond.parse_query`. That step shows the URL-encoded `;` and `$(( ))` come out as</tspan></text>
+<text class="l" x="20" y="4377.0" style="animation-name:l240"><tspan fill="#EDEDEC">    real shell characters after decoding.</tspan></text>
+<text class="l" x="20" y="4395.0" style="animation-name:l241"><tspan fill="#EDEDEC">    2. It passes the parsed parameters to `admin.handle_diagnostics` as a request from peer address</tspan></text>
+<text class="l" x="20" y="4413.0" style="animation-name:l242"><tspan fill="#EDEDEC">    `127.0.0.1` with no user token. This is how the api sees a request relayed through the files</tspan></text>
+<text class="l" x="20" y="4431.0" style="animation-name:l243"><tspan fill="#EDEDEC">    service's `/preview` endpoint.</tspan></text>
+<text class="l" x="20" y="4449.0" style="animation-name:l244"><tspan fill="#EDEDEC">    3. `allowed()` lets the request through because of the IP check alone. The handler then runs</tspan></text>
+<text class="l" x="20" y="4467.0" style="animation-name:l245"><tspan fill="#EDEDEC">    `ping -c 1 127.0.0.1; echo SPK$((6*7))X` with `shell=True`.</tspan></text>
 <text class="l" x="20" y="4485.0" style="animation-name:l246"></text>
-<text class="l" x="20" y="4503.0" style="animation-name:l247"><tspan fill="#7F7466">  ... 25 lines left out here ...</tspan></text>
-<text class="l" x="20" y="4521.0" style="animation-name:l248"><tspan fill="#F3EDE4">Remediation</tspan></text>
-<text class="l" x="20" y="4539.0" style="animation-name:l249"><tspan fill="#F3EDE4">  In handle_diagnostics, validate `host` with ipaddress.ip_address() (or a strict hostname regex)</tspan></text>
-<text class="l" x="20" y="4557.0" style="animation-name:l250"><tspan fill="#F3EDE4">  and call subprocess.run([&quot;ping&quot;, &quot;-c&quot;, &quot;1&quot;, &quot;--&quot;, host], shell=False). Also change allowed() to</tspan></text>
-<text class="l" x="20" y="4575.0" style="animation-name:l251"><tspan fill="#F3EDE4">  require an authenticated admin token and stop trusting the client IP.</tspan></text>
-<text class="l" x="20" y="4593.0" style="animation-name:l252"><tspan fill="#F3EDE4">  Patch:</tspan></text>
-<text class="l" x="20" y="4611.0" style="animation-name:l253"><tspan fill="#F3EDE4">      diff --git a/api/admin.py b/api/admin.py</tspan></text>
-<text class="l" x="20" y="4629.0" style="animation-name:l254"><tspan fill="#F3EDE4">      --- a/api/admin.py</tspan></text>
-<text class="l" x="20" y="4647.0" style="animation-name:l255"><tspan fill="#F3EDE4">      +++ b/api/admin.py</tspan></text>
-<text class="l" x="20" y="4665.0" style="animation-name:l256"><tspan fill="#F3EDE4">      @@ -1,5 +1,6 @@</tspan></text>
-<text class="l" x="20" y="4683.0" style="animation-name:l257"><tspan fill="#F3EDE4">       import ipaddress</tspan></text>
-<text class="l" x="20" y="4701.0" style="animation-name:l258"><tspan fill="#F3EDE4">       import os</tspan></text>
-<text class="l" x="20" y="4719.0" style="animation-name:l259"><tspan fill="#F3EDE4">      +import re</tspan></text>
-<text class="l" x="20" y="4737.0" style="animation-name:l260"><tspan fill="#F3EDE4">       import subprocess</tspan></text>
-<text class="l" x="20" y="4755.0" style="animation-name:l261"><tspan fill="#F3EDE4">       import tempfile</tspan></text>
+<text class="l" x="20" y="4503.0" style="animation-name:l247"><tspan fill="#7E8186">  ... 25 lines left out here ...</tspan></text>
+<text class="l" x="20" y="4521.0" style="animation-name:l248"><tspan fill="#EDEDEC">Remediation</tspan></text>
+<text class="l" x="20" y="4539.0" style="animation-name:l249"><tspan fill="#EDEDEC">  In handle_diagnostics, validate `host` with ipaddress.ip_address() (or a strict hostname regex)</tspan></text>
+<text class="l" x="20" y="4557.0" style="animation-name:l250"><tspan fill="#EDEDEC">  and call subprocess.run([&quot;ping&quot;, &quot;-c&quot;, &quot;1&quot;, &quot;--&quot;, host], shell=False). Also change allowed() to</tspan></text>
+<text class="l" x="20" y="4575.0" style="animation-name:l251"><tspan fill="#EDEDEC">  require an authenticated admin token and stop trusting the client IP.</tspan></text>
+<text class="l" x="20" y="4593.0" style="animation-name:l252"><tspan fill="#EDEDEC">  Patch:</tspan></text>
+<text class="l" x="20" y="4611.0" style="animation-name:l253"><tspan fill="#EDEDEC">      diff --git a/api/admin.py b/api/admin.py</tspan></text>
+<text class="l" x="20" y="4629.0" style="animation-name:l254"><tspan fill="#EDEDEC">      --- a/api/admin.py</tspan></text>
+<text class="l" x="20" y="4647.0" style="animation-name:l255"><tspan fill="#EDEDEC">      +++ b/api/admin.py</tspan></text>
+<text class="l" x="20" y="4665.0" style="animation-name:l256"><tspan fill="#EDEDEC">      @@ -1,5 +1,6 @@</tspan></text>
+<text class="l" x="20" y="4683.0" style="animation-name:l257"><tspan fill="#EDEDEC">       import ipaddress</tspan></text>
+<text class="l" x="20" y="4701.0" style="animation-name:l258"><tspan fill="#EDEDEC">       import os</tspan></text>
+<text class="l" x="20" y="4719.0" style="animation-name:l259"><tspan fill="#EDEDEC">      +import re</tspan></text>
+<text class="l" x="20" y="4737.0" style="animation-name:l260"><tspan fill="#EDEDEC">       import subprocess</tspan></text>
+<text class="l" x="20" y="4755.0" style="animation-name:l261"><tspan fill="#EDEDEC">       import tempfile</tspan></text>
 <text class="l" x="20" y="4773.0" style="animation-name:l262"></text>
-<text class="l" x="20" y="4791.0" style="animation-name:l263"><tspan fill="#7F7466">  ... 113 lines left out here ...</tspan></text>
-<text class="l" x="20" y="4809.0" style="animation-name:l264"><tspan fill="#F3EDE4" font-weight="700">Summary: 1 finding (1 critical, 0 high, 0 medium, 0 low), 1 </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#F3EDE4" font-weight="700">, 0 </tspan><tspan fill="#7BD389" font-weight="700">fixed</tspan><tspan fill="#F3EDE4" font-weight="700">, 0 dismissed</tspan></text>
+<text class="l" x="20" y="4791.0" style="animation-name:l263"><tspan fill="#7E8186">  ... 113 lines left out here ...</tspan></text>
+<text class="l" x="20" y="4809.0" style="animation-name:l264"><tspan fill="#EDEDEC" font-weight="700">Summary: 1 finding (1 critical, 0 high, 0 medium, 0 low), 1 </tspan><tspan fill="#7BD389" font-weight="700">demonstrated</tspan><tspan fill="#EDEDEC" font-weight="700">, 0 </tspan><tspan fill="#7BD389" font-weight="700">fixed</tspan><tspan fill="#EDEDEC" font-weight="700">, 0 dismissed</tspan></text>
 </g></g>
 </svg>

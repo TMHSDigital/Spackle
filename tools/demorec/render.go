@@ -7,14 +7,15 @@ import (
 	"strings"
 )
 
-// Palette shared with tools/demosvg and the report HTML.
+// Palette shared with tools/demosvg and the project site: neutral greys,
+// so the only color is the severity and status colors Spackle prints.
 const (
-	bg      = "#1B1714"
-	bar     = "#26201B"
-	border  = "#3A3029"
-	fg      = "#F3EDE4"
-	muted   = "#B5A999"
-	dim     = "#7F7466"
+	bg      = "#151618"
+	bar     = "#1E2023"
+	border  = "#2C2E31"
+	fg      = "#EDEDEC"
+	muted   = "#A9ABAF"
+	dim     = "#7E8186"
 	accent  = "#FF8A4C"
 	violet  = "#C4A1FF"
 	crit    = "#FF5D5D"

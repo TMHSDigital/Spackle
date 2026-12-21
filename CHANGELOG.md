@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The project site, its documentation pages and the terminal pictures use a greyscale palette in light and dark, so the only color on a page is the severity and status color Spackle prints. The cream, salmon and pink are gone: confidence labels are now an outline that fills in as a finding is shown to hold (a faint outline for `plausible`, a dark one for `high`, solid for `demonstrated`), and the terminal panes, `docs/assets/demo.svg` and `docs/assets/demo-scan.svg` (re-rendered from its cast) are neutral grey instead of warm brown. The HTML report keeps its colors.
 - The project site has a plainer look built around Spackle's own output: the home page opens with the real transcript of a first scan of the demo app, pasted in by `tools/demoassets` and checked in CI, with numbered notes on what each part means. The plastered-wall pictures, putty-knife copy buttons and repeated taglines are gone; every page follows the system light or dark setting, the documentation pages share the new styles, and the home page is about a quarter shorter, linking to the documents for the detail. The terminal recording no longer draws window buttons.
 
 ### Added

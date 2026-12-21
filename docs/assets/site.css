@@ -4,51 +4,50 @@
    tools/sitedocs renders from docs/*.md. Styles used by one page only stay
    in that page.
 
-   Ink on paper, in light and dark. Terminal output keeps the colors Spackle
-   prints with (the same palette as tools/demosvg and the HTML report), on
-   the same dark ground in both schemes. No fonts are loaded. */
+   Signal: greyscale in light and dark, so the only color on a page is color
+   that means something, the severities Spackle prints. Terminal output keeps
+   the colors Spackle prints with (the same palette as tools/demosvg and
+   tools/demorec), on the same dark ground in both schemes. No fonts are
+   loaded. */
 
 :root {
-  --bg: #FAF7F2;
-  --fg: #1C1713;
-  --soft: #5A4F45;
-  --rule: #E2D9CC;
-  --code-bg: #F2ECE3;
-  --link: #A43F12;
-  --mark: #C4501B;
+  --bg: #FFFFFF;
+  --fg: #17181A;
+  --soft: #55585E;
+  --rule: #E4E4E2;
+  --rule-strong: #C2C3C1;
+  --code-bg: #F3F3F2;
+  --link: #17181A;
+  --mark: #17181A;
   --mark-fg: #FFFFFF;
   /* the terminal, in both schemes */
-  --term-bg: #1B1714;
-  --term-rule: #3A3029;
-  --term-fg: #F3EDE4;
-  --term-mid: #B5A999;
-  --term-dim: #8C8072;
+  --term-bg: #151618;
+  --term-rule: #2C2E31;
+  --term-fg: #EDEDEC;
+  --term-mid: #A9ABAF;
+  --term-dim: #7E8186;
   --t-ok: #7BD389;
   --t-crit: #FF5D5D;
   --t-high: #FF8A4C;
   --t-med: #F2C14E;
   --t-low: #8FB8DE;
   --t-conf: #C4A1FF;
-  /* confidence labels: spackle goes on pink and dries white */
-  --wet: #EBB3AA;
-  --setting: #F4D9D2;
-  --dry: #FFFFFF;
-  --label-fg: #2A1F19;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12100E;
-    --fg: #EFE8DD;
-    --soft: #ADA091;
-    --rule: #2E2722;
-    --code-bg: #1B1714;
-    --link: #F0915E;
-    --mark: #E2733F;
-    --mark-fg: #1B1714;
-    --term-bg: #1D1915;
+    --bg: #111213;
+    --fg: #ECECEB;
+    --soft: #A3A5A9;
+    --rule: #26282B;
+    --rule-strong: #3E4145;
+    --code-bg: #17181A;
+    --link: #ECECEB;
+    --mark: #ECECEB;
+    --mark-fg: #111213;
+    --term-bg: #18191B;
   }
 }
 
@@ -127,17 +126,18 @@ pre.term {
 /* numbered note markers, beside the line they explain */
 .n {
   display: inline-block; width: 1.3rem; height: 1.3rem; margin-left: 0.6rem;
-  border-radius: 50%; background: var(--mark); color: var(--mark-fg);
+  border-radius: 50%; background: var(--term-fg); color: var(--term-bg);
   font: 700 0.7rem/1.3rem var(--sans); text-align: center; vertical-align: 0.05rem;
 }
 
-/* confidence labels */
+/* confidence labels: an outline that fills in as more of the finding is
+   shown to hold */
 .lv {
-  display: inline-block; font: 700 0.8rem/1 var(--mono); color: var(--label-fg);
-  padding: 0.4rem 0.6rem; border-radius: 3px; background: var(--wet);
+  display: inline-block; font: 700 0.8rem/1 var(--mono); color: var(--soft);
+  padding: 0.4rem 0.6rem; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--rule-strong);
 }
-.lv.high { background: var(--setting); }
-.lv.demonstrated { background: var(--dry); box-shadow: inset 0 0 0 1px #D9CFC1; }
+.lv.high { color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+.lv.demonstrated { color: var(--bg); background: var(--fg); box-shadow: none; }
 
 /* tables */
 .scroll { overflow-x: auto; margin: 0 0 1.25rem; }
