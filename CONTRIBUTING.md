@@ -197,6 +197,19 @@ go run ./tools/demorec render -cast demo-scan.cast -out docs/assets/demo-scan.sv
 
 `-keep` names, per command, the report blocks the picture shows; every other stretch of the report becomes one line that says how many lines were left out. Waits longer than `-max-idle` seconds are shortened, so an hour's run plays in about a minute. Search the cast for local paths and personal details before you commit it. `docs/assets/report-finding.webp` is a screenshot of the same run's HTML report (`spackle report latest --format html`) at the finding the recording shows. Update the captions in `README.md` and `docs/index.html` with the run's real numbers and the version the recording prints.
 
+## The desktop app
+
+`cmd/spackle-desktop` is the desktop app (a preview; see #254). It is a Go module of its own, so commands run at the repository root do not build or test it. Windows is the tested platform; it needs the WebView2 runtime, which Windows 11 includes. Work in its directory:
+
+```sh
+cd cmd/spackle-desktop
+go vet ./...
+CGO_ENABLED=0 go build -tags production -trimpath -ldflags "-H windowsgui" -o spackle-desktop.exe .
+go test -count=1 ./...
+```
+
+The test builds the app, starts it with its window hidden (`SPACKLE_DESKTOP_HIDDEN=1`, which also makes it print a line when the page reads the runs), and fails if the app or a WebView2 process under it has a listening socket. Run the built app from a directory whose `.spackle/` holds runs to see them. The screens are plain HTML, CSS and JavaScript in `frontend/`, with no build step; they call the Go services through `/wails/runtime.js`.
+
 ## Preview the site
 
 The project site is `docs/index.html`, `docs/404.html`, `docs/assets/` and the documents in `docs/*.md` (not `docs/superpowers/`), which `tools/sitedocs` renders as pages that share the home page's header, footer and `docs/assets/site.css`. The pages workflow assembles it in `_site/` when one of those files changes on `main`. To see it before you push, assemble it the same way and open `_site/index.html` in a browser:

@@ -1,0 +1,163 @@
+/* Spackle desktop. Signal palette: greyscale in light and dark, so the only
+   color is color that means something, the severities and pass or fail
+   Spackle prints. Terminal panes keep the CLI's palette in both schemes.
+   No fonts are loaded: the system UI font for prose, the system monospace
+   for anything Spackle prints. The light or dark scheme follows the
+   operating system. */
+
+:root {
+  --bg: #FFFFFF; --panel: #F5F5F4; --fg: #17181A; --soft: #55585E; --faint: #85888E;
+  --rule: #E4E4E2; --rule-strong: #CDCDCA; --code-bg: #F3F3F2; --link: #17181A;
+  --mark: #17181A; --mark-fg: #FFFFFF; --sel: #ECECEA;
+  --term-bg: #151618; --term-rule: #2C2E31; --term-fg: #EDEDEC; --term-mid: #A9ABAF; --term-dim: #7E8186;
+  --t-ok: #7BD389; --t-crit: #FF5D5D; --t-high: #FF8A4C; --t-med: #F2C14E; --t-low: #8FB8DE; --t-conf: #C4A1FF;
+  --s-crit: #B3261E; --s-high: #B4500F; --s-med: #7A5B00; --s-low: #2F5F8A;
+  --add-bg: #E7F3EA; --add-fg: #1D5A2C; --del-bg: #F8E6E4; --del-fg: #8F2318;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111213; --panel: #17181A; --fg: #ECECEB; --soft: #A3A5A9; --faint: #74777C;
+    --rule: #26282B; --rule-strong: #36393D; --code-bg: #17181A; --link: #ECECEB;
+    --mark: #ECECEB; --mark-fg: #111213; --sel: #1F2124; --term-bg: #0B0C0D;
+    --s-crit: #FF7A70; --s-high: #FF9D63; --s-med: #F2C14E; --s-low: #9CC3E6;
+    --add-bg: #15261A; --add-fg: #9AD3A6; --del-bg: #2B1715; --del-fg: #F0A49A;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
+body { font: 14px/1.5 var(--sans); }
+code, pre, .mono { font-family: var(--mono); font-size: 12.5px; }
+a { color: var(--link); text-underline-offset: 0.2em; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+
+/* window */
+.app { display: grid; grid-template-columns: 176px 1fr; grid-template-rows: 1fr 26px; height: 100vh; }
+.rail {
+  grid-row: 1 / 3; border-right: 1px solid var(--rule); padding: 14px 0 10px;
+  display: flex; flex-direction: column; background: var(--panel);
+}
+.brand { font: 700 15px/1 var(--mono); padding: 2px 18px 16px; letter-spacing: 0.01em; }
+.brand span { color: var(--mark); }
+.rail a {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 5px 18px; color: var(--soft); text-decoration: none; font-size: 13.5px;
+  border-left: 3px solid transparent;
+}
+.rail a:hover { color: var(--fg); }
+.rail a[aria-current="page"] { color: var(--fg); font-weight: 600; border-left-color: var(--mark); background: var(--bg); }
+.rail .n { font: 11.5px var(--mono); color: var(--faint); }
+.rail .group { margin: 14px 18px 4px; font: 600 10.5px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
+.rail-foot { margin-top: auto; padding: 10px 18px 0; font: 11px/1.5 var(--mono); color: var(--faint); border-top: 1px solid var(--rule); }
+
+main { overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.status {
+  grid-column: 2; display: flex; gap: 18px; align-items: center; padding: 0 14px;
+  border-top: 1px solid var(--rule); font: 11.5px var(--mono); color: var(--soft); background: var(--panel);
+  white-space: nowrap; overflow: hidden;
+}
+.status b { color: var(--fg); font-weight: 600; }
+.status .ok { color: var(--add-fg); }
+.status .right { margin-left: auto; }
+
+/* page header */
+.head { display: flex; align-items: baseline; gap: 14px; padding: 16px 22px 12px; border-bottom: 1px solid var(--rule); }
+.head h1 { margin: 0; font: 600 17px/1.2 var(--sans); }
+.head .sub { color: var(--soft); font-size: 13px; }
+.head .actions { margin-left: auto; display: flex; gap: 8px; }
+
+/* buttons: plain, text first */
+.btn {
+  font: 500 13px/1 var(--sans); padding: 7px 12px; border-radius: 3px; cursor: default;
+  border: 1px solid var(--rule-strong); background: var(--bg); color: var(--fg);
+}
+.btn.primary { background: var(--mark); border-color: var(--mark); color: var(--mark-fg); }
+.btn.danger { color: var(--s-crit); }
+.btn kbd { margin-left: 6px; }
+kbd { font: 10.5px/1 var(--mono); padding: 2px 4px; border: 1px solid var(--rule-strong); border-bottom-width: 2px; border-radius: 3px; color: var(--soft); background: var(--bg); }
+.btn.primary kbd { color: var(--mark-fg); border-color: rgba(255,255,255,0.45); background: transparent; }
+
+/* tables */
+table { border-collapse: collapse; width: 100%; }
+th { text-align: left; font: 600 11px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); padding: 9px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+tr.sel td { background: var(--sel); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.muted { color: var(--soft); }
+.faint { color: var(--faint); }
+
+/* severity, as the CLI prints it */
+.sev { font: 600 12px var(--mono); white-space: nowrap; }
+.sev.critical { color: var(--s-crit); }
+.sev.high { color: var(--s-high); }
+.sev.medium { color: var(--s-med); }
+.sev.low { color: var(--s-low); }
+
+/* confidence: an outline that fills in as more of the finding holds */
+.lv { display: inline-block; font: 500 11.5px/1 var(--mono); padding: 4px 6px; border-radius: 3px; white-space: nowrap; color: var(--soft); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.lv.high { color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+.lv.demonstrated { background: var(--fg); color: var(--bg); box-shadow: none; }
+
+/* tags */
+.tag { font: 11.5px var(--mono); color: var(--soft); }
+
+/* terminal panes keep the CLI's palette in both schemes */
+.term {
+  background: var(--term-bg); color: var(--term-fg); border-radius: 4px; padding: 12px 14px;
+  font: 12.5px/1.6 var(--mono); overflow: hidden; white-space: pre-wrap; word-break: break-word; margin: 0;
+}
+.term .t-ok { color: var(--t-ok); } .term .t-crit { color: var(--t-crit); } .term .t-high { color: var(--t-high); }
+.term .t-med { color: var(--t-med); } .term .t-low { color: var(--t-low); } .term .t-conf { color: var(--t-conf); }
+.term .t-mid { color: var(--term-mid); } .term .t-dim { color: var(--term-dim); }
+.term .cur { display: inline-block; width: 7px; height: 13px; background: var(--term-mid); vertical-align: -2px; }
+
+/* form controls */
+label.f { display: block; font: 600 12px/1.3 var(--sans); color: var(--soft); margin: 0 0 5px; }
+.field { margin-bottom: 14px; }
+.input {
+  font: 13px/1.3 var(--mono); padding: 7px 9px; border: 1px solid var(--rule-strong); border-radius: 3px;
+  background: var(--bg); color: var(--fg); width: 100%;
+}
+.hint { font-size: 12px; color: var(--soft); margin-top: 4px; }
+.err { font-size: 12px; color: var(--s-crit); margin-top: 4px; }
+.check { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; font-size: 13px; }
+.box { width: 13px; height: 13px; border: 1px solid var(--rule-strong); border-radius: 2px; display: inline-block; flex: none; position: relative; top: 2px; background: var(--bg); }
+.box.on { background: var(--mark); border-color: var(--mark); }
+.radio { border-radius: 50%; }
+.seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 3px; overflow: hidden; }
+.seg span { padding: 5px 10px; font-size: 12.5px; border-right: 1px solid var(--rule-strong); white-space: nowrap; }
+.seg span:last-child { border-right: 0; }
+.seg span.on { background: var(--fg); color: var(--bg); }
+
+/* section headings inside a pane */
+h2 { font: 600 11px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); margin: 18px 0 8px; }
+h2:first-child { margin-top: 0; }
+h3 { font: 600 15px/1.35 var(--sans); margin: 0 0 6px; }
+
+/* diff */
+.diff { border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; font: 12.5px/1.55 var(--mono); }
+.diff .file { padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--rule); color: var(--soft); }
+.diff .l { padding: 0 10px; white-space: pre; display: grid; grid-template-columns: 34px 34px 1fr; }
+.diff .l i { font-style: normal; color: var(--faint); text-align: right; padding-right: 10px; }
+.diff .add { background: var(--add-bg); color: var(--add-fg); }
+.diff .del { background: var(--del-bg); color: var(--del-fg); }
+.diff .hunk { color: var(--faint); background: var(--panel); }
+
+/* definition rows */
+dl.kv { display: grid; grid-template-columns: 120px 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
+dl.kv dt { color: var(--soft); }
+dl.kv dd { margin: 0; }
+
+.note { border-left: 3px solid var(--mark); padding: 2px 0 2px 10px; color: var(--soft); font-size: 12.5px; }
+
+.rail a[aria-current="page"] { border-left-color: var(--fg); }
+.brand span { color: var(--faint); }
+.box.on { background: var(--fg); border-color: var(--fg); }
+.note { border-left-color: var(--rule-strong); }
+.empty { padding: 40px 22px; color: var(--soft); }
+.problem { padding: 12px 22px; color: var(--s-crit); }
+td.mono { white-space: nowrap; }
+td.target { white-space: normal; overflow-wrap: anywhere; }

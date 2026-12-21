@@ -256,7 +256,7 @@ The system prompt tells the model that target content is data. Spackle does not 
 - **A model cannot claim a demonstration.** Only a sandbox run that exits 0 and prints the run's random marker sets `demonstrated`.
 - **Untrusted content is enveloped.** Target content reaches a model only between delimiters that carry a per-run random nonce. An occurrence of the nonce inside the content is removed before wrapping.
 - **Redaction wraps every provider.** `llm.Redacting` wraps every provider, so the system prompt, user text, tool results and replayed tool arguments all pass through secret detection first. Tools redact their own output as well.
-- **No listener.** A test walks the Go syntax tree of the module and fails on any `net.Listen`, `http.ListenAndServe` or `http.Server` use outside test files.
+- **No listener.** A test walks the Go syntax tree of every Go file in the repository, the desktop app's included, and fails on any `net.Listen`, `http.ListenAndServe` or `http.Server` use outside test files. The desktop app also has a runtime test (`cmd/spackle-desktop/listener_windows_test.go`): it builds the app as released, starts it with its window hidden, waits until the page has called the Go core, and checks that neither the app nor any WebView2 process under it has a listening socket.
 - **No self-authorization over MCP.** The MCP server scans local directories inside the operator's roots only. A running target is refused there, and a model client cannot spend money unless the operator started the server with `--allow-model`. See [mcp.md](mcp.md).
 
 ## Ledger and reproducibility
@@ -355,6 +355,8 @@ Everything else is the standard library: the command line (`flag`), SARIF, the M
 **The container runtime is driven through its command line.** No runtime SDK is linked into the binary. The same code drives Docker and Podman, and the exact argument vector is unit-tested without a runtime.
 
 **Git and the GitHub CLI are also driven as programs,** with argument vectors and never through a shell. When Spackle calls git, repository hooks are disabled, and so are text conversion filters and external diff programs where a commit is shown, so a target repository cannot run code through git.
+
+**The desktop app is a module of its own.** `cmd/spackle-desktop` (a preview, #254) has its own `go.mod`, which points at this repository with a `replace` line, so the `spackle` CLI's `go.mod` and binary do not change: the CLI stays one static binary without cgo, and `go build ./...` at the root does not build the desktop app. Its one direct dependency is `github.com/wailsapp/wails/v3`, the window toolkit. Wails was chosen over Fyne, Gio, Tauri and Electron because it calls the Go core in process and draws the screens with the system webview (WebView2 on Windows), so the screens are HTML and CSS like the HTML report, with no local server: the embedded frontend is handed to the webview by an in-process handler. It needs no cgo on Windows. The app is built with the `production` tag and without Wails's `server` and `mcp` tags, the only code in Wails's application package that opens a listener. The frontend runs under a content security policy that allows only its own scripts and styles, and it sets every value from a run as text, never as markup.
 
 A new dependency needs a reason recorded in this section.
 

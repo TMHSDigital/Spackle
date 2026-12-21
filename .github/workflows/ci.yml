@@ -146,6 +146,46 @@ jobs:
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
 
+  # The desktop app (cmd/spackle-desktop) is a Go module of its own, so the
+  # jobs above, which build and test the CLI's module, do not see it.
+  # Windows is its tested platform. The test starts the built app with its
+  # window hidden and fails if the app or any WebView2 process under it
+  # listens on a port.
+  desktop:
+    name: desktop app (windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: cmd/spackle-desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27'
+          check-latest: true
+          cache-dependency-path: cmd/spackle-desktop/go.sum
+      - name: Verify modules
+        run: go mod verify
+      - name: go mod tidy is clean
+        run: go mod tidy -diff
+      - name: Vet
+        run: go vet ./...
+      - name: Build (no cgo)
+        run: go build -tags production -trimpath -ldflags "-H windowsgui" -o spackle-desktop.exe .
+        env:
+          CGO_ENABLED: '0'
+      - name: Test, with the no-listener check on the running app
+        run: go test -count=1 -v ./...
+      - name: Load tool versions
+        shell: bash
+        working-directory: .
+        run: grep -E '^[A-Z_]+=v[0-9.]+$' .github/tool-versions.env >> "$GITHUB_ENV"
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          working-directory: cmd/spackle-desktop
+
   parsers:
     name: parser module is reproducible (linux)
     runs-on: ubuntu-latest

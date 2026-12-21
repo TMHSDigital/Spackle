@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Only the app's own files run, nothing is fetched from anywhere else,
+     and nothing on a page can be framed, posted or used as a base URL. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<title>Spackle</title>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="/wails/runtime.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="app">
+<nav class="rail" aria-label="Sections">
+<div class="brand">spackle<span>_</span></div>
+<div class="group">Work</div>
+<a href="#" aria-current="page">Runs<span class="n" id="run-count"></span></a>
+<a href="#" aria-disabled="true">New scan</a>
+<a href="#" aria-disabled="true">Fixes</a>
+<a href="#" aria-disabled="true">Scope</a>
+<div class="group">Records</div>
+<a href="#" aria-disabled="true">Baselines</a>
+<a href="#" aria-disabled="true">Reports</a>
+<div class="group">This machine</div>
+<a href="#" aria-disabled="true">Doctor</a>
+<a href="#" aria-disabled="true">Settings</a>
+<div class="rail-foot">desktop preview<br>no network listener</div>
+</nav>
+<main>
+<div class="head"><h1>Runs</h1><span class="sub" id="runs-sub">Reading the runs directory</span></div>
+<div id="runs-body" style="padding: 4px 22px 0; overflow: auto;"></div>
+</main>
+<div class="status" id="status"><span>state <b id="state-dir"></b></span></div>
+</div>
+</body>
+</html>
