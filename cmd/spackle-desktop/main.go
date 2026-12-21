@@ -22,6 +22,16 @@ import (
 //go:embed all:frontend
 var frontend embed.FS
 
+// webviewArgs turn off the WebView2 browser's own network activity.
+var webviewArgs = []string{
+	"--disable-background-networking",
+	"--disable-component-update",
+	"--disable-domain-reliability",
+	"--disable-client-side-phishing-detection",
+	"--disable-sync",
+	"--no-pings",
+}
+
 // hiddenEnv starts the window hidden, for tests and automation that must
 // not take the focus of the operator's desktop.
 const hiddenEnv = "SPACKLE_DESKTOP_HIDDEN"
@@ -61,6 +71,11 @@ func run() error {
 		},
 		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 		Mac:    application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		// The window shows only the embedded frontend. WebView2 would
+		// otherwise reach Microsoft's services on its own (component
+		// updates, configuration downloads, pings); nothing the app shows
+		// needs them, so they are off.
+		Windows: application.WindowsOptions{AdditionalBrowserArgs: webviewArgs},
 	})
 	// The services that open a dialog or send events to the window.
 	scan.emit = func(name string, data any) { app.Event.Emit(name, data) }
