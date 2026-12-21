@@ -103,6 +103,11 @@ type scanner struct {
 	// rule; sender names what the next fetch is for.
 	lastRuleBlocked bool
 	sender          string
+	// scripts are the scripts the crawled pages load, for the bundle
+	// check.
+	scripts    []script
+	scriptSeen map[string]bool
+	bundle     bundleStats
 	// reached lists, by request URL, the identities whose crawl reached it.
 	reached       map[string][]string
 	outOfScope    int
@@ -156,7 +161,7 @@ func Baseline(ctx context.Context, c *Client, start *url.URL, opts Options) (Res
 	s.targets = append(s.targets, root)
 	s.seed(start, opts.Seeds)
 	s.seedSpec(start, opts.Spec)
-	s.seedDiscovered(opts.Discovered)
+	s.seedDiscovered(start, opts.Discovered)
 	s.crawl(first, maxPages)
 	// Before the probes: with identities, whether one can read another's
 	// pages is the question the logins were configured to answer, and it
@@ -256,6 +261,8 @@ func senderFor(source string) string {
 		return "the API description"
 	case "browser":
 		return "a page the browser rendered"
+	case "bundle":
+		return "a path found in a served script"
 	}
 	return "the baseline check"
 }
@@ -347,7 +354,7 @@ func (s *scanner) seed(start *url.URL, routes []string) {
 }
 
 // seedDiscovered adds the endpoints the browser crawler saw as targets.
-func (s *scanner) seedDiscovered(found []Discovered) {
+func (s *scanner) seedDiscovered(start *url.URL, found []Discovered) {
 	if len(found) == 0 {
 		return
 	}
@@ -358,6 +365,12 @@ func (s *scanner) seedDiscovered(found []Discovered) {
 			break
 		}
 		if d.URL == nil || d.Method == "" {
+			continue
+		}
+		if d.Method == http.MethodGet && scriptLike(d.URL) {
+			// A script the rendered pages loaded, also one a script added:
+			// the bundle check reads it.
+			s.addScript(d.URL, start)
 			continue
 		}
 		var values url.Values
@@ -510,6 +523,29 @@ func (s *scanner) crawl(first []hop, maxPages int) {
 		}
 	}
 	pages := 0
+	bundlesRead := false
+	for {
+		s.crawlQueue(&queue, &pages, first, maxPages)
+		if bundlesRead || !s.usable() {
+			return
+		}
+		// The scripts the pages load are read once the pages are, and the
+		// API paths they name join the crawl (or, with the page limit
+		// reached, the list of endpoints only).
+		bundlesRead = true
+		more := s.readBundles()
+		if pages >= maxPages || len(more) == 0 {
+			return
+		}
+		queue = append(queue, more...)
+	}
+}
+
+// crawlQueue fetches the queued pages, adding what they link to, until
+// the queue is empty or the page limit is reached.
+func (s *scanner) crawlQueue(queuep *[]*target, pagesp *int, first []hop, maxPages int) {
+	queue, pages := *queuep, *pagesp
+	defer func() { *queuep, *pagesp = queue, pages }()
 	for len(queue) > 0 && s.usable() {
 		if pages >= maxPages {
 			s.notes = append(s.notes, fmt.Sprintf("The crawl stopped at MaxPages (%d) with %d discovered URLs not fetched; those were not probed.", maxPages, len(queue)))
@@ -538,6 +574,7 @@ func (s *scanner) crawl(first []hop, maxPages int) {
 		if !isHTML(page) {
 			continue
 		}
+		s.noteScripts(page.url, page.body)
 		links, forms := extract(page.body, page.url)
 		for _, u := range links {
 			if nt := newTarget("GET", u, nil, "link"); s.discover(nt) {
@@ -653,6 +690,7 @@ func (s *scanner) finish() {
 	if s.outOfScope > 0 {
 		s.notes = append(s.notes, fmt.Sprintf("%d URL(s) were outside the authorized scope and were not requested.", s.outOfScope))
 	}
+	s.notes = append(s.notes, s.bundleNotes()...)
 	if pb := s.c.PushBack(); pb.Throttled > 0 || pb.Stopped != "" {
 		msg := fmt.Sprintf("The target pushed back: %d answer(s) were 429 or 503 and tested nothing; those probes count as not tested.", pb.Throttled)
 		if pb.Slowed > 1 {

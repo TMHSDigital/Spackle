@@ -739,6 +739,16 @@ browser = "auto"   # auto, off, or the path of chrome, chromium or msedge
 - **Untrusted configuration.** A browser path in a `spackle.toml` found in the working directory is not applied, because it names a program to start; `auto` and `off` are.
 - **Login.** Logins still use a form post or a token endpoint (see [Identities and login flows](#identities-and-login-flows)); the browser does not log in.
 
+### Served scripts
+
+A production bundle often carries more than the page shows: the paths of the API it calls, keys that were meant to stay on a server, and a pointer to a source map that hands out the original source. A running-target scan reads the scripts its pages load, both those in the HTML and those the browser crawl saw load, once the pages are crawled.
+
+- **Which scripts.** Each script once, in scope only, at most 20 per run, each a GET that counts toward the request cap and keeps the probes' reserve. A script on a host outside the scope (a CDN, an analytics vendor) is not fetched, and the run notes count it.
+- **Source maps.** The map is looked for in the `SourceMap` and `X-SourceMap` response headers, then in the last `sourceMappingURL` comment, then at the script's URL with `.map` added; an inline `data:` map is read without a request. A map outside the scope is not fetched. A map that is served and holds the original source (`sourcesContent`) is an `information-disclosure` finding that gives the number of files with content, the number listed, and up to five of their paths, never their content. A map cut at the read limit (1 MiB) is reported as holding at least one file.
+- **Secrets.** The secret rules of the code scan run over each script. A match is a `hardcoded-secret` finding on the script's URL that names the rule, the line and the value's fingerprint; the value is not kept, and the recorded exchange has it redacted.
+- **API paths.** String literals that look like same-origin API paths (`/api/...`, `/graphql`, `/rest/...`, `/rpc/...`, or a version segment such as `/v2/...`) are added to the crawl on the origin of the page that loads the script, at most 50 per script and 100 per run, with the source `bundle`. They pass the same checks as a link: the scope, its rules, and the words that mark a URL that could end a session or delete something. A literal with a template placeholder (`${id}`) is left out, so no value is guessed. They are fetched and probed like crawled pages while the crawl's page limit allows; past it they are listed as endpoints.
+- **Run notes.** How many scripts were read, the secrets and source maps found, the paths added, and what was not fetched (outside the scope, past the first 20, near the request cap).
+
 ### Archive discovery and documents
 
 Two flags widen what a scan of a running target covers. Both are off by default, and both work within the same scope and request cap as the rest of the scan.

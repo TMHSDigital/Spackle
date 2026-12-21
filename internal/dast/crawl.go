@@ -17,7 +17,7 @@ type Endpoint struct {
 	Method string   `json:"method"`
 	Path   string   `json:"path"`
 	Params []string `json:"params,omitempty"` // query or form field names, sorted
-	Source string   `json:"source"`           // link|form|start|route|spec|browser
+	Source string   `json:"source"`           // link|form|start|route|spec|browser|bundle
 }
 
 // Limits on what one page may add to the crawl. The page is untrusted: a

@@ -194,7 +194,7 @@ A running-target finding says what was found. The coverage map says what was loo
 | Field | Meaning |
 | :--- | :--- |
 | `method`, `url` | The endpoint |
-| `source` | Where it was found: `start`, `link`, `form`, `route`, `spec`, `browser` |
+| `source` | Where it was found: `start`, `link`, `form`, `route`, `spec`, `browser`, `bundle` (a path named in a served script) |
 | `status` | `checked`: requested, answered, and every parameter probed. `partly`: answered, some parameters not probed. `not-checked`: not requested, or no usable answer |
 | `ran` | The check families that ran: `response` (the passive checks on the answer: headers, cookies, disclosures, TLS), `probes` (the parameter probes), `access` (the comparison of what each identity is shown) |
 | `skipped` | Each family that did not run, with `check` and `reason` |
