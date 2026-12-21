@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="-40 -170 1280 640" role="img" aria-label="spackle: finds the cracks, proves they are real, patches them. A finding line with its severity and the three confidence labels: demonstrated, high and plausible."><title>spackle: finds the cracks, proves they are real, patches them. A finding line with its severity and the three confidence labels: demonstrated, high and plausible.</title>
+<rect x="-40" y="-170" width="1280" height="640" fill="#151618"/>
+<text x="56" y="118" font-family="ui-monospace, 'Cascadia Mono', SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="64" font-weight="700" fill="#EDEDEC">spackle<tspan fill="#7E8186">_</tspan></text>
+<text x="58" y="168" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="25" fill="#A9ABAF">Finds the cracks. Proves they are real. Patches them.</text>
+<line x1="56" y1="196" x2="1144" y2="196" stroke="#2C2E31"/>
+<text x="56" y="236" font-family="ui-monospace, 'Cascadia Mono', SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="19" xml:space="preserve"><tspan fill="#A9ABAF">SPK-8253B6AF </tspan><tspan fill="#FF8A4C">[HIGH 8.7]</tspan><tspan fill="#EDEDEC">  path traversal in /file</tspan></text>
+<rect x="690" y="216" width="150" height="28" rx="3" fill="#EDEDEC"/>
+<text x="765" y="236" text-anchor="middle" font-family="ui-monospace, 'Cascadia Mono', SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="17" font-weight="700" fill="#151618">demonstrated</text>
+<rect x="856" y="216" width="66" height="28" rx="3" fill="none" stroke="#EDEDEC"/>
+<text x="889" y="236" text-anchor="middle" font-family="ui-monospace, 'Cascadia Mono', SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="17" font-weight="700" fill="#EDEDEC">high</text>
+<rect x="938" y="216" width="112" height="28" rx="3" fill="none" stroke="#5A5D62"/>
+<text x="994" y="236" text-anchor="middle" font-family="ui-monospace, 'Cascadia Mono', SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="17" font-weight="700" fill="#A9ABAF">plausible</text>
+</svg>

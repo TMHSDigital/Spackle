@@ -1,14 +1,14 @@
 <div align="center">
 
-<p><img src="docs/assets/readme/header.svg" alt="spackle: Finds the cracks. Proves they are real. Patches them. A hairline crack runs across a plaster wall while a putty knife fills it in." width="100%"/></p>
+<p><img src="docs/assets/readme/header.svg" alt="spackle: Finds the cracks. Proves they are real. Patches them. A finding line with its severity and the three confidence labels: demonstrated, high and plausible." width="100%"/></p>
 
 <p><strong>Agentic security and debugging that finds real flaws, proves them, explains how they would be exploited, and fixes them.</strong></p>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/TMHSDigital/Spackle/ci.yml?style=flat&labelColor=E4DDD1&branch=main&label=ci)](https://github.com/TMHSDigital/Spackle/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/TMHSDigital/Spackle?style=flat&labelColor=E4DDD1&label=release&color=C4501B)](https://github.com/TMHSDigital/Spackle/releases)
-[![Go Reference](https://img.shields.io/github/go-mod/go-version/TMHSDigital/Spackle?style=flat&labelColor=E4DDD1&label=go&color=6B5D4F&logo=go&logoColor=1F1813)](https://pkg.go.dev/github.com/TMHSDigital/spackle)
-[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/TMHSDigital/Spackle?style=flat&labelColor=E4DDD1&label=scorecard)](https://scorecard.dev/viewer/?uri=github.com/TMHSDigital/Spackle)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-1A5A31?style=flat&labelColor=E4DDD1)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/TMHSDigital/Spackle/ci.yml?style=flat&labelColor=2C2E31&branch=main&label=ci)](https://github.com/TMHSDigital/Spackle/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/TMHSDigital/Spackle?style=flat&labelColor=2C2E31&label=release&color=6B6E73)](https://github.com/TMHSDigital/Spackle/releases)
+[![Go Reference](https://img.shields.io/github/go-mod/go-version/TMHSDigital/Spackle?style=flat&labelColor=2C2E31&label=go&color=6B6E73&logo=go&logoColor=EDEDEC)](https://pkg.go.dev/github.com/TMHSDigital/spackle)
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/TMHSDigital/Spackle?style=flat&labelColor=2C2E31&label=scorecard)](https://scorecard.dev/viewer/?uri=github.com/TMHSDigital/Spackle)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-6B6E73?style=flat&labelColor=2C2E31)](LICENSE)
 
 **[Website](https://tmhsdigital.github.io/Spackle/)** · [Quick start](#quick-start) · [How it works](#how-it-works) · [Findings](#anatomy-of-a-finding) · [Running targets](#running-target-mode) · [CI and pre-commit](#ci-and-pre-commit) · [MCP](#mcp) · [Configuration](#configuration) · [Changelog](CHANGELOG.md)
 
