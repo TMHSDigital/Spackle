@@ -107,16 +107,24 @@ func plural(n int, one, many string) string {
 // setReach records the reachability on a lead, and says it in the detail,
 // which an investigating model reads.
 func setReach(l *Lead, level, detail string) {
-	l.Reachability = &finding.Reachability{Level: level, Detail: detail}
+	setReachBy(l, level, finding.ReachByGovulncheck, detail)
+}
+
+// setReachBy records a reachability level, how it was decided, and says so
+// in the lead's detail.
+func setReachBy(l *Lead, level, method, detail string) {
+	l.Reachability = &finding.Reachability{Level: level, Method: method, Detail: detail}
 	var say string
-	switch level {
-	case finding.ReachCalled:
+	switch {
+	case method == finding.ReachByAdvisorySymbols:
+		say = "Reachability: " + detail + "."
+	case level == finding.ReachCalled:
 		say = "govulncheck traced a call from the project's code to the vulnerable code: " + detail + "."
-	case finding.ReachImported:
+	case level == finding.ReachImported:
 		say = "govulncheck found the vulnerable package imported, but no call from the project's code reaches its vulnerable functions."
-	case finding.ReachRequired:
+	case level == finding.ReachRequired:
 		say = "govulncheck found the module required, but none of its vulnerable packages imported by the project's code."
-	case finding.ReachDirectImport, finding.ReachNotImported:
+	case level == finding.ReachDirectImport, level == finding.ReachNotImported:
 		say = "Imports: " + detail + "."
 	default:
 		say = "Reachability was not checked: " + detail + "."

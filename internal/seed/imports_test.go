@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"strings"
@@ -66,7 +67,7 @@ func TestImportReachability(t *testing.T) {
 		{RuleID: "GO-1:x", File: "go.mod", Class: "vulnerable-dependency", Reachability: goReach},
 		{RuleID: "py-sql", File: "api/main.py", Class: "sql-injection"},
 	}
-	note := ImportReachability(files, read, leads)
+	note := ImportReachability(context.Background(), files, read, leads)
 	levels := map[string]string{}
 	for _, l := range leads {
 		if l.Reachability != nil {
@@ -96,7 +97,7 @@ func TestImportReachability(t *testing.T) {
 	if !strings.Contains(note, "4 npm or PyPI dependency vulnerabilities: 2 imported by the project's code, 2 not imported") {
 		t.Errorf("note %q", note)
 	}
-	if ImportReachability(files, read, nil) != "" {
+	if ImportReachability(context.Background(), files, read, nil) != "" {
 		t.Error("a note with nothing checked")
 	}
 }

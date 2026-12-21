@@ -13,7 +13,7 @@ These are the raw JSON reports the pinned scanners printed when the `scanners` w
 
 The two Checkov reports were made on a developer machine (Windows) with the pinned Checkov, not by the workflow: `checkov-3.4.15.json` from `plantedScannerTree` plus `infra/bucket.yaml` (`cfnPublicBucket` in `checkov_test.go`), and `checkov-3.4.15-terraform.json` from `tfPublicBucket` alone as `main.tf`. Their paths were written with forward slashes, as Checkov prints them on Linux.
 
-There is no osv-scanner report yet: the tree that run scanned had no lockfile, so osv-scanner printed nothing.
+The scanners workflow's tree has no lockfile, so osv-scanner prints nothing there. `osv-scanner-2.7.1-orjson.json` was made on a developer machine (Windows) with the pinned osv-scanner 2.7.1, run as the adapter runs it (`scan source --config <empty file> --format json -r <root>`) on a directory holding `requirements.txt` with `orjson==3.10.10` and an `app.py` that calls `orjson.loads`. Its root is replaced with `@ROOT@`. Two of its advisories name vulnerable functions (`orjson.loads`, `orjson.dumps`); `symbols_test.go` reads them.
 
 The scanned tree is `plantedScannerTree` in `external_test.go`. Every copy of the runner's temporary root in a report is replaced with `@ROOT@`; the test plants the same tree in a new temporary directory and puts its path there.
 

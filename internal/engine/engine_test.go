@@ -781,3 +781,25 @@ func TestFromLeadReachability(t *testing.T) {
 		t.Error("a lead without reachability got one")
 	}
 }
+
+// The functions a PyPI or npm advisory names, checked against the
+// project's calls, set the confidence the same way, with their own reason.
+func TestFromLeadAdvisorySymbols(t *testing.T) {
+	lead := func(id, level, detail string) seed.Lead {
+		return seed.Lead{Source: "osv-scanner", RuleID: id + ":orjson", Class: "vulnerable-dependency", Severity: "high", File: "requirements.txt",
+			Reachability: &finding.Reachability{Level: level, Method: finding.ReachByAdvisorySymbols, Detail: detail}}
+	}
+	called := FromLead(lead("PYSEC-2026-4405", finding.ReachCalled, "the project's code calls orjson.loads (app.py:5), which the advisory names as vulnerable"), "no model")
+	if called.Confidence.Level != finding.ConfidenceHigh || !strings.Contains(called.Confidence.Reason, "calls orjson.loads (app.py:5)") || strings.Contains(called.Confidence.Reason, "govulncheck") ||
+		called.Reachability.Method != finding.ReachByAdvisorySymbols {
+		t.Errorf("called: %+v %+v", called.Confidence, called.Reachability)
+	}
+	notCalled := FromLead(lead("PYSEC-2026-4406", finding.ReachImported, "the project's code imports orjson (app.py:1) but never refers to orjson.dumps"), "no model")
+	if notCalled.Confidence.Level != finding.ConfidencePlausible || !strings.Contains(notCalled.Confidence.Reason, "Unlikely to be reachable from the project's own code") ||
+		strings.Contains(notCalled.Confidence.Reason, "govulncheck") || !notCalled.Reachability.Unreached() {
+		t.Errorf("not called: %+v %+v", notCalled.Confidence, notCalled.Reachability)
+	}
+	if r := finding.Rank([]finding.Finding{notCalled, called}); r[0].Reachability.Level != finding.ReachCalled {
+		t.Errorf("the called finding does not rank first: %s, %s", r[0].Reachability.Level, r[1].Reachability.Level)
+	}
+}

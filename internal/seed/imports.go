@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"context"
 	"fmt"
 	"path"
 	"regexp"
@@ -137,29 +138,34 @@ func importsOf(lang, text string) map[string]int {
 // ImportReachability labels each vulnerable npm or PyPI dependency with
 // whether the project's own code imports it: an import statement in a
 // JavaScript or TypeScript file (npm), or a Python file (PyPI), under the
-// directory of the lockfile or manifest the lead points at. It does not
-// say whether the vulnerable function is called, so it changes neither the
-// confidence nor the rank of a finding; it explains it. Leads that already
-// carry reachability (Go) are left as they are. read returns a listed
-// file's text. The note says how many were labeled.
-func ImportReachability(files []walk.File, read func(walk.File) (string, bool), leads []Lead) string {
+// directory of the lockfile or manifest the lead points at. The import
+// alone does not say whether a vulnerable function is called, so it
+// changes neither the confidence nor the rank of a finding; it explains it.
+// When the advisory names the vulnerable functions and the package is
+// imported, the importing files' calls are checked against them: a call
+// makes the level called, and no mention of any of them makes it imported,
+// which ranks the finding lower. Leads that already carry reachability (Go)
+// are left as they are. read returns a listed file's text. The note says
+// how many were labeled.
+func ImportReachability(ctx context.Context, files []walk.File, read func(walk.File) (string, bool), leads []Lead) string {
 	langs := map[string][]string{"npm": {"javascript", "typescript"}, "pypi": {"python"}}
 	type cached struct {
+		text    string
 		imports map[string]int
 	}
 	parsed := map[string]*cached{}
-	importsIn := func(f walk.File) map[string]int {
+	load := func(f walk.File) *cached {
 		if c, ok := parsed[f.Rel]; ok {
-			return c.imports
+			return c
 		}
 		c := &cached{}
 		if text, ok := read(f); ok {
-			c.imports = importsOf(f.Lang, text)
+			c.text, c.imports = text, importsOf(f.Lang, text)
 		}
 		parsed[f.Rel] = c
-		return c.imports
+		return c
 	}
-	direct, indirect := 0, 0
+	direct, indirect, called, unreferenced := 0, 0, 0, 0
 	for i := range leads {
 		l := &leads[i]
 		if l.Class != "vulnerable-dependency" || l.Reachability != nil {
@@ -179,16 +185,18 @@ func ImportReachability(files []walk.File, read func(walk.File) (string, bool), 
 		}
 		dir := path.Dir(l.File)
 		var sites []importSite
+		var importers []importerFile
 		sources := 0
 		for _, f := range files {
 			if !slices.Contains(langs[eco], f.Lang) || (dir != "." && !strings.HasPrefix(f.Rel, dir+"/")) {
 				continue
 			}
 			sources++
-			imp := importsIn(f)
+			c := load(f)
 			for _, n := range names {
-				if line, ok := imp[n]; ok {
+				if line, ok := c.imports[n]; ok {
 					sites = append(sites, importSite{f.Rel, line})
+					importers = append(importers, importerFile{rel: f.Rel, lang: f.Lang, text: c.text, name: n})
 					break
 				}
 			}
@@ -203,7 +211,22 @@ func ImportReachability(files []walk.File, read func(walk.File) (string, bool), 
 			if len(sites) > 1 {
 				where += fmt.Sprintf(" and %d other file(s)", len(sites)-1)
 			}
-			setReach(l, finding.ReachDirectImport, fmt.Sprintf("the project's %s code imports %s (%s); whether it calls the vulnerable code was not checked", code, scrub(pkg, 100), where))
+			if len(l.Symbols) > 0 {
+				// The advisory names the vulnerable functions: look for
+				// calls to them.
+				if level, ok := applySymbols(ctx, l, eco, pkg, importers, where); ok {
+					if level == finding.ReachCalled {
+						called++
+					} else {
+						unreferenced++
+					}
+					continue
+				}
+				setReachBy(l, finding.ReachDirectImport, finding.ReachByImports, fmt.Sprintf("the project's %s code imports %s (%s) and refers to a name the advisory lists as vulnerable (%s), but no call to it could be resolved", code, scrub(pkg, 100), where, symbolNames(l.Symbols)))
+				direct++
+				continue
+			}
+			setReachBy(l, finding.ReachDirectImport, finding.ReachByImports, fmt.Sprintf("the project's %s code imports %s (%s); whether it calls the vulnerable code was not checked", code, scrub(pkg, 100), where))
 			direct++
 			continue
 		}
@@ -211,13 +234,21 @@ func ImportReachability(files []walk.File, read func(walk.File) (string, bool), 
 		if eco == "pypi" {
 			detail = fmt.Sprintf("no Python file under %s imports %s (looked for %s): the project's own code does not load it, but a package that depends on it can still reach it; a package imported under a name Spackle does not know would be missed", dirLabel(dir), scrub(pkg, 100), strings.Join(names, ", "))
 		}
-		setReach(l, finding.ReachNotImported, detail)
+		setReachBy(l, finding.ReachNotImported, finding.ReachByImports, detail)
 		indirect++
 	}
-	if direct+indirect == 0 {
+	total := direct + indirect + called + unreferenced
+	if total == 0 {
 		return ""
 	}
-	return fmt.Sprintf("Imports were checked for %d npm or PyPI dependency vulnerabilit%s: %d imported by the project's code, %d not imported by it. Whether the vulnerable functions are called was not checked.", direct+indirect, plural(direct+indirect, "y", "ies"), direct, indirect)
+	note := fmt.Sprintf("Imports were checked for %d npm or PyPI dependency vulnerabilit%s: %d imported by the project's code, %d not imported by it.", total, plural(total, "y", "ies"), direct+called+unreferenced, indirect)
+	if called+unreferenced > 0 {
+		note += fmt.Sprintf(" For %d whose advisory names the vulnerable functions, the project's calls were checked: %d call one, %d never refer to any.", called+unreferenced, called, unreferenced)
+	}
+	if direct > 0 {
+		note += " Where the advisory names no function, whether the vulnerable code is called was not checked."
+	}
+	return note
 }
 
 func dirLabel(dir string) string {

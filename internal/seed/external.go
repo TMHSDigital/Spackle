@@ -942,6 +942,8 @@ type osvReport struct {
 							Fixed string `json:"fixed"`
 						} `json:"events"`
 					} `json:"ranges"`
+					EcosystemSpecific json.RawMessage `json:"ecosystem_specific"`
+					DatabaseSpecific  json.RawMessage `json:"database_specific"`
 				} `json:"affected"`
 			} `json:"vulnerabilities"`
 			Groups []struct {
@@ -981,9 +983,15 @@ func osvLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 			for _, v := range p.Vulnerabilities {
 				id := scrub(v.ID, 60)
 				fixed := ""
+				var syms []VulnSymbol
 				for _, a := range v.Affected {
 					if a.Package.Name != p.Package.Name {
 						continue
+					}
+					for _, s := range osvSymbols(a.EcosystemSpecific, a.DatabaseSpecific) {
+						if !slices.Contains(syms, s) && len(syms) < maxSymbols {
+							syms = append(syms, s)
+						}
 					}
 					for _, r := range a.Ranges {
 						for _, ev := range r.Events {
@@ -1015,6 +1023,7 @@ func osvLeads(data []byte, root string, st *parseStats) ([]Lead, error) {
 					File:       rel,
 					Detail:     fmt.Sprintf("%s %s: %s.", name, version, strings.TrimSuffix(summary, ".")),
 					Fix:        fix,
+					Symbols:    syms,
 				})
 			}
 		}

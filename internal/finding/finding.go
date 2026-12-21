@@ -231,10 +231,19 @@ const (
 	ReachNotImported  = "not-imported"  // the project's own code does not import it
 )
 
+// How a reachability level was decided.
+const (
+	ReachByGovulncheck     = "govulncheck"      // govulncheck's call graph (Go)
+	ReachByImports         = "imports"          // the project's import statements (npm, PyPI)
+	ReachByAdvisorySymbols = "advisory-symbols" // the functions the advisory names, against the project's calls (npm, PyPI)
+)
+
 // Reachability is whether a project's code reaches the vulnerable code of a
 // dependency, and how that was decided.
 type Reachability struct {
 	Level string `json:"level"`
+	// Method is how the level was decided: one of the ReachBy constants.
+	Method string `json:"method,omitempty"`
 	// Detail names the vulnerable function and the project code that calls
 	// it, for called; otherwise what was checked, or why nothing was.
 	Detail string `json:"detail"`

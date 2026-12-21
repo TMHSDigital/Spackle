@@ -42,7 +42,7 @@ Field names are the JSON names. Fields marked optional are left out when empty.
 | `severity` | object | The CVSS 4.0 assessment |
 | `kev` | object, optional | Set when one of the finding's CVEs is in CISA's Known Exploited Vulnerabilities catalog. See [`kev` and `epss`](#kev-and-epss) |
 | `epss` | object, optional | The EPSS score of the finding's CVE, the highest when it has several |
-| `reachability` | object, optional | For a known-vulnerable dependency: whether the project's code calls the vulnerable code (Go), or imports the package (npm and PyPI). See [`reachability`](#reachability) |
+| `reachability` | object, optional | For a known-vulnerable dependency: whether the project's code calls the vulnerable code (Go, and npm or PyPI when the advisory names the vulnerable functions), or imports the package (npm and PyPI). See [`reachability`](#reachability) |
 | `flaw` | object | What is wrong and how data reaches the sink |
 | `exploitation` | object | The attacker's scenario |
 | `proof` | object | The demonstration, or why there is none |
@@ -105,12 +105,20 @@ A dependency scanner reports that a vulnerable version is installed, not whether
 
 The levels come from govulncheck's own analysis, which follows static calls and so can miss calls made through reflection.
 
-For npm and PyPI dependencies there is no call analysis. Spackle looks for an import of the package in the project's own JavaScript and TypeScript files (npm) or Python files (PyPI) under the directory of the lockfile or manifest the finding names, and records what it found. It works offline and needs no tool.
+For npm and PyPI dependencies, Spackle looks for an import of the package in the project's own JavaScript and TypeScript files (npm) or Python files (PyPI) under the directory of the lockfile or manifest the finding names. When the advisory also names the vulnerable functions, Spackle checks the importing files' calls against them. It works offline and needs no tool.
 
 | `reachability.level` | Meaning | Effect |
 | :--- | :--- | :--- |
-| `direct-import` | The project's code imports the package | The confidence reason names the first file and line. Confidence and rank are unchanged: whether a vulnerable function is called was not checked |
+| `called` | The advisory names the vulnerable functions, and the project's code calls one of them | Confidence `high`; `reachability.detail` names the function and the file and line of the call |
+| `imported` | The advisory names the vulnerable functions, the project's code imports the package, and no importing file refers to any of them, not even by name | Confidence stays `plausible`, with the reason; ranked after every finding that may be reachable. The detail says that a package depending on this one could still call them |
+| `direct-import` | The project's code imports the package, and the advisory names no function, or a name it lists appears in the code without a call that resolves to it (a function passed by reference, or a method called on an object) | The confidence reason names the first file and line. Confidence and rank are unchanged |
 | `not-imported` | No file of the project imports it: the project's own code does not load it | As `direct-import`: a package that depends on it can still reach it, so the finding keeps its confidence and rank |
+
+`reachability.method` says how the level was decided: `govulncheck` (Go), `advisory-symbols` (the functions the advisory names, against the project's calls) or `imports` (the import statements alone).
+
+Advisories name vulnerable functions in their OSV record, which osv-scanner reports: the Python advisory database as a module and an attribute (`orjson`, `loads`), RustSec as a path (`smallvec::SmallVec::insert_many`), and a few others as `affected_functions` or `program_routines`. Few npm and PyPI advisories do: in December 2026, 6 of about 27,000 PyPI records and 1 of about 235,000 npm records. Trivy reports no function names, so its findings get the import levels only. Rust and other ecosystems have no call graph in Spackle, so their function names are kept with the finding but not checked.
+
+A call counts when its name, after following the file's imports, is the vulnerable function: `orjson.loads(...)` after `import orjson`, `oj.loads(...)` after `import orjson as oj`, `parse(...)` after `from orjson import loads as parse`, `_.template(...)` after `const _ = require('lodash')`, or `tpl(...)` after `import { template as tpl } from 'lodash'`. A call through a variable, or a method called on an instance, is not resolved; when the function's name appears in such a file, the level stays `direct-import` rather than `imported`, so a finding is never ranked down on a guess.
 
 An npm package is matched by its name (`@scope/name`, or the first segment of a path such as `lodash/fp`). A Python distribution is matched by its import name: its name with dashes and dots as underscores, or a known alias (`PyYAML` is `yaml`, `Pillow` is `PIL`, `beautifulsoup4` is `bs4`, and others). A distribution imported under a name Spackle does not know is reported as `not-imported`, and its detail says so. A finding whose directory has no source file of the language gets no level.
 

@@ -497,25 +497,33 @@ func FromLead(l seed.Lead, notRunReason string) finding.Finding {
 }
 
 // applyReachability sets what govulncheck said about a vulnerable Go
-// dependency. A traced call is the reachability half of the flaw confirmed;
-// no call keeps the finding but says why it matters less.
+// dependency, or what the imports and the advisory's vulnerable functions
+// said about an npm or PyPI one. A call is the reachability half of the
+// flaw confirmed; no call keeps the finding but says why it matters less.
 func applyReachability(f *finding.Finding, l seed.Lead) {
 	r := l.Reachability
 	if r == nil {
 		return
 	}
-	f.Reachability = &finding.Reachability{Level: r.Level, Detail: r.Detail}
-	switch r.Level {
-	case finding.ReachCalled:
+	f.Reachability = &finding.Reachability{Level: r.Level, Method: r.Method, Detail: r.Detail}
+	switch {
+	case r.Method == finding.ReachByAdvisorySymbols && r.Level == finding.ReachCalled:
+		f.Confidence = finding.Confidence{
+			Level:  finding.ConfidenceHigh,
+			Reason: fmt.Sprintf("Reported by %s rule %s, and %s. The vulnerable behavior was not run.", l.Source, l.RuleID, r.Detail),
+		}
+	case r.Method == finding.ReachByAdvisorySymbols && r.Level == finding.ReachImported:
+		f.Confidence.Reason = fmt.Sprintf("Reported by %s rule %s. Unlikely to be reachable from the project's own code: %s.", l.Source, l.RuleID, r.Detail)
+	case r.Level == finding.ReachCalled:
 		f.Confidence = finding.Confidence{
 			Level:  finding.ConfidenceHigh,
 			Reason: fmt.Sprintf("Reported by %s rule %s, and govulncheck traced a call from the project's code to the vulnerable code (%s). The vulnerable behavior was not run.", l.Source, l.RuleID, r.Detail),
 		}
-	case finding.ReachImported:
+	case r.Level == finding.ReachImported:
 		f.Confidence.Reason = fmt.Sprintf("Reported by %s rule %s. govulncheck found the vulnerable package imported (%s) but no call from the project's code to its vulnerable functions, so the flaw is unlikely to be reachable as the code stands.", l.Source, l.RuleID, r.Detail)
-	case finding.ReachRequired:
+	case r.Level == finding.ReachRequired:
 		f.Confidence.Reason = fmt.Sprintf("Reported by %s rule %s. govulncheck found the module required (%s) but no vulnerable package of it imported by the project's code, so the flaw is unlikely to be reachable as the code stands.", l.Source, l.RuleID, r.Detail)
-	case finding.ReachDirectImport, finding.ReachNotImported:
+	case r.Level == finding.ReachDirectImport, r.Level == finding.ReachNotImported:
 		f.Confidence.Reason += " Imports: " + r.Detail + "."
 	default:
 		f.Confidence.Reason += " Reachability was not checked: " + r.Detail + "."

@@ -60,6 +60,11 @@ type Lead struct {
 	// Reachability is what govulncheck says about a known-vulnerable Go
 	// dependency. GoReachability sets it after seeding.
 	Reachability *finding.Reachability `json:"reachability,omitempty"`
+	// Symbols are the functions the advisory names as the vulnerable
+	// code, when it names any (osv-scanner reports them for some PyPI,
+	// npm and Rust advisories). ImportReachability checks them against the
+	// project's calls.
+	Symbols []VulnSymbol `json:"vulnerable_symbols,omitempty"`
 
 	// SecretCheck is what the issuer said about a secret, when the
 	// operator asked for identity checks. The engine sets it.

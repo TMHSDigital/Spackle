@@ -263,7 +263,7 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 	}
 	leads, statuses, leftOut, outside := seed.RunAllScoped(ctx, seeders, scanRoot, m.Files, texts, changed, keep)
 	reachNote := seed.GoReachability(ctx, scanRoot, leads, opts.Config.Offline)
-	if n := seed.ImportReachability(m.Files, func(f walk.File) (string, bool) {
+	if n := seed.ImportReachability(ctx, m.Files, func(f walk.File) (string, bool) {
 		if t, ok := texts.Get(f.Abs); ok {
 			return t, true
 		}

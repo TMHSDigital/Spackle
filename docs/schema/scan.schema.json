@@ -234,6 +234,13 @@
                   "not-imported"
                 ]
               },
+              "method": {
+                "enum": [
+                  "govulncheck",
+                  "imports",
+                  "advisory-symbols"
+                ]
+              },
               "detail": {
                 "type": "string"
               }
