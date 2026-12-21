@@ -6,8 +6,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The version output of each scanner, as the pinned releases print it,
@@ -89,5 +91,36 @@ func TestExternalVersionIsRecordedInTheStatus(t *testing.T) {
 	_, statuses := RunAll(context.Background(), []Seeder{stub}, t.TempDir(), nil, nil)
 	if len(statuses) != 1 || statuses[0].Version != "3.4.5" {
 		t.Fatalf("statuses = %+v", statuses)
+	}
+}
+
+// A tool that leaves a process behind holding its output open does not hold
+// up the version check: the wait for its output is bounded once it exits.
+func TestVersionDoesNotWaitForALeftoverProcess(t *testing.T) {
+	stub := stubScanner(t, "stub-scanner version 3.4.5\n", "", 0)
+	stub.versionArgs = []string{"--version"}
+	pidFile := filepath.Join(t.TempDir(), "child.pid")
+	t.Setenv("STUB_LINGER", "45s")
+	t.Setenv("STUB_LINGER_PID", pidFile)
+	t.Cleanup(func() {
+		if b, err := os.ReadFile(pidFile); err == nil {
+			if pid, err := strconv.Atoi(string(b)); err == nil {
+				if p, err := os.FindProcess(pid); err == nil {
+					_ = p.Kill()
+				}
+			}
+		}
+	})
+	start := time.Now()
+	got := stub.Version(context.Background())
+	took := time.Since(start)
+	if took > versionWaitDelay+8*time.Second {
+		t.Fatalf("Version took %s, waiting on the leftover process", took)
+	}
+	if got != "3.4.5" {
+		t.Fatalf("Version = %q, want 3.4.5 from the output read before the wait ended", got)
+	}
+	if _, err := os.Stat(pidFile); err != nil {
+		t.Fatalf("the stub did not start its leftover process: %v", err)
 	}
 }

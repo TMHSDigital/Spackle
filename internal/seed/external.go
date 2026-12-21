@@ -302,6 +302,10 @@ type Versioner interface {
 // versionTimeout bounds a version command.
 const versionTimeout = 10 * time.Second
 
+// versionWaitDelay bounds the wait for a version command's output once the
+// command has exited or been killed.
+const versionWaitDelay = 2 * time.Second
+
 // versionPattern finds a version number in a tool's version output.
 var versionPattern = regexp.MustCompile(`\bv?(\d+\.\d+\.\d+)\b`)
 
@@ -319,7 +323,10 @@ func (e *external) Version(ctx context.Context) string {
 	cmd := exec.CommandContext(ctx, binPath, e.versionArgs...) //nolint:gosec // fixed scanner binary from PATH with a fixed argument vector
 	out := &limitedBuffer{limit: 64 << 10}
 	cmd.Stdout, cmd.Stderr = out, out
-	if err := cmd.Run(); err != nil {
+	// A process the tool leaves behind holding its output open must not
+	// keep the wait going after the tool exits or the timeout kills it.
+	cmd.WaitDelay = versionWaitDelay
+	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		return ""
 	}
 	return parseVersion(out.String())

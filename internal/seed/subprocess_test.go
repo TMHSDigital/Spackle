@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/TMHSDigital/spackle/internal/walk"
 )
@@ -21,7 +23,26 @@ import (
 // with SPACKLE_STUB_SCANNER set, it prints what the STUB_* variables say
 // and exits with STUB_EXIT, instead of running the tests.
 func TestMain(m *testing.M) {
+	if d := os.Getenv("SPACKLE_STUB_SLEEP"); d != "" {
+		// A process a stub left behind, holding its output open.
+		wait, _ := time.ParseDuration(d)
+		time.Sleep(wait)
+		os.Exit(0)
+	}
 	if os.Getenv("SPACKLE_STUB_SCANNER") != "" {
+		if d := os.Getenv("STUB_LINGER"); d != "" {
+			// Start a child that inherits stdout and stderr and outlives
+			// this process, as a tool that forks a helper can.
+			self, _ := os.Executable()
+			child := exec.Command(self) //nolint:gosec // the test binary itself
+			child.Env = append(os.Environ(), "SPACKLE_STUB_SLEEP="+d)
+			child.Stdout, child.Stderr = os.Stdout, os.Stderr
+			if child.Start() == nil {
+				if p := os.Getenv("STUB_LINGER_PID"); p != "" {
+					_ = os.WriteFile(p, []byte(strconv.Itoa(child.Process.Pid)), 0o600)
+				}
+			}
+		}
 		if p := os.Getenv("STUB_CWD_FILE"); p != "" {
 			wd, _ := os.Getwd()
 			_ = os.WriteFile(p, []byte(wd), 0o600)
