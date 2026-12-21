@@ -143,6 +143,7 @@ Confidence
 
 Origin
   Found by: hunter, semgrep
+  Reported by: run 20261122T120000Z-demo, anthropic / claude-opus-5-5
 
 ----------------------------------------------------------------------------------------------------
 [HIGH 7.1] SPK-EDF9331B

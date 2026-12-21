@@ -51,6 +51,7 @@ Field names are the JSON names. Fields marked optional are left out when empty.
 | `remediation` | object | The fix |
 | `confidence` | object | The label and its reason |
 | `origin` | string list, optional | What contributed: `builtin-code:py-sql-fstring-var`, `investigator:<intent id>` and so on |
+| `reported_by` | object, optional | The run that reported the finding (`run_id`) and the `provider` and `model` it ran with, absent for a run of the rules alone. Comparing runs of different models reads it |
 | `status` | string | `open`, `patch-available`, `fixed`, `accepted` or `dismissed` |
 | `dismiss_reason` | string, optional | Required when `status` is `dismissed` |
 | `accept_reason` | string, optional | The reason of the baseline entry or `spackle:ignore` comment that accepted it, when `status` is `accepted` |

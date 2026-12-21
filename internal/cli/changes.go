@@ -150,7 +150,7 @@ func reportChanges(ctx context.Context, env Env, cfg config.Config, p *changePla
 	if err != nil {
 		return fmt.Errorf("read the run to compare with: %w", err)
 	}
-	ch := report.NewChanges(older, run)
+	ch := report.NewChanges(older, run, engine.SourceReader(run.TargetPath))
 
 	dirs := []string{report.OutputDir(runDir)}
 	if cfg.Output.Dir != "" {

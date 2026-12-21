@@ -12,12 +12,13 @@
     "newer_started",
     "new",
     "fixed",
+    "not_found_again",
     "changed",
     "still_open"
   ],
   "properties": {
     "schema": {
-      "const": "spackle.changes/v1"
+      "const": "spackle.changes/v2"
     },
     "target": {
       "type": "string"
@@ -66,6 +67,10 @@
           },
           "change": {
             "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "For fixed and not_found_again: why"
           }
         }
       }
@@ -99,9 +104,51 @@
           },
           "change": {
             "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "For fixed and not_found_again: why"
           }
         }
       }
+    },
+    "not_found_again": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "severity",
+          "location",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "For fixed and not_found_again: why"
+          }
+        }
+      },
+      "description": "Findings of the earlier run alone that this run did not report although their flagged code is unchanged, their endpoint was not checked, or a budget cap stopped this run: not a fix. reason says which. Added in v2; in v1 they were in fixed."
     },
     "changed": {
       "type": "array",
@@ -132,6 +179,10 @@
           },
           "change": {
             "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "For fixed and not_found_again: why"
           }
         }
       }
@@ -165,9 +216,25 @@
           },
           "change": {
             "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "For fixed and not_found_again: why"
           }
         }
       }
+    },
+    "older_model": {
+      "type": "string",
+      "description": "The earlier run's provider/model; absent for a run of the rules alone"
+    },
+    "newer_model": {
+      "type": "string",
+      "description": "This run's provider/model; absent for a run of the rules alone"
+    },
+    "models_differ": {
+      "type": "boolean",
+      "description": "The runs used different models: new is what only the newer model found, not_found_again what only the older model found on unchanged code"
     }
   }
 }

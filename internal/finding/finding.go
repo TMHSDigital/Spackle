@@ -96,7 +96,11 @@ type Finding struct {
 	Confidence   Confidence   `json:"confidence"`
 
 	Origin []string `json:"origin,omitempty"`
-	Status string   `json:"status"`
+	// ReportedBy is the run that reported the finding and the model it
+	// ran with: empty for a run of the rules alone. Comparing runs of
+	// different models on the same code reads it.
+	ReportedBy *ReportedBy `json:"reported_by,omitempty"`
+	Status     string      `json:"status"`
 	// DismissReason is set when Status is dismissed.
 	DismissReason string `json:"dismiss_reason,omitempty"`
 	// AcceptReason is the baseline entry's reason when Status is accepted,
@@ -208,6 +212,13 @@ type Remediation struct {
 	DefenseInDepth []string `json:"defense_in_depth,omitempty"`
 	Verification   string   `json:"verification,omitempty"` // verified|unverified|rejected
 	Branch         string   `json:"branch,omitempty"`
+}
+
+// ReportedBy is the run, provider and model that reported a finding.
+type ReportedBy struct {
+	RunID    string `json:"run_id"`
+	Provider string `json:"provider,omitempty"`
+	Model    string `json:"model,omitempty"`
 }
 
 // Confidence is the honest label with its reason.

@@ -108,6 +108,7 @@ func fixtureFindings() []finding.Finding {
 		},
 		Confidence: finding.Confidence{Level: finding.ConfidenceDemonstrated, Reason: "The proof of concept ran in the sandbox and returned a seeded credential row."},
 		Origin:     []string{"hunter", "semgrep"},
+		ReportedBy: &finding.ReportedBy{RunID: "20261122T120000Z-demo", Provider: "anthropic", Model: "claude-opus-5-5"},
 		Status:     finding.StatusOpen,
 	}
 
@@ -1060,7 +1061,7 @@ func TestLoadRoundTrip(t *testing.T) {
 			{Name: "semgrep", Available: true, Leads: 2},
 		},
 		// The later upsert wins, so the second finding is dismissed and ranks last.
-		Findings: []finding.Finding{critical, fs[fxDismissed]},
+		Findings: reportedBy(&finding.ReportedBy{RunID: "run-1", Provider: "openai-compatible", Model: "local-coder-14b"}, critical, fs[fxDismissed]),
 		Skipped:  []ledger.BudgetSkip{skip},
 		Rejected: []ledger.Reject{reject},
 		Notes:    []string{"Live testing was limited to passive checks."},
@@ -1289,4 +1290,17 @@ func TestSARIFNotesFailedScanners(t *testing.T) {
 	if len(notes) != 1 || notes[0].Level != "error" || !strings.Contains(notes[0].Message.Text, "semgrep failed") {
 		t.Fatalf("notifications %+v", notes)
 	}
+}
+
+// reportedBy returns copies of fs with ReportedBy set where it is not, as
+// Load sets it.
+func reportedBy(r *finding.ReportedBy, fs ...finding.Finding) []finding.Finding {
+	out := make([]finding.Finding, len(fs))
+	for i, f := range fs {
+		if f.ReportedBy == nil {
+			f.ReportedBy = r
+		}
+		out[i] = f
+	}
+	return out
 }

@@ -384,7 +384,7 @@ func (b builder) finding(f finding.Finding) findingView {
 		{"Blast radius", b.blast(f.BlastRadius)},
 		{"Remediation", b.remediation(f.Remediation)},
 		{"Confidence", b.confidence(f.Confidence)},
-		{"Origin", b.origin(f.Origin)},
+		{"Origin", b.origin(f)},
 	}
 	return v
 }
@@ -586,11 +586,21 @@ func (b builder) confidence(c finding.Confidence) []block {
 	}
 }
 
-func (b builder) origin(o []string) []block {
-	if len(o) == 0 {
-		return []block{{Kind: blockPara, Text: "No origin was recorded."}}
+func (b builder) origin(f finding.Finding) []block {
+	var out []block
+	if len(f.Origin) == 0 {
+		out = append(out, block{Kind: blockPara, Text: "No origin was recorded."})
+	} else {
+		out = append(out, b.kv("Found by", strings.Join(f.Origin, ", "), false))
 	}
-	return []block{b.kv("Found by", strings.Join(o, ", "), false)}
+	if r := f.ReportedBy; r != nil {
+		model := "the rules alone, no model"
+		if r.Model != "" {
+			model = b.clean(strings.TrimPrefix(r.Provider+" / "+r.Model, " / "))
+		}
+		out = append(out, b.kv("Reported by", "run "+r.RunID+", "+model, false))
+	}
+	return out
 }
 
 func orEmptyNote(blocks []block, note string) []block {

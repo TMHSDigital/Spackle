@@ -327,7 +327,7 @@ func runRunsCompare(env Env, args []string) int {
 			return ExitError
 		}
 	}
-	c := report.Compare(loaded[0], loaded[1])
+	c := report.CompareCode(loaded[0], loaded[1], engine.SourceReader(loaded[1].TargetPath))
 	// Only the new findings can fail the comparison, and only when asked:
 	// the fail_on of the config file is for scans.
 	if g.failOn == "" {
@@ -357,15 +357,25 @@ func runRunsCompare(env Env, args []string) int {
 	if loaded[0].Target != loaded[1].Target {
 		fmt.Fprintf(env.Stdout, "The runs scanned different targets (%s and %s), so most findings will not match.\n", report.CleanText(loaded[0].Target), report.CleanText(loaded[1].Target))
 	}
+	newLabel, notFoundLabel, stillLabel := "New", "Not found again", "Still present"
+	if c.ModelsDiffer {
+		fmt.Fprintf(env.Stdout, "The runs used different models: %s (older) and %s (newer).\n", modelOrRules(c.OlderModel), modelOrRules(c.NewerModel))
+		newLabel = "Found only by the newer model"
+		notFoundLabel = "Found only by the older model (not found again, not fixed)"
+		stillLabel = "Found by both"
+	}
 	for _, group := range []struct {
 		label string
 		rows  []report.ComparedFinding
-	}{{"New", c.New}, {"Gone", c.Gone}, {"Still present", c.StillPresent}} {
+	}{{newLabel, c.New}, {"Gone (fixed)", c.Gone}, {notFoundLabel, c.NotFoundAgain}, {stillLabel, c.StillPresent}} {
 		fmt.Fprintf(env.Stdout, "\n%s: %d\n", group.label, len(group.rows))
 		for _, r := range group.rows {
 			line := fmt.Sprintf("  %s  %-8s %s (%s)", r.ID, r.Severity, r.Title, r.Location)
 			if r.Change != "" {
 				line += "  [" + r.Change + "]"
+			}
+			if r.Reason != "" {
+				line += "  [" + r.Reason + "]"
 			}
 			// Titles and locations come from the target.
 			fmt.Fprintln(env.Stdout, report.CleanText(line))
@@ -382,4 +392,11 @@ func runRunsCompare(env Env, args []string) int {
 		}
 	}
 	return code
+}
+
+func modelOrRules(m string) string {
+	if m == "" {
+		return "the rules alone"
+	}
+	return m
 }

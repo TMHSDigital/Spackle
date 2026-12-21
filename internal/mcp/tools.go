@@ -346,7 +346,13 @@ func (s *server) compareRuns(_ context.Context, raw json.RawMessage) result {
 	if err != nil {
 		return errorf("compare_runs: newer: %v", err)
 	}
-	return jsonResult(report.Compare(older, newer))
+	// The newer run's code tells a fix from a finding that was only not
+	// found again; it is read only when it sits under one of the roots.
+	var read report.SourceReader
+	if dir, err := filepath.EvalSymlinks(newer.TargetPath); err == nil && newer.TargetPath != "" && s.rootOf(dir) != "" {
+		read = engine.SourceReader(dir)
+	}
+	return jsonResult(report.CompareCode(older, newer, read))
 }
 
 // decodeArgs decodes a tool's arguments strictly. An argument the tool does

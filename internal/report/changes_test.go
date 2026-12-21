@@ -25,7 +25,7 @@ func changesFixture() Changes {
 		cmpFinding("SPK-00000003", finding.StatusOpen, "medium"),
 		hostile,
 	}}
-	return NewChanges(older, newer)
+	return NewChanges(older, newer, nil)
 }
 
 func ids(rows []ComparedFinding) string {
@@ -44,11 +44,11 @@ func TestNewChangesGroups(t *testing.T) {
 	if c.Changed[0].Change != "severity high to low" {
 		t.Errorf("Change = %q", c.Changed[0].Change)
 	}
-	if !c.Any() || c.Headline() != "1 new, 1 fixed, 1 changed, 1 still open" || c.TargetsDiffer {
+	if !c.Any() || c.Headline() != "1 new, 1 fixed, 0 not found again, 1 changed, 1 still open" || c.TargetsDiffer {
 		t.Errorf("Any=%v Headline=%q TargetsDiffer=%v", c.Any(), c.Headline(), c.TargetsDiffer)
 	}
 
-	same := NewChanges(Run{ID: "a", Target: "x"}, Run{ID: "b", Target: "y"})
+	same := NewChanges(Run{ID: "a", Target: "x"}, Run{ID: "b", Target: "y"}, nil)
 	if same.Any() || !same.TargetsDiffer {
 		t.Errorf("two empty runs of different targets: Any=%v TargetsDiffer=%v", same.Any(), same.TargetsDiffer)
 	}
@@ -75,7 +75,7 @@ func TestRenderChangesJSON(t *testing.T) {
 	}
 	// An empty group is an empty list, never null, so a reader can count it.
 	buf.Reset()
-	if err := RenderChanges("json", NewChanges(Run{ID: "a"}, Run{ID: "b"}), &buf); err != nil {
+	if err := RenderChanges("json", NewChanges(Run{ID: "a"}, Run{ID: "b"}, nil), &buf); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(buf.String(), "null") {
@@ -120,7 +120,7 @@ func TestChangesTextLimit(t *testing.T) {
 	for _, id := range []string{"SPK-0000000a", "SPK-0000000b", "SPK-0000000c"} {
 		newer.Findings = append(newer.Findings, cmpFinding(id, finding.StatusOpen, "low"))
 	}
-	text := NewChanges(Run{}, newer).Text(2)
+	text := NewChanges(Run{}, newer, nil).Text(2)
 	if !strings.Contains(text, "SPK-0000000b") || strings.Contains(text, "SPK-0000000c") || !strings.Contains(text, "and 1 more") {
 		t.Errorf("Text(2) = %q", text)
 	}

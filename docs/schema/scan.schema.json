@@ -281,6 +281,24 @@
             "items": {
               "type": "string"
             }
+          },
+          "reported_by": {
+            "type": "object",
+            "description": "The run that reported the finding and the model it ran with; provider and model are absent for a run of the rules alone",
+            "required": [
+              "run_id"
+            ],
+            "properties": {
+              "run_id": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              }
+            }
           }
         }
       }

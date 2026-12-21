@@ -120,9 +120,13 @@ func sameAsProbe(t *testing.T, got []finding.Finding, probe map[string]finding.F
 var probeNonce = regexp.MustCompile(`[0-9a-f]{12,}`)
 
 // normalized renders a finding so that two scans of the same application
-// can be compared: everything is kept except the random marker values.
+// can be compared: everything is kept except the random marker values and
+// the run that reported it.
 func normalized(t *testing.T, f finding.Finding) string {
 	t.Helper()
+	// Which run and model reported it differs between the two scans by
+	// design.
+	f.ReportedBy = nil
 	b, err := json.Marshal(f)
 	if err != nil {
 		t.Fatal(err)

@@ -22,7 +22,7 @@
       ],
       "properties": {
         "schema": {
-          "const": "spackle.changes/v1"
+          "const": "spackle.changes/v2"
         }
       },
       "description": "The change report, as changes.schema.json describes it."

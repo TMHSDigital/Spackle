@@ -58,7 +58,7 @@ func TestCompare(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(b); got != `{"older":"","newer":"","new":[],"gone":[],"still_present":[]}` {
+	if got := string(b); got != `{"schema":"spackle.compare/v2","older":"","newer":"","new":[],"gone":[],"not_found_again":[],"still_present":[]}` {
 		t.Errorf("empty comparison = %s", got)
 	}
 }

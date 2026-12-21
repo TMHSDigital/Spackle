@@ -4,13 +4,19 @@
   "title": "Result of spackle runs compare --json",
   "type": "object",
   "required": [
+    "schema",
     "older",
     "newer",
     "new",
     "gone",
+    "not_found_again",
     "still_present"
   ],
   "properties": {
+    "schema": {
+      "const": "spackle.compare/v2",
+      "description": "v2 split the findings of the older run alone into gone (fixed) and not_found_again"
+    },
     "older": {
       "type": "string"
     },
@@ -46,6 +52,10 @@
           },
           "change": {
             "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "For fixed and not_found_again: why"
           }
         }
       }
@@ -79,9 +89,51 @@
           },
           "change": {
             "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "For fixed and not_found_again: why"
           }
         }
       }
+    },
+    "not_found_again": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "severity",
+          "location",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "For fixed and not_found_again: why"
+          }
+        }
+      },
+      "description": "Findings of the older run alone that the newer run did not report although their flagged code is unchanged, their endpoint was not checked, or a budget cap stopped it: not a fix"
     },
     "still_present": {
       "type": "array",
@@ -112,6 +164,10 @@
           },
           "change": {
             "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "For fixed and not_found_again: why"
           }
         }
       }
@@ -152,6 +208,15 @@
           }
         }
       }
+    },
+    "older_model": {
+      "type": "string"
+    },
+    "newer_model": {
+      "type": "string"
+    },
+    "models_differ": {
+      "type": "boolean"
     }
   }
 }

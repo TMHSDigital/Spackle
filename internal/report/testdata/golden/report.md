@@ -191,6 +191,7 @@ A bound parameter is sent as data, so the database never parses it as SQL.
 #### Origin
 
 - **Found by:** hunter, semgrep
+- **Reported by:** run 20261122T120000Z-demo, anthropic / claude-opus-5-5
 
 ### SPK-EDF9331B: Reflected cross-site scripting in the search page
 

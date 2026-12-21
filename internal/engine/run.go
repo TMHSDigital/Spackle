@@ -98,6 +98,20 @@ func (r *runner) fingerprint(f *finding.Finding) {
 	f.Fingerprint, f.PriorFingerprints = finding.MakeFingerprints(f.Class, f.Location, lines)
 }
 
+// SourceReader reads the files of a scanned directory as the fingerprint
+// reads them, for a comparison that asks whether an earlier finding's code
+// is still there. It returns nil when root is empty or is not a directory
+// now: the code is not at hand.
+func SourceReader(root string) func(file string) []string {
+	if root == "" {
+		return nil
+	}
+	if st, err := os.Stat(root); err != nil || !st.IsDir() {
+		return nil
+	}
+	return func(file string) []string { return readSourceLines(root, file) }
+}
+
 // readSourceLines returns the redacted lines of file under root, or nil
 // when it leaves root, is too large or cannot be read.
 func readSourceLines(root, file string) []string {

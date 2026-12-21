@@ -31,9 +31,20 @@ type Changes struct {
 	TargetsDiffer bool `json:"targets_differ,omitempty"`
 	// New findings are in the newer run only.
 	New []ComparedFinding `json:"new"`
-	// Fixed findings are in the older run only: the newer scan no longer
-	// finds them, or dismissed them.
+	// Fixed findings are in the older run only, and their flagged lines
+	// are gone or changed in the newer run's code (or the newer run
+	// checked their endpoint), or the newer scan dismissed them.
 	Fixed []ComparedFinding `json:"fixed"`
+	// NotFoundAgain findings are in the older run only, but their flagged
+	// code is unchanged, their endpoint was not checked, or a budget cap
+	// stopped the newer run: not a fix. Reason says which.
+	NotFoundAgain []ComparedFinding `json:"not_found_again"`
+	// OlderModel and NewerModel are each run's provider and model; when
+	// ModelsDiffer, the groups read as found only by the newer model,
+	// found only by the older model, and found by both.
+	OlderModel   string `json:"older_model,omitempty"`
+	NewerModel   string `json:"newer_model,omitempty"`
+	ModelsDiffer bool   `json:"models_differ,omitempty"`
 	// Changed findings are in both runs with another severity, status or
 	// line; Change says which.
 	Changed []ComparedFinding `json:"changed"`
@@ -42,18 +53,22 @@ type Changes struct {
 }
 
 // ChangesSchema is the format of a change report. Its buckets relate to
-// spackle runs compare as follows: new is new, fixed is gone, and changed
-// plus still_open together are still_present.
-const ChangesSchema = "spackle.changes/v1"
+// spackle runs compare as follows: new is new, fixed is gone,
+// not_found_again is not_found_again, and changed plus still_open together
+// are still_present. v2 added not_found_again: in v1, fixed held both.
+const ChangesSchema = "spackle.changes/v2"
 
-// NewChanges compares an earlier run with a newer one.
-func NewChanges(older, newer Run) Changes {
-	c := Compare(older, newer)
+// NewChanges compares an earlier run with a newer one. read gives the
+// newer run's code, so a finding the newer run did not report counts as
+// fixed only when its code changed; nil when the code is not at hand.
+func NewChanges(older, newer Run, read SourceReader) Changes {
+	c := CompareCode(older, newer, read)
 	ch := Changes{
 		Schema: ChangesSchema, Target: newer.Target, Older: c.Older, Newer: c.Newer,
 		OlderStarted: older.StartedAt.UTC(), NewerStarted: newer.StartedAt.UTC(),
 		TargetsDiffer: older.Target != newer.Target,
-		New:           c.New, Fixed: c.Gone,
+		New:           c.New, Fixed: c.Gone, NotFoundAgain: c.NotFoundAgain,
+		OlderModel: c.OlderModel, NewerModel: c.NewerModel, ModelsDiffer: c.ModelsDiffer,
 		Changed: []ComparedFinding{}, StillOpen: []ComparedFinding{},
 	}
 	for _, r := range c.StillPresent {
@@ -67,11 +82,11 @@ func NewChanges(older, newer Run) Changes {
 }
 
 // Any reports whether anything differs between the two runs.
-func (c Changes) Any() bool { return len(c.New)+len(c.Fixed)+len(c.Changed) > 0 }
+func (c Changes) Any() bool { return len(c.New)+len(c.Fixed)+len(c.NotFoundAgain)+len(c.Changed) > 0 }
 
 // Headline is the change report in one line.
 func (c Changes) Headline() string {
-	return fmt.Sprintf("%d new, %d fixed, %d changed, %d still open", len(c.New), len(c.Fixed), len(c.Changed), len(c.StillOpen))
+	return fmt.Sprintf("%d new, %d fixed, %d not found again, %d changed, %d still open", len(c.New), len(c.Fixed), len(c.NotFoundAgain), len(c.Changed), len(c.StillOpen))
 }
 
 // ChangesFile is the change report of a run, by its extension: md, html or
@@ -110,17 +125,43 @@ type changesGroup struct {
 	// Lead says what being in the group means.
 	Lead string
 	Rows []ComparedFinding
-	// ShowChange adds the column that says what changed.
+	// ShowChange adds the column that says what changed (or, for the
+	// findings of the earlier run alone, why), titled Column.
 	ShowChange bool
+	Column     string
 }
 
 func (c Changes) groups() []changesGroup {
-	return []changesGroup{
-		{Title: "New", Lead: "Found by this scan and not by the earlier one.", Rows: c.New},
-		{Title: "Fixed", Lead: "Found by the earlier scan and no longer found, or dismissed, by this one.", Rows: c.Fixed},
-		{Title: "Changed", Lead: "In both scans, with another severity, status or line.", Rows: c.Changed, ShowChange: true},
-		{Title: "Still open", Lead: "In both scans, unchanged.", Rows: c.StillOpen},
+	newTitle, nfTitle, bothNote := "New", "Not found again", ""
+	if c.ModelsDiffer {
+		newTitle = "New: found only by the newer model (" + orRules(c.NewerModel) + ")"
+		nfTitle = "Not found again: found only by the older model (" + orRules(c.OlderModel) + ")"
+		bothNote = " Found by both models."
 	}
+	return []changesGroup{
+		{Title: newTitle, Lead: "Found by this scan and not by the earlier one.", Rows: c.New},
+		{Title: "Fixed", Lead: "Found by the earlier scan; the flagged code is changed or gone, or this scan dismissed it.", Rows: withReason(c.Fixed), ShowChange: true, Column: "Why"},
+		{Title: nfTitle, Lead: "Found by the earlier scan and not reported by this one, though the flagged code is unchanged, its endpoint was not checked, or a budget cap stopped this scan. Not a fix.", Rows: withReason(c.NotFoundAgain), ShowChange: true, Column: "Why"},
+		{Title: "Changed", Lead: "In both scans, with another severity, status or line." + bothNote, Rows: c.Changed, ShowChange: true, Column: "Change"},
+		{Title: "Still open", Lead: "In both scans, unchanged." + bothNote, Rows: c.StillOpen},
+	}
+}
+
+// withReason shows each row's reason in the change column.
+func withReason(rows []ComparedFinding) []ComparedFinding {
+	out := make([]ComparedFinding, len(rows))
+	for i, r := range rows {
+		r.Change = r.Reason
+		out[i] = r
+	}
+	return out
+}
+
+func orRules(m string) string {
+	if m == "" {
+		return "rules only"
+	}
+	return m
 }
 
 const changesTimeLayout = "2006-01-02 15:04 UTC"
@@ -143,7 +184,7 @@ func (c Changes) Text(limit int) string {
 	if c.TargetsDiffer {
 		b.WriteString("The two runs scanned different targets, so most findings do not match.\n")
 	}
-	for _, g := range c.groups()[:3] {
+	for _, g := range c.groups()[:4] {
 		if len(g.Rows) == 0 {
 			continue
 		}
@@ -185,7 +226,7 @@ func (c Changes) markdown() string {
 		}
 		b.WriteString(g.Lead + "\n\n")
 		if g.ShowChange {
-			b.WriteString("| Finding | Severity | Title | Location | Change |\n| :--- | :--- | :--- | :--- | :--- |\n")
+			b.WriteString("| Finding | Severity | Title | Location | " + g.Column + " |\n| :--- | :--- | :--- | :--- | :--- |\n")
 		} else {
 			b.WriteString("| Finding | Severity | Title | Location |\n| :--- | :--- | :--- | :--- |\n")
 		}
@@ -257,10 +298,10 @@ th { color: #555; font-weight: 600; }
 {{if not .Any}}<p>Nothing changed between the two runs.</p>{{end}}
 {{range .Groups}}
 <h2>{{.Title}} ({{len .Rows}})</h2>
-{{if .Rows}}{{$change := .ShowChange}}
+{{if .Rows}}{{$change := .ShowChange}}{{$column := .Column}}
 <p class="lead">{{.Lead}}</p>
 <table>
-<thead><tr><th>Finding</th><th>Severity</th><th>Title</th><th>Location</th>{{if $change}}<th>Change</th>{{end}}</tr></thead>
+<thead><tr><th>Finding</th><th>Severity</th><th>Title</th><th>Location</th>{{if $change}}<th>{{$column}}</th>{{end}}</tr></thead>
 <tbody>
 {{range .Rows}}<tr><td><code>{{.ID}}</code></td><td>{{.Severity}}</td><td>{{.Title}}</td><td><code>{{.Location}}</code></td>{{if $change}}<td>{{.Change}}</td>{{end}}</tr>
 {{end}}</tbody>

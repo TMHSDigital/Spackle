@@ -296,7 +296,13 @@ func Load(runDir string) (Run, error) {
 	}
 	fs := make([]finding.Finding, 0, len(order))
 	for _, id := range order {
-		fs = append(fs, latest[id])
+		f := latest[id]
+		if f.ReportedBy == nil {
+			// The run whose ledger holds it reported it, with the model the
+			// run started with.
+			f.ReportedBy = &finding.ReportedBy{RunID: run.ID, Provider: run.Provider, Model: run.Model}
+		}
+		fs = append(fs, f)
 	}
 	run.Findings = finding.Rank(fs)
 	sort.SliceStable(run.Seeders, func(i, j int) bool { return run.Seeders[i].Name < run.Seeders[j].Name })
