@@ -67,6 +67,8 @@ statement = ""                 # your note on why you are authorized; recorded i
 # domains = ["example.gov"]    # root domains for posture, recon and exposure
 # allow_active_recon = false   # true lets recon --active query and probe the names it finds
 # allow_secret_verification = false # true lets scan --verify-secrets ask issuers whether found keys work
+# allow_pentest = false        # true lets scan --pentest send a model's own attack requests to the target
+# lab_hosts = []               # a subset of hosts marked non-production, where --pentest may prove a flaw by exploiting it
 # networks = ["192.0.2.0/28"]  # addresses and CIDR ranges a network scan may connect to
 # ports = "top"                # "top" or "all"
 # max_connections = 2000       # TCP connections of one network scan
@@ -168,7 +170,7 @@ Stored runs accumulate under `state_dir`. `spackle runs` lists them, newest firs
 
 There is no flag for `state_dir`, the sandbox settings, `wall_time`, `sandbox_runs` or `max_turns`: set those in the file.
 
-Every command takes `--json` and `--no-input`, and `scan`, `debug` and `verify` take `--events ndjson`: see [ci.md](ci.md#scripts-and-agents). Each command otherwise accepts only the flags it reads, and any other flag is a usage error (exit code 2). `scan` takes all of them. `--authorize` is taken by `scan`, `verify`, `recon` and `mailtest send`. The scan-only flags are `--parallel`, `--pr`, `--fail-on`, `--fail-on-confidence`, `--baseline`, `--ref`, `--since`, `--changed`, `--staged`, `--diff-scope`, `--secrets-history`, `--ignore-earlier-runs`, `--resume` (with `--force` to continue although the commit changed), `--routes-from`, `--api-spec`, `--archive`, `--documents`, `--vuln-feed`, `--allow-pull`, `--dockerfile`, `--engagement`, `--compare-to` (with `--notify`), `--verify-secrets` and `--dry-run`. `bench` and `debug` take the shared ones: `--config`, the three model flags, `--budget-tokens`, `--budget-usd`, `--allow-unpriced`, `--max-findings`, `--offline`, `--fix`, `--no-fix`, `--exclude`, `--out` and `--yes`. `bench` adds its own `--corpus`, `--jobs`, `--table` and `--force`, and its `--out` is the directory for the results file; `debug` adds `--install-deps`, `--format`, `--test`, `--issue` and `--good`. `baseline` takes `--config`, `--out` (a file, or `-` for standard output), `--reason`, `--expires` and `--finding` (repeatable: accept only that finding and keep the rest of the file). `report` takes `--config`, `--format`, `--out` and `--finding`. `m365 scuba` takes `--config`, `--format`, `--out`, `--fail-on`, `--fail-on-confidence` and `--baseline`. `verify` takes `--config`, `--offline`, `--install-deps`, `--authorize` and `--yes` (a retest of a running target is gated like a scan of it), `--format` (`text` or `json`) and `--finding` (repeatable: retest only that finding, by its proof or by a rescan; an id not in the run exits 2). `doctor` takes `--config`, `--offline`, `--format` and the three model flags. `runs` and `rules` take `--format` (`runs` also `--config`); `runs prune` takes `--config`, `--keep`, `--older-than` and `--yes`; `runs compare` takes `--config`, `--format`, `--fail-on` and `--fail-on-confidence`; `runs verify` takes `--config` and `--format`. `intel` takes `--config`; `intel update` takes `--config` and `--offline`. `spackle help <command>` (or `spackle <command> --help`) lists them on standard output; `spackle version` takes no flags.
+Every command takes `--json` and `--no-input`, and `scan`, `debug` and `verify` take `--events ndjson`: see [ci.md](ci.md#scripts-and-agents). Each command otherwise accepts only the flags it reads, and any other flag is a usage error (exit code 2). `scan` takes all of them. `--authorize` is taken by `scan`, `verify`, `recon` and `mailtest send`. The scan-only flags are `--parallel`, `--pr`, `--fail-on`, `--fail-on-confidence`, `--baseline`, `--ref`, `--since`, `--changed`, `--staged`, `--diff-scope`, `--secrets-history`, `--ignore-earlier-runs`, `--resume` (with `--force` to continue although the commit changed), `--routes-from`, `--api-spec`, `--archive`, `--documents`, `--vuln-feed`, `--allow-pull`, `--dockerfile`, `--engagement`, `--compare-to` (with `--notify`), `--verify-secrets`, `--pentest` and `--dry-run`. `bench` and `debug` take the shared ones: `--config`, the three model flags, `--budget-tokens`, `--budget-usd`, `--allow-unpriced`, `--max-findings`, `--offline`, `--fix`, `--no-fix`, `--exclude`, `--out` and `--yes`. `bench` adds its own `--corpus`, `--jobs`, `--table` and `--force`, and its `--out` is the directory for the results file; `debug` adds `--install-deps`, `--format`, `--test`, `--issue` and `--good`. `baseline` takes `--config`, `--out` (a file, or `-` for standard output), `--reason`, `--expires` and `--finding` (repeatable: accept only that finding and keep the rest of the file). `report` takes `--config`, `--format`, `--out` and `--finding`. `m365 scuba` takes `--config`, `--format`, `--out`, `--fail-on`, `--fail-on-confidence` and `--baseline`. `verify` takes `--config`, `--offline`, `--install-deps`, `--authorize` and `--yes` (a retest of a running target is gated like a scan of it), `--format` (`text` or `json`) and `--finding` (repeatable: retest only that finding, by its proof or by a rescan; an id not in the run exits 2). `doctor` takes `--config`, `--offline`, `--format` and the three model flags. `runs` and `rules` take `--format` (`runs` also `--config`); `runs prune` takes `--config`, `--keep`, `--older-than` and `--yes`; `runs compare` takes `--config`, `--format`, `--fail-on` and `--fail-on-confidence`; `runs verify` takes `--config` and `--format`. `intel` takes `--config`; `intel update` takes `--config` and `--offline`. `spackle help <command>` (or `spackle <command> --help`) lists them on standard output; `spackle version` takes no flags.
 
 ## Providers
 
@@ -540,6 +542,8 @@ statement = "Staging environment owned by my team. Ticket SEC-123."
 | `mail_test_lookalike` | empty | A lookalike of the client's domain that you own, for the lookalike-sender test |
 | `allow_secret_verification` | `false` | Lets `spackle scan --verify-secrets` send each found credential of a known kind to its issuer's identity call. See [Secret identity checks](#secret-identity-checks) |
 | `allow_active_recon` | `false` | Lets `spackle recon --active` brute-force names under `domains` in DNS and probe the names it finds over HTTP and HTTPS. See [recon.md](recon.md) |
+| `allow_pentest` | `false` | Lets `spackle scan --pentest` plan and send a model's own attack requests to the target. See [Pentest mode](#pentest-mode) |
+| `lab_hosts` | none | A subset of `hosts` marked non-production, where `--pentest` may prove a flaw by exploiting it (reading from the database, running a command). Each must also appear in `hosts`. See [Pentest mode](#pentest-mode) |
 | `domains` | none | Domains a posture scan (`domain:<name>`) may query in DNS: each domain and the names under it. A domain is a plain name with at least two labels, without wildcards. See [posture.md](posture.md) |
 
 ### Matching rules
@@ -891,6 +895,37 @@ The adapters are tested against one release of each scanner, the one pinned in `
 Every excluded path is listed in the report as "Not read", and the report notes the configured exclusions, inclusions and disabled rules with the number of leads each removed, so a reader can see what the scan did not cover. The map cache is not used while `exclude` or `include` is set.
 
 Two fixed limits keep one noisy file from burying a report: a rule reports at most 50 leads per file, and a seeder at most 5000 leads per run. When a limit drops leads, the seeder's line in the report says how many and names the rule and file with the most matches. Exclude the file, or disable the rule, to see the rest of the picture.
+
+## Pentest mode
+
+`spackle scan <url> --pentest` adds a model-driven penetration test against the running target, after the baseline probe and the assessment of its findings. It looks for the flaws the baseline cannot find on its own: broken access control between identities, injection that takes several requests, logic flaws and chained steps. It is for a running target only, so `--pentest` is refused for a directory or git URL.
+
+**Both switches are needed.** Pass `--pentest` on the command line, and state the authorization in writing with `allow_pentest = true` in the `[scope]` of a spackle.toml you pass with `--config`, or in the `--authorize` scope file. A spackle.toml found in the working directory is not trusted with `[scope]`, and one found in a scanned repository cannot set it. The mode also needs a configured model, since it plans and runs its own tasks; without one the run is refused. The gate runs before any request is sent.
+
+**How it works.** The mode runs in rounds, with a barrier between them so what one round learns shapes the next:
+
+- A planner reads the endpoints the crawl found, the identities that logged in, what has been found so far and the open questions earlier rounds raised, and proposes a short list of focused tasks. Each task names one flaw to look for at one endpoint. A task that names an endpoint the crawl did not find, or a focus outside the fixed list, is dropped.
+- An investigator works one task: it sends read-only requests with the same scope-bound client the rest of the scan uses, then tries to demonstrate the flaw with the `prove` tool, which repeats the attack with values Spackle chooses and decides for itself whether it held.
+- A reviewer tries to refute each finding with its own requests, and the findings are merged and ranked with the rest of the run's.
+
+Fixed limits bound the work whatever the model plans: at most 3 rounds, 8 tasks a round, 16 tasks in all, and 12 tool-use turns an investigation. The scope's `max_requests` and `requests_per_second` still apply on top and serialize the traffic, so tasks run one at a time, not in parallel. The run ends with outcome `budget-exhausted` if the request cap or the token budget is reached first.
+
+**Proofs are decided in Go, not trusted from the model.** The `prove` tool runs one of a fixed set of checks and judges the result itself. The harmless kinds, allowed on any authorized host, are:
+
+- `html_marker`: a harmless tag with a random value is sent and the page returns it unescaped (reflected XSS).
+- `computed_value`: an expression with two random numbers is sent and the response holds their product, which was not in the request (template or expression injection).
+- `redirect_host`: a random host that does not exist is named and the target answers with a redirect to it (open redirect); the redirect is not followed.
+- `system_file`: a standard system file is asked for through the flaw and its content comes back (path traversal).
+- `cross_identity`: a resource is requested as its owner and as another identity, and both receive text named as private to the owner (broken access control).
+
+A finding is `demonstrated` only when the prover held a proof whose kind, method and endpoint match it. The model supplies a `proof_id`, but Spackle verifies it against what the prover actually did: an id that is unknown or does not match is ignored, and the finding is `reasoned` instead, traced from the traffic but not proved.
+
+**Full exploitation on lab hosts.** By default every proof is harmless. To prove a flaw by exploiting it, list the non-production hosts under `lab_hosts`. Each must also appear in `hosts`, or the scope is refused. On a request to a lab host, two heavier proof kinds are unlocked:
+
+- `sql_read`: an expression with two random numbers is injected into the query and the response holds their product, read back from the database (SQL injection).
+- `command_run`: a command that prints a random marker is injected and the marker comes back in the response (command injection).
+
+These kinds are refused on any host not in `lab_hosts`. A payload filter is a backstop everywhere off lab: a request that carries a destructive statement, a bulk read, or a shell command is refused before it is sent. Nothing that deletes or destroys data is ever sent, on a lab host or anywhere else, and a run against a lab host records a note in the ledger saying the exploitation was authorized.
 
 ## Exploitation data
 

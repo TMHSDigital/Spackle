@@ -76,6 +76,8 @@ type scopeFile struct {
 	Domains            []string               `toml:"domains"`
 	AllowActiveRecon   bool                   `toml:"allow_active_recon"`
 	AllowSecretVerify  bool                   `toml:"allow_secret_verification"`
+	AllowPentest       bool                   `toml:"allow_pentest"`
+	LabHosts           []string               `toml:"lab_hosts"`
 	MailTestRecipient  string                 `toml:"mail_test_recipient"`
 	MailTestLookalike  string                 `toml:"mail_test_lookalike"`
 	Networks           []string               `toml:"networks"`
@@ -120,7 +122,7 @@ func readScopeFile(file string) (config.Scope, error) {
 			keys = append(keys, k.String())
 		}
 		sort.Strings(keys)
-		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity, domains, allow_active_recon, allow_secret_verification, mail_test_recipient, mail_test_lookalike, networks, ports, max_connections, connections_per_second, rule (see docs/config.md)", file, strings.Join(keys, ", "))
+		return config.Scope{}, fmt.Errorf("scope file %s has unknown keys: %s. A misspelled key could silently widen or narrow the scope, so remove it or use one of hosts, path_prefixes, allow_unsafe_methods, max_requests, requests_per_second, statement, auth (with host, header and env), api_spec, identity, domains, allow_active_recon, allow_secret_verification, allow_pentest, lab_hosts, mail_test_recipient, mail_test_lookalike, networks, ports, max_connections, connections_per_second, rule (see docs/config.md)", file, strings.Join(keys, ", "))
 	}
 	topLevel := false
 	for _, k := range md.Keys() {
@@ -132,7 +134,7 @@ func readScopeFile(file string) (config.Scope, error) {
 	scope := config.Scope{
 		Hosts: f.Hosts, PathPrefixes: f.PathPrefixes, AllowUnsafeMethods: f.AllowUnsafeMethods,
 		MaxRequests: f.MaxRequests, RequestsPerSecond: f.RequestsPerSecond, StopAfterThrottled: f.StopAfterThrottled, Statement: f.Statement,
-		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity, Rules: f.Rule, Domains: f.Domains, AllowActiveRecon: f.AllowActiveRecon, AllowSecretVerification: f.AllowSecretVerify,
+		Auth: f.Auth, APISpec: f.APISpec, Identities: f.Identity, Rules: f.Rule, Domains: f.Domains, AllowActiveRecon: f.AllowActiveRecon, AllowSecretVerification: f.AllowSecretVerify, AllowPentest: f.AllowPentest, LabHosts: f.LabHosts,
 		MailTestRecipient: f.MailTestRecipient, MailTestLookalike: f.MailTestLookalike,
 		Networks: f.Networks, Ports: f.Ports, MaxConnections: f.MaxConnections, ConnectionsPerSecond: f.ConnsPerSecond,
 	}
@@ -154,7 +156,7 @@ func normalize(s config.Scope) (config.Scope, []hostPort, []string, error) {
 	if len(s.Hosts) == 0 && len(s.Domains) == 0 && len(s.Networks) == 0 && s.MailTestRecipient == "" {
 		return config.Scope{}, nil, nil, errors.New("the scope lists no hosts, and a scope with no hosts authorizes nothing. Add hosts, for example hosts = [\"localhost:8081\"]")
 	}
-	out := config.Scope{AllowUnsafeMethods: s.AllowUnsafeMethods, Statement: s.Statement, APISpec: s.APISpec, AllowActiveRecon: s.AllowActiveRecon, AllowSecretVerification: s.AllowSecretVerification}
+	out := config.Scope{AllowUnsafeMethods: s.AllowUnsafeMethods, Statement: s.Statement, APISpec: s.APISpec, AllowActiveRecon: s.AllowActiveRecon, AllowSecretVerification: s.AllowSecretVerification, AllowPentest: s.AllowPentest}
 	if problems := config.RuleProblems(s.Rules); len(problems) > 0 {
 		return config.Scope{}, nil, nil, errors.New(strings.Join(problems, "; "))
 	}
@@ -190,6 +192,18 @@ func normalize(s config.Scope) (config.Scope, []hostPort, []string, error) {
 		}
 		hosts = append(hosts, h)
 		out.Hosts = append(out.Hosts, h.String())
+	}
+	for _, raw := range s.LabHosts {
+		h, err := parseScopeHost(raw)
+		if err != nil {
+			return config.Scope{}, nil, nil, fmt.Errorf("lab host %q: %w", raw, err)
+		}
+		if !slices.Contains(hosts, h) {
+			return config.Scope{}, nil, nil, fmt.Errorf("lab host %q is not one of the scope's hosts, so it authorizes nothing; add it to hosts as well", raw)
+		}
+		if !slices.Contains(out.LabHosts, h.String()) {
+			out.LabHosts = append(out.LabHosts, h.String())
+		}
 	}
 	// An auth entry names a host exactly as a scope entry does, so it is
 	// parsed the same way and must equal one: a header for one host is

@@ -234,6 +234,14 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	}
 
 	agentic := cfg.Model.Configured()
+	if opts.Pentest {
+		if !grant.Scope().AllowPentest {
+			return Result{}, fmt.Errorf("%w: --pentest sends a model's own attack requests to the target, and the scope does not allow it. Add allow_pentest = true to the --authorize scope file (or the [scope] of a spackle.toml passed with --config) once the authorization covers active penetration testing", ErrRefused)
+		}
+		if !agentic {
+			return Result{}, fmt.Errorf("%w: --pentest needs a model to plan and run its tasks, and none is configured. Set [model] in spackle.toml or pass --model", ErrRefused)
+		}
+	}
 	provs := newProviders(cfg, opts.ProviderFactory)
 	var defaultProv llm.Provider
 	if agentic {
@@ -491,7 +499,23 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 		}
 	}
 
-	findings = finding.Rank(findings)
+	if opts.Pentest {
+		pf, pparent, pOutcome, perr := r.pentest(ctx, tgt, client, base, mapSeq)
+		if perr != nil {
+			return Result{}, perr
+		}
+		if recordErr != nil {
+			return Result{}, fmt.Errorf("write evidence: %w", recordErr)
+		}
+		for id, seq := range pparent {
+			parent[id] = seq
+		}
+		findings = append(findings, pf...)
+		if pOutcome != ledger.OutcomeCompleted && outcome == ledger.OutcomeCompleted {
+			outcome = pOutcome
+		}
+	}
+	findings = finding.Rank(finding.Dedup(findings))
 	if err := r.recordFindings(mapSeq, findings, parent); err != nil {
 		return Result{}, err
 	}

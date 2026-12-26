@@ -191,6 +191,9 @@ func Run(ctx context.Context, opts Options) (_ Result, err error) {
 		}
 		return runLive(ctx, opts, tgt, clock)
 	}
+	if opts.Pentest {
+		return Result{}, fmt.Errorf("%w: --pentest runs penetration-testing tasks against a running application, and %s is not one. Give the URL of the running application as the target", ErrRefused, tgt.Display)
+	}
 	if opts.RoutesFrom != "" {
 		return Result{}, fmt.Errorf("%w: --routes-from adds the routes found in source code to the crawl of a running application, and %s is not one. Give the URL of the running application as the target", ErrRefused, tgt.Display)
 	}

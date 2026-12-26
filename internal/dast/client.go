@@ -165,6 +165,8 @@ type Client struct {
 	// sendMu serializes Do. The rate limit already means one request at a
 	// time, and it keeps exchange ids in the order requests were sent.
 	sendMu sync.Mutex
+	// turnMu is held for a whole roundTripsAs, before sendMu.
+	turnMu sync.Mutex
 
 	mu        sync.Mutex
 	exchanges []Exchange
@@ -684,6 +686,10 @@ func (c *Client) CapRefusals() int {
 
 // MaxRequests returns the request cap of the scope.
 func (c *Client) MaxRequests() int { return c.maxRequests }
+
+// IsLab reports whether u is on a host the scope marks non-production
+// (lab_hosts), where fuller exploitation is authorized.
+func (c *Client) IsLab(u *url.URL) bool { return c.grant.IsLab(u) }
 
 // remaining returns how many more requests the cap allows.
 func (c *Client) remaining() int {

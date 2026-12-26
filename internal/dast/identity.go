@@ -333,6 +333,10 @@ func (c *Client) DoAs(ctx context.Context, identity, method, rawURL string, head
 // ended: the identity is logged in again, at most maxRelogins times in a
 // run, and the request is sent once more.
 func (c *Client) roundTripsAs(ctx context.Context, who *session, method, rawURL string, headers map[string]string, body []byte) ([]hop, error) {
+	// One turn covers the request, a renewed login and the repeat: two
+	// investigations that lose a session at once must not both renew it.
+	c.turnMu.Lock()
+	defer c.turnMu.Unlock()
 	hops, err := c.trips(ctx, who, false, method, rawURL, headers, body)
 	if err != nil || who == nil || len(hops) == 0 {
 		return hops, err

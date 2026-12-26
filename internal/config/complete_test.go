@@ -50,6 +50,8 @@ api_spec = "openapi.yaml"
 domains = ["example.test"]
 allow_active_recon = true
 allow_secret_verification = true
+allow_pentest = true
+lab_hosts = ["app.example.test"]
 mail_test_recipient = "filter-test@client.example"
 mail_test_lookalike = "c1ient.example"
 networks = ["192.0.2.0/28"]
@@ -183,6 +185,8 @@ var foundFileTreatment = map[string]string{
 	"scope.domains":                   dropped,
 	"scope.allow_active_recon":        dropped,
 	"scope.allow_secret_verification": dropped,
+	"scope.allow_pentest":             dropped,
+	"scope.lab_hosts":                 dropped,
 	"scope.networks":                  dropped,
 	"scope.ports":                     dropped,
 	"scope.max_connections":           dropped,
