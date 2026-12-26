@@ -96,6 +96,33 @@ type oaMessage struct {
 	Content    *string      `json:"content"`
 	ToolCalls  []oaToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string       `json:"tool_call_id,omitempty"`
+	oaReasoning
+}
+
+// oaReasoning is the reasoning some endpoints return next to an assistant
+// turn and want back when the turn is replayed. DeepSeek's thinking mode
+// answers a tool conversation without reasoning_content with status 400,
+// and OpenRouter carries what the model behind it needs in
+// reasoning_details. A field goes back only to an endpoint that sent it.
+type oaReasoning struct {
+	ReasoningContent string          `json:"reasoning_content,omitempty"`
+	ReasoningDetails json.RawMessage `json:"reasoning_details,omitempty"`
+}
+
+// raw returns the reasoning as Message.Raw keeps it, or nil when the
+// endpoint sent none.
+func (r oaReasoning) raw() json.RawMessage {
+	if string(r.ReasoningDetails) == "null" {
+		r.ReasoningDetails = nil
+	}
+	if r.ReasoningContent == "" && len(r.ReasoningDetails) == 0 {
+		return nil
+	}
+	b, err := json.Marshal(r)
+	if err != nil {
+		return nil
+	}
+	return b
 }
 
 type oaTool struct {
@@ -129,6 +156,7 @@ type oaResponse struct {
 			Content   *string      `json:"content"`
 			Refusal   *string      `json:"refusal"`
 			ToolCalls []oaToolCall `json:"tool_calls"`
+			oaReasoning
 		} `json:"message"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
@@ -180,6 +208,11 @@ func (o *OpenAI) Complete(ctx context.Context, req Request) (Response, error) {
 				}
 				am.ToolCalls = append(am.ToolCalls, tc)
 			}
+			if len(m.Raw) > 0 {
+				if err := json.Unmarshal(m.Raw, &am.oaReasoning); err != nil {
+					return Response{}, fmt.Errorf("%s: an earlier turn could not be replayed: %w", o.kind, err)
+				}
+			}
 			body.Messages = append(body.Messages, am)
 		case RoleTool:
 			for _, r := range m.ToolResults {
@@ -199,7 +232,7 @@ func (o *OpenAI) Complete(ctx context.Context, req Request) (Response, error) {
 		return Response{}, fmt.Errorf("%s returned no choices: the endpoint may not implement Chat Completions; check base_url", o.kind)
 	}
 	choice := out.Choices[0]
-	resp := Response{}
+	resp := Response{Raw: choice.Message.raw()}
 	if choice.Message.Content != nil {
 		resp.Text = *choice.Message.Content
 	}

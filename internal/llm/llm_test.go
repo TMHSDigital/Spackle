@@ -662,3 +662,35 @@ func TestRedactingMemoryIsBounded(t *testing.T) {
 		t.Fatalf("%d requests", len(fake.Requests))
 	}
 }
+
+// DeepSeek's thinking mode returns reasoning_content and refuses the next
+// request of a tool conversation that does not send it back. OpenRouter
+// does the same with reasoning_details for some models.
+func TestOpenAICompatibleReplaysReasoning(t *testing.T) {
+	c := serve(t, 200, `{"choices":[{"message":{"content":"","reasoning_content":"look first","reasoning_details":[{"type":"reasoning.text","text":"look first"}],
+		"tool_calls":[{"id":"a","type":"function","function":{"name":"grep","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`)
+	p := NewRedacting(NewOpenAI("openai-compatible", "m", c.srv.URL, "k", c.srv.Client()))
+	req := Request{Messages: []Message{{Role: RoleUser, Text: "x"}}}
+	resp, err := p.Complete(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Messages = append(req.Messages, resp.AssistantMessage(), Message{Role: RoleTool, ToolResults: []ToolResult{{CallID: "a", Name: "grep", Content: "r"}}})
+	if _, err := p.Complete(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	turn := c.body["messages"].([]any)[1].(map[string]any)
+	if turn["reasoning_content"] != "look first" {
+		t.Errorf("the replayed turn = %v, want its reasoning_content", turn)
+	}
+	if d, _ := turn["reasoning_details"].([]any); len(d) != 1 {
+		t.Errorf("the replayed turn = %v, want its reasoning_details", turn)
+	}
+
+	// An endpoint that sends no reasoning is never sent the fields.
+	c2 := serve(t, 200, `{"choices":[{"message":{"content":"hi","reasoning_details":null},"finish_reason":"stop"}]}`)
+	resp, err = NewOpenAI("openai", "m", c2.srv.URL, "k", c2.srv.Client()).Complete(context.Background(), Request{Messages: []Message{{Role: RoleUser, Text: "x"}}})
+	if err != nil || resp.Raw != nil {
+		t.Fatalf("raw = %s, err = %v, want none", resp.Raw, err)
+	}
+}

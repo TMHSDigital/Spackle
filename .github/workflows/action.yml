@@ -20,6 +20,7 @@ on:
       - go.sum
       - .goreleaser.yaml
       - .github/scanners/**
+      - .github/pentest/**
       - .github/workflows/action.yml
   pull_request:
     paths:
@@ -30,6 +31,7 @@ on:
       - go.sum
       - .goreleaser.yaml
       - .github/scanners/**
+      - .github/pentest/**
       - .github/workflows/action.yml
   schedule:
     - cron: '41 5 * * 3'
@@ -302,6 +304,88 @@ jobs:
           check "diff-base HEAD" "${DIFFBASE}" 0
           check "diff-base unknown revision" "${BADBASE}" 2
           exit "${fail}"
+
+  pentest:
+    name: pentest the demo app with a scripted model
+    # A push, a pull request or a schedule must be refused; a run started
+    # by hand must work. Each run checks the half its own event reaches.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27'
+      - name: Build spackle, start the demo app and two scripted models
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/spackle-bin"
+          go build -trimpath -o "${RUNNER_TEMP}/spackle-bin/" ./cmd/spackle
+          nohup python3 examples/demo-app/run.py > "${RUNNER_TEMP}/demo-app.log" 2>&1 &
+          nohup python3 .github/pentest/fake_model.py 9101 answer > /dev/null 2>&1 &
+          nohup python3 .github/pentest/fake_model.py 9102 decline > /dev/null 2>&1 &
+          curl --silent --show-error --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8081/
+      - name: A model that answers
+        id: answer
+        continue-on-error: true
+        uses: ./
+        with:
+          pentest-url: http://127.0.0.1:8081/
+          scope-file: .github/pentest/scope.toml
+          spackle-dir: ${{ runner.temp }}/spackle-bin
+          provider: openai-compatible
+          base-url: http://127.0.0.1:9101/v1
+          model: scripted
+          fail-on: never
+      - name: A model that declines
+        id: decline
+        continue-on-error: true
+        uses: ./
+        with:
+          pentest-url: http://127.0.0.1:8081/
+          scope-file: .github/pentest/scope.toml
+          spackle-dir: ${{ runner.temp }}/spackle-bin
+          provider: openai-compatible
+          base-url: http://127.0.0.1:9102/v1
+          model: scripted
+          fail-on: never
+      - name: Claude Code without a login
+        id: nologin
+        continue-on-error: true
+        uses: ./
+        with:
+          pentest-url: http://127.0.0.1:8081/
+          scope-file: .github/pentest/scope.toml
+          spackle-dir: ${{ runner.temp }}/spackle-bin
+          provider: claude-code
+          model: opus
+      - name: Check the outcomes
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          ANSWER: ${{ steps.answer.outputs.exit-code }}
+          ANSWER_INCOMPLETE: ${{ steps.answer.outputs.pentest-incomplete }}
+          ANSWER_OUTCOME: ${{ steps.answer.outcome }}
+          DECLINE: ${{ steps.decline.outputs.exit-code }}
+          DECLINE_INCOMPLETE: ${{ steps.decline.outputs.pentest-incomplete }}
+          NOLOGIN: ${{ steps.nologin.outputs.exit-code }}
+        run: |
+          check() {
+            if [ "$2" != "$3" ]; then echo "::error::$1 is '$2', want '$3'"; exit 1; fi
+            echo "$1: '$2'"
+          }
+          if [ "${EVENT}" != "workflow_dispatch" ]; then
+            check "outcome of a pentest on ${EVENT}" "${ANSWER_OUTCOME}" failure
+            check "its exit-code (nothing ran)" "${ANSWER}" ""
+            test ! -d .spackle || { echo "::error::a run was stored"; exit 1; }
+            exit 0
+          fi
+          check "exit-code with a model that answers" "${ANSWER}" 0
+          check "its pentest-incomplete" "${ANSWER_INCOMPLETE}" ""
+          check "exit-code with a model that declines" "${DECLINE}" 3
+          check "its pentest-incomplete" "${DECLINE_INCOMPLETE}" true
+          check "exit-code of claude-code without a login" "${NOLOGIN}" 2
 
   release-install:
     name: install the latest release (${{ matrix.os }}${{ matrix.unzip != '' && ', with unzip' || '' }})

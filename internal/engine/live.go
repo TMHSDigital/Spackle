@@ -500,6 +500,13 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 	}
 
 	if opts.Pentest {
+		if r.budget == nil {
+			// The baseline found nothing, so nothing was assessed and
+			// the model stages have not started yet.
+			if err := r.startAgents(); err != nil {
+				return Result{}, err
+			}
+		}
 		pf, pparent, pOutcome, perr := r.pentest(ctx, tgt, client, base, mapSeq)
 		if perr != nil {
 			return Result{}, perr

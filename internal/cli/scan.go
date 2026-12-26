@@ -152,6 +152,11 @@ func runScan(env Env, args []string) (code int) {
 			fmt.Fprintf(env.Stderr, "%d investigation(s) failed on a provider error and were not done. To retry them:\n  spackle scan %s %s\n", engine.ProviderFailures(res.Run), tgt, engine.ResumeFlags(res.Run))
 		}
 	}
+	for _, s := range res.Run.Skipped {
+		if why, ok := strings.CutPrefix(s.Cap, ledger.CapModel); ok {
+			fmt.Fprintf(env.Stderr, "Not a clean result: %s. The report lists what was not tested and why.\n", why)
+		}
+	}
 	if res.Run.Outcome == ledger.OutcomeProviderFailed {
 		// Most of the plan was not investigated: not a pass whatever the
 		// report holds.

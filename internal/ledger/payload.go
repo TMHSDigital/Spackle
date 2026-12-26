@@ -192,6 +192,10 @@ type ModelCall struct {
 	Error        string  `json:"error,omitempty"`
 }
 
+// CapModel starts BudgetSkip.Cap when no cap was reached: the model
+// declined pentest tasks, or gave no usable answer, so they were not tested.
+const CapModel = "model: "
+
 // BudgetSkip is the data of a budget.skip event.
 type BudgetSkip struct {
 	Cap     string   `json:"cap"`     // which cap was reached

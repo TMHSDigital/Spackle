@@ -372,11 +372,16 @@ func (b builder) briefNotChecked(run Run, open []finding.Finding) []string {
 	if n := run.Map.Skipped; n > 0 {
 		out = append(out, fmt.Sprintf("%d %s not read.", n, plural(n, "file was", "files were")))
 	}
-	if len(run.Skipped) > 0 {
-		n := 0
-		for _, s := range run.Skipped {
-			n += len(s.Skipped)
+	capped, n := false, 0
+	for _, s := range run.Skipped {
+		if strings.HasPrefix(s.Cap, ledger.CapModel) {
+			out = append(out, fmt.Sprintf("The AI model did not do %d planned %s, so finding nothing there does not mean it is safe.", len(s.Skipped), plural(len(s.Skipped), "part of the test", "parts of the test")))
+			continue
 		}
+		capped = true
+		n += len(s.Skipped)
+	}
+	if capped {
 		if n > 0 {
 			out = append(out, fmt.Sprintf("Because of a time or cost limit, %d %s left unexamined.", n, plural(n, "part was", "parts were")))
 		} else {
