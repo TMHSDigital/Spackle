@@ -518,6 +518,7 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 			parent[id] = seq
 		}
 		findings = append(findings, pf...)
+		shareDetails(findings)
 		if pOutcome != ledger.OutcomeCompleted && outcome == ledger.OutcomeCompleted {
 			outcome = pOutcome
 		}
