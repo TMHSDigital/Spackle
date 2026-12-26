@@ -507,7 +507,7 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 				return Result{}, err
 			}
 		}
-		pf, pparent, pOutcome, perr := r.pentest(ctx, tgt, client, base, mapSeq)
+		pf, pparent, pOutcome, perr := r.pentest(ctx, tgt, client, base, findings, mapSeq)
 		if perr != nil {
 			return Result{}, perr
 		}

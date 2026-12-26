@@ -1,6 +1,7 @@
 package dast
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 )
@@ -37,5 +38,33 @@ func TestCheckPayloadAllowsHarmless(t *testing.T) {
 func TestCheckPayloadReadsBody(t *testing.T) {
 	if err := checkPayload("/import", map[string]string{"Content-Type": "application/json"}, `{"q":"1); DELETE FROM sessions"}`); !errors.Is(err, ErrHarmful) {
 		t.Error("a destructive body was not refused")
+	}
+}
+
+// A cloud metadata address is refused on a lab host too: it is a host the
+// scope does not list, reached through the target.
+func TestMetadataAddressRefusedEverywhere(t *testing.T) {
+	app := proveApp(t)
+	p, c := proverFor(t, app, true)
+	for _, raw := range []string{
+		"/fetch?url=http://169.254.169.254/latest/meta-data/",
+		"/fetch?url=http%3A%2F%2F169%2E254%2E169%2E254%2F",
+		"/fetch?url=http://metadata.google.internal/",
+		"/fetch?url=http://168.63.129.16/",
+	} {
+		before := c.Requests()
+		if _, _, err := p.run(t.Context(), proveArgs{Kind: ProofCommandRun, URL: raw + "{{marker}}"}); !errors.Is(err, ErrHarmful) {
+			t.Errorf("prove %s: err = %v, want ErrHarmful", raw, err)
+		}
+		args, _ := json.Marshal(httpArgs{URL: raw})
+		if _, err := HTTPTool(c, p.base).Run(t.Context(), args); !errors.Is(err, ErrHarmful) {
+			t.Errorf("http_request %s: err = %v, want ErrHarmful", raw, err)
+		}
+		if c.Requests() != before {
+			t.Errorf("%s: a request was sent", raw)
+		}
+	}
+	if err := checkMetadata("/fetch?url=http://127.0.0.1:8081/shared", nil, ""); err != nil {
+		t.Errorf("an address on the target was refused: %v", err)
 	}
 }

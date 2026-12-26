@@ -26,7 +26,11 @@ def build_files(workdir):
 
 
 def main():
-    passwords = {"alice": secrets.token_urlsafe(9), "bob": secrets.token_urlsafe(9)}
+    # A caller that logs in, such as a CI job, may choose the passwords.
+    passwords = {
+        name: os.environ.get(f"LATHBOARD_{name.upper()}_PASSWORD") or secrets.token_urlsafe(9)
+        for name in ("alice", "bob")
+    }
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", API_URL=f"http://{HOST}:{PORTS['api']}")
     for name, password in passwords.items():
         env[f"LATHBOARD_{name.upper()}_PASSWORD"] = password

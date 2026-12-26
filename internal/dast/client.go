@@ -691,6 +691,9 @@ func (c *Client) MaxRequests() int { return c.maxRequests }
 // (lab_hosts), where fuller exploitation is authorized.
 func (c *Client) IsLab(u *url.URL) bool { return c.grant.IsLab(u) }
 
+// Permits reports whether the scope allows a request, without sending it.
+func (c *Client) Permits(u *url.URL, method string) error { return c.grant.Permits(u, method) }
+
 // remaining returns how many more requests the cap allows.
 func (c *Client) remaining() int {
 	c.mu.Lock()

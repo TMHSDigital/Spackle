@@ -180,6 +180,9 @@ func (p *Prover) run(ctx context.Context, a proveArgs) (proof LiveProof, why str
 	if labKind(a.Kind) && !lab {
 		return proof, "", fmt.Errorf("a %s proof exploits the target, which the operator authorized only on a host the scope marks non-production (lab_hosts); this host is not one. Prove it with a harmless kind, or report it without a proof", a.Kind)
 	}
+	if err := checkMetadata(a.URL, a.Headers, a.Body); err != nil {
+		return proof, "", err
+	}
 	// On a lab host the operator authorized exploitation, so the payload
 	// filter does not apply there; everywhere else it refuses a
 	// destructive or bulk-read payload before anything is sent.

@@ -322,10 +322,9 @@ jobs:
         run: |
           mkdir -p "${RUNNER_TEMP}/spackle-bin"
           go build -trimpath -o "${RUNNER_TEMP}/spackle-bin/" ./cmd/spackle
-          nohup python3 examples/demo-app/run.py > "${RUNNER_TEMP}/demo-app.log" 2>&1 &
           nohup python3 .github/pentest/fake_model.py 9101 answer > /dev/null 2>&1 &
           nohup python3 .github/pentest/fake_model.py 9102 decline > /dev/null 2>&1 &
-          curl --silent --show-error --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8081/
+          bash .github/pentest/start_demo.sh http://127.0.0.1:8081/
       - name: A model that answers
         id: answer
         continue-on-error: true
