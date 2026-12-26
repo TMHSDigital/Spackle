@@ -57,6 +57,7 @@ type Grant struct {
 	// targetScheme is the scheme of the URL the run was started on.
 	targetScheme string
 	rules        []compiledRule
+	labHosts     []hostPort
 }
 
 // Gate decides whether target may be tested. Precedence: ScopeFile, then
@@ -115,6 +116,11 @@ func Gate(target *url.URL, opts Options) (*Grant, error) {
 		return nil, fmt.Errorf("%w: the scope from %s is not valid: %w", ErrNotAuthorized, g.origin(), err)
 	}
 	g.rules = compileRules(g.scope.Rules)
+	for _, raw := range g.scope.LabHosts {
+		if h, perr := parseScopeHost(raw); perr == nil {
+			g.labHosts = append(g.labHosts, h)
+		}
+	}
 	g.capNote = capNote("requests_per_second", written, g.scope.RequestsPerSecond)
 	if err := g.Permits(target, "GET"); err != nil {
 		return nil, fmt.Errorf("%w (the scope came from %s). Add the target to that scope if you are authorized to test it, or pass --authorize <scope-file> with a scope that covers it", err, g.origin())
@@ -271,6 +277,7 @@ func (g *Grant) Scope() config.Scope {
 	s.PathPrefixes = append([]string(nil), g.scope.PathPrefixes...)
 	s.Auth = append([]config.ScopeAuth(nil), g.scope.Auth...)
 	s.Identities = append([]config.ScopeIdentity(nil), g.scope.Identities...)
+	s.LabHosts = append([]string(nil), g.scope.LabHosts...)
 	return s
 }
 
@@ -291,6 +298,26 @@ func (g *Grant) HostOf(u *url.URL) string {
 		}
 	}
 	return ""
+}
+
+// IsLab reports whether u is on a host the scope marks non-production
+// (lab_hosts), where the operator authorized fuller exploitation. It
+// matches as Permits does, port included. A URL already in scope that is
+// on no lab host is not a lab target.
+func (g *Grant) IsLab(u *url.URL) bool {
+	if !g.usable() || u == nil || len(g.labHosts) == 0 {
+		return false
+	}
+	ep, err := endpointOf(u)
+	if err != nil {
+		return false
+	}
+	for _, h := range g.labHosts {
+		if ep.matches(h) {
+			return true
+		}
+	}
+	return false
 }
 
 // CredentialsAllowed reports whether a credential (the operator's header

@@ -31,6 +31,9 @@ const httpToolSchema = `{"type":"object","properties":{` +
 type httpTool struct {
 	c    *Client
 	base *url.URL
+	// filter refuses destructive payloads (see checkPayload). It is on for
+	// pentest investigators, who write their own attack requests.
+	filter bool
 }
 
 type httpArgs struct {
@@ -86,6 +89,11 @@ func (t httpTool) Run(ctx context.Context, args json.RawMessage) (string, error)
 		return "", fmt.Errorf("the url %s could not be parsed; send a path such as \"/search?q=1\" or an absolute http or https URL", show(a.URL, 80))
 	}
 	target := t.base.ResolveReference(ref)
+	if t.filter {
+		if err := checkPayload(a.URL, a.Headers, a.Body); err != nil {
+			return "", err
+		}
+	}
 
 	var body []byte
 	if a.Body != "" {

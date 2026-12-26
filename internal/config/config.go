@@ -161,6 +161,15 @@ type Scope struct {
 	// each found credential of a known kind to its issuer's read-only
 	// identity call. Both this and the flag are needed.
 	AllowSecretVerification bool `toml:"allow_secret_verification"`
+	// AllowPentest lets "spackle scan --pentest" have a model plan and
+	// send its own attack requests to the hosts of the scope. Both this
+	// and the flag are needed.
+	AllowPentest bool `toml:"allow_pentest"`
+	// LabHosts are the hosts of Hosts the operator marks non-production,
+	// where "spackle scan --pentest" may prove a flaw by exploiting it
+	// (reading data, running a command). On every other host a pentest
+	// proof stays harmless.
+	LabHosts []string `toml:"lab_hosts"`
 	// MailTestRecipient is the one address "spackle mailtest send" may
 	// send its test messages to. MailTestLookalike is a lookalike of the
 	// client's domain the operator owns, for the lookalike test.
@@ -1084,6 +1093,10 @@ func (c *Config) merge(file Config) {
 	}
 	c.Scope.AllowActiveRecon = s.AllowActiveRecon
 	c.Scope.AllowSecretVerification = s.AllowSecretVerification
+	c.Scope.AllowPentest = s.AllowPentest
+	if len(s.LabHosts) > 0 {
+		c.Scope.LabHosts = s.LabHosts
+	}
 	if s.MailTestRecipient != "" {
 		c.Scope.MailTestRecipient = s.MailTestRecipient
 	}

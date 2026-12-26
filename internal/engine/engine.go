@@ -97,6 +97,11 @@ type Options struct {
 	// ApproveAsks approves every ask rule of the scope for this run
 	// (--approve-asks). It is recorded, and it never lifts a deny rule.
 	ApproveAsks bool
+	// Pentest turns on model-driven penetration testing of a running
+	// target (--pentest): after the baseline, a planner and investigators
+	// explore the application with the http_request and prove tools. It
+	// also needs allow_pentest = true in the scope and a configured model.
+	Pentest bool
 
 	// Test hooks: the HTTP client of a running-target scan, the website a
 	// posture scan checks in place of https://<domain>/, and the archive.
