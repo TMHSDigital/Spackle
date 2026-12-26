@@ -231,7 +231,7 @@ func goneOrNotFound(f finding.Finding, newer Run, read SourceReader) (fixed bool
 			return false, "the newer run did not check this endpoint"
 		}
 		if capped {
-			return false, "a budget cap stopped the newer run before it examined everything"
+			return false, "a budget cap or the model stopped the newer run before it examined everything"
 		}
 		return true, "the newer run checked the endpoint and did not find it"
 	}

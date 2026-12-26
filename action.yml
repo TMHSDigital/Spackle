@@ -47,7 +47,7 @@ inputs:
     required: false
     default: 'false'
   provider:
-    description: Model provider (anthropic, openai, openai-compatible or ollama). Leave empty to run the deterministic stages only, which need no key and cost nothing, unless a committed spackle.toml in the working directory has a [model] table; then that model runs, under that file's budget, without confirmation.
+    description: Model provider (anthropic, openai, openai-compatible, ollama or claude-code). claude-code runs the model through the Claude Code CLI with your own Claude subscription, see claude-code-version. Leave empty to run the deterministic stages only, which need no key and cost nothing, unless a committed spackle.toml in the working directory has a [model] table; then that model runs, under that file's budget, without confirmation.
     required: false
     default: ''
   model:
@@ -86,6 +86,29 @@ inputs:
       quotes are not interpreted: a value with a quote character is refused.
     required: false
     default: ''
+  pentest-url:
+    description: >-
+      URL of a running application to pentest instead of scanning path. The
+      job is refused unless it was started by hand (workflow_dispatch), so a
+      push, a pull request or a schedule never starts one. Needs scope-file
+      and a model. Nothing is uploaded to code scanning, which takes only
+      findings in files; in a public repository the log and the job summary
+      show counts only.
+    required: false
+    default: ''
+  scope-file:
+    description: >-
+      With pentest-url: path of the scope file that authorizes the pentest. It
+      must list the host and set allow_pentest = true. See docs/ci.md.
+    required: false
+    default: ''
+  claude-code-version:
+    description: >-
+      With provider claude-code: the version of @anthropic-ai/claude-code to
+      install from npm when the runner has no claude command. Pass a token made
+      with "claude setup-token" as CLAUDE_CODE_OAUTH_TOKEN in the step's env.
+    required: false
+    default: 2.1.358
   scanners:
     description: >-
       External scanners to install before the scan, at the versions pinned in
@@ -146,10 +169,34 @@ outputs:
   low:
     description: Number of low findings in the report (dismissed findings are not counted), from the JSON report.
     value: ${{ steps.scan.outputs.low }}
+  pentest-incomplete:
+    description: '"true" when the model declined or failed part of a pentest, or a budget or request cap stopped it, so part of the target was not tested.'
+    value: ${{ steps.scan.outputs.pentest-incomplete }}
 
 runs:
   using: composite
   steps:
+    # First, so a pentest that must not run installs nothing.
+    - name: Check that the pentest was asked for
+      if: ${{ inputs.pentest-url != '' }}
+      shell: bash
+      env:
+        SCOPE_FILE: ${{ inputs.scope-file }}
+        UPLOAD_RUN: ${{ inputs.upload-run }}
+        REPO_PRIVATE: ${{ github.event.repository.private }}
+      run: |
+        if [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ]; then
+          echo "::error::A pentest runs on demand only: this run was started by '${GITHUB_EVENT_NAME}', not by hand. Give the workflow 'on: workflow_dispatch' and start it from the Actions tab."
+          exit 2
+        fi
+        if [ -z "${SCOPE_FILE}" ]; then
+          echo "::error::pentest-url needs scope-file: the committed scope file that authorizes testing this host, with allow_pentest = true."
+          exit 2
+        fi
+        if [ "${UPLOAD_RUN}" = "true" ] && [ "${REPO_PRIVATE}" != "true" ]; then
+          echo "::warning::upload-run is on in a public repository: anyone signed in to GitHub can download this pentest's findings and evidence."
+        fi
+
     - name: Use the given Spackle binary
       if: ${{ inputs.spackle-dir != '' }}
       shell: bash
@@ -225,6 +272,25 @@ runs:
         bash "${INSTALL}" "${dir}" "${SCANNERS}"
         echo "dir=${dir}" >> "${GITHUB_OUTPUT}"
 
+    - name: Install Claude Code
+      if: ${{ inputs.provider == 'claude-code' }}
+      shell: bash
+      env:
+        CLAUDE_CODE_VERSION: ${{ inputs.claude-code-version }}
+      run: |
+        set -euo pipefail
+        if command -v claude > /dev/null; then echo "Using the claude command of this runner."; exit 0; fi
+        case "${CLAUDE_CODE_VERSION}" in
+          ''|*[!A-Za-z0-9.-]*) echo "::error::claude-code-version '${CLAUDE_CODE_VERSION}' is not a version"; exit 2 ;;
+        esac
+        if ! command -v npm > /dev/null; then
+          echo "::error::provider claude-code needs the claude command, and this runner has neither it nor npm to install it with."
+          exit 2
+        fi
+        dir="${RUNNER_TEMP}/spackle-claude"
+        npm install --prefix "${dir}" --no-audit --no-fund --loglevel=error "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+        echo "${dir}/node_modules/.bin" >> "${GITHUB_PATH}"
+
     - name: Scan
       id: scan
       shell: bash
@@ -243,8 +309,26 @@ runs:
         SPACKLE_DIFF_SCOPE: ${{ inputs.diff-scope }}
         SPACKLE_ARGS: ${{ inputs.args }}
         SPACKLE_SCANNERS_DIR: ${{ steps.scanners.outputs.dir }}
+        SPACKLE_PENTEST_URL: ${{ inputs.pentest-url }}
+        SPACKLE_SCOPE_FILE: ${{ inputs.scope-file }}
+        SPACKLE_REPO_PRIVATE: ${{ github.event.repository.private }}
       run: |
         set -uo pipefail
+        # Anyone can read the log and the summary of a public repository. A
+        # pentest names flaws that work, so there it shows counts only.
+        quiet=false
+        if [ -n "${SPACKLE_PENTEST_URL}" ] && [ "${SPACKLE_REPO_PRIVATE}" != "true" ]; then quiet=true; fi
+        if [ "${SPACKLE_PROVIDER}" = "claude-code" ]; then
+          # Claude Code prefers an API key to the subscription token, so a
+          # key left in the job's env would be billed instead.
+          if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; fi
+          export DISABLE_AUTOUPDATER=1
+          if ! claude auth status > /dev/null 2>&1; then
+            echo "::error::Claude Code has no login on this runner. Run 'claude setup-token' on your machine, save the token as a repository secret, and pass it to this step as CLAUDE_CODE_OAUTH_TOKEN."
+            echo "exit-code=2" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+        fi
         # The scanners installed by the step above are on PATH for this
         # step only.
         if [ -n "${SPACKLE_SCANNERS_DIR}" ]; then export PATH="${SPACKLE_SCANNERS_DIR}:${PATH}"; fi
@@ -266,7 +350,9 @@ runs:
         echo "sarif-category=${category}" >> "${GITHUB_OUTPUT}"
         # Inputs are passed through the environment and as separate
         # arguments, never interpolated into this script.
-        args=(scan "${SPACKLE_PATH}" --yes --format sarif,markdown,json --out "${out}" --fail-on "${SPACKLE_FAIL_ON}")
+        what=("${SPACKLE_PATH}")
+        if [ -n "${SPACKLE_PENTEST_URL}" ]; then what=("${SPACKLE_PENTEST_URL}" --pentest --authorize "${SPACKLE_SCOPE_FILE}"); fi
+        args=(scan "${what[@]}" --yes --format sarif,markdown,json --out "${out}" --fail-on "${SPACKLE_FAIL_ON}")
         if [ -n "${SPACKLE_PROVIDER}" ]; then
           args+=(--provider "${SPACKLE_PROVIDER}" --model "${SPACKLE_MODEL}" --budget-usd "${SPACKLE_BUDGET_USD}")
           if [ -n "${SPACKLE_BASE_URL}" ]; then args+=(--base-url "${SPACKLE_BASE_URL}"); fi
@@ -305,8 +391,20 @@ runs:
             exit 0
           fi
         fi
+        # The two kinds of progress line that quote a finding or a question.
+        show() {
+          if [ "${quiet}" != "true" ]; then cat; return; fi
+          while IFS= read -r line; do
+            case "${line}" in
+              "Pentest "[0-9]*/*:*|"Assessing "[0-9]*/*:*) echo "${line%%:*}" ;;
+              *) printf '%s\n' "${line}" ;;
+            esac
+          done
+        }
         code=0
-        { spackle "${args[@]}" 2>&1 1>&3 3>&- | tee "${log}" >&2 3>&-; } 3>&1 || code=$?
+        { spackle "${args[@]}" 2>&1 1>&3 3>&- | tee "${log}" 3>&- | show >&2 3>&-; } 3>&1 || code=$?
+        # A cap can also stop a pentest before every task ran.
+        if grep -q '^Not a clean result: ' "${log}" || { [ -n "${SPACKLE_PENTEST_URL}" ] && grep -q '"outcome": *"budget-exhausted"' "${out}/report.json" 2> /dev/null; }; then echo "pentest-incomplete=true" >> "${GITHUB_OUTPUT}"; fi
         echo "exit-code=${code}" >> "${GITHUB_OUTPUT}"
         echo "sarif=${out}/report.sarif" >> "${GITHUB_OUTPUT}"
         if [ -f "${out}/report.sarif" ]; then echo "has-sarif=true" >> "${GITHUB_OUTPUT}"; fi
@@ -321,27 +419,39 @@ runs:
           # and printing them is all the runner needs. A release older than
           # the github format has no such file and prints nothing.
           annotations="${run_line#Run * stored in }/reports/report.github.txt"
-          if [ "${SPACKLE_UPLOAD_SARIF}" != "true" ] && [ -f "${annotations}" ]; then cat "${annotations}"; fi
+          if [ "${SPACKLE_UPLOAD_SARIF}" != "true" ] && [ "${quiet}" != "true" ] && [ -f "${annotations}" ]; then cat "${annotations}"; fi
         fi
         # The counts are read without jq, which self-hosted runners and
         # container jobs often lack. In report.json only the counts object
         # has a "critical" (and so on) key with a number, and it comes
         # before the findings.
         if [ -f "${out}/report.json" ]; then
+          counts=""
           for sev in critical high medium low; do
             n="$(grep -o "\"${sev}\": *[0-9][0-9]*" "${out}/report.json" | head -n 1 | grep -o '[0-9][0-9]*$' || true)"
             if [ -z "${n}" ]; then
               echo "::warning::the ${sev} count could not be read from report.json, so the ${sev} output is empty"
             fi
             echo "${sev}=${n}" >> "${GITHUB_OUTPUT}"
+            counts="${counts}${counts:+, }${n:-?} ${sev}"
           done
+          if [ "${quiet}" = "true" ]; then
+            {
+              echo "### Spackle pentest"
+              echo
+              echo "Findings: ${counts}."
+              grep '^Not a clean result: ' "${log}" || true
+              echo
+              echo "The details are not shown because this repository is public. The upload-run input saves them as an artifact, which anyone signed in to GitHub can download."
+            } >> "${GITHUB_STEP_SUMMARY}"
+          fi
         fi
-        if [ -f "${out}/report.md" ]; then cat "${out}/report.md" >> "${GITHUB_STEP_SUMMARY}"; fi
+        if [ "${quiet}" != "true" ] && [ -f "${out}/report.md" ]; then cat "${out}/report.md" >> "${GITHUB_STEP_SUMMARY}"; fi
         # Do not fail yet: the SARIF upload below must run first.
         exit 0
 
     - name: Upload SARIF
-      if: ${{ inputs.upload-sarif == 'true' && steps.scan.outputs.has-sarif == 'true' }}
+      if: ${{ inputs.upload-sarif == 'true' && inputs.pentest-url == '' && steps.scan.outputs.has-sarif == 'true' }}
       uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         sarif_file: ${{ steps.scan.outputs.sarif }}
@@ -360,10 +470,14 @@ runs:
       shell: bash
       env:
         CODE: ${{ steps.scan.outputs.exit-code }}
+        INCOMPLETE: ${{ steps.scan.outputs.pentest-incomplete }}
       run: |
+        if [ "${INCOMPLETE}" = "true" ]; then
+          echo "::warning::The pentest did not finish: the model declined or failed part of it, or a budget or request cap stopped it. This is not a clean result."
+        fi
         case "${CODE}" in
           0) echo "Spackle: no findings at or above the fail-on threshold." ;;
-          1) echo "::error::Spackle found issues at or above the fail-on threshold. See the job summary and the code scanning alerts."; exit 1 ;;
+          1) echo "::error::Spackle found issues at or above the fail-on threshold. See the job summary, and for a code scan the code scanning alerts."; exit 1 ;;
           2) echo "::error::Spackle refused to run (bad arguments, configuration, or missing authorization). See the log above."; exit 2 ;;
           *) echo "::error::Spackle failed (exit ${CODE}). See the log above."; exit "${CODE:-3}" ;;
         esac

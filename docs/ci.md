@@ -62,7 +62,7 @@ On Windows runners, the action at v0.3.0 and earlier tags cannot install Spackle
 | `upload-sarif` | `true` | Upload the SARIF report to code scanning. Needs `security-events: write`. With `false`, the findings are printed as annotations instead (up to ten of each level), which need no permission |
 | `sarif-category` | empty | Category the SARIF report is uploaded under. Code scanning keeps one analysis per category for a commit, so two uses of the action for one commit (two values of `path`, a matrix over services) need different categories, or the second upload replaces the first and its alerts are closed. Empty uses `spackle` when `path` is `.`, and otherwise `spackle-` followed by the path, with every character other than a letter, a digit, `.`, `_` and `-` turned into `-`. New in v0.3.0. |
 | `upload-run` | `false` | Upload the run directory (ledger, reports, proofs, patches) as the artifact `spackle-run-<run id>`, so you can download it and run `spackle report` or `spackle verify` on it later. It holds code excerpts and proof output, so treat it as sensitive |
-| `provider` | empty | Model provider: `anthropic`, `openai`, `openai-compatible` or `ollama`. Empty runs the deterministic stages only, unless a committed `spackle.toml` has a `[model]` table (see below) |
+| `provider` | empty | Model provider: `anthropic`, `openai`, `openai-compatible`, `ollama` or `claude-code` (your own Claude subscription, see [Use a Claude subscription](#use-a-claude-subscription)). Empty runs the deterministic stages only, unless a committed `spackle.toml` has a `[model]` table (see below) |
 | `model` | empty | Model name for the provider |
 | `base-url` | empty | Endpoint of the provider. Required for `openai-compatible`, optional for the others |
 | `budget-usd` | `2` | Hard cap on model spend for the run, in USD. Used only when `provider` is set |
@@ -71,6 +71,9 @@ On Windows runners, the action at v0.3.0 and earlier tags cannot install Spackle
 | `diff-scope` | empty | With `diff-base`: `file` (the default) reports every lead in a changed file, `lines` only the leads on the changed lines. See [Scan only what a pull request changed](#scan-only-what-a-pull-request-changed) |
 | `args` | empty | Extra arguments passed to `spackle scan`, split on spaces and line breaks, so the value may span several lines. One argument cannot contain a space, and a value with a quote character is refused with exit code 2 |
 | `scanners` | empty | External scanners to install before the scan: a comma-separated list of `gitleaks`, `hadolint`, `osv-scanner`, `trivy`, `semgrep` and `checkov`, or `all`. Linux x64 runners only. Empty installs none. See [External scanners](#external-scanners) |
+| `pentest-url` | empty | URL of a running application to pentest instead of scanning `path`. Refused unless the run was started by hand. See [Pentest on demand](#pentest-on-demand) |
+| `scope-file` | empty | With `pentest-url`: path of the scope file that authorizes the pentest |
+| `claude-code-version` | `2.1.358` | With `provider: claude-code`: the Claude Code version to install from npm when the runner has no `claude` command |
 | `github-token` | the workflow token | Used to download the release and the scanners, and to verify the release's provenance |
 | `spackle-dir` | empty | Directory that already holds a `spackle` binary. When set, no release is downloaded or verified. Meant for testing a build from source |
 
@@ -85,6 +88,7 @@ On Windows runners, the action at v0.3.0 and earlier tags cannot install Spackle
 | `run-id` | Id of the stored run. Empty when the scan was refused before a run was stored |
 | `run-dir` | Directory of the stored run, in the workspace. It is gone when the job ends unless `upload-run` is set |
 | `critical`, `high`, `medium`, `low` | Number of findings of that severity in the report, not counting dismissed ones. Findings that are fixed or accepted by a baseline are counted, so these can be above zero on a job that passes |
+| `pentest-incomplete` | `true` when the model declined or failed part of a pentest, or a budget or request cap stopped it, so part of the target was not tested. Empty otherwise |
 
 Give the step an `id` to read them:
 
@@ -118,6 +122,25 @@ The variable depends on the provider:
 | `anthropic` | `ANTHROPIC_API_KEY` |
 | `openai` | `OPENAI_API_KEY` |
 | `openai-compatible` | `SPACKLE_API_KEY`, or the variable named by `api_key_env` in a file passed with `args: --config` |
+| `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN`, see [Use a Claude subscription](#use-a-claude-subscription) |
+
+OpenRouter, DeepSeek and most other vendors go through `openai-compatible` with their `base-url`:
+
+| Vendor | `base-url` | `model`, for example | Price |
+| :--- | :--- | :--- | :--- |
+| OpenRouter | `https://openrouter.ai/api/v1` | `anthropic/claude-opus-5-5` | Reported by OpenRouter with each request |
+| DeepSeek | `https://api.deepseek.com` | `deepseek-v4-pro` | Needs a `[pricing]` entry, see below |
+| Any other | the vendor's API root | the vendor's model name | Needs a `[pricing]` entry |
+
+```yaml
+          provider: openai-compatible
+          base-url: https://openrouter.ai/api/v1
+          model: anthropic/claude-opus-5-5
+        env:
+          SPACKLE_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+```
+
+For a model that needs a price, commit a file with the `[pricing]` table and add `args: --config <file>`. [`.github/pentest/pricing.toml`](https://github.com/TMHSDigital/Spackle/blob/main/.github/pentest/pricing.toml) in this repository has DeepSeek's.
 
 With a model, the run spends money, up to `budget-usd`. The action passes `--yes`, so nobody is asked to confirm the estimate: setting `provider` is the consent. If Spackle has no price for the model (every `openai` model, and most `openai-compatible` endpoints other than OpenRouter), the dollar cap cannot be enforced, so the scan is refused with exit code 2 and the message shows the `[pricing]` table to add to the config you pass with `args: --config`. To run under the token cap alone, set `args: --allow-unpriced`. See [config.md](config.md#pricing).
 
@@ -126,6 +149,80 @@ A committed `spackle.toml` in the scanned repository's working directory is read
 The settings a found `spackle.toml` keeps can still narrow what the gate sees: `[output] fail_on_confidence` (when the `fail-on-confidence` input is empty), and `[scan] exclude`, `disable_rules`, `scanners` and `baseline`. A pull request that edits the file can use them to keep a finding from failing the job, as it could by editing the workflow itself. Where the check must hold against such a pull request, set `fail-on-confidence: plausible` and keep the scan settings in a config the workflow trusts, passed with `--config`, and review changes to `spackle.toml` and `.spackle-baseline.json` like code.
 
 That file is read even when `provider` is empty. If it has a `[model]` table, the action runs that model, with `--yes`, under the file's `[budget]` (`usd` defaults to 5, and the file cannot raise it) instead of `budget-usd`, which is passed only when `provider` is set. The key variable for that provider must then be in the job's `env`, or every run exits 2 because the variable is not set. To keep a job free of model calls in a repository that commits a model, point `args: --config` at a file without a `[model]` table.
+
+### Use a Claude subscription
+
+`provider: claude-code` runs the model through Claude Code with your own Claude plan (Pro, Max, Ultra, Team or Enterprise) instead of an API key. This input value is new in the release after v0.5.1.
+
+1. On your machine, run `claude setup-token` and approve it in the browser. It prints a token that is valid for one year.
+2. Save the token as a repository secret named `CLAUDE_CODE_OAUTH_TOKEN`.
+3. Pass it to the step:
+
+```yaml
+          provider: claude-code
+          model: opus
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+```
+
+- The action installs the published Claude Code from npm when the runner has no `claude` command. Spackle never reads or stores the token: the CLI reads it from the environment.
+- Use a token of your own plan, for your own work. Anthropic does not let a product run on its users' plan logins ([Claude Code legal terms](https://code.claude.com/docs/en/legal-and-compliance)), so do not share one token between people or offer a service on it.
+- Claude Code prefers an API key to the token when both are set. When the token is set, the action hides `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the scan, so the plan is what gets used.
+- Runs count against the plan's usage limits. `budget-usd` is measured at list price and is not a bill.
+- On a self-hosted runner where `claude` is installed and logged in, no token is needed.
+
+### Pentest on demand
+
+`pentest-url` runs [pentest mode](config.md#pentest-mode) against a running application. It never starts by itself: the action refuses any run that was not started by hand, whatever the workflow's triggers say. It is new in the release after v0.5.1, which is the first that has pentest mode.
+
+Commit a scope file, which is the written authorization. Test only systems you own or are authorized in writing to test.
+
+```toml
+# ci/pentest-scope.toml
+hosts = ["127.0.0.1:8080"]
+allow_pentest = true
+statement = "Throwaway copy of our own app, started by this job."
+# lab_hosts = ["127.0.0.1:8080"]   # lets a proof read from the database or run a command
+```
+
+Then add a workflow whose only trigger is `workflow_dispatch`:
+
+```yaml
+name: pentest
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pentest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start a throwaway copy of the app
+        run: docker compose up --detach --wait
+      - uses: TMHSDigital/Spackle@main   # pin a release once one after v0.5.1 is out
+        with:
+          pentest-url: http://127.0.0.1:8080/
+          scope-file: ci/pentest-scope.toml
+          provider: claude-code
+          model: opus
+          budget-usd: '5'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+```
+
+Start it with "Run workflow" in the Actions tab, or with `gh workflow run pentest.yml`. GitHub shows the button once the file is on the default branch, and only to people with write access. Any provider works: see [Adding a model](#adding-a-model) for the API keys.
+
+- **What fails the job.** `fail-on` applies as in a code scan. Add `fail-on-confidence: demonstrated` to fail only on flaws Spackle proved.
+- **When the model declines.** Models may refuse security testing, and a subscription can be stricter than an API account. A declined or failed task is reported as not tested, with a warning on the job and `pentest-incomplete: true`. When no task was tested, or three in a row were declined or failed, the job fails with exit code 3.
+- **Public repositories.** Anyone can read the log and the job summary of a public repository, so there they show counts only. `upload-run: true` saves the full report and evidence as an artifact, which anyone signed in to GitHub can download. Use a private repository when the findings must stay private. In a private repository the summary holds the full report.
+- **Code scanning.** A pentest is not uploaded to it: code scanning takes only findings that point at a file.
+
+This repository has such a workflow, [`pentest.yml`](https://github.com/TMHSDigital/Spackle/blob/main/.github/workflows/pentest.yml), which tests the bundled demo app with a Claude subscription or an Anthropic, OpenRouter or DeepSeek key.
 
 ### Scan only what a pull request changed
 

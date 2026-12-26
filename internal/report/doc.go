@@ -232,6 +232,9 @@ func (b builder) skipped(run Run) []string {
 	var out []string
 	for _, s := range run.Skipped {
 		line := "Cap reached: " + strings.TrimSpace(s.Cap) + "."
+		if why, ok := strings.CutPrefix(s.Cap, ledger.CapModel); ok {
+			line = "Not a clean result: " + strings.TrimSpace(why) + "."
+		}
 		if len(s.Skipped) > 0 {
 			line += " Not examined: " + strings.Join(s.Skipped, "; ") + "."
 		} else {

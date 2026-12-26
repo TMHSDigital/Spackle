@@ -269,6 +269,24 @@ spackle scan . --provider openai-compatible --base-url https://openrouter.ai/api
 
 Model names carry the vendor prefix. Spackle asks OpenRouter to report the real cost of each request and uses that figure, so the dollar cap works without a `[pricing]` entry.
 
+**DeepSeek**
+
+```toml
+[model]
+provider = "openai-compatible"
+base_url = "https://api.deepseek.com"
+model = "deepseek-v4-pro"
+api_key_env = "DEEPSEEK_API_KEY"
+
+[pricing."deepseek-v4-pro"]   # peak rates as of 2026-12-25; off-peak is half
+input_per_mtok = 1.32
+output_per_mtok = 3.96
+cache_read_per_mtok = 0.044
+cache_write_per_mtok = 1.32
+```
+
+In thinking mode, which is on by default, DeepSeek wants its `reasoning_content` back on every later turn of a tool conversation. Spackle sends it back to an endpoint that returned it, and does the same with OpenRouter's `reasoning_details`.
+
 **Azure OpenAI**
 
 ```toml
@@ -909,6 +927,10 @@ Two fixed limits keep one noisy file from burying a report: a rule reports at mo
 - A reviewer tries to refute each finding with its own requests, and the findings are merged and ranked with the rest of the run's.
 
 Fixed limits bound the work whatever the model plans: at most 3 rounds, 8 tasks a round, 16 tasks in all, and 12 tool-use turns an investigation. The scope's `max_requests` and `requests_per_second` still apply on top and serialize the traffic, so tasks run one at a time, not in parallel. The run ends with outcome `budget-exhausted` if the request cap or the token budget is reached first.
+
+**A task the model did not do is not a clean result.** A provider may refuse security testing, or a call may fail. Such a task is listed in the report as not tested, with the reason. After three in a row the pentest stops. When it stopped that way, or no task was tested at all, the run ends with outcome `provider-failed` and exit code 3, whatever else it found.
+
+To run a pentest from GitHub Actions, see [Pentest on demand](ci.md#pentest-on-demand).
 
 **Proofs are decided in Go, not trusted from the model.** The `prove` tool runs one of a fixed set of checks and judges the result itself. The harmless kinds, allowed on any authorized host, are:
 

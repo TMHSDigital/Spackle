@@ -93,3 +93,18 @@ func TestRunningTargetFindingFollowsCoverage(t *testing.T) {
 		t.Fatalf("checked: %+v", c)
 	}
 }
+
+// What the model did not do is reported as not tested, not as a cap.
+func TestModelSkipIsNotReportedAsACap(t *testing.T) {
+	run := Run{ID: "b", TargetKind: "url", Skipped: []ledger.BudgetSkip{{Cap: ledger.CapModel + "1 of 2 pentest task(s) were not tested", Skipped: []string{"Not tested, the model declined it: q"}}}}
+	b := builder{clean: cleanControl}
+	got := strings.Join(append(b.skipped(run), b.briefNotChecked(run, nil)...), "\n")
+	for _, want := range []string{"Not a clean result: 1 of 2 pentest task(s) were not tested. Not examined: Not tested, the model declined it: q.", "The AI model did not do 1 planned part of the test"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("report does not say %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "Cap reached") || strings.Contains(got, "cost limit") {
+		t.Errorf("a declined task is reported as a cap:\n%s", got)
+	}
+}
