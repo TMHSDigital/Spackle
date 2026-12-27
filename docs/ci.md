@@ -217,6 +217,7 @@ jobs:
 
 Start it with "Run workflow" in the Actions tab, or with `gh workflow run pentest.yml`. GitHub shows the button once the file is on the default branch, and only to people with write access. Any provider works: see [Adding a model](#adding-a-model) for the API keys.
 
+- **Test logins.** Without a login, a pentest sees only what an anonymous visitor can. Give the scope two [identities](config.md#identities-and-login-flows) and pass their user names and passwords in the step's `env`, so it can also try one user on the other's data.
 - **What fails the job.** `fail-on` applies as in a code scan. Add `fail-on-confidence: demonstrated` to fail only on flaws Spackle proved.
 - **When the model declines.** Models may refuse security testing, and a subscription can be stricter than an API account. A declined or failed task is reported as not tested, with a warning on the job and `pentest-incomplete: true`. When no task was tested, or three in a row were declined or failed, the job fails with exit code 3.
 - **Public repositories.** Anyone can read the log and the job summary of a public repository, so there they show counts only. `upload-run: true` saves the full report and evidence as an artifact, which anyone signed in to GitHub can download. Use a private repository when the findings must stay private. In a private repository the summary holds the full report.

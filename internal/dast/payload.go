@@ -48,3 +48,30 @@ func checkPayload(rawURL string, headers map[string]string, body string) error {
 	}
 	return nil
 }
+
+// metadataHost matches the addresses where a cloud serves the credentials of
+// the machine a target runs on. Making the target fetch one reaches a host
+// the scope does not list, so it is refused on every target, a lab host too.
+var metadataHost = regexp.MustCompile(`(?i)\b169\.254\.169\.254\b|\b169\.254\.170\.2\b|\b168\.63\.129\.16\b|\b100\.100\.100\.200\b|\bmetadata\.google\.internal\b|\bfd00:ec2::254\b|\b2852039166\b|\b0xa9fea9fe\b`)
+
+// checkMetadata refuses a request that names a cloud metadata address in its
+// URL, headers or body.
+func checkMetadata(rawURL string, headers map[string]string, body string) error {
+	parts := []string{rawURL, body}
+	for _, v := range headers {
+		parts = append(parts, v)
+	}
+	for _, text := range parts {
+		for range 3 {
+			if metadataHost.MatchString(text) {
+				return fmt.Errorf("%w, nothing was sent: it names a cloud metadata address, which is a host outside the scope. Use an address on the target itself", ErrHarmful)
+			}
+			next, err := url.QueryUnescape(text)
+			if err != nil || next == text {
+				break
+			}
+			text = next
+		}
+	}
+	return nil
+}

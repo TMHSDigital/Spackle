@@ -89,6 +89,9 @@ func (t httpTool) Run(ctx context.Context, args json.RawMessage) (string, error)
 		return "", fmt.Errorf("the url %s could not be parsed; send a path such as \"/search?q=1\" or an absolute http or https URL", show(a.URL, 80))
 	}
 	target := t.base.ResolveReference(ref)
+	if err := checkMetadata(a.URL, a.Headers, a.Body); err != nil {
+		return "", err
+	}
 	if t.filter {
 		if err := checkPayload(a.URL, a.Headers, a.Body); err != nil {
 			return "", err

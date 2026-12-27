@@ -608,6 +608,10 @@ func Dedup(fs []Finding) []Finding {
 }
 
 func stronger(a, b Finding) bool {
+	// An open finding wins over one that was dismissed or accepted.
+	if ao, bo := a.Status == StatusOpen, b.Status == StatusOpen; ao != bo {
+		return ao
+	}
 	if confidenceOrder[a.Confidence.Level] != confidenceOrder[b.Confidence.Level] {
 		return confidenceOrder[a.Confidence.Level] > confidenceOrder[b.Confidence.Level]
 	}
