@@ -297,10 +297,7 @@ spackle scan http://localhost:8081 --authorize scope.toml
 
 `--pentest` adds a model-driven penetration test after the baseline. It looks for what single probes miss: one user reading another's data, injection that takes several requests, and unlinked pages that a leaked file gives away.
 
-> [!NOTE]
-> Pentest mode is newer than v0.5.1. Until the next release, build it from `main`: `go install github.com/TMHSDigital/spackle/cmd/spackle@main`.
-
-It needs a model, and a scope file that allows it in writing:
+It is new in v0.6.0. It needs a model, and a scope file that allows it in writing:
 
 ```toml
 # scope.toml
@@ -346,7 +343,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: TMHSDigital/Spackle@v0.5.1
+      - uses: TMHSDigital/Spackle@v0.6.0
         with:
           fail-on: high
 ```
@@ -362,14 +359,14 @@ Three ways to put the gate on an existing codebase without failing on everything
 ```yaml
 repos:
   - repo: https://github.com/TMHSDigital/Spackle
-    rev: v0.5.1
+    rev: v0.6.0
     hooks:
       - id: spackle
 ```
 
 [docs/ci.md](docs/ci.md#scan-only-what-a-pull-request-changed) has the details of each.
 
-The Action can also [pentest](#pentest-mode) a running application, on demand only: it refuses any run that was not started by hand, so a push, a pull request or a schedule never starts one. The model runs on your own Claude subscription or on an API key (Anthropic, OpenAI, OpenRouter, DeepSeek and other compatible services). This is newer than v0.5.1, so use `@main` until the next release. [docs/ci.md](docs/ci.md#pentest-on-demand) has a workflow to copy.
+The Action can also [pentest](#pentest-mode) a running application, on demand only: it refuses any run that was not started by hand, so a push, a pull request or a schedule never starts one. The model runs on your own Claude subscription or on an API key (Anthropic, OpenAI, OpenRouter, DeepSeek and other compatible services). It is new in v0.6.0. [docs/ci.md](docs/ci.md#pentest-on-demand) has a workflow to copy.
 
 ## Active Directory
 

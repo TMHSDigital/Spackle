@@ -25,15 +25,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: TMHSDigital/Spackle@v0.5.1
+      - uses: TMHSDigital/Spackle@v0.6.0
         with:
-          version: v0.5.1
+          version: v0.6.0
           fail-on: high
 ```
 
 `contents: read` lets the job check out the code. `security-events: write` lets it upload the SARIF report to code scanning. Nothing else is needed.
 
-`uses: TMHSDigital/Spackle@v0.5.1` pins the action's own steps. The `version` input chooses which Spackle release those steps install, and its default is `latest`. Set both to the same tag when you want the run to be repeatable.
+`uses: TMHSDigital/Spackle@v0.6.0` pins the action's own steps. The `version` input chooses which Spackle release those steps install, and its default is `latest`. Set both to the same tag when you want the run to be repeatable.
 
 What the action does, in order:
 
@@ -56,7 +56,7 @@ On Windows runners, the action at v0.3.0 and earlier tags cannot install Spackle
 | Input | Default | Meaning |
 | :--- | :--- | :--- |
 | `path` | `.` | Directory to scan, relative to the workspace |
-| `version` | `latest` | Spackle release to install, for example `v0.5.1`. `latest` resolves the newest release |
+| `version` | `latest` | Spackle release to install, for example `v0.6.0`. `latest` resolves the newest release |
 | `fail-on` | `high` | Lowest severity that fails the job: `critical`, `high`, `medium`, `low` or `never`, or `kev` (see [Fail on known exploited vulnerabilities](#fail-on-known-exploited-vulnerabilities)). It is always passed to the scan, so `fail_on` in a committed `spackle.toml` does not apply in the Action |
 | `fail-on-confidence` | empty | Lowest confidence a finding needs to count toward `fail-on`: `plausible` (every finding), `high` or `demonstrated`. Empty uses `fail_on_confidence` from a committed `spackle.toml`, whose default is `plausible` |
 | `upload-sarif` | `true` | Upload the SARIF report to code scanning. Needs `security-events: write`. With `false`, the findings are printed as annotations instead (up to ten of each level), which need no permission |
@@ -94,7 +94,7 @@ Give the step an `id` to read them:
 
 ```yaml
       - id: spackle
-        uses: TMHSDigital/Spackle@v0.5.1
+        uses: TMHSDigital/Spackle@v0.6.0
         with:
           fail-on: never
       - run: echo "Spackle exited ${{ steps.spackle.outputs.exit-code }}"
@@ -105,9 +105,9 @@ Give the step an `id` to read them:
 Set `provider` and `model`, and pass the key through `env` from a repository secret. The action never takes a key as an input: Spackle reads keys only from environment variables.
 
 ```yaml
-      - uses: TMHSDigital/Spackle@v0.5.1
+      - uses: TMHSDigital/Spackle@v0.6.0
         with:
-          version: v0.5.1
+          version: v0.6.0
           provider: anthropic
           model: claude-opus-5-5
           budget-usd: '2'
@@ -152,7 +152,7 @@ That file is read even when `provider` is empty. If it has a `[model]` table, th
 
 ### Use a Claude subscription
 
-`provider: claude-code` runs the model through Claude Code with your own Claude plan (Pro, Max, Ultra, Team or Enterprise) instead of an API key. This input value is new in the release after v0.5.1.
+`provider: claude-code` runs the model through Claude Code with your own Claude plan (Pro, Max, Ultra, Team or Enterprise) instead of an API key. It is new in v0.6.0.
 
 1. On your machine, run `claude setup-token` and approve it in the browser. It prints a token that is valid for one year.
 2. Save the token as a repository secret named `CLAUDE_CODE_OAUTH_TOKEN`.
@@ -173,7 +173,7 @@ That file is read even when `provider` is empty. If it has a `[model]` table, th
 
 ### Pentest on demand
 
-`pentest-url` runs [pentest mode](config.md#pentest-mode) against a running application. It never starts by itself: the action refuses any run that was not started by hand, whatever the workflow's triggers say. It is new in the release after v0.5.1, which is the first that has pentest mode.
+`pentest-url` runs [pentest mode](config.md#pentest-mode) against a running application. It never starts by itself: the action refuses any run that was not started by hand, whatever the workflow's triggers say. It is new in v0.6.0, the first release with pentest mode.
 
 Commit a scope file, which is the written authorization. Test only systems you own or are authorized in writing to test.
 
@@ -204,7 +204,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Start a throwaway copy of the app
         run: docker compose up --detach --wait
-      - uses: TMHSDigital/Spackle@main   # pin a release once one after v0.5.1 is out
+      - uses: TMHSDigital/Spackle@v0.6.0
         with:
           pentest-url: http://127.0.0.1:8080/
           scope-file: ci/pentest-scope.toml
@@ -233,9 +233,9 @@ By default a scan reports on the whole path, so the first pull request on an exi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: TMHSDigital/Spackle@v0.5.1
+      - uses: TMHSDigital/Spackle@v0.6.0
         with:
-          version: v0.5.1
+          version: v0.6.0
           fail-on: high
           diff-base: ${{ github.event.pull_request.base.sha }}
 ```
@@ -269,7 +269,7 @@ With the [pre-commit](https://pre-commit.com) framework, add the hook from this 
 ```yaml
 repos:
   - repo: https://github.com/TMHSDigital/Spackle
-    rev: v0.5.1
+    rev: v0.6.0
     hooks:
       - id: spackle
 ```
@@ -352,9 +352,9 @@ Set `upload-sarif: false` to skip the upload and handle the file yourself throug
 Spackle runs Semgrep, gitleaks, osv-scanner, Trivy, hadolint and Checkov when it finds them on `PATH`, and GitHub's hosted runners have none of them. The `scanners` input installs the ones you name, at the releases Spackle's adapters are tested against:
 
 ```yaml
-      - uses: TMHSDigital/Spackle@v0.5.1
+      - uses: TMHSDigital/Spackle@v0.6.0
         with:
-          version: v0.5.1
+          version: v0.6.0
           scanners: gitleaks,hadolint,osv-scanner
 ```
 
@@ -522,7 +522,7 @@ With `fail-on: kev` the Action runs `spackle intel update` before the scan, in t
 
 ### The CI job image
 
-`ghcr.io/tmhsdigital/spackle:<tag>-ci` is the same binary on Debian slim, with `/bin/sh`, `bash`, `git` and CA certificates, and no entrypoint, so a CI system can run a job's script inside it. `latest-ci` follows the newest release. It is signed and has build provenance like the main image (`ghcr.io/tmhsdigital/spackle:<tag>`, which has no shell and stays as it is); verify it with the `cosign verify` and `gh attestation verify` commands in [SECURITY.md](../SECURITY.md#verify-a-release), with the `-ci` tag. The first release to publish it is the one after v0.5.1.
+`ghcr.io/tmhsdigital/spackle:<tag>-ci` is the same binary on Debian slim, with `/bin/sh`, `bash`, `git` and CA certificates, and no entrypoint, so a CI system can run a job's script inside it. `latest-ci` follows the newest release. It is signed and has build provenance like the main image (`ghcr.io/tmhsdigital/spackle:<tag>`, which has no shell and stays as it is); verify it with the `cosign verify` and `gh attestation verify` commands in [SECURITY.md](../SECURITY.md#verify-a-release), with the `-ci` tag. The first release to publish it is v0.6.0.
 
 The examples below name `latest-ci` so they do not go stale. In your pipeline, pin a release tag (`v<version>-ci`), or better the digest you verified, so the image you checked is the one that runs.
 
