@@ -293,6 +293,35 @@ spackle scan http://localhost:8081 --authorize scope.toml
 - With [nuclei](https://github.com/projectdiscovery/nuclei) installed, its templates run too, for known CVEs, exposed panels and misconfigurations. Spackle reads each template first and passes only those that address the target with a method the scope allows, at the scope's rate and within its request cap. See [docs/config.md](docs/config.md#nuclei-on-a-running-target).
 - With a model configured, an investigator assesses each observation and may send follow-up requests through the same scope and the same request cap.
 
+### Pentest mode
+
+`--pentest` adds a model-driven penetration test after the baseline. It looks for what single probes miss: one user reading another's data, injection that takes several requests, and unlinked pages that a leaked file gives away.
+
+> [!NOTE]
+> Pentest mode is newer than v0.5.1. Until the next release, build it from `main`: `go install github.com/TMHSDigital/spackle/cmd/spackle@main`.
+
+It needs a model, and a scope file that allows it in writing:
+
+```toml
+# scope.toml
+hosts = ["localhost:8081"]
+allow_pentest = true
+statement = "My own dev server."
+# lab_hosts = ["localhost:8081"]   # a throwaway copy, where a proof may read the database or run a command
+```
+
+```sh
+spackle scan http://localhost:8081 --pentest --authorize scope.toml --provider claude-code --model opus
+```
+
+- The model plans up to 16 tasks in up to 3 rounds, each round using what the one before learned. A separate reviewer tries to refute every finding.
+- Spackle, not the model, decides whether a proof held: it repeats the attack with random values and looks for the result. Without that, a finding stays `high` or `plausible`.
+- Proofs are harmless unless the host is listed under `lab_hosts`.
+- Give the scope two test logins and it tries one user on the other's data.
+- A task the model declined, or a cap cut off, is reported as not tested, never as clean.
+
+[docs/config.md](docs/config.md#pentest-mode) has the limits and every kind of proof. To start one from GitHub, see [CI and pre-commit](#ci-and-pre-commit).
+
 ## Debug mode
 
 Start from a failing test or an issue. Spackle reproduces it in the sandbox, finds the root cause, writes a fix and verifies it.
@@ -339,6 +368,8 @@ repos:
 ```
 
 [docs/ci.md](docs/ci.md#scan-only-what-a-pull-request-changed) has the details of each.
+
+The Action can also [pentest](#pentest-mode) a running application, on demand only: it refuses any run that was not started by hand, so a push, a pull request or a schedule never starts one. The model runs on your own Claude subscription or on an API key (Anthropic, OpenAI, OpenRouter, DeepSeek and other compatible services). This is newer than v0.5.1, so use `@main` until the next release. [docs/ci.md](docs/ci.md#pentest-on-demand) has a workflow to copy.
 
 ## Active Directory
 

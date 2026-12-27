@@ -340,6 +340,16 @@ statement = "My own dev server."</code></pre>
       <li>With nuclei installed, its templates run too, for known CVEs, exposed panels and misconfigurations. Spackle reads each template first and passes only those that address the target with a method the scope allows, at the scope's rate and within its request cap.</li>
       <li>With a model configured, an investigator assesses each observation and may send follow-up requests through the same scope and the same request cap.</li>
     </ul>
+    <h3 id="pentest">Pentest mode <code class="nb">--pentest</code></h3>
+    <p>Adds a model-driven penetration test after the baseline. It looks for what single probes miss: one user reading another's data, injection that takes several requests, and unlinked pages that a leaked file gives away. It needs a model, and <code>allow_pentest = true</code> in the scope file.</p>
+<pre tabindex="0"><code>spackle scan http://localhost:8081 --pentest --authorize scope.toml</code></pre>
+    <ul class="plain">
+      <li>Spackle, not the model, decides whether a proof held: it repeats the attack with random values and looks for the result. A separate reviewer tries to refute every finding.</li>
+      <li>Proofs are harmless unless the scope lists the host under <code>lab_hosts</code>, for a throwaway copy where a proof may read the database or run a command.</li>
+      <li>A task the model declined, or a cap cut off, is reported as not tested, never as clean.</li>
+      <li>Pentest mode is newer than v0.5.1. Until the next release, build it from <code>main</code>: <code>go install github.com/<wbr>TMHSDigital/<wbr>spackle/<wbr>cmd/<wbr>spackle@main</code></li>
+    </ul>
+    <p><a href="config.html#pentest-mode">docs/config.md</a> has the limits and every kind of proof.</p>
   </div>
 </section>
 
@@ -367,6 +377,7 @@ repos:
     rev: v0.5.1
     hooks:
       - id: spackle</code></pre>
+    <p>The action can also <a href="#pentest">pentest</a> a running application, on demand only: it refuses any run that was not started by hand. The model runs on your own Claude subscription or on an API key. This is newer than v0.5.1, so use <code>@main</code> until the next release. <a href="ci.html#pentest-on-demand">docs/ci.md</a> has a workflow to copy.</p>
     <p><a href="ci.html">docs/ci.md</a> lists every input of the action and shows how to add a model.</p>
   </div>
 </section>
