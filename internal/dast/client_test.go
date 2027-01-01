@@ -77,6 +77,27 @@ func counter(t *testing.T) (*httptest.Server, *atomic.Int64) {
 	return srv, &hits
 }
 
+// rtFunc adapts a function to http.RoundTripper for a one-off transport error.
+type rtFunc func(*http.Request) (*http.Response, error)
+
+func (f rtFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestDoTransportErrorDoesNotDoubleThePeriod(t *testing.T) {
+	srv, _ := counter(t)
+	c := clientFor(t, srv.URL, "", ClientOptions{
+		HTTP: &http.Client{Transport: rtFunc(func(*http.Request) (*http.Response, error) {
+			return nil, errors.New("connectex: No connection could be made because the target machine actively refused it.")
+		})},
+	})
+	if _, err := c.Do(context.Background(), "GET", srv.URL+"/", nil, nil); err == nil {
+		t.Fatal("a failing transport must be an error")
+	} else if strings.Contains(err.Error(), "..") {
+		t.Fatalf("error has a doubled period: %q", err)
+	} else if !strings.Contains(err.Error(), "Check that the target is running and reachable") {
+		t.Fatalf("error lacks the advice: %q", err)
+	}
+}
+
 func TestNewClientNeedsGrant(t *testing.T) {
 	if _, err := NewClient(nil, ClientOptions{}); err == nil {
 		t.Fatal("NewClient(nil) returned no error")

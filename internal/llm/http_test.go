@@ -256,7 +256,7 @@ func TestDoJSONScrubsTransportErrors(t *testing.T) {
 	calls := 0
 	client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
 		calls++
-		return nil, errors.New("connection refused")
+		return nil, errors.New("connection refused.")
 	})}
 	endpoint := "https://host.invalid/path?api-key=" + key + "&v=1"
 	err := doJSON(context.Background(), client, "openai-compatible", http.MethodPost, endpoint, map[string]string{"Authorization": "Bearer " + key}, pingRequest{Model: "m"}, &pingResponse{})
@@ -266,6 +266,9 @@ func TestDoJSONScrubsTransportErrors(t *testing.T) {
 	msg := err.Error()
 	if strings.Contains(msg, key) || strings.Contains(msg, "api-key") || strings.Contains(msg, "v=1") {
 		t.Fatalf("the error echoes the query string: %s", msg)
+	}
+	if strings.Contains(msg, "..") {
+		t.Fatalf("error has a doubled period: %s", msg)
 	}
 	for _, want := range []string{"?[query removed]", "openai-compatible request failed", "https://host.invalid/path", "connection refused", "Check the network and base_url"} {
 		if !strings.Contains(msg, want) {

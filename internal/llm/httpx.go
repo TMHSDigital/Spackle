@@ -197,7 +197,7 @@ func doOnce(ctx context.Context, client *http.Client, provider, method, url stri
 		if cerr := ctx.Err(); cerr != nil {
 			return fmt.Errorf("%s request stopped: %w", provider, cerr)
 		}
-		return &transportError{fmt.Errorf("%s request failed: %w. Check the network and base_url", provider, scrubURLError(err))}
+		return &transportError{fmt.Errorf("%s request failed: %w. Check the network and base_url", provider, textx.TrimSuffixPeriod(scrubURLError(err)))}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))

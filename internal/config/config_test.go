@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -157,6 +158,26 @@ func TestLoadMissingExplicitFileIsAnError(t *testing.T) {
 	_, _, err := Load(filepath.Join(t.TempDir(), "nope.toml"))
 	if err == nil || !strings.Contains(err.Error(), "--config") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestLoadReadErrorDoesNotDoubleThePeriod(t *testing.T) {
+	orig := readFile
+	readFile = func(string) ([]byte, error) {
+		return nil, errors.New("connectex: No connection could be made because the target machine actively refused it.")
+	}
+	t.Cleanup(func() { readFile = orig })
+
+	_, _, err := Load(filepath.Join(t.TempDir(), "nope.toml"))
+	if err == nil {
+		t.Fatal("a read failure must be an error")
+	}
+	msg := err.Error()
+	if strings.Contains(msg, "..") {
+		t.Fatalf("error has a doubled period: %q", msg)
+	}
+	if !strings.Contains(msg, "--config") {
+		t.Fatalf("error does not name --config: %q", msg)
 	}
 }
 

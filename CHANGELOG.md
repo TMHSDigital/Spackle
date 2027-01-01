@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Error messages no longer double the period after a wrapped error, and a probe failure no longer repeats the advice to check that the target is running and reachable (#315).
+
 ## [0.6.0] - 2026-12-27
 
 ### Changed

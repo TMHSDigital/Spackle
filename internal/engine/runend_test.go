@@ -131,3 +131,29 @@ func TestAFailedLiveRunIsStoredAsFailed(t *testing.T) {
 		t.Fatalf("outcome = %q, want failed", loaded.Outcome)
 	}
 }
+
+// End to end: an authorized target whose requests fail with a transport error
+// ending in a period reports the probe failure once, without a doubled period
+// or repeated advice.
+func TestAFailedLiveRunDoesNotDoubleThePeriodOrRepeatAdvice(t *testing.T) {
+	app := httptest.NewServer(http.NotFoundHandler())
+	url := app.URL
+	app.Close()
+	o := liveOpts(t, url)
+	o.ScopeFile = scopeFile(t, url)
+	o.Yes = true
+	o.httpClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("connectex: No connection could be made because the target machine actively refused it.")
+	})}
+	_, err := Run(context.Background(), o)
+	if err == nil || !strings.Contains(err.Error(), "could not be probed") {
+		t.Fatalf("err = %v, want the probe failure", err)
+	}
+	msg := err.Error()
+	if strings.Contains(msg, "..") {
+		t.Fatalf("error has a doubled period: %q", msg)
+	}
+	if n := strings.Count(msg, "running and reachable"); n != 1 {
+		t.Fatalf("advice repeated %d times: %q", n, msg)
+	}
+}

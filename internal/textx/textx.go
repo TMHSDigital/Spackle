@@ -3,7 +3,10 @@
 // decoding a file that has a byte order mark.
 package textx
 
-import "unicode/utf8"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // Clip returns s cut to at most maxBytes bytes, with "..." appended when
 // anything was cut. The cut never falls inside a UTF-8 sequence, so clipped
@@ -30,3 +33,27 @@ func Cut(s string, maxBytes int) string {
 	}
 	return s[:maxBytes]
 }
+
+// TrimSuffixPeriod wraps err so its message has a single trailing period
+// removed, for a caller that appends its own sentence after the wrapped
+// error without producing a doubled "..". A message that ends in an
+// ellipsis is left as it is, and a nil error stays nil. The returned error
+// unwraps to err, so errors.Is and errors.As keep reaching it.
+func TrimSuffixPeriod(err error) error {
+	if err == nil {
+		return nil
+	}
+	return periodTrimmed{err}
+}
+
+type periodTrimmed struct{ err error }
+
+func (p periodTrimmed) Error() string {
+	s := p.err.Error()
+	if strings.HasSuffix(s, "...") {
+		return s
+	}
+	return strings.TrimSuffix(s, ".")
+}
+
+func (p periodTrimmed) Unwrap() error { return p.err }
