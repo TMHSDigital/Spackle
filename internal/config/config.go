@@ -22,6 +22,7 @@ import (
 
 	"github.com/TMHSDigital/spackle/internal/lang"
 	"github.com/TMHSDigital/spackle/internal/sandbox"
+	"github.com/TMHSDigital/spackle/internal/textx"
 	"github.com/TMHSDigital/spackle/internal/walk"
 )
 
@@ -797,6 +798,9 @@ func Default() Config {
 	}
 }
 
+// readFile is os.ReadFile, so tests can swap it for a specific read error.
+var readFile = os.ReadFile
+
 // Load reads the config file at path over the defaults. When path is empty
 // it looks for spackle.toml in the working directory and returns the
 // defaults if there is none. The second result is the file that was read,
@@ -807,12 +811,12 @@ func Load(path string) (Config, string, error) {
 	if !explicit {
 		path = DefaultFile
 	}
-	raw, err := os.ReadFile(path) //nolint:gosec // the operator names their own config file
+	raw, err := readFile(path) //nolint:gosec // the operator names their own config file
 	if err != nil {
 		if !explicit && errors.Is(err, os.ErrNotExist) {
 			return cfg, "", cfg.Validate()
 		}
-		return Config{}, "", fmt.Errorf("read config %s: %w. Pass --config with the right path, or omit it to use defaults", path, err)
+		return Config{}, "", fmt.Errorf("read config %s: %w. Pass --config with the right path, or omit it to use defaults", path, textx.TrimSuffixPeriod(err))
 	}
 	var file Config
 	md, err := toml.Decode(string(raw), &file)

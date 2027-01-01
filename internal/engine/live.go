@@ -386,7 +386,11 @@ func runLive(ctx context.Context, opts Options, tgt target.Target, clock func() 
 		if ctx.Err() != nil {
 			return Result{}, fmt.Errorf("the probe of the target was interrupted: %w", err)
 		}
-		return Result{}, fmt.Errorf("the target could not be probed: %w. Check that it is running and reachable from this machine", err)
+		advice := ". Check that it is running and reachable from this machine"
+		if strings.Contains(err.Error(), "running and reachable") {
+			advice = ""
+		}
+		return Result{}, fmt.Errorf("the target could not be probed: %w%s", textx.TrimSuffixPeriod(err), advice)
 	}
 	if recordErr != nil {
 		return Result{}, fmt.Errorf("write evidence: %w", recordErr)

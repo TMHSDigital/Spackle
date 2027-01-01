@@ -27,6 +27,7 @@ import (
 	"github.com/TMHSDigital/spackle/internal/authz"
 	"github.com/TMHSDigital/spackle/internal/ledger"
 	"github.com/TMHSDigital/spackle/internal/redact"
+	"github.com/TMHSDigital/spackle/internal/textx"
 )
 
 // ErrRequestCap is returned when the scope's request cap has been used up.
@@ -565,7 +566,7 @@ func (c *Client) send(ctx context.Context, who *session, method string, u *url.U
 	h.ex.DurationMS = time.Since(start).Milliseconds()
 	if err != nil {
 		h.ex.Error = show(redacted(err.Error()), 300)
-		return h, fmt.Errorf("the request to %s got no response: %w. Check that the target is running and reachable", show(u.Host, 100), err)
+		return h, fmt.Errorf("the request to %s got no response: %w. Check that the target is running and reachable", show(u.Host, 100), textx.TrimSuffixPeriod(err))
 	}
 	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if cerr := resp.Body.Close(); cerr != nil && readErr == nil {

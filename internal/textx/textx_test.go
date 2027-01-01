@@ -1,6 +1,7 @@
 package textx
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -67,6 +68,42 @@ func TestCut(t *testing.T) {
 	} {
 		if got := Cut(c.in, c.max); got != c.want || !utf8.ValidString(got) {
 			t.Errorf("Cut(%q, %d) = %q, want %q", c.in, c.max, got, c.want)
+		}
+	}
+}
+
+const (
+	refusedWithPeriod = "connection refused."
+	refusedDoubleDot  = "refused.."
+	waitingEllipsis   = "waiting..."
+)
+
+func TestTrimSuffixPeriod(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want string // ignored when err is nil
+	}{
+		{"nil stays nil", nil, ""},
+		{"no trailing period", errors.New("connection refused"), "connection refused"},
+		{"one trailing period", errors.New(refusedWithPeriod), "connection refused"},
+		{"ellipsis stays", errors.New(waitingEllipsis), "waiting..."},
+		{"two dots trim one", errors.New(refusedDoubleDot), "refused."},
+	}
+	for _, c := range cases {
+		got := TrimSuffixPeriod(c.err)
+		if c.err == nil {
+			if got != nil {
+				t.Errorf("%s: TrimSuffixPeriod(nil) = %v, want nil", c.name, got)
+			}
+			continue
+		}
+		if got == nil || got.Error() != c.want {
+			t.Errorf("%s: TrimSuffixPeriod(%q) = %v, want %q", c.name, c.err.Error(), got, c.want)
+		}
+		// The wrapper must still unwrap to the original error so errors.Is keeps working.
+		if !errors.Is(got, c.err) {
+			t.Errorf("%s: TrimSuffixPeriod result does not unwrap to the original", c.name)
 		}
 	}
 }
