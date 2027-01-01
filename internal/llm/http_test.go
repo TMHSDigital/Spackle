@@ -250,13 +250,15 @@ func TestDoJSONKeepsAContextErrorFromTheLastAttempt(t *testing.T) {
 	}
 }
 
+const refusedWithPeriod = "connection refused."
+
 func TestDoJSONScrubsTransportErrors(t *testing.T) {
 	noBackoff(t)
 	const key = "abcd1234efgh5678"
 	calls := 0
 	client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
 		calls++
-		return nil, errors.New("connection refused.")
+		return nil, errors.New(refusedWithPeriod)
 	})}
 	endpoint := "https://host.invalid/path?api-key=" + key + "&v=1"
 	err := doJSON(context.Background(), client, "openai-compatible", http.MethodPost, endpoint, map[string]string{"Authorization": "Bearer " + key}, pingRequest{Model: "m"}, &pingResponse{})

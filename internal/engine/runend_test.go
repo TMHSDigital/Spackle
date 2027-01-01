@@ -13,6 +13,8 @@ import (
 	"github.com/TMHSDigital/spackle/internal/report"
 )
 
+const connectexRefused = "connectex: No connection could be made because the target machine actively refused it."
+
 // runEnds returns the run.end events of a stored run.
 func runEnds(t *testing.T, runDir string) []ledger.RunEnd {
 	t.Helper()
@@ -143,7 +145,7 @@ func TestAFailedLiveRunDoesNotDoubleThePeriodOrRepeatAdvice(t *testing.T) {
 	o.ScopeFile = scopeFile(t, url)
 	o.Yes = true
 	o.httpClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-		return nil, errors.New("connectex: No connection could be made because the target machine actively refused it.")
+		return nil, errors.New(connectexRefused)
 	})}
 	_, err := Run(context.Background(), o)
 	if err == nil || !strings.Contains(err.Error(), "could not be probed") {

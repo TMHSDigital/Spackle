@@ -161,10 +161,12 @@ func TestLoadMissingExplicitFileIsAnError(t *testing.T) {
 	}
 }
 
+const connectexRefused = "connectex: No connection could be made because the target machine actively refused it."
+
 func TestLoadReadErrorDoesNotDoubleThePeriod(t *testing.T) {
 	orig := readFile
 	readFile = func(string) ([]byte, error) {
-		return nil, errors.New("connectex: No connection could be made because the target machine actively refused it.")
+		return nil, errors.New(connectexRefused)
 	}
 	t.Cleanup(func() { readFile = orig })
 

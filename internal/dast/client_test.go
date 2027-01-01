@@ -82,11 +82,13 @@ type rtFunc func(*http.Request) (*http.Response, error)
 
 func (f rtFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
+const connectexRefused = "connectex: No connection could be made because the target machine actively refused it."
+
 func TestDoTransportErrorDoesNotDoubleThePeriod(t *testing.T) {
 	srv, _ := counter(t)
 	c := clientFor(t, srv.URL, "", ClientOptions{
 		HTTP: &http.Client{Transport: rtFunc(func(*http.Request) (*http.Response, error) {
-			return nil, errors.New("connectex: No connection could be made because the target machine actively refused it.")
+			return nil, errors.New(connectexRefused)
 		})},
 	})
 	if _, err := c.Do(context.Background(), "GET", srv.URL+"/", nil, nil); err == nil {

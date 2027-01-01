@@ -72,6 +72,12 @@ func TestCut(t *testing.T) {
 	}
 }
 
+const (
+	refusedWithPeriod = "connection refused."
+	refusedDoubleDot  = "refused.."
+	waitingEllipsis   = "waiting..."
+)
+
 func TestTrimSuffixPeriod(t *testing.T) {
 	cases := []struct {
 		name string
@@ -80,9 +86,9 @@ func TestTrimSuffixPeriod(t *testing.T) {
 	}{
 		{"nil stays nil", nil, ""},
 		{"no trailing period", errors.New("connection refused"), "connection refused"},
-		{"one trailing period", errors.New("connection refused."), "connection refused"},
-		{"ellipsis stays", errors.New("waiting..."), "waiting..."},
-		{"two dots trim one", errors.New("refused.."), "refused."},
+		{"one trailing period", errors.New(refusedWithPeriod), "connection refused"},
+		{"ellipsis stays", errors.New(waitingEllipsis), "waiting..."},
+		{"two dots trim one", errors.New(refusedDoubleDot), "refused."},
 	}
 	for _, c := range cases {
 		got := TrimSuffixPeriod(c.err)
